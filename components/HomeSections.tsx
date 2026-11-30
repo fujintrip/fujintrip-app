@@ -10,6 +10,7 @@ import { HOME_TABS } from '../lib/homeTabs';
 import { bestTimeLine } from '../lib/bestTime';
 import { guideFor } from '../lib/localGuides';
 import { CITY_PHOTOS, GLOBAL_DESTINATIONS } from '../lib/data';
+import { PRICE_DROPS, priceDropsSourceLabel } from '../lib/priceDrops';
 import { SafeImg } from './FujinChat';
 import type { SearchQuery } from '../lib/searchPlaces';
 import type { PriceWatch, Trip } from './FujinChat';
@@ -261,5 +262,49 @@ export function LocalVoicesTeaser({
         })}
       </div>
     </div>
+  );
+}
+
+// "Where prices have fallen most" (weekly competitor learning,
+// Nov 29, 2026 — Skyscanner's biggest price drops, published
+// Nov 7, 2026). A price-led discovery strip for the homepage:
+// the three destinations whose fares fell most year over year.
+//
+// Text-first cards on purpose: Bilbao, Wrocław and Bordeaux have
+// no verified photo in the lib/data.ts pool, and a photo URL must
+// never be invented. The fall figures are Skyscanner's ranking,
+// labelled as such on every card — never FujinTrip live prices,
+// and never a fare the traveler can book. The action opens the
+// chat, where the RECOMMEND branch knows the same list.
+export function PriceDropsSection() {
+  return (
+    <section className="home-section" aria-label="Where prices have fallen most">
+      <p className="eyebrow">Where prices fell most</p>
+      <h2>Prices have fallen most here</h2>
+      <p className="sub">{priceDropsSourceLabel()}</p>
+      <div className="row-scroll">
+        {PRICE_DROPS.map((d) => (
+          <article className="card" key={d.city}>
+            <div className="body">
+              <h3>
+                <Icon name="pin" size={18} /> {d.city}, {d.country}
+              </h3>
+              <p className="result-price">
+                Flights {d.flightsPct}%
+              </p>
+              <p className="plan-muted">
+                {d.hotelsPct === null ? 'Hotels: not reported' : `Hotels ${d.hotelsPct}%`}
+              </p>
+              <p className="plan-muted">
+                Year-over-year fall, not today&rsquo;s price.
+              </p>
+              <a className="primary" href="/chat">
+                Plan a trip to {d.city} →
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }

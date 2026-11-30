@@ -27,7 +27,7 @@ import SiteHeader from './SiteHeader';
 import SearchWidget from './SearchWidget';
 import SearchResults from './SearchResults';
 import PackagesSection, { TripOfTheWeekFeature } from './PackagesSection';
-import { ContinueBar, ContinueStrip, HowItWorksSection, LOCAL_VOICES_PLACES, LocalVoicesTeaser } from './HomeSections';
+import { ContinueBar, ContinueStrip, HowItWorksSection, LOCAL_VOICES_PLACES, LocalVoicesTeaser, PriceDropsSection } from './HomeSections';
 import { featuredPackages, readyMadePackages, tripOfTheWeek, type LivePackageFare, type Package } from '../lib/packages';
 import { isSavedDetail, packageSavedKey, savedDetailLine, tripSavedKey, type SavedDetail } from '../lib/savedTrips';
 import { alertIsDrop, evaluatePriceAlert, isPriceAlert, priceAlertLine, PRICE_ALERTS_STORAGE_KEY, type PriceAlert } from '../lib/priceAlerts';
@@ -1025,6 +1025,8 @@ export default function FujinApp({ variant, initialTab, initialSearch }: { varia
         <TripOfTheWeekFeature photo={homepagePhotos.get(`pkg:${weekTrip.id}`)?.[0] ?? null} savedKeys={savedKeys} onSavePackage={savePackageDetail} liveFares={packageFares} />
 
         <PackagesSection photosById={homepagePhotos} savedKeys={savedKeys} onSavePackage={savePackageDetail} liveFares={packageFares} />
+
+        <PriceDropsSection />
 
         <section id="destinations" className="home-section">
           <p className="eyebrow">Where to go</p>

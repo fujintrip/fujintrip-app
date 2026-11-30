@@ -50,7 +50,12 @@ const SCHENGEN: Omit<VisaInfo, 'country'> = {
   passport: 'Valid at least 3 months beyond your planned departure from Schengen, and issued within the last 10 years.',
   notes: [
     'ETIAS — the EU travel authorisation — is NOT in operation yet (no launch date announced; the EU promises several months’ notice). You cannot apply for it, and no airline will ask for it. Check travel-europe.europa.eu before you book.',
-    'The Entry/Exit System (EES) is live: fingerprints and a photo are taken at the border on your first entry.',
+    'The Entry/Exit System (EES) is live since Apr 10, 2026: fingerprints and a photo are taken at the border on your first entry.',
+    // EES queues (competitor learning, Nov 29, 2026 — ACI Europe press
+    // release Nov 26, 2026; ABTA Travel Regulations Conference): queues
+    // routinely exceed 2 hours, up to 5 hours in extreme cases, with
+    // missed flights and connections. Athens advises 2.5+ hours early.
+    'EES border queues are running 2–5 hours at Schengen airports — arrive at least 2.5 hours before your flight and allow extra time for connections; missed flights are happening.',
   ],
   source: 'European Union — ETIAS / travel-europe.europa.eu',
   sourceUrl: 'https://travel-europe.europa.eu/etias_en',
@@ -256,5 +261,14 @@ export function visaLine(destination: string): string {
     const short = info.visa.split('—')[0].trim();
     return `${info.country}: ${short}`;
   });
-  return `Entry (US passport): ${bits.join('; ')}. Full details with official source links are in the plan view's Visa & entry panel — check before you book.`;
+  // EES queue warning (competitor learning, Nov 29, 2026): Schengen
+  // trips carry the arrival warning in the chat line itself, so the
+  // traveler hears it in the Trip Summary, not only in the panel.
+  const schengen = infos.some(
+    (info) => info.sourceUrl === 'https://travel-europe.europa.eu/etias_en'
+  );
+  const ees = schengen
+    ? ' EES border queues are running 2–5 hours — arrive at least 2.5 hours before your flight.'
+    : '';
+  return `Entry (US passport): ${bits.join('; ')}.${ees} Full details with official source links are in the plan view's Visa & entry panel — check before you book.`;
 }

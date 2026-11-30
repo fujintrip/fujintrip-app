@@ -88,6 +88,7 @@ import {
 // (roadmap, Nov 21 2026 — F5): both live-Ignav-only, both pure
 // logic in lib — the panel only wires them in.
 import { compareHackerFare, hackerFareLabel, hackerFareSavingsLine, type HackerFareComparison } from '../lib/hackerFares';
+import { compareSaleToLive, dealVeracityNoHistoryNote, DEAL_VERACITY_STUDY } from '../lib/dealVeracity';
 import { createPriceAlert, priceAlertKey, type PriceAlert } from '../lib/priceAlerts';
 import type { LetsfgFaresResponse, LetsfgItinerary } from '../lib/letsfg';
 import {
@@ -987,6 +988,60 @@ function searchSummary(q: SearchQuery): string {
 
 // Flights results: live Duffel test fares for the searched trip
 // (POST /api/price-check — honest live:false + reason when there is
+// Deal veracity — "Is this deal real?" (weekly competitor learning,
+// Nov 29, 2026). The honest version only: FujinTrip keeps no
+// 30-day price history, so a seller's crossed-out "was" price is
+// never verified against history. What the note CAN do is a
+// same-day comparison — the cached competitor fare against the
+// cheapest live fare checked today for the same route and dates —
+// labelled as exactly that. When either side is missing, the note
+// is the explainer only, never a verdict.
+function DealVeracityNote({
+  ready,
+  tripType,
+  ignavLive,
+  ignavCheapest,
+  letsfgLive,
+  letsfgCheapest,
+  cachedTotal,
+  cachedCurrency,
+}: {
+  ready: boolean;
+  tripType: string;
+  ignavLive: boolean;
+  ignavCheapest: number;
+  letsfgLive: boolean;
+  letsfgCheapest: number;
+  cachedTotal: number | null;
+  cachedCurrency: string | null;
+}) {
+  if (!ready) return null;
+  const liveCandidates: { source: string; price: number }[] = [];
+  if (ignavLive && ignavCheapest > 0) liveCandidates.push({ source: 'Ignav', price: ignavCheapest });
+  if (letsfgLive && letsfgCheapest > 0) liveCandidates.push({ source: 'LetsFG', price: letsfgCheapest });
+  const live = liveCandidates.length ? liveCandidates.reduce((a, b) => (b.price < a.price ? b : a)) : null;
+  // The numeric comparison is only valid for a round trip in USD:
+  // the cached competitor fare is a round-trip party total, and the
+  // live fares are party totals for the searched trip type. A
+  // one-way or non-USD comparison would be a mismatched verdict, so
+  // those render the explainer only.
+  const comparison =
+    tripType === 'roundtrip' && cachedCurrency === 'USD' && cachedTotal !== null && cachedTotal > 0 && live !== null
+      ? compareSaleToLive({ salePrice: cachedTotal, livePrice: live.price, liveSource: live.source })
+      : null;
+  return (
+    <section className="fare-block" aria-label="Is this deal real?">
+      <h4>Is this deal real?</h4>
+      {comparison ? (
+        <p>{comparison.line}</p>
+      ) : (
+        <p className="plan-muted">{dealVeracityNoHistoryNote()}</p>
+      )}
+      <p className="plan-muted">{DEAL_VERACITY_STUDY}</p>
+    </section>
+  );
+}
+
 // no fare) + the cached competitor fare (GET /api/competitor-fares),
 // then the per-route flight legs as planning estimates. Nothing here
 // is presented as a live bookable price. The plan flight budget
@@ -1983,6 +2038,16 @@ function FlightResults({
             )}
           </section>
         )}
+      <DealVeracityNote
+        ready={ignav.status === 'done' || letsfg.status === 'done' || competitor.status === 'done'}
+        tripType={tripType}
+        ignavLive={ignav.data?.live ?? false}
+        ignavCheapest={ignav.data ? cheapestIgnavItinerary(ignav.data.itineraries) : 0}
+        letsfgLive={letsfg.data?.live ?? false}
+        letsfgCheapest={letsfg.data ? cheapestLetsfgItinerary(letsfg.data.itineraries) : 0}
+        cachedTotal={competitor.data?.available ? competitor.data.total : null}
+        cachedCurrency={competitor.data?.currency ?? null}
+      />
       {/* The planner budget (P0-5): the qualifier names it as a
           typical-prices estimate, unrelated to today's live fares —
           one coherent price story per results page. */}

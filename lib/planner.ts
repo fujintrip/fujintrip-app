@@ -1,3 +1,6 @@
+import { priceDropsChatLine } from './priceDrops';
+import { dealVeracityExplainer } from './dealVeracity';
+
 export type PlanOption = { name: string; total: number; flight: number; hotel: number; car: number; activities: number; note: string };
 export type DayPlan = { day: number; title: string; morning: string; afternoon: string; evening: string; transport: string; stay: string };
 export type Plan = { destination: string; travelers: number; options: PlanOption[]; days: DayPlan[]; tips: string[]; liked: string[]; notLiked: string[] };
@@ -290,6 +293,11 @@ const TRAVEL_WORDS = [
   'book', 'booking', 'destination', 'airport', 'passport', 'visa', 'itinerary',
   'resort', 'getaway', 'honeymoon', 'adventure', 'relax', 'explore', 'food',
   'go to', 'going to',
+  // Deal questions are travel too (competitor learning, Nov 29, 2026):
+  // "is this flight deal real?" is a prices-and-booking question, and
+  // the fallback's DEALS branch answers it. "Sale" also matches
+  // "wholesale" — wholesale fares are travel, so that is fine.
+  'deal', 'sale', 'discount', 'black friday', 'travel tuesday', 'cyber monday',
   // "Go to" is how travelers most often name a destination ("i want to
   // go to zanzibar") — without it, an unknown place gets declined as
   // off-topic instead of asked about honestly (Nov 11).
@@ -1705,6 +1713,23 @@ export function askFujin(
       kids: kidAges,
     };
   }
+  // DEALS — the traveler asks about a sale, a deal, Black Friday
+  // or Travel Tuesday prices (competitor learning, Nov 29, 2026).
+  // Answer with the deal-veracity explainer: what FujinTrip can
+  // check (today's live fares) and cannot (30-day price history).
+  // No destination is needed, and no verdict from history is ever
+  // given — the reply asks for the price they saw, so it can be
+  // compared with the live fare for the trip.
+  if (/\bsale\b|\bdiscount\b|black friday|travel tuesday|cyber monday|is (this|that|it) (a )?real|is (this|that|it) a deal|\b(real|good|great) deal\b/.test(lower)) {
+    return {
+      destination: known || contextDestination,
+      travelers,
+      reply: `${dealVeracityExplainer()} Tell me the price you saw and where you want to go, and I will compare it with the cheapest live fare for that trip.`,
+      missing,
+      needsMore: true,
+      kids: kidAges,
+    };
+  }
   if (!known) {
     // RECOMMEND — the traveler gave constraints but no destination, or said
     // they have nothing in mind / are open to anything. Propose a route
@@ -1771,6 +1796,12 @@ export function askFujin(
       // great food.
       const wantsWarm = /warm|warmth|winter sun|escape (the )?cold|sunny|hot weather|tropical/.test(lower);
       const q = nextQuestion();
+      // Price-led recommendation (competitor learning, Nov 29,
+      // 2026): when the traveler wants affordable and did NOT ask
+      // for warmth, the biggest price drops are the price-led
+      // answer. Warmth-seekers get the warm route only — a winter
+      // Bilbao suggestion would contradict it.
+      const drops = wantsCheap && !wantsWarm ? ` ${priceDropsChatLine()}` : '';
       if (wantsWarm) {
         const proposal = `Here's a great first pick for warmth and culture — Southeast Asia: Bangkok (Grand Palace, floating markets, street food) → Siem Reap (Angkor Wat sunrise) → Hanoi (Old Quarter, pho). Warm in winter, safe to travel, and some of the best local food anywhere. Stay in social hostels and guesthouses, and get around by metro, tuk-tuk and short domestic flights.`;
         if (q) {
@@ -1780,9 +1811,9 @@ export function askFujin(
       }
       const proposal = `Here's a great first pick — Bali: affordable flights and stays, and some of the best local food anywhere (warungs, night markets, Ubud). Stay in guesthouses and small hotels, and get around by scooter or Gojek/Grab instead of private cars — it's cheaper, and it's how locals travel.`;
       if (q) {
-        return { destination: 'Bali', travelers, reply: `${proposal}${familyNote ? ` ${familyNote}` : ''} ${q}`, missing, needsMore: true, kids: kidAges };
+        return { destination: 'Bali', travelers, reply: `${proposal}${drops}${familyNote ? ` ${familyNote}` : ''} ${q}`, missing, needsMore: true, kids: kidAges };
       }
-      return { destination: 'Bali', travelers, reply: tripSummary('Bali', ''), missing, needsMore: false, kids: kidAges };
+      return { destination: 'Bali', travelers, reply: `${tripSummary('Bali', '')}${drops}`, missing, needsMore: false, kids: kidAges };
     }
     // No constraints to recommend from — ask which city or country.
     return {
