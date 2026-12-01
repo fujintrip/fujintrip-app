@@ -22,6 +22,7 @@ import { CITY_PHOTOS, GLOBAL_DESTINATIONS } from '../lib/data';
 import { askFujin, buildPlan, findMonth, findOrigin, findOriginAnswer, MONTH_NAMES, parseDuration, parseKidAges, routeKeyForDestination, stopsForRoute, tripDays, type Plan, type RouteOverride } from '../lib/planner';
 import { buildTripCard, cardComparison, CITY_INFO, suggestedStart, type TripCard } from '../lib/tripCard';
 import { parseLiveFares, type LiveFares } from '../lib/duffel';
+import { formatCheckedAt, parsePriceAnchor, type PriceAnchor } from '../lib/priceAnchor';
 import { mergeProfile, parsePreferenceSignals, profileLine, profileSummary, type TravelerProfile } from '../lib/preferences';
 import { parsePassportExpiry, parsePassportExpiryValue } from '../lib/passport';
 import { parseHHMM, parseLandingTime, parseDepartureTime } from '../lib/arrival';
@@ -260,6 +261,13 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
   // and the card never quote different flight prices. Null means no
   // live fares: the card falls back to the planner estimate.
   const [liveFares, setLiveFares] = useState<LiveFares | null>(null);
+  // Fujin AI 2.0 — the price anchor for the current trip (the route
+  // returns it as `priceAnchor`): every source re-checked live this
+  // turn, with source + checked time. The plan card reads it first
+  // and liveFares second, so the artefact shows the same re-checked
+  // fares the answer quoted. Null means no anchor: the card falls
+  // back to liveFares, then to the planner estimate.
+  const [priceAnchor, setPriceAnchor] = useState<PriceAnchor | null>(null);
   // The plan artefact's selected day (day strip). Resets on build.
   const [selectedDay, setSelectedDay] = useState(1);
   // The confirm card is dismissed for this trip once the traveler
@@ -506,6 +514,14 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
       if (j.liveFares === null || j.liveFares === undefined) return;
       setLiveFares(parseLiveFares(j.liveFares));
     };
+    // Fujin AI 2.0 — the same keep-or-clear rule for the price anchor:
+    // a null/missing priceAnchor means this turn did not re-check, so
+    // the last anchor stays; a present one replaces it (and is
+    // validated — a bad anchor is dropped, never trusted).
+    const keepAnchor = (j: Record<string, unknown>) => {
+      if (j.priceAnchor === null || j.priceAnchor === undefined) return;
+      setPriceAnchor(parsePriceAnchor(j.priceAnchor));
+    };
     // Stream first: the reply appears as it arrives. A stopped stream
     // keeps its partial text; any stream failure falls back to the atomic
     // request below (the same reply, in one piece).
@@ -556,6 +572,7 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
       streamAbortRef.current = null;
       if (doneResult && typeof doneResult.reply === 'string' && typeof doneResult.destination === 'string') {
         keepFares(doneResult);
+        keepAnchor(doneResult);
         const { parsed } = parseServerReply(doneResult);
         handleParsed(parsed, origin, month, durationDays, kids);
         return;
@@ -587,6 +604,7 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
       const j = await r.json();
       if (r.ok && typeof j.reply === 'string' && typeof j.destination === 'string') {
         keepFares(j);
+        keepAnchor(j);
         const out = parseServerReply(j);
         parsed = out.parsed;
       } else {
@@ -927,6 +945,7 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
     routeOverride: lastParsed?.routeOverride,
     sourceTips: lastParsed?.sourceTips,
     liveFares,
+    priceAnchor,
     pace: paceFromProfile(profile),
     ...(profile.maxSightsPerDay ? { maxSightsPerDay: profile.maxSightsPerDay } : {}),
     ...(lastParsed?.landingTime ? { landingTime: lastParsed.landingTime } : {}),
@@ -935,12 +954,12 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
   const tripCard: TripCard | null = useMemo(
     () => (plan && lastParsed ? buildTripCard(cardOpts(choice)) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [plan, lastParsed, choice, liveFares, profile]
+    [plan, lastParsed, choice, liveFares, priceAnchor, profile]
   );
   const previewCard: TripCard | null = useMemo(
     () => (lastParsed?.destination && !plan ? buildTripCard(cardOpts(choice)) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lastParsed, plan, choice, liveFares, profile]
+    [lastParsed, plan, choice, liveFares, priceAnchor, profile]
   );
   const mapCard = tripCard ?? previewCard;
   const mapStops = useMemo(
@@ -1187,9 +1206,11 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
                       total for {plan.travelers} traveler{plan.travelers > 1 ? 's' : ''}
                     </p>
                     <p className="fare-label">
-                      {tripCard.flight.live
-                        ? 'Live fares — cheapest out and back for this trip.'
-                        : 'Planning estimates — flight prices are estimates until live fares are fetched.'}
+                      {tripCard.flight.anchor
+                        ? `Live fares for your ${chosen.name} option — ${tripCard.flight.anchor.sourceLabel}, checked ${formatCheckedAt(tripCard.flight.anchor.checkedAt)}${tripCard.flight.anchor.status === 'stale' ? ' (last checked — the live re-check failed)' : ''}.${tripCard.flight.anchor.recheckFailed ? ' One source could not be re-checked just now — its last checked price is shown with its time.' : ''}`
+                        : tripCard.flight.live
+                          ? 'Live fares — cheapest out and back for this trip.'
+                          : 'Planning estimates — flight prices are estimates until live fares are fetched.'}
                     </p>
                     {suggestedStartLabel && <p className="plan-dates">Suggested start: {suggestedStartLabel} — change it any time.</p>}
                   </div>
@@ -1215,12 +1236,14 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
                         </span>
                         <span>{s.intro}</span>
                         <span>
-                          {s.transportIn.mode} from {s.transportIn.from} · ${s.transportIn.price.toLocaleString()}
+                          {s.transportIn.mode} from {s.transportIn.from} ·{' '}
+                          {s.transportIn.priceLabel ? `${s.transportIn.priceLabel} $${s.transportIn.price.toLocaleString()}` : `$${s.transportIn.price.toLocaleString()}`}
                         </span>
                       </div>
                     ))}
                     <p className="timeline-return">
-                      Return: {tripCard.returnTransport.mode} from {tripCard.returnTransport.from} · ${tripCard.returnTransport.price.toLocaleString()}
+                      Return: {tripCard.returnTransport.mode} from {tripCard.returnTransport.from} ·{' '}
+                      {tripCard.returnTransport.priceLabel ?? `$${tripCard.returnTransport.price.toLocaleString()}`}
                     </p>
                   </div>
                   <div className="day-strip" role="group" aria-label="Days">
@@ -1251,18 +1274,38 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
                   <div className="flight-block">
                     <h3>Flights</h3>
                     <p>
-                      Out: {tripCard.flight.out.airline} · ${tripCard.flight.out.price.toLocaleString()}
-                      {tripCard.flight.out.live ? ' (live)' : ' (estimate)'}
+                      Out: {tripCard.flight.out.airline} ·{' '}
+                      {tripCard.flight.out.priceLabel ?? `$${tripCard.flight.out.price.toLocaleString()}`}
+                      {tripCard.flight.out.live ? ` (${tripCard.flight.out.sourceLabel ?? 'live'})` : ' (estimate)'}
+                      {tripCard.flight.out.checkedAt ? `, checked ${formatCheckedAt(tripCard.flight.out.checkedAt)}` : ''}
                     </p>
                     <p>
-                      Back: {tripCard.flight.back.airline} · ${tripCard.flight.back.price.toLocaleString()}
-                      {tripCard.flight.back.live ? ' (live)' : ' (estimate)'}
+                      Back: {tripCard.flight.back.airline} ·{' '}
+                      {tripCard.flight.back.priceLabel ?? `$${tripCard.flight.back.price.toLocaleString()}`}
+                      {tripCard.flight.back.live ? ` (${tripCard.flight.back.sourceLabel ?? 'live'})` : ' (estimate)'}
+                      {tripCard.flight.back.checkedAt ? `, checked ${formatCheckedAt(tripCard.flight.back.checkedAt)}` : ''}
                     </p>
                     <p>
                       Between cities: ${tripCard.flight.intercity.price.toLocaleString()}
                       {tripCard.flight.intercity.live ? ' (live)' : ' (estimate)'}
                     </p>
-                    <p>Service fee: ${tripCard.flight.serviceFee.toLocaleString()}</p>
+                    {tripCard.flight.out.cabin && <p>{tripCard.flight.out.cabin}</p>}
+                    {tripCard.flight.out.bags && <p>Bags: {tripCard.flight.out.bags}</p>}
+                    {tripCard.flight.out.aircraft && <p>Aircraft: {tripCard.flight.out.aircraft}</p>}
+                    {tripCard.flight.out.fareBrand && <p>{tripCard.flight.out.fareBrand}</p>}
+                    {tripCard.flight.out.cancellation && <p>{tripCard.flight.out.cancellation}</p>}
+                    <p>
+                      All-in flights: ${tripCard.flight.total.toLocaleString()} (fares + between-cities estimate)
+                      {tripCard.flight.serviceFee > 0 ? ` + $${tripCard.flight.serviceFee.toLocaleString()} service fee` : ' + $0 service fee (you book on the provider’s site)'} = $
+                      {(tripCard.flight.total + tripCard.flight.serviceFee).toLocaleString()} total. No bag fee is included — no source quoted one.
+                    </p>
+                    {tripCard.flight.out.bookingUrl && (
+                      <p>
+                        <a href={tripCard.flight.out.bookingUrl} target="_blank" rel="noreferrer">
+                          Book this fare on the provider’s site
+                        </a>
+                      </p>
+                    )}
                   </div>
                   {stayLegs.length > 0 && (
                     <div className="stay-cards">
@@ -1294,6 +1337,27 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
                       %).
                     </p>
                   )}
+                  {/* Fujin AI 2.0 — the approval summary: the all-in total
+                      with every line labelled, the cancellation terms,
+                      who you pay, and the commission disclosure — in one
+                      place, before the traveler books. */}
+                  <div className="approval-summary">
+                    <h3>Before you book — {chosen.name}</h3>
+                    <p>
+                      All-in: flights ${tripCard.flight.total.toLocaleString()}
+                      {tripCard.flight.serviceFee > 0 ? ` + $${tripCard.flight.serviceFee.toLocaleString()} service fee` : ' + $0 service fee'} + stays $
+                      {chosen.hotel.toLocaleString()} + car ${chosen.car.toLocaleString()} + activities ${chosen.activities.toLocaleString()} = $
+                      {(tripCard.total + tripCard.flight.serviceFee).toLocaleString()} total. Stays, car and activities are planning estimates; flights are{' '}
+                      {tripCard.flight.live ? 'the re-checked fares above.' : 'planning estimates.'}
+                    </p>
+                    {tripCard.flight.out.cancellation && <p>{tripCard.flight.out.cancellation}</p>}
+                    <p>Stays, car and activities — cancellation terms are confirmed at booking; nothing is booked until you confirm it.</p>
+                    <p>
+                      {tripCard.flight.out.bookingUrl
+                        ? 'You book and pay on the provider’s site (link above) — FujinTrip never takes your payment. FujinTrip earns a commission if you book through that link; it costs you nothing extra. Booking here instead saves a booking request and the FujinTrip team follows up.'
+                        : 'Booking here saves a booking request — the FujinTrip team follows up. Once it’s marked booked, your plan PDF is free.'}
+                    </p>
+                  </div>
                   <div className="plan-actions no-print">
                     <button type="button" className="primary" onClick={bookPlan}>
                       Book — {chosen.name} ${chosen.total.toLocaleString()}

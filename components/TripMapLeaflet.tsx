@@ -88,7 +88,7 @@ function priceTagIcon(leg: TripLeg, selected: boolean, added: boolean, anchorY: 
   const entrance = animate ? `animation:tag-in 200ms var(--ease) both;animation-delay:${delayMs}ms;` : '';
   return L.divIcon({
     className: 'fujin-price-tag',
-    html: `<div style="background:#fff;color:#111;border:${width}px solid ${border};border-radius:22px;padding:7px 10px;min-height:36px;display:flex;align-items:center;font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4);cursor:pointer;${entrance}">${check}${leg.icon} $${leg.price.toLocaleString()}</div>`,
+    html: `<div style="background:#fff;color:#111;border:${width}px solid ${border};border-radius:22px;padding:7px 10px;min-height:36px;display:flex;align-items:center;font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4);cursor:pointer;${entrance}">${check}${leg.icon} ${leg.priceLabel ?? `$${leg.price.toLocaleString()}`}</div>`,
     iconSize: [0, 0],
     iconAnchor: [TAG_ANCHOR_X, anchorY],
   });

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { resolveAirportCode } from '../../../lib/airportCodes';
 import { askFujin, buildPlan, comparisonFor, distributeNights, distributeNightsForStops, findMonth, findOrigin, isDisruptionMessage, isOffTopicMessage, KNOWN_DESTINATIONS, lastPlaceMentioned, MONTH_NAMES, optionsLine, parseDuration, parseFlightIdent, routeKeyForDestination, ROUTE_STOPS, soloLine, stopsForRoute, type RouteOverride } from '../../../lib/planner';
 import { fetchLocalVoices, fetchLocalVoicesForCities, formatCityVoices, type CityVoices, type LocalVoices } from '../../../lib/localVoices';
-import { appendObservation, fetchLiveFares, faresPromptBlock, faresSummaryLine, priceCheck, trendLine, type LiveFares, type TrendObservation } from '../../../lib/duffel';
+import { appendObservation, priceCheck, trendLine, type LiveFares, type TrendObservation } from '../../../lib/duffel';
+import { anchorDuffelLiveFares, buildPriceAnchor, priceAnchorPromptBlock, priceAnchorSummaryLine, type PriceAnchor } from '../../../lib/priceAnchor';
 import { CITY_TZ, fetchTonight, foodBlock, foodReply, type TonightResult } from '../../../lib/food';
 import { bestTimeLine } from '../../../lib/bestTime';
 import { disruptionTemplate, type DisruptionStatus } from '../../../lib/disruption';
@@ -222,7 +223,7 @@ type GuardSlots = {
 // with voices, fares, trend and food appended) — the atomic path wraps it
 // in NextResponse.json, and the streaming path sends the same payload as
 // the final `done` event after chunking its reply text.
-function fallbackPayload(message: string, label: string, voices?: LocalVoices, voicesDest = '', defaultTravelers = 2, contextDestination = '', currentMessage = '', contextOrigin = '', liveFares?: LiveFares | null, contextOverride?: RouteOverride, contextKids?: number[], contextTier?: number, contextPriceHistory?: TrendObservation[], contextFood?: TonightResult | null, flightStatus?: DisruptionStatus | null, weather?: WeatherCheck | null, cityVoices?: CityVoices[], dietary?: Dietary, passportWarning?: string, guardSlots?: GuardSlots) {
+function fallbackPayload(message: string, label: string, voices?: LocalVoices, voicesDest = '', defaultTravelers = 2, contextDestination = '', currentMessage = '', contextOrigin = '', liveFares?: LiveFares | null, priceAnchor?: PriceAnchor | null, contextOverride?: RouteOverride, contextKids?: number[], contextTier?: number, contextPriceHistory?: TrendObservation[], contextFood?: TonightResult | null, flightStatus?: DisruptionStatus | null, weather?: WeatherCheck | null, cityVoices?: CityVoices[], dietary?: Dietary, passportWarning?: string, guardSlots?: GuardSlots) {
   const parsed = askFujin(message, defaultTravelers, contextDestination, currentMessage, contextOrigin, contextOverride, contextKids, contextTier);
   // A decline must stay a decline: the context-destination override below
   // would otherwise resurrect an off-topic message as a plan ("who will
@@ -297,6 +298,11 @@ function fallbackPayload(message: string, label: string, voices?: LocalVoices, v
           ...(guardSlots.maxSightsPerDay ? { maxSightsPerDay: guardSlots.maxSightsPerDay } : {}),
           ...(guardSlots.landingTime ? { landingTime: guardSlots.landingTime } : {}),
           ...(guardSlots.departureTime ? { departureTime: guardSlots.departureTime } : {}),
+          // Fujin AI 2.0: the anchor rides along so the all-in guard
+          // line quotes the re-checked fare, not the estimate — the
+          // card validates it against this trip and ignores it when
+          // it belongs to another trip.
+          ...(priceAnchor ? { priceAnchor } : {}),
         })
       : null;
   const guards = guardLinesFor(guardCard, guardSlots?.departureTime).join('\n\n');
@@ -317,13 +323,17 @@ function fallbackPayload(message: string, label: string, voices?: LocalVoices, v
     reply += `\n\nTraveler tips per city:\n${lines.join('\n')}`;
   }
   // Same for the live fares: the offline fallback quotes them too, so the
-  // traveler still sees the real Duffel price when the model is down.
-  if (liveFares?.live && destination && !parsed.needsMore && !declinedOffTopic) {
-    reply += `\n\n${faresSummaryLine(liveFares)}`;
-    // And the book-now-or-wait read, from the same live fares against
-    // the plan's flight budget — never a forecast, always a snapshot.
-    const checkLine = priceCheck(liveFares, comparisonFor(destination, parsed.travelers, { kids: parsed.kids ?? [] }).best.flight).line;
-    if (checkLine) reply += ` ${checkLine}`;
+  // traveler still sees the real prices when the model is down. The
+  // anchor line carries every source with its source + checked time
+  // (and the fail notice when a re-check failed); the book-now-or-wait
+  // read still comes from the Duffel fares against the plan's flight
+  // budget — never a forecast, always a snapshot.
+  if (priceAnchor?.attempted && destination && !parsed.needsMore && !declinedOffTopic) {
+    reply += `\n\n${priceAnchorSummaryLine(priceAnchor)}`;
+    if (liveFares?.live) {
+      const checkLine = priceCheck(liveFares, comparisonFor(destination, parsed.travelers, { kids: parsed.kids ?? [] }).best.flight).line;
+      if (checkLine) reply += ` ${checkLine}`;
+    }
   }
   // The trend read stands on its own: the watch's own past checks, with
   // or without a fresh live fare today — the last observation is the
@@ -387,6 +397,10 @@ function fallbackPayload(message: string, label: string, voices?: LocalVoices, v
     // city (the region fetch already is that city's material).
     cityVoices: cityVoices ?? [],
     liveFares: liveFares ?? null,
+    // Fujin AI 2.0: the anchor the reply was built from — the client
+    // validates it and hands it to the trip card, so the plan artefact
+    // shows the same re-checked fares the answer quoted.
+    priceAnchor: priceAnchor ?? null,
   };
 }
 
@@ -579,12 +593,17 @@ export async function POST(req: NextRequest) {
   const departDate = tripMonth ? suggestedStart(tripMonth) : null;
   const returnDate =
     departDate && tripDaysKnown >= 2 ? new Date(departDate.getTime() + (tripDaysKnown - 1) * 86400000) : null;
-  const faresPromise: Promise<LiveFares | null> =
+  // Fujin AI 2.0 — the price anchor: every flight source re-checked
+  // live for this trip before the model runs (Duffel + Ignav fresh,
+  // LetsFG from its cache — its poll takes ~60s, so the chat never
+  // starts one). Built under the same conditions the Duffel fetch
+  // used to have, and a failed anchor never breaks the chat.
+  const anchorPromise: Promise<PriceAnchor | null> =
     // Skipped for on-trip/food questions (no flight to price) — EXCEPT
     // a disruption report, where the live fares ARE the rebooking
     // options the traveler needs right now.
     (!onTrip || isDisruptionMessage(message)) && fareDestCity && stateOrigin && departDate && returnDate
-      ? fetchLiveFares({
+      ? buildPriceAnchor({
           origin: stateOrigin,
           destCity: fareDestCity,
           departDate: departDate.toISOString().slice(0, 10),
@@ -673,7 +692,13 @@ export async function POST(req: NextRequest) {
   const guardCard = stateDestination && tripDaysKnown >= 2 && tripMonth
     ? buildTripCard({ destination: stateDestination, travelers: stateTravelers || 2, days: tripDaysKnown, month: tripMonth, origin: stateOrigin, ...(stateTier !== undefined ? { tier: stateTier } : {}), kids: stateKids, ...(stateRouteOverride ? { routeOverride: stateRouteOverride } : {}), pace: guardSlots.pace, ...(guardSlots.maxSightsPerDay ? { maxSightsPerDay: guardSlots.maxSightsPerDay } : {}), ...(guardSlots.landingTime ? { landingTime: guardSlots.landingTime } : {}), ...(guardSlots.departureTime ? { departureTime: guardSlots.departureTime } : {}) })
     : null;
-  const [voices, liveFares, food, weather, cityVoices] = await Promise.all([voicesPromise, faresPromise, foodPromise, weatherPromise, cityVoicesPromise]);
+  const [voices, priceAnchor, food, weather, cityVoices] = await Promise.all([voicesPromise, anchorPromise, foodPromise, weatherPromise, cityVoicesPromise]);
+  // The old LiveFares shape, for the callers that still read it (the
+  // fallback's price check and trend, the disruption template, the
+  // client's keepFares path) — only a FRESH Duffel check counts as
+  // live here; a stale Duffel price rides the anchor, never
+  // re-labelled live by the old shape.
+  const liveFares: LiveFares | null = priceAnchor ? anchorDuffelLiveFares(priceAnchor) : null;
 
   // System prompt for this request: base prompt + fresh traveler material
   // + on-trip framing when applicable.
@@ -688,8 +713,12 @@ export async function POST(req: NextRequest) {
   if (cityVoices.length) {
     systemPrompt += ' CITY VOICES — ' + formatCityVoices(cityVoices);
   }
-  if (liveFares?.live) {
-    systemPrompt += ' ' + faresPromptBlock(liveFares);
+  // Fujin AI 2.0 — the anchor block replaces the Duffel-only LIVE FARES
+  // block: every source's fares with source + checked time, the three
+  // tiers named as the ranked options (Cheapest = cheap, Best value =
+  // good value, Premium = luxury), and the fail-soft rules.
+  if (priceAnchor?.attempted) {
+    systemPrompt += ' ' + priceAnchorPromptBlock(priceAnchor);
   }
   // Tonight's food (round 2 #4): the places open now, from Wikivoyage
   // — the model names ONLY these, with their open-now status.
@@ -891,6 +920,7 @@ export async function POST(req: NextRequest) {
               message,
               stateOrigin,
               liveFares,
+              priceAnchor,
               stateRouteOverride,
               stateKids,
               stateTier,
@@ -1001,6 +1031,7 @@ export async function POST(req: NextRequest) {
               voicesDestination: voicesDest,
               cityVoices: cityVoices ?? [],
               liveFares: liveFares ?? null,
+              priceAnchor: priceAnchor ?? null,
             },
           });
         } catch (err) {
@@ -1026,6 +1057,7 @@ export async function POST(req: NextRequest) {
       message,
       stateOrigin,
       liveFares,
+      priceAnchor,
       stateRouteOverride,
       stateKids,
       stateTier,
@@ -1087,14 +1119,14 @@ export async function POST(req: NextRequest) {
       // Surface the API's own error message — a bare status code hides the cause.
       const detail = [json.error?.code, json.error?.message].filter(Boolean).join(': ') || `no details from ${provider.name} API`;
       console.error(`[fujin] ${provider.name} API error`, res.status, detail);
-      return fallback(fullText, `${provider.name} API error (${res.status}): ${detail.slice(0, 200)} — using the built-in planner.`, voices, voicesDest, stateTravelers || 2, stateDestination, message, stateOrigin, liveFares, stateRouteOverride, stateKids, stateTier, statePriceHistory, food, checkedStatus, weather, cityVoices, statePreferences.dietary, passportWarning, guardSlots);
+      return fallback(fullText, `${provider.name} API error (${res.status}): ${detail.slice(0, 200)} — using the built-in planner.`, voices, voicesDest, stateTravelers || 2, stateDestination, message, stateOrigin, liveFares, priceAnchor, stateRouteOverride, stateKids, stateTier, statePriceHistory, food, checkedStatus, weather, cityVoices, statePreferences.dietary, passportWarning, guardSlots);
     }
 
     const content = json.choices?.[0]?.message?.content ?? '';
     const parsed = parseModelJson(content);
     if (!parsed) {
       console.error('[fujin] Model API returned unparseable content');
-      return fallback(fullText, 'Fujin AI gave an unclear answer — using the built-in planner.', voices, voicesDest, stateTravelers || 2, stateDestination, message, stateOrigin, liveFares, stateRouteOverride, stateKids, stateTier, statePriceHistory, food, checkedStatus, weather, cityVoices, statePreferences.dietary, passportWarning, guardSlots);
+      return fallback(fullText, 'Fujin AI gave an unclear answer — using the built-in planner.', voices, voicesDest, stateTravelers || 2, stateDestination, message, stateOrigin, liveFares, priceAnchor, stateRouteOverride, stateKids, stateTier, statePriceHistory, food, checkedStatus, weather, cityVoices, statePreferences.dietary, passportWarning, guardSlots);
     }
 
     return NextResponse.json({
@@ -1106,10 +1138,11 @@ export async function POST(req: NextRequest) {
       voicesDestination: voicesDest,
       cityVoices: cityVoices ?? [],
       liveFares: liveFares ?? null,
+      priceAnchor: priceAnchor ?? null,
     });
   } catch (err) {
     console.error('[fujin] Model API request failed', err instanceof Error ? err.message : err);
-    return fallback(fullText, 'Could not reach Fujin AI right now — using the built-in planner.', voices, voicesDest, stateTravelers || 2, stateDestination, message, stateOrigin, liveFares, stateRouteOverride, stateKids, stateTier, statePriceHistory, food, checkedStatus, weather, cityVoices, statePreferences.dietary, passportWarning, guardSlots);
+    return fallback(fullText, 'Could not reach Fujin AI right now — using the built-in planner.', voices, voicesDest, stateTravelers || 2, stateDestination, message, stateOrigin, liveFares, priceAnchor, stateRouteOverride, stateKids, stateTier, statePriceHistory, food, checkedStatus, weather, cityVoices, statePreferences.dietary, passportWarning, guardSlots);
   }
 }
 

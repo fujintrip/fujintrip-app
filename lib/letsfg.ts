@@ -642,3 +642,17 @@ export async function searchLetsfgFares(
     inflight.delete(key);
   }
 }
+
+// Cache-only read of the last LetsFG search for this trip — the chat
+// anchor (lib/priceAnchor.ts) reads it and NEVER starts a search: a
+// LetsFG search polls for ~60s, so the chat only ever shows a
+// LetsFG price the traveler (or a flight search) already fetched.
+// Returns null when nothing was ever cached for this exact trip.
+// The cached result keeps its own observedAt; the anchor calls it
+// live only while it is inside the 5-minute cache window, stale
+// after that — always with its checked time.
+export function cachedLetsfgFares(input: LetsfgSearchInput): LetsfgSearchResult | null {
+  const cabin = cabinClassFor(input.cabin ?? 'economy');
+  const key = `search|${input.tripType}|${input.origin}|${input.destination}|${input.departDate}|${input.returnDate ?? ''}|${input.travelers}|${cabin}`;
+  return searchCache.get(key)?.result ?? null;
+}

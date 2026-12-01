@@ -1492,6 +1492,11 @@ button.continue-card:hover{border-color:var(--ink)}
 .chat-split .day-detail h3{font-size:16px;font-weight:700;margin:0 0 8px}
 .chat-split .day-detail p{font-size:14px;line-height:1.6;margin:0 0 8px}
 .chat-split .flight-block p,.chat-split .move-list p{font-size:14px;line-height:1.6;margin:0 0 6px}
+/* Fujin AI 2.0 (Nov 30, 2026): the approval summary above the Book
+   action — same type scale as the flight block, one heading, so the
+   all-in total, cancellation terms and who-you-pay read as one card. */
+.chat-split .approval-summary h3{font-size:16px;font-weight:700;margin:16px 0 8px}
+.chat-split .approval-summary p{font-size:14px;line-height:1.6;margin:0 0 6px}
 .chat-split .stay-card{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line-soft);padding:10px 0;font-size:14px;line-height:1.5}
 .chat-split .stay-card span{color:var(--muted)}
 .chat-split .comparison-line{font-size:14px;font-weight:600;margin:16px 0 0}

@@ -16,6 +16,7 @@
 import { allInFlightLine, buildPlan, comparisonFor, distributeNights, distributeNightsForStops, familyPaceLine, fareClassForTier, fareClassLine, MONTH_NAMES, ROUTE_STOPS, routeKeyForDestination, serviceFee, stopsForRoute, type Party, type RouteOverride } from './planner';
 import type { DuffelFareOffer, DuffelMode, LiveFares } from './duffel';
 import { duffelFareShort, duffelFaresPlural } from './duffel';
+import { anchorSourceLabel, explainFare, formatCheckedAt, pickAnchoredFlight, type PriceAnchor } from './priceAnchor';
 import { knowHowForLeg, passKnowHowForRoute, type TransportKnowHow } from './groundTransport';
 import { paceWarningsForCard, type PaceLevel, type PaceWarning } from './pace';
 import { arrivalAnchor, departureAnchor, type ArrivalInfo, type DepartureInfo } from './arrival';
@@ -172,7 +173,7 @@ export type TripCardStop = {
   intro: string;
   stayEstimate: number;
   days: TripCardDay[];
-  transportIn: { mode: string; from: string; price: number; knowHow?: TransportKnowHow; knowHowExtra?: TransportKnowHow };
+  transportIn: { mode: string; from: string; price: number; priceLabel?: string; knowHow?: TransportKnowHow; knowHowExtra?: TransportKnowHow };
   // Start Anywhere (round 2 #6): the sentence from the traveler's own
   // link or pasted text that named this stop — quoted verbatim, shown
   // under the stop's intro so the trip keeps its source attached.
@@ -198,6 +199,10 @@ export type TripLeg = {
   // until the traveler confirms it.
   fareClass?: string;
   terms?: string;
+  // Fujin AI 2.0: when the leg's price is not a per-leg price (an
+  // itinerary-priced round trip puts the whole total on the out leg),
+  // the label that replaces the "$…" in renderers — never a "$0".
+  priceLabel?: string;
   // Forgotten costs (round 4 #4): the resort-fee / tourist-tax warning
   // on every stay leg — the fee is never in the plan total, so the leg
   // says so instead of letting the total look complete.
@@ -243,7 +248,7 @@ export type TripCard = {
   forgotten: ForgottenCosts;
   stops: TripCardStop[];
   legs: TripLeg[];
-  returnTransport: { mode: string; from: string; price: number; knowHow?: TransportKnowHow };
+  returnTransport: { mode: string; from: string; price: number; priceLabel?: string; knowHow?: TransportKnowHow };
   experiences: number;
   hotels: number;
   transports: number;
@@ -271,7 +276,30 @@ export type TripCard = {
 // tiered per-order fee from serviceFee(), on the flight total the card
 // shows (in fallback mode that total IS the planner flight leg, so the
 // fee is byte-identical to the old all-in line).
-export type CardFlightLeg = { airline: string; price: number; live: boolean };
+//
+// Fujin AI 2.0 (Nov 30, 2026): the legs can also carry the ANCHORED
+// fare (lib/priceAnchor.ts) — the one live price the chat re-checked
+// this turn, from any source. An itinerary-priced fare (Ignav/LetsFG)
+// prices the whole round trip as one number, so its back leg has no
+// separate price: `price` is 0 there and `priceLabel` says so, so no
+// renderer ever shows "$0 back" and the two legs are never summed.
+// The explainer fields (cabin, bags, aircraft, cancellation) come
+// from the picked offer itself, never from planner-tier text.
+export type CardFlightLeg = {
+  airline: string;
+  price: number;
+  live: boolean;
+  source?: 'duffel' | 'ignav' | 'letsfg';
+  sourceLabel?: string;
+  checkedAt?: string | null;
+  cabin?: string;
+  bags?: string;
+  aircraft?: string;
+  fareBrand?: string;
+  cancellation?: string;
+  bookingUrl?: string;
+  priceLabel?: string;
+};
 export type CardFlight = {
   out: CardFlightLeg;
   back: CardFlightLeg;
@@ -286,6 +314,12 @@ export type CardFlight = {
   // Absent on cards saved before this round: readers treat it as
   // test, so a fare is never called live unless the key was live.
   mode?: DuffelMode;
+  // The anchor behind the fare above (Fujin AI 2.0): when the re-check
+  // ran, whether any source failed it, and the label of the source
+  // the headline fare came from. The artefact renders it next to the
+  // flight total, so the ranked option always says when its price
+  // was checked and by whom.
+  anchor?: { checkedAt: string; recheckFailed: boolean; sourceLabel: string; status: 'live' | 'stale' };
 };
 
 // Build the Layla-style trip card. Prices come from buildPlan() (the same
@@ -315,6 +349,14 @@ export function buildTripCard(opts: {
   // travelers, origin, first city, dates) so a stale fare for another
   // trip is never shown; anything else falls back to the estimate.
   liveFares?: LiveFares | null;
+  // Fujin AI 2.0 (Nov 30, 2026): the price anchor the chat built
+  // this turn — the re-checked fares from every source, with their
+  // checked times. Validated the same way as liveFares, and it
+  // outranks liveFares: the card's headline flight fare is the
+  // cheapest REAL live fare in the anchor (Ignav/LetsFG), a Duffel
+  // test fare only when no real fare exists, the estimate when the
+  // anchor has no usable fare at all.
+  priceAnchor?: PriceAnchor | null;
   // Pace guard (round 4 #1): the traveler's pace level (default
   // moderate) and an optional max-sights override from the profile —
   // the day cards warn on the days that break it.
@@ -380,26 +422,98 @@ export function buildTripCard(opts: {
     typeof (o as DuffelFareOffer).price === 'number' && Number.isFinite((o as DuffelFareOffer).price) && (o as DuffelFareOffer).price > 0;
   const liveOut = faresForThisTrip && Array.isArray(opts.liveFares!.out) ? (opts.liveFares!.out.find(validOffer) ?? null) : null;
   const liveBack = faresForThisTrip && Array.isArray(opts.liveFares!.back) ? (opts.liveFares!.back.find(validOffer) ?? null) : null;
+  // Fujin AI 2.0: the anchor is validated the same way as liveFares
+  // (same travelers, origin, first city, dates) and outranks it —
+  // the card's headline flight fare is the anchor's pick, never a
+  // second number. A stale anchor still counts: its fare is the last
+  // checked price, labelled with its checked time.
+  const anchorForThisTrip =
+    !!opts.priceAnchor &&
+    opts.priceAnchor.attempted === true &&
+    opts.priceAnchor.travelers === opts.travelers &&
+    opts.priceAnchor.origin === opts.origin &&
+    opts.priceAnchor.destCity === firstCity &&
+    opts.priceAnchor.departDate === fmtIso(startDate) &&
+    opts.priceAnchor.returnDate === fmtIso(endDate);
+  const anchoredPick = anchorForThisTrip ? pickAnchoredFlight(opts.priceAnchor as PriceAnchor) : null;
   const plannerOut = singleStop ? Math.round(best.flight / 2) : Math.round(best.flight * 0.4);
   const plannerBack = singleStop ? best.flight - plannerOut : Math.round(best.flight * 0.4);
-  const legFlightOut = liveOut ? liveOut.price : plannerOut;
-  const legFlightBack = liveBack ? liveBack.price : plannerBack;
+  // The anchored pick replaces the out/back legs wholesale. An
+  // itinerary-priced fare (Ignav/LetsFG) puts the whole round-trip
+  // price on the out leg and the back leg carries no separate price —
+  // the two are never summed. A Duffel pick is out + back as before.
+  const legFlightOut = anchoredPick
+    ? anchoredPick.itineraryPriced
+      ? anchoredPick.tripPrice
+      : anchoredPick.out.price
+    : liveOut
+      ? liveOut.price
+      : plannerOut;
+  const legFlightBack = anchoredPick
+    ? anchoredPick.itineraryPriced
+      ? 0
+      : anchoredPick.back?.price ?? plannerBack
+    : liveBack
+      ? liveBack.price
+      : plannerBack;
   const intercityTotal = nightPlan.length > 1 ? Math.round(best.flight * 0.2) : 0;
   const legIntercity = nightPlan.length > 1 ? Math.round(intercityTotal / (nightPlan.length - 1)) : 0;
   // The flight total the card shows — live fares where they exist, the
   // planner split where they don't. In fallback mode this IS the
   // planner flight leg, so the card total below equals the plan total
   // and not one number changes from before this round.
-  const flightTotal = liveOut || liveBack ? legFlightOut + legFlightBack + intercityTotal : best.flight;
+  const flightTotal = anchoredPick || liveOut || liveBack ? legFlightOut + legFlightBack + intercityTotal : best.flight;
+  // The explainer fields on the anchored legs come from the picked
+  // offer itself (cabin, bags, aircraft) — never from planner-tier
+  // text. Cancellation is the honest "not provided by this source"
+  // line: no source exposes cancellation terms for a fare.
+  const anchoredLeg = (offer: DuffelFareOffer | null, price: number, priceLabel?: string): CardFlightLeg | null => {
+    if (!anchoredPick || !offer) return null;
+    const explainer = explainFare(offer, anchoredPick.cabin, anchoredPick.bags ?? offer.bags);
+    return {
+      airline: offer.airline,
+      price,
+      live: true,
+      source: anchoredPick.source,
+      sourceLabel: anchorSourceLabel(anchoredPick.source, anchoredPick.mode),
+      checkedAt: anchoredPick.observedAt,
+      ...(anchoredPick.cabin ? { cabin: anchoredPick.cabin } : {}),
+      ...(anchoredPick.bags ?? offer.bags ? { bags: anchoredPick.bags ?? offer.bags } : {}),
+      ...(offer.segments?.[0]?.aircraft ? { aircraft: offer.segments[0].aircraft } : {}),
+      fareBrand: explainer.fareBrand,
+      cancellation: explainer.cancellation,
+      ...(anchoredPick.bookingUrl ? { bookingUrl: anchoredPick.bookingUrl } : {}),
+      ...(priceLabel ? { priceLabel } : {}),
+    };
+  };
+  const anchoredOutLeg = anchoredLeg(anchoredPick?.out ?? null, legFlightOut);
+  const anchoredBackLeg = anchoredLeg(
+    anchoredPick?.back ?? null,
+    legFlightBack,
+    anchoredPick?.itineraryPriced ? 'included in the round-trip total' : undefined,
+  );
   const flight: CardFlight = {
-    out: { airline: liveOut ? liveOut.airline : '', price: legFlightOut, live: !!liveOut },
-    back: { airline: liveBack ? liveBack.airline : '', price: legFlightBack, live: !!liveBack },
+    out: anchoredOutLeg ?? { airline: liveOut ? liveOut.airline : '', price: legFlightOut, live: !!liveOut },
+    back: anchoredBackLeg ?? { airline: liveBack ? liveBack.airline : '', price: legFlightBack, live: !!liveBack },
     intercity: { price: intercityTotal, live: false },
     total: flightTotal,
     plannerFlight: best.flight,
-    serviceFee: serviceFee(flightTotal),
-    live: !!(liveOut || liveBack),
-    mode: opts.liveFares?.mode ?? 'test',
+    // A referral fare (Ignav/LetsFG) has no FujinTrip service fee —
+    // the traveler books and pays on the seller's site. Duffel and
+    // estimate legs keep the tiered fee exactly as before.
+    serviceFee: anchoredPick && anchoredPick.source !== 'duffel' ? 0 : serviceFee(flightTotal),
+    live: !!(anchoredPick || liveOut || liveBack),
+    mode: anchoredPick ? (anchoredPick.source === 'duffel' ? anchoredPick.mode ?? 'test' : 'live') : opts.liveFares?.mode ?? 'test',
+    ...(anchoredPick && opts.priceAnchor
+      ? {
+          anchor: {
+            checkedAt: opts.priceAnchor.checkedAt,
+            recheckFailed: opts.priceAnchor.recheckFailed,
+            sourceLabel: anchorSourceLabel(anchoredPick.source, anchoredPick.mode),
+            status: anchoredPick.status,
+          },
+        }
+      : {}),
   };
   // The card's own total for the chosen tier: the plan total with the
   // planner flight leg swapped for the flight total above. Hotels,
@@ -437,7 +551,7 @@ export function buildTripCard(opts: {
     }
     const transportIn =
       idx === 0
-        ? { mode: '✈️ Flight', from: opts.origin || 'Your city', price: legFlightOut, ...(airportKnowHow ? { knowHow: airportKnowHow } : {}) }
+        ? { mode: '✈️ Flight', from: opts.origin || 'Your city', price: legFlightOut, ...(anchoredPick?.itineraryPriced ? { priceLabel: 'round-trip total' } : {}), ...(airportKnowHow ? { knowHow: airportKnowHow } : {}) }
         : {
             mode: LEG_MODE[routeKey] ?? '🚆 Train',
             from: nightPlan[idx - 1].city,
@@ -503,8 +617,13 @@ export function buildTripCard(opts: {
   const legTerms = 'Cancellation terms are confirmed at booking — refundable options are available on request; nothing is booked until you confirm it.';
   // The all-in flight line on the flight total the card shows — in
   // fallback mode that total is the planner flight leg, so this line is
-  // byte-identical to before this round.
-  const flightAllIn = allInFlightLine(flightTotal);
+  // byte-identical to before this round. A referral fare has no
+  // FujinTrip service fee, so its line says so instead of adding one
+  // (allInFlightLine would charge the tiered fee on the total).
+  const flightAllIn =
+    anchoredPick && anchoredPick.source !== 'duffel'
+      ? `Flight $${flightTotal.toLocaleString()} + service fee $0 (no FujinTrip fee — you book and pay on the provider's site) = $${flightTotal.toLocaleString()} all-in — that is the total you pay for the flights.`
+      : allInFlightLine(flightTotal);
   // The live-fare line for a flight leg: airline, price, what was
   // fetched and when — and the mode label, every time. A test fare
   // is a fetched Duffel fare; it is not a live quote and not bookable.
@@ -516,19 +635,41 @@ export function buildTripCard(opts: {
       ? `Live Duffel fare — fetched for ${from} → ${to} on ${date}: ${what}. Real-time price from Duffel. Booking through FujinTrip opens once checkout is ready.`
       : `Duffel test fare — fetched for ${from} → ${to} on ${date}: ${what}. Not a live quote and not bookable yet — real bookable fares need Duffel live mode.`;
   };
+  // The offer behind each direction's leg: the anchored pick first,
+  // the Duffel fare second. The old code read liveOut!/liveBack! —
+  // with an anchored Ignav/LetsFG fare those are null and the card
+  // build would throw.
+  const outOffer = anchoredPick?.out ?? liveOut;
+  const backOffer = anchoredPick?.back ?? liveBack;
+  // The fare line on a flight leg, worded per source. A referral fare
+  // (Ignav/LetsFG) prices the whole round trip: the out leg carries
+  // the total, the back leg says it is included, so the price is
+  // never shown twice.
+  const anchoredFareLine = (o: DuffelFareOffer, from: string, to: string, date: string, direction: 'out' | 'back'): string => {
+    const source = anchoredPick?.source ?? 'duffel';
+    if (source === 'duffel') return liveFareLine(o, from, to, date);
+    const label = source === 'ignav' ? 'Ignav' : 'LetsFG';
+    const checked = anchoredPick?.observedAt ? `checked ${formatCheckedAt(anchoredPick.observedAt)}` : 'checked just now';
+    if (anchoredPick?.itineraryPriced && direction === 'back') {
+      return `Return included in the round-trip total above — ${o.airline}, ${checked}. Book on the provider's site; FujinTrip earns a commission if you book.`;
+    }
+    const what = `${o.airline} $${o.price.toLocaleString()}${o.stops === 0 ? ' nonstop' : `, ${o.stops} stop${o.stops > 1 ? 's' : ''}`}${o.duration ? `, ${o.duration}` : ''}`;
+    return `Live fare from ${label} — fetched for ${from} → ${to} on ${date}: ${what} round trip, ${checked}. Book on the provider's site; FujinTrip earns a commission if you book.`;
+  };
   legs.push({
     id: 'flight-out',
     kind: 'flight',
     icon: '✈️',
     label: `Flight ${opts.origin || 'Your city'} → ${cardStops[0].city}`,
-    detail: flight.out.live ? `${liveOut!.airline} · ${duffelFareShort(flight.mode)}` : `${fareClassName} · planning estimate`,
-    more: flight.out.live
-      ? `${fareClass} ${flightAllIn} ${liveFareLine(liveOut!, opts.origin || 'Your city', cardStops[0].city, fmtIso(startDate))}`
+    detail: flight.out.live && outOffer ? `${outOffer.airline} · ${flight.out.sourceLabel ?? duffelFareShort(flight.mode)}` : `${fareClassName} · planning estimate`,
+    more: flight.out.live && outOffer
+      ? `${fareClass} ${flightAllIn} ${anchoredPick ? anchoredFareLine(outOffer, opts.origin || 'Your city', cardStops[0].city, fmtIso(startDate), 'out') : liveFareLine(outOffer, opts.origin || 'Your city', cardStops[0].city, fmtIso(startDate))}`
       : `${fareClass} ${flightAllIn} Live fares arrive with Duffel live mode — until then this is a planning estimate, not a live quote.`,
     fareClass,
     terms: legTerms,
     ...(airportKnowHow ? { knowHow: airportKnowHow } : {}),
     price: legFlightOut,
+    ...(anchoredPick?.itineraryPriced ? { priceLabel: 'round-trip total' } : {}),
     city: cardStops[0].city,
     lat: firstCoords.lat,
     lng: firstCoords.lng,
@@ -575,14 +716,15 @@ export function buildTripCard(opts: {
     kind: 'flight',
     icon: '✈️',
     label: `Flight ${lastStop.city} → ${opts.origin || 'Your city'}`,
-    detail: flight.back.live ? `${liveBack!.airline} · ${duffelFareShort(flight.mode)}` : `${fareClassName} · planning estimate`,
-    more: flight.back.live
-      ? `${fareClass} ${flightAllIn} ${liveFareLine(liveBack!, lastStop.city, opts.origin || 'Your city', fmtIso(endDate))}`
+    detail: flight.back.live && backOffer ? `${backOffer.airline} · ${flight.back.sourceLabel ?? duffelFareShort(flight.mode)}` : `${fareClassName} · planning estimate`,
+    more: flight.back.live && backOffer
+      ? `${fareClass} ${flightAllIn} ${anchoredPick ? anchoredFareLine(backOffer, lastStop.city, opts.origin || 'Your city', fmtIso(endDate), 'back') : liveFareLine(backOffer, lastStop.city, opts.origin || 'Your city', fmtIso(endDate))}`
       : `${fareClass} ${flightAllIn} Live fares arrive with Duffel live mode — until then this is a planning estimate, not a live quote.`,
     fareClass,
     terms: legTerms,
     ...(airportKnowHow ? { knowHow: airportKnowHow } : {}),
     price: legFlightBack,
+    ...(anchoredPick?.itineraryPriced ? { priceLabel: 'incl. in round trip' } : {}),
     city: lastStop.city,
     lat: lastCoords.lat,
     lng: lastCoords.lng,
@@ -715,6 +857,7 @@ export function buildTripCard(opts: {
       mode: '✈️ Flight',
       from: cardStops[cardStops.length - 1].city,
       price: legFlightBack,
+      ...(anchoredPick?.itineraryPriced ? { priceLabel: 'incl. in round trip' } : {}),
       ...(airportKnowHow ? { knowHow: airportKnowHow } : {}),
     },
     experiences,

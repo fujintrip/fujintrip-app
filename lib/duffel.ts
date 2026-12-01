@@ -679,6 +679,32 @@ export async function fetchLiveFares(opts: {
   return result;
 }
 
+// Last GOOD cached Duffel result for this trip — the fail-soft source
+// for the price anchor (lib/priceAnchor.ts). Returns null when no live
+// fare was ever cached. A cached failure (no_offers) is not a price
+// and is never returned. The observedAt is the real time the fares
+// were fetched, not the time this function runs — the anchor labels
+// every price with it, so a stale price is never shown as fresh.
+export function duffelCachedFares(opts: {
+  origin: string;
+  destCity: string;
+  departDate: string;
+  returnDate: string;
+  travelers: number;
+  cabinClass?: DuffelCabinClass;
+  originIata?: string;
+  destIata?: string;
+}): { observedAt: string; fares: LiveFares } | null {
+  const from = cleanIataCode(opts.originIata) ?? CITY_IATA[opts.origin];
+  const to = cleanIataCode(opts.destIata) ?? CITY_IATA[opts.destCity];
+  if (!from || !to) return null;
+  const cabin = opts.cabinClass ?? 'economy';
+  const key = `${from}-${to}-${opts.departDate}-${opts.returnDate}-${opts.travelers}-${cabin}`;
+  const hit = cache.get(key);
+  if (!hit || !hit.result.live) return null;
+  return { observedAt: new Date(hit.ts).toISOString(), fares: hit.result };
+}
+
 // One-way fares (Nov 15, 2026 — the Flights form's one-way and
 // multi-city trip types): a single outbound Offer Request, no return
 // leg asked for and none invented. The shape is the same LiveFares

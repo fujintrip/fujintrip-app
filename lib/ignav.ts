@@ -777,6 +777,19 @@ export async function searchIgnavFares(input: IgnavSearchInput): Promise<IgnavSe
   return result;
 }
 
+// Cache-only read of the last Ignav search for this trip — the chat
+// anchor (lib/priceAnchor.ts) reads it when a fresh search fails
+// (fail-soft) and never starts a search through this function.
+// Returns null when nothing was ever cached for this exact trip.
+// The cached result keeps its own observedAt, so a stale price is
+// always labelled with the time it was actually checked.
+export function cachedIgnavFares(input: IgnavSearchInput): IgnavSearchResult | null {
+  const cabin = cabinClassFor(input.cabin ?? 'economy');
+  const legsKey = (input.legs ?? []).map((l) => `${l.origin}>${l.destination}@${l.date}`).join(',');
+  const key = `search|${input.tripType}|${input.origin}|${input.destination}|${input.departDate}|${input.returnDate ?? ''}|${legsKey}|${input.travelers}|${cabin}`;
+  return searchCache.get(key)?.result ?? null;
+}
+
 export async function fetchIgnavBookingLinks(opts: {
   ignavId: string;
   origin?: string;

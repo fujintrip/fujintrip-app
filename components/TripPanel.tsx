@@ -112,8 +112,22 @@ export default function TripPanel({
           the two. */}
       {card?.flight.live && (
         <p className="plan-note">
-          ✈️ Flights are {duffelFaresPlural(fareMode)} — {card.flight.out.live ? `${card.flight.out.airline} $${card.flight.out.price.toLocaleString()} out` : `$${card.flight.out.price.toLocaleString()} out (estimate)`} ·{' '}
-          {card.flight.back.live ? `${card.flight.back.airline} $${card.flight.back.price.toLocaleString()} back` : `$${card.flight.back.price.toLocaleString()} back (estimate)`} · + ${card.flight.serviceFee.toLocaleString()} service fee · total with live fares ${card.total.toLocaleString()} (planning estimate ${card.plannerTotal.toLocaleString()}). {fareMode === 'live' ? 'Live fares are real-time prices.' : 'Test fares are not live quotes.'}
+          ✈️ Flights are {card.flight.anchor ? card.flight.anchor.sourceLabel : duffelFaresPlural(fareMode)} —{' '}
+          {card.flight.out.live
+            ? `${card.flight.out.airline} ${card.flight.out.priceLabel ? `$${card.flight.out.price.toLocaleString()} ${card.flight.out.priceLabel}` : `$${card.flight.out.price.toLocaleString()} out`}`
+            : `$${card.flight.out.price.toLocaleString()} out (estimate)`}{' '}
+          ·{' '}
+          {card.flight.back.live
+            ? `${card.flight.back.airline} ${card.flight.back.priceLabel ?? `$${card.flight.back.price.toLocaleString()} back`}`
+            : `$${card.flight.back.price.toLocaleString()} back (estimate)`}{' '}
+          · + ${card.flight.serviceFee.toLocaleString()} service fee · total with live fares ${card.total.toLocaleString()} (planning estimate ${card.plannerTotal.toLocaleString()}).{' '}
+          {card.flight.anchor
+            ? card.flight.anchor.status === 'stale'
+              ? 'Last checked price — the live re-check failed.'
+              : 'Live fares are real-time prices.'
+            : fareMode === 'live'
+              ? 'Live fares are real-time prices.'
+              : 'Test fares are not live quotes.'}
         </p>
       )}
 
@@ -268,12 +282,18 @@ export default function TripPanel({
                   <p className="plan-line">{stop.intro}</p>
                   {stop.sourceTip && <p className="plan-note">From your link: “{stop.sourceTip}”</p>}
                   <p className="plan-line">
-                    <b>Arrive:</b> {stop.transportIn.mode} {stop.transportIn.from} → {stop.city} · {fmtDate(stop.startDate)} · from $
-                    {stop.transportIn.price.toLocaleString()}{' '}
-                    {si === 0 && card.flight.out.live ? `(${duffelFareShort(fareMode)} — ${card.flight.out.airline})` : '(planning estimate)'}
+                    <b>Arrive:</b> {stop.transportIn.mode} {stop.transportIn.from} → {stop.city} · {fmtDate(stop.startDate)} · from{' '}
+                    {stop.transportIn.priceLabel ? `${stop.transportIn.priceLabel} $${stop.transportIn.price.toLocaleString()}` : `$${stop.transportIn.price.toLocaleString()}`}{' '}
+                    {si === 0 && card.flight.out.live ? `(${card.flight.out.sourceLabel ?? duffelFareShort(fareMode)} — ${card.flight.out.airline})` : '(planning estimate)'}
                   </p>
                   {si === 0 && card.flight.out.live ? (
-                    <p className="plan-note">{duffelFareNote(fareMode)}</p>
+                    <p className="plan-note">
+                      {card.flight.anchor && card.flight.out.source && card.flight.out.source !== 'duffel'
+                        ? card.flight.anchor.status === 'stale'
+                          ? `Live fare from ${card.flight.out.source === 'ignav' ? 'Ignav' : 'LetsFG'} — last checked, the live re-check failed. Book on the provider’s site; FujinTrip earns a commission if you book.`
+                          : `Live fare from ${card.flight.out.source === 'ignav' ? 'Ignav' : 'LetsFG'} — a real-time price. Book on the provider’s site; FujinTrip earns a commission if you book.`
+                        : duffelFareNote(fareMode)}
+                    </p>
                   ) : (
                     <p className="plan-note">Live times arrive with live inventory — until then this is a planning estimate, not a live quote.</p>
                   )}
@@ -303,8 +323,9 @@ export default function TripPanel({
                 {si === stops.length - 1 && card.returnTransport && (
                   <>
                     <p className="panel-transport">
-                      {card.returnTransport.mode} · {fmtDate(card.endDate)} · {card.returnTransport.from} → home · from ${card.returnTransport.price.toLocaleString()}
-                      {card.flight.back.live ? ` · ${duffelFareShort(fareMode)} — ${card.flight.back.airline}` : ''}
+                      {card.returnTransport.mode} · {fmtDate(card.endDate)} · {card.returnTransport.from} → home ·{' '}
+                      {card.returnTransport.priceLabel ?? `from $${card.returnTransport.price.toLocaleString()}`}
+                      {card.flight.back.live ? ` · ${card.flight.back.sourceLabel ?? duffelFareShort(fareMode)} — ${card.flight.back.airline}` : ''}
                     </p>
                     <Expandable className="panel-transport-detail" summary={<>How to book</>}>
                       <KnowHowBlock entries={[card.returnTransport.knowHow]} />
