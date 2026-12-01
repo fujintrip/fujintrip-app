@@ -43,6 +43,13 @@ export type TravelerProfile = {
   latestStart?: string;
   maxSightsPerDay?: number;
   napWindow?: boolean;
+  // Fujin AI 2.0 (Dec 1, 2026): morning departures, budget band, and
+  // remembered kids' ages (pre-fill only — never silently applied).
+  // departureTime is a preference to confirm, NOT a filter the chat can
+  // apply to live fares (no source carries departure times to filter on).
+  departureTime?: 'morning' | 'any';
+  budgetBand?: 'budget' | 'mid' | 'premium';
+  lastKidsAges?: number[];
 };
 
 // Dietary needs, from the traveler's own words. 'none' is a real
@@ -104,6 +111,20 @@ export function parsePreferenceSignals(text: string): Partial<TravelerProfile> {
     if (n >= 1 && n <= 10) out.maxSightsPerDay = n;
   }
   if (/\bnap\b/.test(lower) && /(?:after lunch|window|protect|nap time)/.test(lower)) out.napWindow = true;
+  // Fujin AI 2.0 (Dec 1, 2026): morning departures and budget band.
+  // "morning departures" / "early flights" / "fly in the morning" is a
+  // preference to confirm, never a fare filter (no source carries times).
+  if (/\bmorning (flights?|departures?)\b|\bearly (flights?|departures?)\b|\bfly in the morning\b/.test(lower)) out.departureTime = 'morning';
+  else if (/\bany time\b|\bany departure\b/.test(lower)) out.departureTime = 'any';
+  // A stated dollar budget ("my budget is $2000") is a revision, NOT a
+  // band — it must not set budgetBand, so any dollar amount in the
+  // message suppresses the band parse.
+  const hasDollarAmount = /\$\s?\d/.test(lower) || /\bbudget\s+(?:is\s+)?(?:of\s+|at\s+|to\s+)?\$?\s?\d{3,}/.test(lower);
+  if (!hasDollarAmount) {
+    if (/\bbudget\b|\bcheap\b|\baffordable\b|\blow cost\b/.test(lower)) out.budgetBand = 'budget';
+    else if (/\bmid[- ]range\b|\bmoderate\b/.test(lower)) out.budgetBand = 'mid';
+    else if (/\bluxury\b|\bpremium\b|\bhigh[- ]end\b/.test(lower)) out.budgetBand = 'premium';
+  }
   return out;
 }
 
@@ -132,6 +153,16 @@ export function parseProfile(value: unknown): TravelerProfile {
     out.maxSightsPerDay = o.maxSightsPerDay;
   }
   if (o.napWindow === true) out.napWindow = true;
+  // Fujin AI 2.0 (Dec 1, 2026): the new fields, validated like the rest
+  // — unknown values are dropped, never kept.
+  if (o.departureTime === 'morning' || o.departureTime === 'any') out.departureTime = o.departureTime;
+  if (o.budgetBand === 'budget' || o.budgetBand === 'mid' || o.budgetBand === 'premium') out.budgetBand = o.budgetBand;
+  if (Array.isArray(o.lastKidsAges)) {
+    const ages = (o.lastKidsAges as unknown[])
+      .filter((a): a is number => typeof a === 'number' && Number.isInteger(a) && a >= 0 && a <= 17)
+      .slice(0, 6);
+    if (ages.length) out.lastKidsAges = ages;
+  }
   return out;
 }
 
@@ -155,7 +186,58 @@ export function profileSummary(profile: TravelerProfile): string {
   if (profile.latestStart) bits.push(`starts no earlier than ${profile.latestStart}`);
   if (profile.maxSightsPerDay) bits.push(`max ${profile.maxSightsPerDay} sights a day`);
   if (profile.napWindow) bits.push('nap window after lunch');
+  // Fujin AI 2.0 (Dec 1, 2026): fixed order continues — morning
+  // departures, budget band, last kids' ages.
+  if (profile.departureTime === 'morning') bits.push('morning departures');
+  if (profile.budgetBand === 'budget') bits.push('budget band: budget');
+  else if (profile.budgetBand === 'mid') bits.push('budget band: mid-range');
+  else if (profile.budgetBand === 'premium') bits.push('budget band: premium');
+  if (profile.lastKidsAges?.length) bits.push(`kids were ${profile.lastKidsAges.join(' and ')} last time`);
   return bits.join(', ');
+}
+
+// One chip per set profile field, for the remembered-preferences row.
+// The field key is what a delete removes; the label is what the
+// traveler reads. A tier pick is a choice, never a preference, so no
+// chip ever comes from it.
+export type PreferenceChip = { field: keyof TravelerProfile; label: string };
+
+export function preferenceChips(profile: TravelerProfile): PreferenceChip[] {
+  const chips: PreferenceChip[] = [];
+  if (profile.flightStyle === 'direct') chips.push({ field: 'flightStyle', label: 'Direct flights' });
+  else if (profile.flightStyle === 'cheapest') chips.push({ field: 'flightStyle', label: 'Cheapest flights' });
+  if (profile.seat === 'window') chips.push({ field: 'seat', label: 'Window seat' });
+  else if (profile.seat === 'aisle') chips.push({ field: 'seat', label: 'Aisle seat' });
+  if (profile.foodStyle === 'street') chips.push({ field: 'foodStyle', label: 'Street food' });
+  else if (profile.foodStyle === 'fine') chips.push({ field: 'foodStyle', label: 'Fine dining' });
+  else if (profile.foodStyle === 'local') chips.push({ field: 'foodStyle', label: 'Local food' });
+  if (profile.pace === 'slow') chips.push({ field: 'pace', label: 'Slow pace' });
+  else if (profile.pace === 'relaxed') chips.push({ field: 'pace', label: 'Relaxed pace' });
+  else if (profile.pace === 'fast') chips.push({ field: 'pace', label: 'Fast pace' });
+  if (profile.dietary && profile.dietary !== 'none') {
+    chips.push({
+      field: 'dietary',
+      label: profile.dietary === 'gluten-free' ? 'Gluten-free' : profile.dietary[0].toUpperCase() + profile.dietary.slice(1),
+    });
+  }
+  if (profile.localGemsOnly) chips.push({ field: 'localGemsOnly', label: 'Local gems only' });
+  if (profile.departureTime === 'morning') chips.push({ field: 'departureTime', label: 'Morning departures' });
+  if (profile.budgetBand === 'budget') chips.push({ field: 'budgetBand', label: 'Budget band: budget' });
+  else if (profile.budgetBand === 'mid') chips.push({ field: 'budgetBand', label: 'Budget band: mid-range' });
+  else if (profile.budgetBand === 'premium') chips.push({ field: 'budgetBand', label: 'Budget band: premium' });
+  if (profile.maxSightsPerDay) chips.push({ field: 'maxSightsPerDay', label: `Max ${profile.maxSightsPerDay} sights a day` });
+  if (profile.lastKidsAges?.length) chips.push({ field: 'lastKidsAges', label: `Kids ${profile.lastKidsAges.join(', ')}` });
+  return chips;
+}
+
+// The budget band suggests a default tier on a NEW trip only
+// (budget → Cheapest, mid → Best value, premium → Premium). It never
+// overrides an explicit tier pick or a model-returned tier.
+export function tierForBudgetBand(band: TravelerProfile['budgetBand']): number | null {
+  if (band === 'budget') return 0;
+  if (band === 'mid') return 1;
+  if (band === 'premium') return 2;
+  return null;
 }
 
 // The line Fujin says on a new trip, when the profile is non-empty.

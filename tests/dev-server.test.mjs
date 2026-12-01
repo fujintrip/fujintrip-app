@@ -1159,11 +1159,11 @@ test('interface round S0: only the chat renders — panel, map, zonebar, Book al
   const r = await fetch(`${BASE}/chat`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
-  // The chat column renders in the split layout (chat-s0) — the chat
+  // The chat column renders in the split layout (f2-s0) — the chat
   // is the left column, the canvas the right; no zones, no switcher.
-  assert.ok(html.includes('chatcol'), 'the chat zone renders');
-  assert.ok(html.includes('chat-split'), 'the split layout renders');
-  assert.ok(html.includes('chat-s0'), 'the S0 split carries the S0 state');
+  assert.ok(html.includes('f2-chatcol'), 'the chat zone renders');
+  assert.ok(html.includes('f2-split'), 'the split layout renders');
+  assert.ok(html.includes('f2-s0'), 'the S0 split carries the S0 state');
   assert.ok(!html.includes('data-zone='), 'no zone switcher state in the rebuilt chat');
   // Nothing else renders before its data exists: no trip panel (and no
   // "No trip yet" empty state), no map column, no zone switcher — at S0
@@ -1192,7 +1192,7 @@ test('interface round S0: only the chat renders — panel, map, zonebar, Book al
   // first-screen rebuild it is a SHORT headline: two lines of promise,
   // not a paragraph explaining the product, and the tiers leave the
   // first screen entirely.
-  assert.ok(html.includes('bubble greeting'), 'the S0 greeting renders as a headline');
+  assert.ok(html.includes('f2-greeting'), 'the S0 greeting renders as a headline');
   assert.ok(html.includes('Tell me where. I’ll plan the rest.'), 'the S0 greeting is a short headline');
   assert.ok(!html.includes('I’ll gather flights, hotels, cars'), 'the old paragraph greeting is gone');
   assert.ok(!html.includes('Gathers everything into one plan'), 'the S0 tagline is gone from the first screen');
@@ -1271,24 +1271,24 @@ test('chat rebuild (Nov 24, 2026): split layout — chat column + canvas, one ne
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   // Split screen: chat column left, canvas right, S0 state.
-  assert.ok(html.includes('chat-split'), 'the split layout renders');
-  assert.ok(html.includes('chat-s0'), 'the S0 split carries the S0 state');
-  assert.ok(html.includes('chatcol'), 'the chat column renders');
-  assert.ok(html.includes('canvas'), 'the canvas renders');
+  assert.ok(html.includes('f2-split'), 'the split layout renders');
+  assert.ok(html.includes('f2-s0'), 'the S0 split carries the S0 state');
+  assert.ok(html.includes('f2-chatcol'), 'the chat column renders');
+  assert.ok(html.includes('f2-canvas'), 'the canvas renders');
   assert.ok(html.includes('Your trip will appear here.'), 'the S0 canvas welcomes the trip');
   // The S0 photo is the Kyoto pool photo — never a hardcoded URL.
-  assert.ok(html.includes('s0-photo'), 'the S0 canvas photo renders');
+  assert.ok(html.includes('f2-s0-photo'), 'the S0 canvas photo renders');
   assert.ok(html.includes('photo-1493976040374-85c8e12f0c0e'), 'the S0 photo is Kyoto from the pool');
   // The chat column is only a chat: greeting, input, one chip row.
-  assert.ok(html.includes('bubble greeting'), 'the greeting renders as a headline');
+  assert.ok(html.includes('f2-greeting'), 'the greeting renders as a headline');
   assert.ok(html.includes('Tell me where. I’ll plan the rest.'), 'the greeting is the short headline');
   assert.ok(html.includes('Start planning'), 'the S0 send action reads Start planning');
   assert.ok(html.includes('data-fill="Surprise me"'), 'the starter chips fill the input');
   // Nothing else at S0: no summary (no trip yet), no plan, no map, no
   // panel, no zone switcher, no app-bar total or Book, no duplicated
   // AI pill, no SOS, no forms, no link import.
-  assert.ok(!html.includes('summary-card'), 'no Trip Summary before a trip exists');
-  assert.ok(!html.includes('plan-card'), 'no plan artefact before a plan exists');
+  assert.ok(!html.includes('f2-summary-card'), 'no Trip Summary before a trip exists');
+  assert.ok(!html.includes('f2-plan-card'), 'no plan artefact before a plan exists');
   assert.ok(!html.includes('Does this look right?'), 'no confirm card before the slots fill');
   assert.ok(!html.includes('Build my plan'), 'no build action before the slots fill');
   assert.ok(!html.includes('trippanel'), 'no trip panel in the rebuilt chat');

@@ -31,7 +31,8 @@ import { ContinueBar, ContinueStrip, HowItWorksSection, LOCAL_VOICES_PLACES, Loc
 import { featuredPackages, readyMadePackages, tripOfTheWeek, type LivePackageFare, type Package } from '../lib/packages';
 import { isSavedDetail, packageSavedKey, savedDetailLine, tripSavedKey, type SavedDetail } from '../lib/savedTrips';
 import { alertIsDrop, evaluatePriceAlert, isPriceAlert, priceAlertLine, PRICE_ALERTS_STORAGE_KEY, type PriceAlert } from '../lib/priceAlerts';
-import { Chat, SafeImg, type PriceCheckData, type PriceWatch, type Trip } from './FujinChat';
+import { SafeImg, type PriceCheckData, type PriceWatch, type Trip } from './FujinChat';
+import { Chat2 } from './FujinChat2';
 import { Icon } from './icons';
 
 // Seed handoff: the /chat page consumes this once on mount so the
@@ -939,7 +940,7 @@ export default function FujinApp({ variant, initialTab, initialSearch }: { varia
       {variant === 'chat' && (
         <div className="chat-shell">
           <div className="panel chat-panel" id="fujin-chat">
-            <Chat onParsed={setAiTrip} onSaveTrip={saveTrip} onWatchPrices={addWatch} bookedDestinations={bookedDestinations} watches={watches} seed={chatSeed} onSeedUsed={() => setChatSeed(null)} onShareReel={(d) => openComposer(d)} trips={trips} profile={profile} onProfileChange={setProfile} emergencyContact={emergencyContact} embassyNumber={embassyNumber} onEmbassyChange={setEmbassyNumber} />
+            <Chat2 onParsed={setAiTrip} onSaveTrip={saveTrip} onWatchPrices={addWatch} bookedDestinations={bookedDestinations} watches={watches} seed={chatSeed} onSeedUsed={() => setChatSeed(null)} onShareReel={(d) => openComposer(d)} trips={trips} profile={profile} onProfileChange={setProfile} emergencyContact={emergencyContact} embassyNumber={embassyNumber} onEmbassyChange={setEmbassyNumber} onAddAlert={addAlert} onRemoveAlert={removeAlert} alertKeys={alertKeys} />
           </div>
         </div>
       )}
