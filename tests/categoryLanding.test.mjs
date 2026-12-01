@@ -135,6 +135,17 @@ test('landing: live-fare strip is flights-only, labelled live, honest when empty
   assert.ok(src.includes('not on FujinTrip'));
 });
 
+test('landing: live-fare strip only fetches once scrolled into view', () => {
+  const src = read('components/CategoryLanding.tsx');
+  // IntersectionObserver gates the fetch; without it every visit
+  // would spend one Ignav search from the one-time 1,000 allowance.
+  assert.ok(src.includes('IntersectionObserver'), 'observes the strip before fetching');
+  assert.ok(src.includes('if (!visible) return;'), 'fetch effect waits for visibility');
+  assert.ok(src.includes('[visible, dates.depart, dates.return]'), 'fetch re-runs only once visible');
+  assert.ok(src.includes("ref={stripRef}"), 'observer watches the strip section');
+  assert.ok(src.includes("typeof IntersectionObserver === 'undefined'"), 'falls back to fetching when the API is missing');
+});
+
 test('landing: featured flight dates roll forward, 7-day trip, ISO shape', () => {
   const d = featuredFlightDates(new Date(2026, 10, 25));
   assert.equal(d.depart, '2026-12-23');

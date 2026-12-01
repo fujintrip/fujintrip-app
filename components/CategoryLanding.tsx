@@ -20,7 +20,11 @@
 // page additionally shows a live-fare strip (New York → London,
 // the route already verified live) with each fare labelled live,
 // its source and checked time; a failed lookup shows the honest
-// empty message, never a fake fare. No page promises on-site
+// empty message, never a fake fare. The strip only fetches once
+// it is scrolled into view (Nov 26, 2026): every /flights visit
+// used to cost one Ignav + one LetsFG search, and Ignav's free
+// allowance is a one-time 1,000 requests, so visitors who never
+// scroll past the hero should not spend it. No page promises on-site
 // booking: referral-first — the traveler books on the seller's
 // site.
 'use client';
@@ -70,7 +74,32 @@ function checkedTime(observedAt: string | null): string {
 function LiveFareStrip({ dates }: { dates: { depart: string; return: string } }) {
   const [ignav, setIgnav] = useState<LiveSourceState>(CHECKING);
   const [letsfg, setLetsfg] = useState<LiveSourceState>(CHECKING);
+  // Scroll-gated: do not spend an Ignav/LetsFG search until the
+  // strip is near the viewport. The strip sits below the hero, so
+  // a visit that never scrolls costs nothing.
+  const stripRef = useRef<HTMLElement | null>(null);
+  const [visible, setVisible] = useState(false);
   useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const el = stripRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!visible) return;
     let cancelled = false;
     const body = {
       tripType: 'roundtrip',
@@ -122,7 +151,7 @@ function LiveFareStrip({ dates }: { dates: { depart: string; return: string } })
     return () => {
       cancelled = true;
     };
-  }, [dates.depart, dates.return]);
+  }, [visible, dates.depart, dates.return]);
   const searchHref = `/?${new URLSearchParams({
     tab: 'flights',
     from: FEATURED_FLIGHT_ROUTE.from,
@@ -162,7 +191,7 @@ function LiveFareStrip({ dates }: { dates: { depart: string; return: string } })
     );
   };
   return (
-    <section className="home-section landing-live" aria-label="Live fares right now">
+    <section className="home-section landing-live" aria-label="Live fares right now" ref={stripRef}>
       <p className="eyebrow">Live right now</p>
       <h2>
         New York → London, {dates.depart} – {dates.return}
