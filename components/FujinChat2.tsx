@@ -35,6 +35,8 @@ import PlanPdfPayment from '../components/PlanPdfPayment';
 import type { SavedDetail } from '../lib/savedTrips';
 import type { TrendObservation } from '../lib/duffel';
 import type { CityVoices } from '../lib/localVoices';
+import type { ForecastByCity } from '../lib/daySwap';
+import type { TonightResult } from '../lib/food';
 import { createPriceAlert, priceAlertKey, type PriceAlert } from '../lib/priceAlerts';
 import {
   emptyPlanHistory, lightenDay, pushVersion, redoVersion, revisionLabel, swapCrowdedSpot, undoVersion,
@@ -163,6 +165,13 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
   const [alertMsg, setAlertMsg] = useState('');
   const [salePrice, setSalePrice] = useState<number | null>(null);
   const [cityVoices, setCityVoices] = useState<CityVoices[]>([]);
+  // Layla Phase 2 — per-day extras for the plan. Weather: the Open-Meteo
+  // forecast for the trip's stop cities (POST /api/weather). Food: the
+  // Wikivoyage Eat listing per stop city (POST /api/food, one call per
+  // city). Either fetch failing leaves that line absent — never a guessed
+  // forecast or an invented restaurant.
+  const [forecast, setForecast] = useState<{ byCity: ForecastByCity; checkedAt: string | null } | null>(null);
+  const [foodByCity, setFoodByCity] = useState<Record<string, TonightResult>>({});
   const [observations, setObservations] = useState<FareObservation[]>([]);
   const tierPickedRef = useRef(false);
 
@@ -1007,6 +1016,77 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [plan, lastParsed, choice, liveFares, priceAnchor, profile]
   );
+  // Layla Phase 2: one fetch per trip for the per-day extras — the
+  // Open-Meteo forecast for the stop cities and the Wikivoyage Eat
+  // listing per stop city. Keyed on the card's start date + stop cities
+  // (the forecast and the food do not depend on travelers or tier, so a
+  // tier change does not refetch). No month yet (a trip with no date)
+  // means no forecast to fetch. Either fetch failing leaves that line
+  // absent — never a guessed forecast or an invented restaurant.
+  const dayExtrasKey = tripCard ? `${tripCard.startDate.toISOString().slice(0, 10)}|${tripCard.stops.map((s) => s.city).join(',')}` : '';
+  useEffect(() => {
+    if (!tripCard || !lastParsed?.month) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    setForecast(null);
+    setFoodByCity({});
+    (async () => {
+      try {
+        const res = await fetch('/api/weather', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            destination: lastParsed.destination,
+            travelers: lastParsed.travelers,
+            days: tripDays(lastParsed.durationDays),
+            month: lastParsed.month,
+            origin: lastParsed.origin ?? '',
+            kids: lastParsed.kids ?? [],
+            routeOverride: lastParsed.routeOverride,
+          }),
+          signal: controller.signal,
+        });
+        const j = (await res.json().catch(() => null)) as {
+          forecastAvailable?: boolean;
+          forecastByCity?: ForecastByCity;
+          checkedAt?: string;
+        } | null;
+        if (!cancelled && j?.forecastAvailable) setForecast({ byCity: j.forecastByCity ?? {}, checkedAt: j.checkedAt ?? null });
+      } catch {
+        // No forecast — the days render no weather line rather than a guess.
+      }
+      try {
+        const results = await Promise.all(
+          tripCard.stops.map(async (stop) => {
+            try {
+              const r = await fetch('/api/food', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ city: stop.city }),
+                signal: controller.signal,
+              });
+              const jj = (await r.json().catch(() => null)) as TonightResult | null;
+              return jj?.places?.length ? ([stop.city, jj] as const) : null;
+            } catch {
+              return null;
+            }
+          })
+        );
+        if (!cancelled) {
+          const next: Record<string, TonightResult> = {};
+          for (const hit of results) if (hit) next[hit[0]] = hit[1];
+          setFoodByCity(next);
+        }
+      } catch {
+        // No food lines — never an invented restaurant.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dayExtrasKey]);
   const previewCard: TripCard | null = useMemo(
     () => (lastParsed?.destination && !plan ? buildTripCard(cardOpts(choice)) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1338,7 +1418,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
                       {tripCard.returnTransport.priceLabel ?? `$${tripCard.returnTransport.price.toLocaleString()}`}
                     </p>
                   </div>
-                  <DayStrip days={plan.days} selectedDay={selectedDay} onSelect={setSelectedDay} cardDays={tripCard.stops.flatMap((s) => s.days)} />
+                  <DayStrip days={plan.days} selectedDay={selectedDay} onSelect={setSelectedDay} cardDays={tripCard.stops.flatMap((s) => s.days.map((d) => ({ ...d, city: s.city })))} forecastByCity={forecast?.byCity} forecastCheckedAt={forecast?.checkedAt ?? null} foodByCity={foodByCity} />
                   <div className="f2-flight-block">
                     <h3>Flights</h3>
                     <FareCard

@@ -150,7 +150,11 @@ export function checkClosures(card: TripCard): ClosureHit[] {
 // the weather code. One request covers all stop cities (comma-separated
 // coordinates). Free, no key. A 6s budget: a slow forecast never stalls
 // the chat or the plan.
-export type CityForecast = { date: string; precip: number | null; code: number | null };
+//
+// Layla Phase 2: daily high/low (°F) join the rain chance and code, so
+// the plan can show one weather line per day. Null when Open-Meteo does
+// not return the field — never a guessed temperature.
+export type CityForecast = { date: string; precip: number | null; code: number | null; tempMax: number | null; tempMin: number | null };
 export type ForecastByCity = Record<string, CityForecast[]>;
 
 const OPEN_METEO_TIMEOUT_MS = 6000;
@@ -163,7 +167,7 @@ export async function fetchForecast(cities: string[]): Promise<{ byCity: Forecas
     coords.map((c) => c.coords.lat).join(',') +
     '&longitude=' +
     coords.map((c) => c.coords.lng).join(',') +
-    '&daily=precipitation_probability_max,weathercode&timezone=auto&forecast_days=16';
+    '&daily=precipitation_probability_max,weathercode,temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&timezone=auto&forecast_days=16';
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), OPEN_METEO_TIMEOUT_MS);
@@ -174,7 +178,7 @@ export async function fetchForecast(cities: string[]): Promise<{ byCity: Forecas
       clearTimeout(timer);
     }
     if (!res.ok) return { byCity: {}, available: false, reason: 'fetch_failed' };
-    const j = (await res.json()) as { daily?: { time?: string[]; precipitation_probability_max?: (number | null)[]; weathercode?: (number | null)[] } } | { daily?: { time?: string[]; precipitation_probability_max?: (number | null)[]; weathercode?: (number | null)[] } }[];
+    const j = (await res.json()) as { daily?: { time?: string[]; precipitation_probability_max?: (number | null)[]; weathercode?: (number | null)[]; temperature_2m_max?: (number | null)[]; temperature_2m_min?: (number | null)[] } } | { daily?: { time?: string[]; precipitation_probability_max?: (number | null)[]; weathercode?: (number | null)[]; temperature_2m_max?: (number | null)[]; temperature_2m_min?: (number | null)[] } }[];
     const blocks = Array.isArray(j) ? j : [j];
     const byCity: ForecastByCity = {};
     blocks.forEach((block, i) => {
@@ -184,6 +188,8 @@ export async function fetchForecast(cities: string[]): Promise<{ byCity: Forecas
         date: t,
         precip: block.daily?.precipitation_probability_max?.[k] ?? null,
         code: block.daily?.weathercode?.[k] ?? null,
+        tempMax: block.daily?.temperature_2m_max?.[k] ?? null,
+        tempMin: block.daily?.temperature_2m_min?.[k] ?? null,
       }));
     });
     return { byCity, available: true };

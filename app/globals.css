@@ -1624,6 +1624,7 @@ button.continue-card:hover{border-color:var(--ink)}
 .f2-day-btn.chosen{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .f2-day-detail{border-top:1px solid var(--line-soft);padding-top:12px;margin-top:12px}
 .f2-day-detail p{margin:4px 0;font-size:14px;line-height:1.6}
+.f2-day-weather,.f2-day-food{color:var(--muted)}
 .f2-fare-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:16px;margin-bottom:12px}
 .f2-fare-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .f2-fare-head h4{margin:0;font-size:16px}
