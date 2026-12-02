@@ -1,16 +1,16 @@
+import type { Metadata } from 'next';
 import FujinApp from '../components/FujinApp';
-import { homeTabIdFromQuery } from '../lib/homeTabs';
-import { searchQueryFromParams } from '../lib/searchPlaces';
 
-// The homepage tabs are deep-linkable (?tab=flights): the server reads
-// the param so a shared link — and the tests — land on the right tab.
-// A full search deep link (?tab=flights&from=...&to=...&depart=...&return=...)
-// also carries the search itself: the widget auto-submits it on mount
-// so the results render without another click (direction v3).
-// A ?tab= link switches the widget tab, nothing more — the old
-// per-category landing shelf is gone (UX direction, Nov 19 2026 —
-// P1-1), so there is no separate landing tab to pass.
-export default function HomePage({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
-  const params = searchParams ?? {};
-  return <FujinApp variant="home" initialTab={homeTabIdFromQuery(params.tab ?? null)} initialSearch={searchQueryFromParams(params)} />;
+export const metadata: Metadata = {
+  title: 'FujinTrip — Plan your trip with Fujin AI',
+  description: 'Tell Fujin AI where to go — one day-by-day plan in Cheapest, Best value and Premium, with live prices checked before you see them.',
+};
+
+// Chat-first landing (Dec 1, 2026 — user direction): fujintrip.com opens
+// straight into the new chat, like Layla — no search box, no tabs, no
+// destination cards on the landing. The same <Chat2> as /chat, plus the
+// slim landing nav (My Trips, Search, category pages). The old search
+// homepage stays available at /search as a safety net.
+export default function HomePage() {
+  return <FujinApp variant="chat" landingNav />;
 }

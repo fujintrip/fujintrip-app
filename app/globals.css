@@ -1701,3 +1701,17 @@ button.continue-card:hover{border-color:var(--ink)}
   .f2-prefs-editor{grid-template-columns:1fr}
   .f2-map-card{min-height:480px}
 }
+
+/* Chat-first landing (Dec 1, 2026): the homepage IS the chat now, so the
+   landing carries a slim nav above it — brand + My Trips + Search + the
+   7 category pages. /chat renders no header at all. Wind & wander
+   tokens only; the chat itself is untouched. The nav is ~49px, so the
+   f2-split's calc(100dvh - 84px) still fits the first screen. */
+.chat-landing-nav{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 24px;background:var(--card);border-bottom:1px solid var(--line)}
+.chat-landing-nav .logo{font-size:20px;text-decoration:none}
+.chat-landing-links{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;margin-left:auto}
+.chat-landing-links a{font-size:14px;color:var(--muted);text-decoration:none}
+.chat-landing-links a:hover{color:var(--ink);text-decoration:underline}
+@media(max-width:900px){
+  .chat-landing-nav{padding:8px 16px;gap:8px}
+}

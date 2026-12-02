@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { HOME_TABS, type HomeTabId } from '../lib/homeTabs';
+import { searchHomeHref } from '../lib/landingNav';
 import {
   CABINS,
   cleanFlightLegs,
@@ -639,7 +640,7 @@ export default function SearchWidget({
       q.toIata = legs[0].toIata;
     }
     try {
-      router.replace(`/?${searchQueryToParams(q)}`, { scroll: false });
+      router.replace(searchHomeHref(searchQueryToParams(q)), { scroll: false });
     } catch {}
     onSubmit(q);
   };

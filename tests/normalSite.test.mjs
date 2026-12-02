@@ -809,7 +809,7 @@ test('review fixes: flights shelf copy, summary headings, price indentation', ()
 // reintroduce them.
 test('review round Nov 17: the 12 interface fixes are in place', () => {
   const app = readFileSync(new URL('../components/FujinApp.tsx', import.meta.url), 'utf8');
-  const page = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../app/search/page.tsx', import.meta.url), 'utf8');
   const homeTabs = readFileSync(new URL('../lib/homeTabs.ts', import.meta.url), 'utf8');
   const results = readFileSync(new URL('../components/SearchResults.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
@@ -823,7 +823,7 @@ test('review round Nov 17: the 12 interface fixes are in place', () => {
   // shelf state, no shelf copy, no null-returning tab parser.
   assert.ok(!homeTabs.includes('homeTabIdFromQueryOrNull'), 'the null-returning tab parser is gone with the shelf');
   assert.ok(!page.includes('initialLandingTab'), 'the homepage passes no landing tab anymore');
-  assert.ok(page.includes('initialTab={homeTabIdFromQuery'), 'a ?tab= link still switches the widget tab');
+  assert.ok(page.includes('initialTab={homeTabIdFromQuery'), 'a ?tab= link still switches the widget tab on /search');
   assert.ok(!app.includes('SHELF_COPY'), 'no shelf copy remains');
   assert.ok(!app.includes('shelfEntries'), 'no shelf entries remain');
   // 2 — distinct section grammars: destination cards with the

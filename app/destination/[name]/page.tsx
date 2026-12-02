@@ -19,6 +19,7 @@ import { bestTimeLine } from '../../../lib/bestTime';
 import { guideFor } from '../../../lib/localGuides';
 import { categoriesFor } from '../../../lib/tripCategories';
 import { useTheme } from '../../../lib/theme';
+import { searchHomeHref } from '../../../lib/landingNav';
 import SiteHeader from '../../../components/SiteHeader';
 import { SafeImg } from '../../../components/FujinChat';
 
@@ -70,7 +71,7 @@ export default function DestinationPage() {
       <SiteHeader
         theme={theme}
         onThemeToggle={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        onSelectCategory={(id) => router.push(`/?tab=${id}`)}
+        onSelectCategory={(id) => router.push(searchHomeHref(`tab=${id}`))}
         myTripsHref="/#mytrips"
       />
       <main className="wrap">
@@ -103,7 +104,7 @@ export default function DestinationPage() {
                 <a className="primary" href={planHref}>
                   Search this destination
                 </a>
-                <a href="/#destinations">All destinations →</a>
+                <a href="/search#destinations">All destinations →</a>
               </p>
             </section>
 

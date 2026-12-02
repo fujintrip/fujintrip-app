@@ -334,7 +334,7 @@ export default function CheckoutFlow({ params }: { params: CheckoutParams }) {
       <div className="card" style={{ padding: 24 }}>
         <h2 style={{ marginTop: 0 }}>Checkout</h2>
         <p>No flight was selected for checkout. Pick a live, bookable fare from the flight results first — its card carries a “Continue to checkout” link. Test fares are for planning only and don’t link here.</p>
-        <a className="primary" href="/?tab=flights">Search flights</a>
+        <a className="primary" href="/search?tab=flights">Search flights</a>
       </div>
     );
   }

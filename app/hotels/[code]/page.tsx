@@ -8,6 +8,7 @@
 // amenities: only what the sandbox search returned. No "Book now":
 // sandbox hotels cannot be booked — the action is "Search stays
 // for this destination".
+import { searchHomeHref } from '../../../lib/landingNav';
 import { CITY_INFO } from '../../../lib/tripCard';
 import {
   hotelbedsSandboxTag,
@@ -61,7 +62,7 @@ export default async function HotelDetailPage({
   const checkOut = typeof searchParams?.checkOut === 'string' ? searchParams.checkOut : '';
   const guests = Math.min(9, Math.max(1, Number(searchParams?.guests ?? 2) || 2));
   const rooms = Math.min(4, Math.max(1, Number(searchParams?.rooms ?? 1) || 1));
-  const searchHref = dest ? `/?tab=hotels&plan=${encodeURIComponent(dest)}` : '/';
+  const searchHref = dest ? searchHomeHref(`tab=hotels&plan=${encodeURIComponent(dest)}`) : '/';
 
   const validIso = (v: string): boolean => {
     const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);

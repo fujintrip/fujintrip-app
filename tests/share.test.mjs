@@ -12,9 +12,9 @@ test('sharePathFor: every kind lands on a real public URL', () => {
   assert.equal(sharePathFor('plan', 'aB1cD2'), '/plan/aB1cD2');
   // No per-package page exists — the link lands on the packages grid.
   assert.equal(sharePathFor('package', 'kyoto'), '/#packages');
-  assert.equal(sharePathFor('destination', 'Kyoto'), '/?tab=hotels&dest=Kyoto');
-  assert.equal(sharePathFor('destination', 'New York'), '/?tab=hotels&dest=New%20York');
-  assert.equal(sharePathFor('destination', 'São Paulo'), '/?tab=hotels&dest=S%C3%A3o%20Paulo');
+  assert.equal(sharePathFor('destination', 'Kyoto'), '/search?tab=hotels&dest=Kyoto');
+  assert.equal(sharePathFor('destination', 'New York'), '/search?tab=hotels&dest=New%20York');
+  assert.equal(sharePathFor('destination', 'São Paulo'), '/search?tab=hotels&dest=S%C3%A3o%20Paulo');
 });
 
 test('shareUrlFor: origin joins cleanly, with or without a trailing slash', () => {

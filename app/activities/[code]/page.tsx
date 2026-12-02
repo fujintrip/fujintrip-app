@@ -8,6 +8,7 @@
 // "what's included": only what the sandbox search returned. No
 // "Book now": sandbox activities cannot be booked — the action is
 // "Search attractions for this destination".
+import { searchHomeHref } from '../../../lib/landingNav';
 import { CITY_INFO } from '../../../lib/tripCard';
 import {
   hotelbedsActivitiesSandboxTag,
@@ -59,7 +60,7 @@ export default async function ActivityDetailPage({
   const from = typeof searchParams?.from === 'string' ? searchParams.from : '';
   const to = typeof searchParams?.to === 'string' ? searchParams.to : from;
   const travelers = Math.min(9, Math.max(1, Number(searchParams?.travelers ?? 2) || 2));
-  const searchHref = dest ? `/?tab=tours&plan=${encodeURIComponent(dest)}` : '/';
+  const searchHref = dest ? searchHomeHref(`tab=tours&plan=${encodeURIComponent(dest)}`) : '/';
   const info = dest ? CITY_INFO[dest] : undefined;
   const money = (n: number, currency: string) =>
     currency === 'USD' ? `$${n.toLocaleString()}` : `${n.toLocaleString()} ${currency}`;

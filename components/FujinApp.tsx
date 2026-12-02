@@ -8,6 +8,7 @@ import { buildTripCard } from '../lib/tripCard';
 import { appendObservation, trendLine } from '../lib/duffel';
 import { HOME_TABS, type HomeTabId } from '../lib/homeTabs';
 import { categoryRouteFor } from '../lib/categoryLanding';
+import { LANDING_NAV_LINKS, searchHomeHref } from '../lib/landingNav';
 import {
   type SearchQuery,
   searchQueryToParams,
@@ -37,9 +38,9 @@ import { Icon } from './icons';
 
 // Seed handoff: the /chat page consumes this once on mount so the
 // chat greets with the route ready, then drops it. Direction v3:
-// the homepage no longer writes a seed — a destination card prefills
-// the search widget instead; only the chat variant (and its ?plan=
-// link) still seeds through here.
+// the search homepage (/search) no longer writes a seed — a
+// destination card prefills the search widget instead; only the chat
+// variant (and its ?plan= link) still seeds through here.
 const CHAT_SEED_KEY = 'fujintrip-chat-seed';
 const PENDING_MESSAGE_KEY = 'fujintrip-pending-message';
 
@@ -57,7 +58,7 @@ const HERO_PHOTO = GLOBAL_DESTINATIONS.find((d) => d.name === 'Maldives')?.image
 // landing shelf are cut — the header nav and the widget tabs are the
 // category entry points, and a ?tab= link switches the widget tab,
 // nothing more.
-export default function FujinApp({ variant, initialTab, initialSearch }: { variant: 'home' | 'chat' | 'account'; initialTab?: HomeTabId; initialSearch?: SearchQuery | null }) {
+export default function FujinApp({ variant, initialTab, initialSearch, landingNav }: { variant: 'home' | 'chat' | 'account'; initialTab?: HomeTabId; initialSearch?: SearchQuery | null; landingNav?: boolean }) {
   const [trips, setTrips] = useState<Trip[]>([]);
   const router = useRouter();
   // Theme (interface round §6): the discovery map follows the same
@@ -419,12 +420,12 @@ export default function FujinApp({ variant, initialTab, initialSearch }: { varia
   const [showAllTrips, setShowAllTrips] = useState(false);
   const selectCategory = (id: HomeTabId) => {
     setWidgetTab(id);
-    try { router.replace(`/?tab=${id}`, { scroll: false }); } catch {}
+    try { router.replace(searchHomeHref(`tab=${id}`), { scroll: false }); } catch {}
     document.getElementById('search-widget')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   const changeTab = (id: HomeTabId) => {
     setWidgetTab(id);
-    try { router.replace(`/?tab=${id}`, { scroll: false }); } catch {}
+    try { router.replace(searchHomeHref(`tab=${id}`), { scroll: false }); } catch {}
   };
   const handleSearchSubmit = (q: SearchQuery) => {
     setSearch(q);
@@ -467,7 +468,7 @@ export default function FujinApp({ variant, initialTab, initialSearch }: { varia
     router.push('/chat');
   };
   const planThisTrip = (name: string, focusInput = false) => {
-    // From the homepage the chat is a different page — hand the seed
+    // From /search the chat is a different page — hand the seed
     // over and go there. On /chat itself the chat is right here, so the
     // old seed-and-scroll still applies (shared links, ?plan=).
     if (variant === 'home') {
@@ -496,7 +497,7 @@ export default function FujinApp({ variant, initialTab, initialSearch }: { varia
     planParamUsedRef.current = true;
     if (variant === 'home') {
       // Direction v3: a shared link (?plan=<destination>) prefills
-      // the search widget on the homepage now — it no longer seeds
+      // the search widget on /search now — it no longer seeds
       // the chat.
       setPrefill({ destination: q, nonce: Date.now() });
     } else {
@@ -937,6 +938,19 @@ export default function FujinApp({ variant, initialTab, initialSearch }: { varia
           hero was folded into the app bar (the mark + one-line tagline),
           so it no longer pushes the app down. The content sections
           below stay in the capped .wrap. */}
+      {/* Chat-first landing (Dec 1, 2026): the slim nav above the
+          chat — My Trips, Search, the 7 category pages. /chat renders
+          no header at all, so this only appears on the landing. */}
+      {variant === 'chat' && landingNav && (
+        <header className="chat-landing-nav">
+          <a href="/" className="logo">Fujin<span>Trip</span></a>
+          <nav className="chat-landing-links" aria-label="Browse and search">
+            {LANDING_NAV_LINKS.map((l) => (
+              <a key={l.href} href={l.href}>{l.label}</a>
+            ))}
+          </nav>
+        </header>
+      )}
       {variant === 'chat' && (
         <div className="chat-shell">
           <div className="panel chat-panel" id="fujin-chat">
@@ -1196,13 +1210,13 @@ export default function FujinApp({ variant, initialTab, initialSearch }: { varia
             number and price watches are an account page, not a
             homepage band. The full continue strip lives here too
             (round 2, Nov 21 — P0-4): resuming a search from /account
-            routes home with the search params, and the homepage
+            routes to /search with the search params, and /search
             re-runs it. */}
         <ContinueStrip
           trips={trips}
           watches={watches}
           lastSearch={lastSearch}
-          onResumeSearch={(q) => router.push(`/?${searchQueryToParams(q)}`)}
+          onResumeSearch={(q) => router.push(searchHomeHref(searchQueryToParams(q)))}
           onGoToTrips={() => router.push('/account')}
         />
         <section>

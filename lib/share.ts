@@ -10,10 +10,11 @@
 //  - package: /#packages (the ready-made packages grid — the share
 //    text names the package and its from-price; there is no per-package
 //    page, so the link lands on the grid, never on a dead page)
-//  - destination: /?tab=hotels&dest=<name> (a real stays search for
+//  - destination: /search?tab=hotels&dest=<name> (a real stays search for
 //    that destination — the hotels tab needs only a destination, so
 //    the link always renders sensibly)
 
+import { searchHomeHref } from './landingNav';
 export type ShareKind = 'reel' | 'plan' | 'package' | 'destination';
 
 export function sharePathFor(kind: ShareKind, id: string): string {
@@ -25,7 +26,7 @@ export function sharePathFor(kind: ShareKind, id: string): string {
     case 'package':
       return '/#packages';
     case 'destination':
-      return `/?tab=hotels&dest=${encodeURIComponent(id)}`;
+      return searchHomeHref(`tab=hotels&dest=${encodeURIComponent(id)}`);
   }
 }
 

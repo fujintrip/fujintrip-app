@@ -45,16 +45,49 @@ after(async () => {
   }
 });
 
-test('homepage 200 renders the brand but no chat panel — the chat lives on /chat now', async () => {
+test('chat homepage (Dec 1, 2026): / renders the chat with the landing nav — no search homepage on the landing', async () => {
   const r = await fetch(`${BASE}/`);
   assert.equal(r.status, 200);
   const html = await r.text();
-  assert.ok(html.includes('FujinTrip'), 'homepage renders the brand');
-  // The service-worker registration lives in the client JS bundle (the
-  // component renders null), so the HTML check is for the worker route
-  // itself — see the next test.
-  assert.ok(!html.includes('fujin-chat'), 'the chat panel is not on the homepage anymore');
-  assert.ok(!html.includes('chat-shell'), 'the chat shell is not on the homepage anymore');
+  assert.ok(html.includes('FujinTrip'), 'the landing renders the brand');
+  assert.ok(html.includes('fujin-chat'), 'the landing renders the chat panel');
+  assert.ok(html.includes('chat-shell'), 'the landing renders the chat shell');
+  assert.ok(html.includes('f2-split'), 'the landing renders the new chat split');
+  assert.ok(html.includes('chat-landing-nav'), 'the landing nav renders above the chat');
+  // The landing nav: My Trips, Search, the 7 category pages.
+  for (const href of ['href="/account"', 'href="/search"', 'href="/flights"', 'href="/hotels"', 'href="/cars"', 'href="/activities"', 'href="/cruises"', 'href="/buses"', 'href="/taxis"']) {
+    assert.ok(html.includes(href), `the landing nav links ${href}`);
+  }
+  // No search homepage on the landing: no hero, no widget, no tabs, no cards.
+  assert.ok(!html.includes('hero-booking'), 'no photo hero on the chat landing');
+  assert.ok(!html.includes('Where to?'), 'no search field on the chat landing');
+  assert.ok(!html.includes('sw-bar'), 'no search widget on the chat landing');
+  assert.ok(!html.includes('Popular destinations'), 'no destination cards on the chat landing');
+  assert.ok(!html.includes('Travel globally.'), 'no hero headline on the chat landing');
+  // No Plan with AI pill — you are already in the chat.
+  assert.equal((html.match(/Plan with AI/g) || []).length, 0, 'no Plan with AI pill on the chat landing');
+});
+
+test('chat homepage (Dec 1, 2026): /search renders the old homepage — hero, widget, 7 tabs', async () => {
+  const r = await fetch(`${BASE}/search`);
+  assert.equal(r.status, 200);
+  const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
+  assert.ok(html.includes('Travel globally.'), 'the search homepage keeps its hero headline');
+  assert.ok(html.includes('Where to?'), 'the search field asks Where to?');
+  assert.ok(html.includes('sw-bar'), 'the search widget renders on /search');
+  assert.equal((html.match(/role="tab"/g) || []).length, 7, '7 widget tabs on /search');
+  assert.ok(html.includes('Popular destinations'), 'the destination cards stay on /search');
+  // And the chat panel is not on /search.
+  assert.ok(!html.includes('fujin-chat'), 'no chat panel on the search homepage');
+  assert.ok(!html.includes('chat-shell'), 'no chat shell on the search homepage');
+});
+
+test('chat homepage (Dec 1, 2026): /chat is unchanged — chat panel, no landing nav', async () => {
+  const r = await fetch(`${BASE}/chat`);
+  assert.equal(r.status, 200);
+  const html = await r.text();
+  assert.ok(html.includes('fujin-chat'), 'chat page renders the chat panel');
+  assert.ok(!html.includes('chat-landing-nav'), 'no landing nav on /chat');
 });
 
 test('chat page 200 and renders the chat panel', async () => {
@@ -65,8 +98,8 @@ test('chat page 200 and renders the chat panel', async () => {
   assert.ok(html.includes('fujin-chat'), 'chat page renders the chat panel');
 });
 
-test('homepage: photo hero + search widget with 7 tabs, destinations, hero trust line, exactly one Plan with AI pill, no results before a search (Wind & wander, Nov 24 2026)', async () => {
-  const r = await fetch(`${BASE}/`);
+test('/search: photo hero + search widget with 7 tabs, destinations, hero trust line, exactly one Plan with AI pill, no results before a search (Wind & wander, Nov 24 2026)', async () => {
+  const r = await fetch(`${BASE}/search`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   // Photo hero (Wind & wander, Nov 24 2026): a full-bleed photo
@@ -141,8 +174,8 @@ test('homepage: photo hero + search widget with 7 tabs, destinations, hero trust
   assert.ok(html.includes('My Trips'), 'My Trips stays on the homepage');
 });
 
-test('homepage hero is a photo: the photo, headline + sub + widget render (Wind & wander, Nov 24 2026)', async () => {
-  const r = await fetch(`${BASE}/`);
+test('/search hero is a photo: the photo, headline + sub + widget render (Wind & wander, Nov 24 2026)', async () => {
+  const r = await fetch(`${BASE}/search`);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   // The hero is a full-bleed photo with a scrim — the search floats
   // over it. No pills, no cycler, no rotator, no dots.
@@ -178,7 +211,7 @@ test('search widget is server-rendered: the homepage SSR text carries the widget
   // typing), the date min (set after mount so the server UTC date
   // never mismatches the traveler's local date), and the deep-link
   // auto-submit (a mount effect).
-  const r = await fetch(`${BASE}/`);
+  const r = await fetch(`${BASE}/search`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('sw-bar'), 'the pill bar renders server-side');
@@ -195,9 +228,9 @@ test('search widget is server-rendered: the homepage SSR text carries the widget
 });
 
 test('footer pages: /about, /faq and /contact are real pages, and the footer links to them (defect, Nov 15 2026)', async () => {
-  const home = await (await fetch(`${BASE}/`)).text();
+  const search = await (await fetch(`${BASE}/search`)).text();
   for (const href of ['href="/about"', 'href="/contact"', 'href="/faq"', 'href="/faq#cancellation"']) {
-    assert.ok(home.includes(href), `homepage footer links ${href}`);
+    assert.ok(search.includes(href), `search homepage footer links ${href}`);
   }
   const about = await fetch(`${BASE}/about`);
   assert.equal(about.status, 200);
@@ -219,7 +252,7 @@ test('footer pages: /about, /faq and /contact are real pages, and the footer lin
 });
 
 test('tabs: ?tab=flights shows the Flights form, still no results before a search', async () => {
-  const r = await fetch(`${BASE}/?tab=flights`);
+  const r = await fetch(`${BASE}/search?tab=flights`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('Search flights'), 'the Flights search form renders');
@@ -231,7 +264,7 @@ test('tabs: ?tab=flights shows the Flights form, still no results before a searc
 });
 
 test('search deep link: flights with dates renders the results shell — budget, loading states, honesty labels, results only (UX direction, Nov 19 2026 — P0-2)', async () => {
-  const r = await fetch(`${BASE}/?tab=flights&from=New%20York&to=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=flights&from=New%20York&to=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes('Planning estimates from FujinTrip'), 'the results honesty header renders');
@@ -256,7 +289,7 @@ test('deep-link integrity: a Dec 10–17 flight link renders Dec 10–17, never 
   // 10–23. It does not reproduce: Dec 10–23 is exactly the no-return
   // fallback (depart + 13 days), and the param seam round-trips the
   // return (see normalSite.test.mjs). This pins the rendered result.
-  const r = await fetch(`${BASE}/?tab=flights&from=New%20York&to=London&depart=2026-12-10&return=2026-12-17&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=flights&from=New%20York&to=London&depart=2026-12-10&return=2026-12-17&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes('2026-12-10'), 'the departure renders');
@@ -265,7 +298,7 @@ test('deep-link integrity: a Dec 10–17 flight link renders Dec 10–17, never 
 });
 
 test('stays results: sandbox hotels sit behind a Sample stays disclosure, tiers lead (UX direction, Nov 19 2026 — P1-2)', async () => {
-  const r = await fetch(`${BASE}/?tab=hotels&dest=London&depart=2026-12-10&return=2026-12-17&guests=2&rooms=1`);
+  const r = await fetch(`${BASE}/search?tab=hotels&dest=London&depart=2026-12-10&return=2026-12-17&guests=2&rooms=1`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   // The planning-estimate tiers lead: they render server-side.
@@ -280,7 +313,7 @@ test('stays results: sandbox hotels sit behind a Sample stays disclosure, tiers 
 });
 
 test('package cards name the trip, not planner math (UX direction, Nov 19 2026 — P1-8)', async () => {
-  const r = await fetch(`${BASE}/`);
+  const r = await fetch(`${BASE}/search`);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   const pkgHtml = html.slice(html.indexOf('Ready-made packages'), html.indexOf('Popular destinations'));
   // "13 nights, 3 cities, 9 experiences" — what the trip IS.
@@ -293,7 +326,7 @@ test('package cards name the trip, not planner math (UX direction, Nov 19 2026 �
 });
 
 test('trip of the week: the feature row is labeled and carries a 3-day preview with different copy per day (UX direction round 2, Nov 21 2026 — P0-4/P0-6a)', async () => {
-  const r = await fetch(`${BASE}/`);
+  const r = await fetch(`${BASE}/search`);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   // The Trip of the week is a feature row in its own band, ahead of
   // Ready-made trips — not a hero card inside the packages grid.
@@ -324,7 +357,7 @@ test('reels feed: only real, moderated posts with media — nothing invented (UX
 });
 
 test('hidden gems carry FujinTrip framing, never a competitor trend claim (UX direction, Nov 19 2026 — P1-9)', async () => {
-  const r = await fetch(`${BASE}/`);
+  const r = await fetch(`${BASE}/search`);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes('Our fastest-growing US hidden gem'), 'St. George carries our own framing');
   assert.ok(!html.includes('on Expedia'), 'no Expedia trend claim on any card');
@@ -336,7 +369,7 @@ test('search deep link: a Business-cabin flight search labels the planner budget
   // The planner budget is an economy figure — on a Business search
   // the line must say so instead of printing a $630 economy budget
   // next to business fares. The figure itself is unchanged.
-  const r = await fetch(`${BASE}/?tab=flights&from=New%20York&to=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2&cabin=Business`);
+  const r = await fetch(`${BASE}/search?tab=flights&from=New%20York&to=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2&cabin=Business`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes('Plan flight budget (economy estimate)'), 'the Business search names the economy estimate');
@@ -344,7 +377,7 @@ test('search deep link: a Business-cabin flight search labels the planner budget
 });
 
 test('search deep link: stays with dates renders per-destination rows with Best value labels and the map toggle', async () => {
-  const r = await fetch(`${BASE}/?tab=hotels&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&guests=2&rooms=1`);
+  const r = await fetch(`${BASE}/search?tab=hotels&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&guests=2&rooms=1`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('Planning estimates from FujinTrip'), 'the results honesty header renders');
@@ -366,7 +399,7 @@ test('search deep link: stays with dates renders per-destination rows with Best 
 });
 
 test('search deep link: a tiered stays link renders that tier on first paint', async () => {
-  const r = await fetch(`${BASE}/?tab=hotels&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&guests=2&rooms=1&tier=cheapest`);
+  const r = await fetch(`${BASE}/search?tab=hotels&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&guests=2&rooms=1&tier=cheapest`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   // The tiered link highlights the Cheapest tier card on first
@@ -382,7 +415,7 @@ test('search deep link: a tiered stays link renders that tier on first paint', a
 });
 
 test('stays form: guests and rooms are steppers with icons, not selects', async () => {
-  const r = await fetch(`${BASE}/?tab=hotels`);
+  const r = await fetch(`${BASE}/search?tab=hotels`);
   assert.equal(r.status, 200);
   // React splits "2 guests" into 2<!-- --> guests in the served
   // HTML — strip the comments like the other deep-link tests do.
@@ -396,7 +429,7 @@ test('stays form: guests and rooms are steppers with icons, not selects', async 
 });
 
 test('search deep link: car rental with dates renders per-destination rows with Best value labels', async () => {
-  const r = await fetch(`${BASE}/?tab=cars&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2&time=10:00`);
+  const r = await fetch(`${BASE}/search?tab=cars&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2&time=10:00`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('Car rental in Central Europe'), 'the tier cards name the searched destination');
@@ -414,7 +447,7 @@ test('search deep link: car rental with dates renders per-destination rows with 
 });
 
 test('search deep link: a tiered car rental link renders that tier on first paint', async () => {
-  const r = await fetch(`${BASE}/?tab=cars&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2&tier=cheapest`);
+  const r = await fetch(`${BASE}/search?tab=cars&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2&tier=cheapest`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   // The tiered link highlights the Cheapest tier card on first
@@ -428,7 +461,7 @@ test('search deep link: a tiered car rental link renders that tier on first pain
 });
 
 test('car rental form: icons on the fields, travelers select, same-location toggle', async () => {
-  const r = await fetch(`${BASE}/?tab=cars`);
+  const r = await fetch(`${BASE}/search?tab=cars`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('aria-label="Pick-up date"'), 'the pick-up date field renders');
@@ -441,7 +474,7 @@ test('car rental form: icons on the fields, travelers select, same-location togg
 });
 
 test('search deep link: attractions with dates renders per-destination rows with Best value labels', async () => {
-  const r = await fetch(`${BASE}/?tab=tours&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=tours&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('Attractions in Central Europe'), 'the tier cards name the searched destination');
@@ -457,7 +490,7 @@ test('search deep link: attractions with dates renders per-destination rows with
 });
 
 test('search deep link: a tiered attractions link renders that tier on first paint', async () => {
-  const r = await fetch(`${BASE}/?tab=tours&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2&tier=cheapest`);
+  const r = await fetch(`${BASE}/search?tab=tours&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2&tier=cheapest`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   // The tiered link highlights the Cheapest tier card on first
@@ -471,7 +504,7 @@ test('search deep link: a tiered attractions link renders that tier on first pai
 });
 
 test('attractions form: icons on the fields, start and end dates, travelers select', async () => {
-  const r = await fetch(`${BASE}/?tab=tours`);
+  const r = await fetch(`${BASE}/search?tab=tours`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('aria-label="Start date"'), 'the start date field renders');
@@ -485,7 +518,7 @@ test('search deep link: flights with off-suggested dates shows the SEARCHED date
   // — the planner's suggested start — because the heading derived its
   // dates from suggestedStart instead of the search. The heading must
   // carry the searched dates.
-  const r = await fetch(`${BASE}/?tab=flights&from=New%20York&to=Central%20Europe&depart=2027-01-15&return=2027-01-22&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=flights&from=New%20York&to=Central%20Europe&depart=2027-01-15&return=2027-01-22&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes('2027-01-15 – 2027-01-22'), 'the heading shows the searched Jan 15–22 dates');
@@ -503,7 +536,7 @@ test('search deep link: flights with off-suggested dates shows the SEARCHED date
 test('search deep link: flights offers Shortest first and Earliest departure sorts (Flights section build, Nov 15 2026)', async () => {
   // The sort re-orders the live fare lists, not just the estimate
   // rows — so the options have to exist on the flights results.
-  const r = await fetch(`${BASE}/?tab=flights&from=New%20York&to=Central%20Europe&depart=2027-01-15&return=2027-01-22&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=flights&from=New%20York&to=Central%20Europe&depart=2027-01-15&return=2027-01-22&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('Shortest first'), 'the Shortest first sort is offered');
@@ -520,7 +553,7 @@ test('search deep link: flights with past dates falls back to flexible dates (Fl
   // still sit in Next.js's embedded router payload (framework
   // plumbing, not content), so the check strips <script> blocks and
   // asserts on the visible page.
-  const r = await fetch(`${BASE}/?tab=flights&from=New%20York&to=Central%20Europe&depart=2020-01-04&return=2020-01-17&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=flights&from=New%20York&to=Central%20Europe&depart=2020-01-04&return=2020-01-17&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
@@ -534,7 +567,7 @@ test('search deep link: flights with past dates falls back to flexible dates (Fl
 });
 
 test('search deep link: cruises renders the honest not-broken-out note and full-trip totals', async () => {
-  const r = await fetch(`${BASE}/?tab=cruises&dest=Central%20Europe&month=12&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=cruises&dest=Central%20Europe&month=12&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes("aren't broken out"), 'the gap is named');
@@ -546,7 +579,7 @@ test('search deep link: cruises renders the honest not-broken-out note and full-
 });
 
 test('search deep link: a tiered cruise link renders that tier on first paint', async () => {
-  const r = await fetch(`${BASE}/?tab=cruises&dest=Central%20Europe&month=12&travelers=2&tier=cheapest`);
+  const r = await fetch(`${BASE}/search?tab=cruises&dest=Central%20Europe&month=12&travelers=2&tier=cheapest`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   // The tiered link highlights the Cheapest tier card on first
@@ -565,7 +598,7 @@ test('search deep link: a tiered cruise link renders that tier on first paint', 
 });
 
 test('search deep link: a stale cruise month falls back to a flexible month', async () => {
-  const r = await fetch(`${BASE}/?tab=cruises&dest=Central%20Europe&month=1&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=cruises&dest=Central%20Europe&month=1&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('Flexible month'), 'a past month drops and the heading says Flexible month');
@@ -574,7 +607,7 @@ test('search deep link: a stale cruise month falls back to a flexible month', as
 });
 
 test('cruises form: icons on the fields, departure month, travelers select', async () => {
-  const r = await fetch(`${BASE}/?tab=cruises`);
+  const r = await fetch(`${BASE}/search?tab=cruises`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('Departure region'), 'the departure region field renders');
@@ -584,7 +617,7 @@ test('cruises form: icons on the fields, departure month, travelers select', asy
 });
 
 test('search deep link: buses renders the honest not-broken-out note and full-trip totals', async () => {
-  const r = await fetch(`${BASE}/?tab=buses&from=New%20York&to=Central%20Europe&depart=2027-01-15&return=2027-01-22&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=buses&from=New%20York&to=Central%20Europe&depart=2027-01-15&return=2027-01-22&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes("aren't broken out"), 'the gap is named');
@@ -597,7 +630,7 @@ test('search deep link: buses renders the honest not-broken-out note and full-tr
 });
 
 test('search deep link: a tiered bus link renders that tier on first paint', async () => {
-  const r = await fetch(`${BASE}/?tab=buses&from=New%20York&to=Central%20Europe&depart=2027-01-15&return=2027-01-22&travelers=2&tier=cheapest`);
+  const r = await fetch(`${BASE}/search?tab=buses&from=New%20York&to=Central%20Europe&depart=2027-01-15&return=2027-01-22&travelers=2&tier=cheapest`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   // The tiered link highlights the Cheapest tier card on first
@@ -616,7 +649,7 @@ test('search deep link: a tiered bus link renders that tier on first paint', asy
 });
 
 test('search deep link: buses with past dates falls back to flexible dates', async () => {
-  const r = await fetch(`${BASE}/?tab=buses&from=New%20York&to=Central%20Europe&depart=2020-01-04&return=2020-01-17&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=buses&from=New%20York&to=Central%20Europe&depart=2020-01-04&return=2020-01-17&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
@@ -629,7 +662,7 @@ test('search deep link: buses with past dates falls back to flexible dates', asy
 });
 
 test('buses form: icons on the fields, departure and return dates, travelers select', async () => {
-  const r = await fetch(`${BASE}/?tab=buses`);
+  const r = await fetch(`${BASE}/search?tab=buses`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('aria-label="Departure date"'), 'the departure date field renders');
@@ -639,7 +672,7 @@ test('buses form: icons on the fields, departure and return dates, travelers sel
 });
 
 test('search deep link: taxis renders the honest not-broken-out note and full-trip totals', async () => {
-  const r = await fetch(`${BASE}/?tab=taxis&from=New%20York&dropoff=Central%20Europe&depart=2027-01-15&time=09:30&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=taxis&from=New%20York&dropoff=Central%20Europe&depart=2027-01-15&time=09:30&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes("aren't broken out"), 'the gap is named');
@@ -652,7 +685,7 @@ test('search deep link: taxis renders the honest not-broken-out note and full-tr
 });
 
 test('search deep link: a tiered taxi link renders that tier on first paint', async () => {
-  const r = await fetch(`${BASE}/?tab=taxis&from=New%20York&dropoff=Central%20Europe&depart=2027-01-15&time=09:30&travelers=2&tier=cheapest`);
+  const r = await fetch(`${BASE}/search?tab=taxis&from=New%20York&dropoff=Central%20Europe&depart=2027-01-15&time=09:30&travelers=2&tier=cheapest`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   // The tiered link highlights the Cheapest tier card on first
@@ -671,7 +704,7 @@ test('search deep link: a tiered taxi link renders that tier on first paint', as
 });
 
 test('search deep link: taxis with past dates falls back to flexible dates', async () => {
-  const r = await fetch(`${BASE}/?tab=taxis&from=New%20York&dropoff=Central%20Europe&depart=2020-01-04&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=taxis&from=New%20York&dropoff=Central%20Europe&depart=2020-01-04&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
@@ -682,7 +715,7 @@ test('search deep link: taxis with past dates falls back to flexible dates', asy
 });
 
 test('taxis form: icons on the fields, pickup and drop-off, date and time, passengers select', async () => {
-  const r = await fetch(`${BASE}/?tab=taxis`);
+  const r = await fetch(`${BASE}/search?tab=taxis`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('Pick-up'), 'the pick-up field renders');
@@ -694,7 +727,7 @@ test('taxis form: icons on the fields, pickup and drop-off, date and time, passe
 });
 
 test('tabs: ?tab=bogus falls back to Flights', async () => {
-  const r = await fetch(`${BASE}/?tab=bogus`);
+  const r = await fetch(`${BASE}/search?tab=bogus`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('Search flights'), 'a bad tab param falls back to Flights');
@@ -702,7 +735,7 @@ test('tabs: ?tab=bogus falls back to Flights', async () => {
 });
 
 test('tabs: ?tab=hotels still lands on Stays — deep links override the Flights default', async () => {
-  const r = await fetch(`${BASE}/?tab=hotels`);
+  const r = await fetch(`${BASE}/search?tab=hotels`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('Search stays'), 'the Stays search form renders for ?tab=hotels');
@@ -884,7 +917,7 @@ test('tabs: round-trip price-check still carries tripType roundtrip and no legs'
 });
 
 test('tabs: the Flights form offers all three trip types in the rendered page', async () => {
-  const r = await fetch(`${BASE}/?tab=flights`);
+  const r = await fetch(`${BASE}/search?tab=flights`);
   assert.equal(r.status, 200);
   const html = await r.text();
   assert.ok(html.includes('Round-trip'), 'the form offers round-trip');
@@ -1101,16 +1134,16 @@ test('community: /community renders the hub, the honest notes, and links back; t
   // the feed loads client-side and starts empty (see ReelsFeed).
   assert.ok(!html.includes('reel_'), 'no seeded post ids in the community page');
 
-  const home = await fetch(`${BASE}/`);
-  const homeHtml = await home.text();
-  assert.ok(homeHtml.includes('href="/community"'), 'homepage links to the Community');
-  assert.ok(homeHtml.includes('Visit the Community'), 'stories section points at the Community');
+  const search = await fetch(`${BASE}/search`);
+  const searchHtml = await search.text();
+  assert.ok(searchHtml.includes('href="/community"'), '/search links to the Community');
+  assert.ok(searchHtml.includes('Visit the Community'), 'stories section points at the Community');
   // Share-out renders on every shareable card: the Trip-of-the-week
   // feature row + 6 ready-made package cards (round 2, Nov 21 2026
   // — P0-4) + 6 destination cards + 3 hidden gems.
-  const shareButtons = (homeHtml.match(/>Share<\/button>/g) ?? []).length;
+  const shareButtons = (searchHtml.match(/>Share<\/button>/g) ?? []).length;
   assert.equal(shareButtons, 16, 'one Share button per package and destination card');
-  assert.ok(homeHtml.includes('href="/community"'), 'header links to the Community');
+  assert.ok(searchHtml.includes('href="/community"'), 'header links to the Community');
 
   const reelsPage = await fetch(`${BASE}/reels`);
   assert.equal(reelsPage.status, 200);
@@ -1306,7 +1339,7 @@ test('chat rebuild (Nov 24, 2026): split layout — chat column + canvas, one ne
 });
 
 test('popular destinations (direction v3): 6 cards, no expander, per-traveler price lines, no filter pills, no pagination (UX direction round 2, Nov 21 2026 — P0-4)', async () => {
-  const r = await fetch(`${BASE}/`);
+  const r = await fetch(`${BASE}/search`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   // Six cards, no expander (round 2, P0-4): the first six deduped
@@ -1350,7 +1383,7 @@ test('popular destinations (direction v3): 6 cards, no expander, per-traveler pr
 });
 
 test('discovery map (direction v3): off the homepage, kept for the Stays results map toggle', async () => {
-  const r = await fetch(`${BASE}/`);
+  const r = await fetch(`${BASE}/search`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   // The homepage is a search-and-browse site now — no map section.
@@ -1363,7 +1396,7 @@ test('discovery map (direction v3): off the homepage, kept for the Stays results
   assert.ok(!html.includes('discover-map'), 'no map container on the homepage');
   assert.ok(!html.includes('Central Europe · $3,600'), 'no pin chip list on the homepage');
   // The map survives where it belongs: the Stays results toggle.
-  const stays = await fetch(`${BASE}/?tab=hotels&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&guests=2&rooms=1`);
+  const stays = await fetch(`${BASE}/search?tab=hotels&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&guests=2&rooms=1`);
   assert.equal(stays.status, 200);
   const staysHtml = await stays.text();
   assert.ok(staysHtml.includes('Show on map'), 'the Stays results keep the map toggle');
@@ -1423,7 +1456,7 @@ test('ignav fares: without a key the route stays honestly empty, never an invent
   // link carries no Ignav fares (same pattern as the cached column).
   // The big "Ignav — live" header is gone (Nov 15, 2026) — the live
   // list carries small per-fare tags instead, also client-side.
-  const page = await fetch(`${BASE}/?tab=flights&from=New%20York&to=London&depart=2027-01-15&return=2027-01-22&guests=1`);
+  const page = await fetch(`${BASE}/search?tab=flights&from=New%20York&to=London&depart=2027-01-15&return=2027-01-22&guests=1`);
   assert.equal(page.status, 200);
   assert.ok(!(await page.text()).includes('Ignav — live'), 'no Ignav fares in the server-rendered HTML');
 });
@@ -1467,12 +1500,12 @@ test('places endpoint: live suggestions for a prefix, honest empties for short a
 });
 
 test('search widget: place fields are combobox type-aheads, the datalist is gone', async () => {
-  const home = await fetch(`${BASE}/`);
-  const html = await home.text();
-  assert.ok(!html.includes('fujin-places'), 'the hardcoded datalist is gone from the homepage');
+  const search = await fetch(`${BASE}/search`);
+  const html = await search.text();
+  assert.ok(!html.includes('fujin-places'), 'the hardcoded datalist is gone from the search homepage');
   assert.ok(!html.includes('<datalist'), 'no datalist anywhere on the homepage');
   assert.ok(html.includes('role="combobox"'), 'place fields render as comboboxes');
-  const flights = await fetch(`${BASE}/?tab=flights`);
+  const flights = await fetch(`${BASE}/search?tab=flights`);
   const fhtml = await flights.text();
   assert.equal((fhtml.match(/role="combobox"/g) || []).length, 2, 'Flights has two place fields (From + To)');
   assert.ok(fhtml.includes('aria-label="Flying from"'), 'From field is labelled');
@@ -1637,7 +1670,7 @@ test('Layla-dynamic: motion CSS and map styles are served', async () => {
   // direction v3 (the library is Popular destinations now). What
   // survives from the Layla-dynamic round is the motion system and
   // the map styles — both plain CSS in globals.css.
-  const r = await fetch(`${BASE}/`);
+  const r = await fetch(`${BASE}/search`);
   assert.equal(r.status, 200);
   const rawHtml = await r.text();
   // Motion: the served stylesheet carries the panel entrance and the
@@ -1693,17 +1726,17 @@ test('images: no img on / or /chat is display:none — the lazy + display:none d
     for (const tag of imgs) {
       assert.ok(!/display\s*:\s*none/i.test(tag), `${path}: no img is display:none — ${tag.slice(0, 120)}`);
     }
-    // The Kyoto photo URL is still present on the homepage — as the
-    // Kyoto destination card, not the hero photo (photo hero,
-    // Nov 24, 2026).
+    // The Kyoto photo URL is still present on the landing — as the
+    // chat's S0 canvas photo now (the destination card lives on
+    // /search). On /chat it is the same S0 photo.
     if (path === '/') {
-      assert.ok(html.includes('photo-1493976040374-85c8e12f0c0e'), 'Kyoto card photo renders on the homepage');
+      assert.ok(html.includes('photo-1493976040374-85c8e12f0c0e'), 'Kyoto S0 photo renders on the chat landing');
     }
   }
 });
 
 test('theme: the pre-paint script is in the served HTML, so the first paint already has the resolved theme', async () => {
-  const r = await fetch(`${BASE}/`);
+  const r = await fetch(`${BASE}/search`);
   assert.equal(r.status, 200);
   const html = await r.text();
   assert.ok(html.includes('fujintrip-theme'), 'theme script sets the stored theme before paint');
@@ -1736,9 +1769,9 @@ test('account gate: the homepage, /chat and /account still work with no Clerk ke
   // P1-1): the account box renders server-side with the honest
   // not-configured state — the gate never blocks the page itself.
   // The homepage carries no My Trips section anymore.
-  const home = await (await fetch(`${BASE}/`)).text();
-  assert.ok(!home.includes('id="mytrips"'), 'no My Trips section on the homepage');
-  assert.ok(!home.includes('Your travel preferences'), 'no preferences block on the homepage');
+  const search = await (await fetch(`${BASE}/search`)).text();
+  assert.ok(!search.includes('id="mytrips"'), 'no My Trips section on /search');
+  assert.ok(!search.includes('Your travel preferences'), 'no preferences block on /search');
   const account = await (await fetch(`${BASE}/account`)).text();
   assert.ok(account.includes('My Trips'), 'the account page carries My Trips');
   assert.ok(account.includes('Free account'), 'My Trips shows the free-account box');
@@ -1752,7 +1785,7 @@ test('account gate: the homepage, /chat and /account still work with no Clerk ke
 });
 
 test('mobile: viewport meta is device-width and the hamburger is served', async () => {
-  const r = await fetch(`${BASE}/`);
+  const r = await fetch(`${BASE}/search`);
   assert.equal(r.status, 200);
   const html = await r.text();
   assert.ok(html.includes('name="viewport"'), 'viewport meta is present');
@@ -1761,7 +1794,7 @@ test('mobile: viewport meta is device-width and the hamburger is served', async 
 });
 
 test('mobile: the served stylesheet carries the phone rules', async () => {
-  const rawHtml = await (await fetch(`${BASE}/`)).text();
+  const rawHtml = await (await fetch(`${BASE}/search`)).text();
   const cssHref = rawHtml.match(/href="([^"]+\.css[^"]*)"/)?.[1];
   let css = '';
   if (cssHref) {
@@ -1785,8 +1818,8 @@ test('mobile: the served stylesheet carries the phone rules', async () => {
   assert.ok(css.includes('.mytrips li{flex-wrap:wrap}'), 'My Trips rows wrap on the account page at phone width');
 });
 
-test('homepage restructure: six bands in order — hero, trip of the week, ready-made, destinations, how it works, community (UX direction round 2, Nov 21 2026 — P0-4)', async () => {
-  const r = await fetch(`${BASE}/`);
+test('/search restructure: six bands in order — hero, trip of the week, ready-made, destinations, how it works, community (UX direction round 2, Nov 21 2026 — P0-4)', async () => {
+  const r = await fetch(`${BASE}/search`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   // The order is the round-2 section plan (Nov 21 2026 — P0-4):
@@ -1853,8 +1886,8 @@ test('activity detail page: without keys the sandbox search answers honestly emp
   assert.equal((html.match(/Book now/g) || []).length, 0, 'no Book now on an activity detail page');
 });
 
-test('homepage restructure: package cards are honest — one honesty line, one View trip action, never Book now (Nov 15 2026; UX direction, Nov 19 2026 — P0-3, P1-1, P1-3)', async () => {
-  const r = await fetch(`${BASE}/`);
+test('/search restructure: package cards are honest — one honesty line, one View trip action, never Book now (Nov 15 2026; UX direction, Nov 19 2026 — P0-3, P1-1, P1-3)', async () => {
+  const r = await fetch(`${BASE}/search`);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes('Pick a trip, ready to go'), 'packages heading renders');
   assert.ok(html.includes('Ready-made trips'), 'packages eyebrow renders');
@@ -1875,8 +1908,8 @@ test('homepage restructure: package cards are honest — one honesty line, one V
   assert.equal((html.match(/Book now/g) || []).length, 0, 'no Book now on the packages either');
 });
 
-test('homepage restructure: no emoji icons anywhere in the served homepage (Nov 15 2026)', async () => {
-  const r = await fetch(`${BASE}/`);
+test('/search restructure: no emoji icons anywhere in the served search homepage (Nov 15 2026)', async () => {
+  const r = await fetch(`${BASE}/search`);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   for (const e of ['🏨', '✈️', '🚗', '🎡', '🚢', '🚌', '🚕', '✦', '☀', '☾', '☰', '✕']) {
     assert.ok(!html.includes(e), `homepage HTML has no ${e}`);
@@ -1996,7 +2029,7 @@ test('stripe checkout: /checkout renders (200) with and without an offer', async
 // the reels seed merge + empty-token guard.
 
 test('everywhere: a destination-less flight search shows the cheapest trips, never a live-fare fetch', async () => {
-  const r = await fetch(`${BASE}/?tab=flights&from=New+York&to=Everywhere&depart=2026-12-10&return=2026-12-17&travelers=2`);
+  const r = await fetch(`${BASE}/search?tab=flights&from=New+York&to=Everywhere&depart=2026-12-10&return=2026-12-17&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes('Cheapest trips from New York'), 'the page names the origin');

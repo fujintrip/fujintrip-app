@@ -9,6 +9,7 @@
 'use client';
 import { useState } from 'react';
 import { HOME_TABS, type HomeTabId } from '../lib/homeTabs';
+import { searchHomeHref } from '../lib/landingNav';
 import { AccountButton } from './AccountGate';
 import { Icon } from './icons';
 
@@ -20,9 +21,9 @@ export default function SiteHeader({
 }: {
   theme: 'light' | 'dark';
   onThemeToggle: () => void;
-  // On the homepage the nav selects the category in the hero search
+  // On /search the nav selects the category in the hero search
   // widget (and scrolls to it) instead of navigating. Everywhere
-  // else the links are plain deep links to /?tab=<id>.
+  // else the links are plain deep links to /search?tab=<id>.
   onSelectCategory?: (id: HomeTabId) => void;
   myTripsHref?: string;
 }) {
@@ -41,7 +42,7 @@ export default function SiteHeader({
       </a>
       <nav className="site-nav" aria-label="Book by category">
         {HOME_TABS.map((t) => (
-          <a key={t.id} href={`/?tab=${t.id}`} onClick={navClick(t.id)}>
+          <a key={t.id} href={searchHomeHref(`tab=${t.id}`)} onClick={navClick(t.id)}>
             {t.label}
           </a>
         ))}
@@ -85,7 +86,7 @@ export default function SiteHeader({
       {menuOpen && (
         <div className="site-menu" role="menu" aria-label="Site menu">
           {HOME_TABS.map((t) => (
-            <a key={t.id} href={`/?tab=${t.id}`} role="menuitem" onClick={navClick(t.id)}>
+            <a key={t.id} href={searchHomeHref(`tab=${t.id}`)} role="menuitem" onClick={navClick(t.id)}>
               {t.label}
             </a>
           ))}

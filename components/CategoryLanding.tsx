@@ -7,7 +7,7 @@
 // planner's own numbers, a trust strip, and one "Plan with AI" path.
 //
 // The search does not render results here: on submit the traveler
-// goes to the homepage deep link (/?tab=…&from=…&to=…) — the tested
+// goes to the /search deep link (/search?tab=…&from=…&to=…) — the tested
 // path that auto-submits and shows results, including the live
 // Ignav/LetsFG fares and their referral booking links. Switching
 // tabs in the widget navigates to the sibling landing page. A
@@ -35,6 +35,7 @@ import SearchWidget from './SearchWidget';
 import PhotoCarousel from './PhotoCarousel';
 import { useTheme } from '../lib/theme';
 import { HOME_TABS, noLegNote, tabRowsFor, type HomeTabId } from '../lib/homeTabs';
+import { searchHomeHref } from '../lib/landingNav';
 import { CATEGORY_LANDING, FEATURED_FLIGHT_ROUTE, categoryRouteFor, featuredFlightDates } from '../lib/categoryLanding';
 import { leadPhotoFor } from '../lib/data';
 import { discoveryDestinations } from '../lib/discovery';
@@ -152,14 +153,14 @@ function LiveFareStrip({ dates }: { dates: { depart: string; return: string } })
       cancelled = true;
     };
   }, [visible, dates.depart, dates.return]);
-  const searchHref = `/?${new URLSearchParams({
+  const searchHref = searchHomeHref(new URLSearchParams({
     tab: 'flights',
     from: FEATURED_FLIGHT_ROUTE.from,
     to: FEATURED_FLIGHT_ROUTE.to,
     depart: dates.depart,
     return: dates.return,
     travelers: String(FEATURED_FLIGHT_ROUTE.travelers),
-  }).toString()}`;
+  }).toString());
   const renderSource = (label: string, s: LiveSourceState, empty: (reason?: string) => string) => {
     if (s.status === 'checking') {
       return (
@@ -224,7 +225,7 @@ export default function CategoryLanding({ tab }: { tab: HomeTabId }) {
   const otherTabs = HOME_TABS.filter((t) => t.id !== tab);
 
   const handleSubmit = (q: SearchQuery) => {
-    router.push(`/?${searchQueryToParams(q)}`);
+    router.push(searchHomeHref(searchQueryToParams(q)));
   };
   const handleTabChange = (id: HomeTabId) => {
     router.push(categoryRouteFor(id));
@@ -321,7 +322,7 @@ export default function CategoryLanding({ tab }: { tab: HomeTabId }) {
             })}
           </div>
           <p>
-            <a href={`/?tab=${tab}`}>See every trip for {cfg.label.toLowerCase()} →</a>
+            <a href={searchHomeHref(`tab=${tab}`)}>See every trip for {cfg.label.toLowerCase()} →</a>
           </p>
         </section>
         <section className="home-section" aria-label="How it works">
