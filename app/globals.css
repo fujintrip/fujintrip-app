@@ -14,7 +14,7 @@
    only — depth from whitespace, warm paper and one blue, never
    decoration. Photos come only from the verified pool in
    lib/data.ts — never an invented URL. */
-:root{--ink:#191e3b;--muted:#5a6478;--line:#e4ded2;--line-soft:#efe9dc;--surface:#f7f3ec;--brand:#0066cc;--brand-hover:#0052a3;--brand-active:#00438a;--link:#0066cc;--accent:#0066cc;--accent-soft:#e8f0fb;--card:#ffffff;--accent-text:#0052a3;--accent-ink:#003d7a;--success:#0b7f45;--success-soft:#e9f5ee;--danger:#c81e34;--danger-soft:#fdecea;--font-display:'Plus Jakarta Sans';--font-body:'Inter';--on-ink:#ffffff;--on-ink-muted:#cfe0f5;--sticky-bg:#ffffff;--warn-bg:#fff8eb;--warn-line:#e8c87a;--warn-ink:#7a5a12}
+:root{--ink:#191e3b;--muted:#5a6478;--line:#e4ded2;--line-soft:#efe9dc;--surface:#f7f3ec;--brand:#0066cc;--brand-hover:#0052a3;--brand-active:#00438a;--link:#0066cc;--accent:#0066cc;--accent-soft:#e8f0fb;--card:#ffffff;--accent-text:#0052a3;--accent-ink:#003d7a;--success:#0b7f45;--success-soft:#e9f5ee;--danger:#c81e34;--danger-soft:#fdecea;--font-display:'Plus Jakarta Sans';--font-serif:Georgia,'Times New Roman',serif;--font-body:'Inter';--on-ink:#ffffff;--on-ink-muted:#cfe0f5;--sticky-bg:#ffffff;--warn-bg:#fff8eb;--warn-line:#e8c87a;--warn-ink:#7a5a12}
 /* Wind & wander radius scale (Nov 24, 2026): one scale for the
    whole site — 10px inputs and small boxes, 16px panels, 20px
    cards, 999px pills, 50% circles. Resting shadows are barely
@@ -786,7 +786,12 @@ html{scroll-padding-bottom:96px}
    themes — the photo is the same in dark mode, so the bar and its
    fields use fixed light values, never the theme tokens
    (rendered-check fix, Nov 25, 2026: the bar went dark-charcoal
-   in dark mode and the trip-type options went white-on-white). */
+   in dark mode and the trip-type options went white-on-white).
+   No frosted glass: Wind & wander pins "no backdrop filter
+   anywhere" (tests/wind-wander.test.mjs) — the Dec 2, 2026
+   design-trends run noted the Liquid Glass trend but did NOT
+   ship it; overturning that ban is the user's call, not a
+   trend run's. */
 .hero-booking .sw-tabs{border-bottom-color:rgba(255,255,255,.35)}
 .hero-booking .sw-tab{color:#fff}
 .hero-booking .sw-tab:hover{background:rgba(255,255,255,.12)}
@@ -1550,7 +1555,19 @@ button.continue-card:hover{border-color:var(--ink)}
 .f2-canvas>*{flex-shrink:0}
 .f2-chat{flex:1 1 auto;overflow-y:auto;min-height:0;margin:0 0 12px;display:flex;flex-direction:column}
 .f2-chat .msg:only-child{margin:auto}
-.f2-greeting{font-family:var(--font-display);font-size:clamp(32px,4vw,40px);font-weight:700;line-height:1.2;letter-spacing:-.02em}
+/* Greeting headline (design-trends run, Dec 2, 2026): the landing's
+   hero line is a serif — the late-2026 serif revival (serif hero
+   headlines on 13 of 21 award-winning hotel sites, most at regular
+   weight or lighter; Winfluential study, Nov 25, 2026). Georgia at
+   400 — regular weight, not thin: Wind & wander pins "no thin
+   300-weight type" (tests/wind-wander.test.mjs). Georgia is the
+   system stack, not a download (see layout.tsx — a downloaded
+   Fraunces stalls the build behind a fonts.gstatic.com approval).
+   Slightly larger than the old sans 700 to match the serif's
+   smaller x-height. The serif lives here only — headings, prices
+   and UI stay Plus Jakarta Sans, so the brand type system does
+   not change. */
+.f2-greeting{font-family:var(--font-serif);font-size:clamp(34px,4.2vw,44px);font-weight:400;line-height:1.15;letter-spacing:-.01em}
 .f2-bubble-user{background:var(--accent-soft);border-radius:var(--r-md);padding:10px 14px;line-height:1.55;max-width:720px;width:fit-content;margin-left:auto}
 .f2-chat .bubble.ai{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 14px;line-height:1.55;max-width:720px}
 .f2-chat .msg{margin-bottom:12px}

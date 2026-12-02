@@ -15,6 +15,17 @@ import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 // — it spoke in the same voice as Inter, so headings and body looked
 // identical. Prices use the display face with tabular-nums, not a mono
 // face. The 300 weight is the makeover's large light headline.
+// Serif (Dec 2, 2026 — design-trends run): the greeting headline is a
+// serif — the late-2026 serif revival (serif hero headlines on 13 of
+// 21 award-winning hotel sites, most at regular weight or lighter;
+// Winfluential study, Nov 25, 2026). The serif is the Georgia system
+// stack (--font-serif in globals.css), NOT a downloaded face: loading
+// a downloaded serif via next/font/google needs a runtime fetch from
+// fonts.gstatic.com that the sandbox gates behind approval, which
+// stalls the dev-server tests and the build. Georgia is the
+// screen-designed editorial serif every device already has, at
+// regular 400 — never thin. Headings, prices and UI stay Plus
+// Jakarta Sans; the serif never spreads beyond the greeting line.
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
   weight: ['300', '500', '600', '700', '800'],
