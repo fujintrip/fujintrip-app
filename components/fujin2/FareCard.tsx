@@ -8,20 +8,31 @@
 // never "$0", and the legs are never summed. Cancellation terms, bag
 // fees and fare brand are NOT provided by any source: the explainer
 // says so on every fare and never invents them.
+//
+// Book-on-provider (Layla Phase 1, Dec 1, 2026): when the chat passes
+// `booking` (a live Ignav / LetsFG pick), BookOnProvider renders the
+// referral link — LetsFG direct, Ignav fetched on demand. Without
+// `booking`, the legacy leg.bookingUrl block stays as the fallback.
+// The Book action that saves a booking request is NOT replaced; it
+// lives in the approval gate below.
 import { useState, type ReactNode } from 'react';
 import type { CardFlightLeg } from '../../lib/tripCard';
 import PriceChip, { type PriceKind } from './PriceChip';
+import BookOnProvider from './BookOnProvider';
+import type { IgnavBookingRequest } from '../../lib/fareOptions';
 
 export default function FareCard({
   direction,
   leg,
   kind,
   alertSlot,
+  booking,
 }: {
   direction: 'Out' | 'Back' | 'Between cities';
   leg: CardFlightLeg;
   kind: PriceKind;
   alertSlot?: ReactNode;
+  booking?: { provider: 'ignav' | 'letsfg'; url?: string; ignavRequest?: IgnavBookingRequest | null };
 }) {
   const [open, setOpen] = useState(false);
   const source = leg.sourceLabel ?? (leg.source === 'ignav' ? 'Ignav · live fare' : leg.source === 'letsfg' ? 'LetsFG · live fare' : leg.source === 'duffel' ? 'Duffel · test fare' : 'Planning estimate');
@@ -37,14 +48,16 @@ export default function FareCard({
       {kind === 'stale' && <p className="f2-fare-note">Last checked price — the live re-check failed.</p>}
       {kind === 'estimate' && <p className="f2-fare-note">Planning estimates — flight prices are estimates until live fares are fetched.</p>}
       {kind === 'test' && <p className="f2-fare-note">Test fares are not live quotes.</p>}
-      {leg.bookingUrl && (
+      {booking ? (
+        <BookOnProvider provider={booking.provider} url={booking.url} ignavRequest={booking.ignavRequest} />
+      ) : leg.bookingUrl ? (
         <p className="f2-fare-book">
           <a href={leg.bookingUrl} target="_blank" rel="noreferrer">
             Book this fare on the provider’s site ↗
           </a>
           <span className="f2-fare-commission"> FujinTrip earns a commission if you book through that link; it costs you nothing extra.</span>
         </p>
-      )}
+      ) : null}
       <button type="button" className="ghost f2-fare-details" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         Fare details {open ? '▴' : '▾'}
       </button>

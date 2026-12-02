@@ -60,6 +60,11 @@ import UndoBar from './fujin2/UndoBar';
 import PriceAlertToggle from './fujin2/PriceAlertToggle';
 import PlanHeader from './fujin2/PlanHeader';
 import TripSummary2 from './fujin2/TripSummary2';
+import DiscoverCards from './fujin2/DiscoverCards';
+import WelcomeReel from './fujin2/WelcomeReel';
+import FareOptions from './fujin2/FareOptions';
+import { ignavBookingRequest } from '../lib/fareOptions';
+import type { IgnavItinerary } from '../lib/ignav';
 
 const TripMap = dynamic(() => import('../components/TripMap'), {
   ssr: false,
@@ -107,7 +112,7 @@ function photoForDestination(destination: string, firstCity?: string): string | 
   return null;
 }
 
-export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, watches, seed, onSeedUsed, onShareReel, trips, profile, onProfileChange, emergencyContact, embassyNumber, onEmbassyChange, onAddAlert, onRemoveAlert, alertKeys }: {
+export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, watches, seed, onSeedUsed, onShareReel, trips, profile, onProfileChange, emergencyContact, embassyNumber, onEmbassyChange, onAddAlert, onRemoveAlert, alertKeys, onDiscoverSelect }: {
   onParsed?: (t: { destination: string; travelers: number; kids?: number[] }) => void;
   onSaveTrip: (label: string, status: string, destination?: string) => void;
   onWatchPrices: (w: Omit<import('./FujinChat').PriceWatch, 'id' | 'baselineAt' | 'lastCheckedAt'>) => void;
@@ -117,6 +122,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
   profile: TravelerProfile; onProfileChange: (p: TravelerProfile) => void;
   emergencyContact: { name: string; phone: string }; embassyNumber: string; onEmbassyChange: (v: string) => void;
   onAddAlert?: (alert: PriceAlert) => void; onRemoveAlert?: (key: string) => void; alertKeys?: Set<string>;
+  onDiscoverSelect?: (destination: string, cities: string[]) => void;
 }) {
   const GREETING = 'Tell me where. I’ll plan the rest.';
   const [msgs, setMsgs] = useState<{ who: string; text: string; tips?: string[] }[]>([{ who: 'ai', text: GREETING }]);
@@ -1025,6 +1031,17 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
   // The anchored pick: one headline fare. Live Ignav/LetsFG only for
   // the deal badge; Duffel test fares are never compared as live.
   const pick = priceAnchor ? pickAnchoredFlight(priceAnchor) : null;
+  // Book-on-provider (Layla Phase 1): the Out card carries the
+  // referral link for a live Ignav/LetsFG pick — LetsFG direct, Ignav
+  // fetched on demand. The Back card carries none: the round-trip
+  // booking covers it.
+  const ignavItinerary = priceAnchor?.sources.find((s) => s.source === 'ignav')?.itinerary as IgnavItinerary | undefined;
+  const outBooking =
+    pick && (pick.source === 'ignav' || pick.source === 'letsfg')
+      ? pick.source === 'letsfg'
+        ? { provider: 'letsfg' as const, ...(pick.bookingUrl ? { url: pick.bookingUrl } : {}) }
+        : { provider: 'ignav' as const, ignavRequest: ignavItinerary ? ignavBookingRequest(ignavItinerary) : null }
+      : undefined;
   const livePick = pick && pick.status === 'live' && (pick.source === 'ignav' || pick.source === 'letsfg') ? pick : null;
   const liveSourceName = livePick ? (livePick.source === 'ignav' ? 'Ignav' : 'LetsFG') : null;
   const low30 = useMemo(() => {
@@ -1255,6 +1272,8 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
               ) : null}
               <h2>Your trip will appear here.</h2>
               <p>Tell Fujin where you want to go — it asks one question at a time and builds one plan: flights, stay, car and activities, in Cheapest, Best value and Premium.</p>
+              <DiscoverCards onSelect={(d, c) => onDiscoverSelect?.(d, c)} />
+              <WelcomeReel />
             </div>
           )}
           {uiState !== 'S0' && lastParsed && (
@@ -1326,6 +1345,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
                       direction="Out"
                       leg={tripCard.flight.out}
                       kind={fareKind(tripCard.flight.out)}
+                      booking={outBooking}
                       alertSlot={
                         canWatch ? (
                           <button type="button" className="ghost f2-alert-btn" disabled={alertOn} onClick={() => setAlert(true)}>
@@ -1347,6 +1367,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
                       {tripCard.flight.serviceFee > 0 ? ` + $${tripCard.flight.serviceFee.toLocaleString()} service fee` : ' + $0 service fee (you book on the provider’s site)'} = $
                       {(tripCard.flight.total + tripCard.flight.serviceFee).toLocaleString()} total. No bag fee is included — no source quoted one.
                     </p>
+                    <FareOptions anchor={priceAnchor} />
                   </div>
                   {stayLegs.length > 0 && (
                     <div className="f2-stay-cards">

@@ -954,7 +954,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
       {variant === 'chat' && (
         <div className="chat-shell">
           <div className="panel chat-panel" id="fujin-chat">
-            <Chat2 onParsed={setAiTrip} onSaveTrip={saveTrip} onWatchPrices={addWatch} bookedDestinations={bookedDestinations} watches={watches} seed={chatSeed} onSeedUsed={() => setChatSeed(null)} onShareReel={(d) => openComposer(d)} trips={trips} profile={profile} onProfileChange={setProfile} emergencyContact={emergencyContact} embassyNumber={embassyNumber} onEmbassyChange={setEmbassyNumber} onAddAlert={addAlert} onRemoveAlert={removeAlert} alertKeys={alertKeys} />
+            <Chat2 onParsed={setAiTrip} onSaveTrip={saveTrip} onWatchPrices={addWatch} bookedDestinations={bookedDestinations} watches={watches} seed={chatSeed} onSeedUsed={() => setChatSeed(null)} onShareReel={(d) => openComposer(d)} trips={trips} profile={profile} onProfileChange={setProfile} emergencyContact={emergencyContact} embassyNumber={embassyNumber} onEmbassyChange={setEmbassyNumber} onAddAlert={addAlert} onRemoveAlert={removeAlert} alertKeys={alertKeys} onDiscoverSelect={(d, c) => setChatSeed({ destination: d, cities: c })} />
           </div>
         </div>
       )}

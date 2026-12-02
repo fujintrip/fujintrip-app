@@ -1,0 +1,57 @@
+// Discover / remix cards — Layla Phase 1 (Dec 1, 2026). "Start from a
+// trip" in the S0 canvas: FujinTrip's own ready-made packages only
+// (featuredPackages — never invented trips). A tap seeds the chat with
+// that route via onSelect, and the chat builds the plan around it.
+//
+// The cards sit behind one toggle: S0 is minimal-first by design and
+// the first-viewport budget is 10 interactive elements (pinned by
+// tests/dev-server.test.mjs) — six always-rendered card buttons would
+// blow it. The grid renders only once the traveler opens it.
+//
+// Honest label, and a deliberate deviation from the spec: the spec
+// asked for a "flights not included" label, but that is false for our
+// packages — the planner's per-person total INCLUDES the flight
+// estimate. So the card says "planning estimate" and the note says
+// flights are included as an estimate and re-checked live in the chat.
+'use client';
+import { useState } from 'react';
+import { featuredPackages, PACKAGE_ESTIMATE_LABEL } from '../../lib/packages';
+import { SafeImg } from '../FujinChat';
+
+export default function DiscoverCards({ onSelect }: { onSelect: (destination: string, cities: string[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const pkgs = featuredPackages();
+  return (
+    <div className="f2-discover">
+      <h3>Start from a trip</h3>
+      <button type="button" className="ghost f2-discover-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {open ? 'Hide trips ▴' : 'Browse trips ▾'}
+      </button>
+      {open && (
+        <>
+          <p className="f2-discover-note">
+            Ready-made trips — tap one and Fujin builds your plan around it. Prices are per traveler, {PACKAGE_ESTIMATE_LABEL.toLowerCase()}s; flights are included as an estimate and re-checked live in the chat.
+          </p>
+          <div className="f2-discover-grid">
+            {pkgs.map((pkg) => (
+              <button key={pkg.id} type="button" className="f2-discover-card" onClick={() => onSelect(pkg.destination, pkg.stops)}>
+                {pkg.photo ? (
+                  <span className="f2-discover-photo">
+                    <SafeImg src={pkg.photo} alt={pkg.destination} label={pkg.destination} />
+                  </span>
+                ) : null}
+                <span className="f2-discover-name">{pkg.destination}</span>
+                <span className="f2-discover-route">{pkg.stops.join(' → ')}</span>
+                <span className="f2-discover-meta">
+                  {pkg.nights} nights · {pkg.experiences} experiences
+                </span>
+                <span className="f2-discover-price">from ${pkg.best.perTraveler.toLocaleString()} per traveler</span>
+                <span className="f2-discover-estimate">{PACKAGE_ESTIMATE_LABEL}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

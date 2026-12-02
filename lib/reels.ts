@@ -252,6 +252,17 @@ export function stripFor(posts: ReelPost[], destination: string, limit = 6): Ree
     .slice(0, limit);
 }
 
+// First post in the list that carries a video — Layla Phase 1
+// (Dec 1, 2026). The welcome reel shows a traveler video only; when
+// the pool has no video reel this returns null and the slot renders
+// nothing — never a stock clip, never a photo dressed up as a video.
+export function firstVideoPost<T extends { media: { kind: string }[] }>(posts: T[]): T | null {
+  for (const post of posts) {
+    if (post.media.some((m) => m.kind === 'video')) return post;
+  }
+  return null;
+}
+
 // Aggregate "worth it?" for a route — only when at least 5 verified
 // posts exist. Below that the UI says "Not enough trips yet".
 export const MIN_VERIFIED_FOR_AVERAGE = 5;

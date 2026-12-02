@@ -1683,6 +1683,41 @@ button.continue-card:hover{border-color:var(--ink)}
 .f2-prefs-forget{grid-column:1/-1}
 .f2-price-chip{display:inline-block;font-size:12px;font-weight:600;background:var(--accent-soft);color:var(--accent-text);border-radius:999px;padding:3px 10px;margin:4px 0}
 .f2-price-chip-stale,.f2-price-chip-test{background:var(--warn-bg);color:var(--warn-ink)}
+/* Layla Phase 1 — Discover / remix cards, welcome reel, fare options,
+   book-on-provider, what's covered (Dec 1, 2026). Same tokens, same
+   primitives; no new colours. */
+.f2-discover{margin-top:16px}
+.f2-discover h3{margin:0 0 8px}
+.f2-discover-toggle{margin-bottom:12px}
+.f2-discover-note{font-size:13px;color:var(--muted);margin:0 0 12px}
+.f2-discover-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.f2-discover-card{display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:0 0 12px;cursor:pointer;color:var(--ink);font:inherit;overflow:hidden}
+.f2-discover-card:hover{border-color:var(--brand)}
+.f2-discover-photo{display:block;aspect-ratio:16/10;overflow:hidden}
+.f2-discover-photo img,.f2-discover-photo .img-fallback{width:100%;height:100%;object-fit:cover}
+.f2-discover-name{font-weight:700;font-size:15px;padding:8px 12px 0}
+.f2-discover-route,.f2-discover-meta{font-size:13px;color:var(--muted);padding:0 12px}
+.f2-discover-price{font-weight:700;font-size:14px;padding:4px 12px 0}
+.f2-discover-estimate{font-size:12px;color:var(--muted);padding:0 12px}
+.f2-welcome-reel{margin-top:16px}
+.f2-welcome-reel h3{margin:0 0 8px}
+.f2-fare-options{margin-top:4px}
+.f2-fare-options h4{margin:0 0 8px;font-size:15px}
+.f2-fare-sort{display:flex;gap:8px;margin-bottom:12px}
+.f2-sort-btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;min-height:44px}
+.f2-sort-btn.chosen{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.f2-fare-option{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;margin-bottom:8px}
+.f2-fare-option-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.f2-fare-option-provider{font-weight:700}
+.f2-fare-option-price{font-weight:700}
+.f2-fare-option-meta{font-size:13px;color:var(--muted);margin:4px 0}
+.f2-book-links{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.f2-book-links a{font-size:14px}
+.f2-book-note{font-size:13px;color:var(--muted);margin:8px 0 0}
+.f2-book-provider-btn{margin-top:4px}
+.f2-approval h4{margin:12px 0 4px;font-size:15px}
+.f2-covered{font-size:14px;line-height:1.6;margin:8px 0;padding-left:18px}
+.f2-covered li{margin:4px 0}
 @media(max-width:900px){
   .f2-split{grid-template-columns:1fr;height:auto;min-height:0}
   .f2-chatcol{min-height:70dvh}
@@ -1699,6 +1734,7 @@ button.continue-card:hover{border-color:var(--ink)}
   .f2-fare-head{flex-wrap:wrap}
   .f2-plan-actions .primary{width:100%}
   .f2-prefs-editor{grid-template-columns:1fr}
+  .f2-discover-grid{grid-template-columns:1fr}
   .f2-map-card{min-height:480px}
 }
 
