@@ -20,6 +20,7 @@ import type { CardFlightLeg } from '../../lib/tripCard';
 import PriceChip, { type PriceKind } from './PriceChip';
 import BookOnProvider from './BookOnProvider';
 import type { IgnavBookingRequest } from '../../lib/fareOptions';
+import { commissionDisclosure } from '../../lib/bookLinks';
 
 export default function FareCard({
   direction,
@@ -27,12 +28,14 @@ export default function FareCard({
   kind,
   alertSlot,
   booking,
+  onOpened,
 }: {
   direction: 'Out' | 'Back' | 'Between cities';
   leg: CardFlightLeg;
   kind: PriceKind;
   alertSlot?: ReactNode;
   booking?: { provider: 'ignav' | 'letsfg'; url?: string; ignavRequest?: IgnavBookingRequest | null };
+  onOpened?: (providerName: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const source = leg.sourceLabel ?? (leg.source === 'ignav' ? 'Ignav · live fare' : leg.source === 'letsfg' ? 'LetsFG · live fare' : leg.source === 'duffel' ? 'Duffel · test fare' : 'Planning estimate');
@@ -49,13 +52,13 @@ export default function FareCard({
       {kind === 'estimate' && <p className="f2-fare-note">Planning estimates — flight prices are estimates until live fares are fetched.</p>}
       {kind === 'test' && <p className="f2-fare-note">Test fares are not live quotes.</p>}
       {booking ? (
-        <BookOnProvider provider={booking.provider} url={booking.url} ignavRequest={booking.ignavRequest} />
+        <BookOnProvider provider={booking.provider} url={booking.url} ignavRequest={booking.ignavRequest} onOpened={onOpened} />
       ) : leg.bookingUrl ? (
         <p className="f2-fare-book">
-          <a href={leg.bookingUrl} target="_blank" rel="noreferrer">
+          <a href={leg.bookingUrl} target="_blank" rel="noreferrer" onClick={() => onOpened?.(leg.source === 'ignav' ? 'Ignav' : leg.source === 'letsfg' ? 'LetsFG' : 'the provider')}>
             Book this fare on the provider’s site ↗
           </a>
-          <span className="f2-fare-commission"> FujinTrip earns a commission if you book through that link; it costs you nothing extra.</span>
+          <span className="f2-fare-commission"> {leg.source === 'ignav' || leg.source === 'letsfg' ? commissionDisclosure(leg.source) : 'You book and pay on the provider’s site.'}</span>
         </p>
       ) : null}
       <button type="button" className="ghost f2-fare-details" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

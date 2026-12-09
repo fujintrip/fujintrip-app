@@ -290,8 +290,8 @@ export default function TripPanel({
                     <p className="plan-note">
                       {card.flight.anchor && card.flight.out.source && card.flight.out.source !== 'duffel'
                         ? card.flight.anchor.status === 'stale'
-                          ? `Live fare from ${card.flight.out.source === 'ignav' ? 'Ignav' : 'LetsFG'} — last checked, the live re-check failed. Book on the provider’s site; FujinTrip earns a commission if you book.`
-                          : `Live fare from ${card.flight.out.source === 'ignav' ? 'Ignav' : 'LetsFG'} — a real-time price. Book on the provider’s site; FujinTrip earns a commission if you book.`
+                          ? `Live fare from ${card.flight.out.source === 'ignav' ? 'Ignav' : 'LetsFG'} — last checked, the live re-check failed. Book on the provider’s site${card.flight.out.source === 'ignav' ? ' — FujinTrip earns nothing on this link' : ''}.`
+                          : `Live fare from ${card.flight.out.source === 'ignav' ? 'Ignav' : 'LetsFG'} — a real-time price. Book on the provider’s site${card.flight.out.source === 'ignav' ? ' — FujinTrip earns nothing on this link' : ''}.`
                         : duffelFareNote(fareMode)}
                     </p>
                   ) : (

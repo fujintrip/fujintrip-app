@@ -1,21 +1,38 @@
 'use client';
 // Approval gate — Fujin AI 2.0 (Dec 1, 2026). Vayo's pattern: the
-// agent proposes, the human says yes. One card, directly above the
-// Book action, never below it, never on a separate screen. All four
-// blocks must be present before Book is tappable; when cancellation
-// terms are unknown, block 2 says so rather than being omitted.
-// The arithmetic must add up exactly. The forgotten-costs total
-// (food, local transport, bags, resort tax, tips, SIM, insurance)
-// sits alongside the plan total — never presented as the whole trip
-// cost when the traveller asks what the trip costs.
+// agent proposes, the human says yes. One card inside the booking
+// sheet, directly above the book actions, never below them. All
+// blocks must be present before booking; when cancellation terms are
+// unknown, the block says so rather than being omitted.
+//
+// Dec 9, 2026: arithmetic reads lib/displayTotals — the one all-in
+// total every surface shows. The reality check adds forgotten costs
+// to that same total and itemizes them, so it computes from the
+// numbers shown. Disclosure is per source (Ignav earns nothing;
+// LetsFG unverified, no claim) — the blanket commission line is gone.
 import { allInLine } from '../../lib/forgotten';
 import { whatsCoveredLines } from '../../lib/whatsCovered';
+import { commissionDisclosure } from '../../lib/bookLinks';
+import type { DisplayTotals } from '../../lib/displayTotals';
 import type { Plan } from '../../lib/planner';
 import type { TripCard } from '../../lib/tripCard';
 
-export default function ApprovalGate({ plan, tripCard, choice }: { plan: Plan; tripCard: TripCard; choice: number }) {
+export default function ApprovalGate({
+  plan,
+  tripCard,
+  choice,
+  totals,
+  flightSource,
+}: {
+  plan: Plan;
+  tripCard: TripCard;
+  choice: number;
+  totals: DisplayTotals;
+  flightSource?: 'ignav' | 'letsfg' | null;
+}) {
   const chosen = plan.options[choice];
-  const total = tripCard.total + tripCard.flight.serviceFee;
+  const tier = totals.chosen;
+  const total = totals.chosenTotal;
   // What's covered — Layla Phase 1 (Dec 1, 2026): per-leg included /
   // not-included, from data on hand only. A leg not in the chosen
   // tier gets no line.
@@ -30,9 +47,9 @@ export default function ApprovalGate({ plan, tripCard, choice }: { plan: Plan; t
     <div className="f2-approval">
       <h3>Before you book — {chosen.name}</h3>
       <p>
-        All-in: flights ${tripCard.flight.total.toLocaleString()}
-        {tripCard.flight.serviceFee > 0 ? ` + $${tripCard.flight.serviceFee.toLocaleString()} service fee` : ' + $0 service fee'} + stays $
-        {chosen.hotel.toLocaleString()} + car ${chosen.car.toLocaleString()} + activities ${chosen.activities.toLocaleString()} = $
+        All-in: flights ${tier.flight.toLocaleString()}
+        {tier.serviceFee > 0 ? ` + $${tier.serviceFee.toLocaleString()} service fee` : ' + $0 service fee'} + stays $
+        {tier.hotel.toLocaleString()} + car ${tier.car.toLocaleString()} + activities ${tier.activities.toLocaleString()} = $
         {total.toLocaleString()} total. Stays, car and activities are planning estimates; flights are{' '}
         {tripCard.flight.live ? 'the re-checked fares above.' : 'planning estimates.'}
       </p>
@@ -42,15 +59,23 @@ export default function ApprovalGate({ plan, tripCard, choice }: { plan: Plan; t
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <p>{allInLine(tripCard.total, tripCard.forgotten)}</p>
+      <p>{allInLine(total, tripCard.forgotten)}</p>
+      {tripCard.forgotten.lines.length > 0 && (
+        <ul className="f2-covered">
+          {tripCard.forgotten.lines.map((l) => (
+            <li key={l.id}>
+              {l.label}: about ${l.amount.toLocaleString()} — {l.note}
+            </li>
+          ))}
+        </ul>
+      )}
       <p>{tripCard.flight.out.cancellation ?? 'Cancellation: terms not provided by this source — check the cancellation and change terms on the provider’s site before booking.'}</p>
       <p>Stays, car and activities — cancellation terms are confirmed at booking; nothing is booked until you confirm it.</p>
       <p>
-        {tripCard.flight.out.bookingUrl
-          ? 'You book and pay on the provider’s site (link above) — FujinTrip never takes your payment.'
-          : 'Booking here saves a booking request — the FujinTrip team follows up. Once it’s marked booked, your plan PDF is free.'}
+        {flightSource
+          ? commissionDisclosure(flightSource)
+          : 'You book and pay each provider on their own site — FujinTrip never takes your payment for these links.'}
       </p>
-      <p>FujinTrip earns a commission if you book through that link; it costs you nothing extra.</p>
     </div>
   );
 }

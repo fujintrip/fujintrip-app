@@ -1,0 +1,121 @@
+'use client';
+// Your trip resources — chat column rebuild (Dec 9, 2026). The
+// clickable resources list the traveler asked for: Flights, Stay,
+// Activities, Car — always visible once a plan exists, every card
+// with a real book link (or an honest no-live-fare state with a
+// re-check action). Resource prices are the display-total legs, so
+// they sum to the one all-in total.
+import type { ReactNode } from 'react';
+import type { TripResource } from '../../lib/resources';
+import type { DisplayTotals } from '../../lib/displayTotals';
+import type { PriceAnchor } from '../../lib/priceAnchor';
+import type { TripCard, TripLeg } from '../../lib/tripCard';
+import type { IgnavBookingRequest } from '../../lib/fareOptions';
+import ResourceCard from './ResourceCard';
+import FareCard from './FareCard';
+import FareOptions from './FareOptions';
+import PreBookingQA from './PreBookingQA';
+import type { PriceKind } from './PriceChip';
+
+export default function ResourcesList({
+  resources,
+  tripCard,
+  totals,
+  outBooking,
+  priceAnchor,
+  fareKind,
+  alertSlot,
+  stayLegs,
+  onOpened,
+  onCheckLiveFares,
+  checkingFares,
+}: {
+  resources: TripResource[];
+  tripCard: TripCard;
+  totals: DisplayTotals;
+  outBooking?: { provider: 'ignav' | 'letsfg'; url?: string; ignavRequest?: IgnavBookingRequest | null };
+  priceAnchor: PriceAnchor | null;
+  fareKind: (leg: { live: boolean; sourceLabel?: string }) => PriceKind;
+  alertSlot?: ReactNode;
+  stayLegs: TripLeg[];
+  onOpened?: (providerName: string) => void;
+  onCheckLiveFares?: () => void;
+  checkingFares?: boolean;
+}) {
+  const flights = resources.find((r) => r.kind === 'flights');
+  const hasLiveBookAction = flights?.actions.some((a) => a.type === 'link' || a.type === 'ignav-fetch') ?? false;
+  return (
+    <section className="f2-resources" aria-label="Your trip resources">
+      <h3>Your trip resources</h3>
+      <p className="f2-resources-note">
+        Book each part on the provider’s site — the prices below sum to your ${totals.chosenTotal.toLocaleString()}{' '}
+        all-in total.
+      </p>
+      {resources.map((resource) => {
+        if (resource.kind === 'flights') {
+          return (
+            <ResourceCard key="flights" resource={resource} onOpened={onOpened}>
+              <FareCard
+                direction="Out"
+                leg={tripCard.flight.out}
+                kind={fareKind(tripCard.flight.out)}
+                booking={outBooking}
+                onOpened={onOpened}
+                alertSlot={alertSlot}
+              />
+              <FareCard direction="Back" leg={tripCard.flight.back} kind={fareKind(tripCard.flight.back)} />
+              <FareCard
+                direction="Between cities"
+                leg={{ airline: 'Intercity transport', price: tripCard.flight.intercity.price, live: false }}
+                kind="estimate"
+              />
+              <p className="f2-fare-allin">
+                All-in flights: ${tripCard.flight.total.toLocaleString()} (fares + between-cities estimate)
+                {tripCard.flight.serviceFee > 0
+                  ? ` + $${tripCard.flight.serviceFee.toLocaleString()} service fee`
+                  : ' + $0 service fee (you book on the provider’s site)'}{' '}
+                = ${(tripCard.flight.total + tripCard.flight.serviceFee).toLocaleString()} total. No bag fee is
+                included — no source quoted one.
+              </p>
+              <FareOptions anchor={priceAnchor} onOpened={onOpened} />
+              {!hasLiveBookAction && onCheckLiveFares && (
+                <p className="f2-resource-recheck">
+                  <button type="button" className="ghost" onClick={onCheckLiveFares} disabled={checkingFares}>
+                    {checkingFares ? 'Checking live fares…' : 'Check live fares again'}
+                  </button>
+                </p>
+              )}
+            </ResourceCard>
+          );
+        }
+        if (resource.kind === 'stay') {
+          const leg = stayLegs.find((l) => `Stay in ${l.city}` === resource.title);
+          return (
+            <ResourceCard key={resource.title} resource={resource} onOpened={onOpened}>
+              {leg && (
+                <>
+                  <p className="f2-stay-terms">
+                    {leg.terms ?? 'Cancellation terms are confirmed at booking; nothing is booked until you confirm it.'}
+                  </p>
+                  {leg.feeWarning && <p className="f2-stay-fee">{leg.feeWarning}</p>}
+                  <p className="f2-stay-note">
+                    Planning estimate — real named stays with ratings arrive with a hotel supplier. Nothing is booked
+                    until you confirm it.
+                  </p>
+                </>
+              )}
+            </ResourceCard>
+          );
+        }
+        if (resource.kind === 'activities') {
+          return (
+            <ResourceCard key="activities" resource={resource} onOpened={onOpened}>
+              <PreBookingQA />
+            </ResourceCard>
+          );
+        }
+        return <ResourceCard key={resource.kind} resource={resource} onOpened={onOpened} />;
+      })}
+    </section>
+  );
+}

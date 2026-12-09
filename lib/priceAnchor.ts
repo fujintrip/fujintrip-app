@@ -10,7 +10,9 @@
 //
 // Sources, in the order they are ranked for the card:
 //   Ignav / LetsFG — real, bookable fares (referral: the traveler
-//     books on the seller's site, FujinTrip earns a commission).
+//     books on the seller's site; Ignav earns FujinTrip nothing and
+//     LetsFG commission is unverified — disclosure is per source,
+//     lib/bookLinks.ts).
 //   Duffel — test fares in test mode. Never a market price, never
 //     compared with a live fare as if it were. Only the headline
 //     when no real fare exists at all.
@@ -527,6 +529,7 @@ export function priceAnchorPromptBlock(anchor: PriceAnchor): string {
   }
   lines.push(
     'Rules: never quote a price without its source and checked time. Never present a last-checked price as freshly checked. Never present a cached or planning-estimate price as live. If no live fare exists for a leg, say the plan total is a planning estimate.',
+    'One total: the plan card below the chat shows the single all-in total per tier with these fares inside it. Quote the fares above; do not compose your own trip total from parts — point to the plan card for the all-in total so the chat and the card never disagree.',
   );
   return lines.join('\n');
 }

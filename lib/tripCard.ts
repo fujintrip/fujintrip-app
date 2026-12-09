@@ -140,9 +140,21 @@ export function typicalTemp(city: string, month: number): number {
 // the first Monday of that month is the suggested start, labeled as
 // suggested. If the month is this year's and its first Monday is past,
 // next year is used.
-export function suggestedStart(month: number, today = new Date()): Date {
+//
+// An early/mid/late hint ("mid-March", Dec 9 live test) moves the
+// suggested start into that part of the month — early = the 5th,
+// mid = the 15th, late = the 25th — instead of silently landing on
+// the 1st. The chat, the card and the fare anchor all call this with
+// the same hint so their dates always agree.
+export function suggestedStart(month: number, today = new Date(), dayHint?: 'early' | 'mid' | 'late' | null): Date {
   const m = month >= 1 && month <= 12 ? month - 1 : (today.getMonth() + 1) % 12;
   const year = month >= 1 && month <= 12 && m < today.getMonth() ? today.getFullYear() + 1 : today.getFullYear();
+  if (dayHint) {
+    const day = dayHint === 'early' ? 5 : dayHint === 'mid' ? 15 : 25;
+    const hinted = new Date(year, m, day);
+    // This month's hinted day already passed — next year's occurrence.
+    return hinted < today ? new Date(year + 1, m, day) : hinted;
+  }
   const first = new Date(year, m, 1);
   const add = (8 - first.getDay()) % 7; // days until the first Monday
   return new Date(year, m, 1 + add);
@@ -368,11 +380,16 @@ export function buildTripCard(opts: {
   // fares carry no times, so no time is ever taken from one.
   landingTime?: string;
   departureTime?: string;
+  // Early/mid/late month hint from the traveler's words ("mid-March")
+  // — moves the suggested start into that part of the month. The
+  // fare anchor is built with the same hint server-side, so the
+  // anchor dates still match the card exactly.
+  startDayHint?: 'early' | 'mid' | 'late' | null;
 }): TripCard | null {
   const days = Math.min(30, Math.max(2, opts.days || 3));
   const routeKey = routeKeyForDestination(opts.destination);
   const stops = routeKey ? ROUTE_STOPS[routeKey] : null;
-  const startDate = suggestedStart(opts.month);
+  const startDate = suggestedStart(opts.month, new Date(), opts.startDayHint);
   const endDate = addDays(startDate, days - 1);
   const plan = buildPlan(opts.destination, opts.travelers, days, { kids: opts.kids ?? [] });
   // The tier the traveler picked (0 Cheapest, 1 Best value, 2 Premium):
@@ -650,11 +667,17 @@ export function buildTripCard(opts: {
     if (source === 'duffel') return liveFareLine(o, from, to, date);
     const label = source === 'ignav' ? 'Ignav' : 'LetsFG';
     const checked = anchoredPick?.observedAt ? `checked ${formatCheckedAt(anchoredPick.observedAt)}` : 'checked just now';
+    // Per-source disclosure (Dec 9): Ignav booking URLs earn NO
+    // commission; LetsFG commission is unverified, so no claim.
+    const disclosure =
+      source === 'ignav'
+        ? "Book on the provider's site — FujinTrip earns nothing on this link."
+        : "Book on the provider's site.";
     if (anchoredPick?.itineraryPriced && direction === 'back') {
-      return `Return included in the round-trip total above — ${o.airline}, ${checked}. Book on the provider's site; FujinTrip earns a commission if you book.`;
+      return `Return included in the round-trip total above — ${o.airline}, ${checked}. ${disclosure}`;
     }
     const what = `${o.airline} $${o.price.toLocaleString()}${o.stops === 0 ? ' nonstop' : `, ${o.stops} stop${o.stops > 1 ? 's' : ''}`}${o.duration ? `, ${o.duration}` : ''}`;
-    return `Live fare from ${label} — fetched for ${from} → ${to} on ${date}: ${what} round trip, ${checked}. Book on the provider's site; FujinTrip earns a commission if you book.`;
+    return `Live fare from ${label} — fetched for ${from} → ${to} on ${date}: ${what} round trip, ${checked}. ${disclosure}`;
   };
   legs.push({
     id: 'flight-out',

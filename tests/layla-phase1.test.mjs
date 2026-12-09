@@ -190,14 +190,17 @@ test('wiring: S0 canvas shows Discover cards + the welcome reel, and the tap see
   assert.ok(!/flights not included/i.test(cardsCode), 'no "flights not included" label on our packages');
 });
 
-test('wiring: FareOptions sits in the flight block with the Cheapest / Fastest toggle, Out card carries the book-on-provider link', () => {
+test('wiring: FareOptions sits in the flights resource with the Cheapest / Fastest toggle, Out card carries the book-on-provider link', () => {
+  // Dec 9, 2026: the flight block lives inside the Flights resource
+  // card (ResourcesList) in the single column.
   const chat = src('../components/FujinChat2.tsx');
-  assert.match(chat, /import FareOptions from '\.\/fujin2\/FareOptions';/);
-  assert.match(chat, /<FareOptions anchor=\{priceAnchor\} \/>/);
-  assert.match(chat, /booking=\{outBooking\}/);
+  assert.match(chat, /import ResourcesList from '\.\/fujin2\/ResourcesList';/);
   assert.match(chat, /ignavBookingRequest\(ignavItinerary\)/);
+  const resources = src('../components/fujin2/ResourcesList.tsx');
+  assert.match(resources, /<FareOptions anchor=\{priceAnchor\} onOpened=\{onOpened\} \/>/);
+  assert.match(resources, /booking=\{outBooking\}/);
   const fareCard = src('../components/fujin2/FareCard.tsx');
-  assert.match(fareCard, /<BookOnProvider provider=\{booking\.provider\} url=\{booking\.url\} ignavRequest=\{booking\.ignavRequest\} \/>/);
+  assert.match(fareCard, /<BookOnProvider provider=\{booking\.provider\} url=\{booking\.url\} ignavRequest=\{booking\.ignavRequest\} onOpened=\{onOpened\} \/>/);
   assert.match(fareCard, /leg\.bookingUrl/);
   const options = src('../components/fujin2/FareOptions.tsx');
   assert.match(options, /Cheapest/);
@@ -208,7 +211,10 @@ test('wiring: FareOptions sits in the flight block with the Cheapest / Fastest t
   assert.match(book, /Book on LetsFG ↗/);
   assert.match(book, /fetch\('\/api\/ignav-fares'/);
   assert.match(book, /action: 'booking-links'/);
-  assert.match(book, /You book and pay on the provider’s site — FujinTrip earns a commission if you book\./);
+  // Per-source disclosure (Dec 9): Ignav earns nothing, LetsFG makes
+  // no claim — the blanket commission line must never come back.
+  assert.match(book, /commissionDisclosure\(provider\)/);
+  assert.ok(!/earns a commission if you book/.test(book), 'no blanket commission claim on fare links');
   const css = src('../app/globals.css');
   for (const sel of ['.f2-discover', '.f2-fare-options', '.f2-covered', '.f2-book-links', '.f2-welcome-reel']) {
     assert.ok(css.includes(sel), `${sel} styled`);

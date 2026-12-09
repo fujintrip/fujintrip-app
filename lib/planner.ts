@@ -996,15 +996,65 @@ export function findMonth(text: string): number {
 }
 
 // Trip length in days, or 0. "14 days" → 14, "2 weeks" → 14, "a week" → 7.
+// Hyphenated forms count too: "5-day trip" → 5 (Dec 9 live test — the
+// hyphen made the length vanish and the plan defaulted to 14 days).
+// Word numbers count: "five days" → 5.
+const DURATION_WORDS: Record<string, number> = {
+  two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8,
+  nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14,
+};
 export function parseDuration(text: string): number {
   const lower = text.toLowerCase();
-  const m = lower.match(/(\d+)\s*(?:days?|nights?)\b/);
+  const m = lower.match(/(\d+)\s*-?\s*(?:days?|nights?)\b/);
   if (m) return Math.min(30, Math.max(1, parseInt(m[1], 10)));
-  const w = lower.match(/(\d+)\s*weeks?\b/);
+  const w = lower.match(/(\d+)\s*-?\s*weeks?\b/);
   if (w) return Math.min(30, Math.max(1, parseInt(w[1], 10) * 7));
-  if (/\btwo weeks\b/.test(lower)) return 14;
+  const word = lower.match(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen)\s*-?\s*(days?|nights?|weeks?)\b/);
+  if (word) {
+    const n = DURATION_WORDS[word[1]];
+    return Math.min(30, word[2].startsWith('week') ? n * 7 : n);
+  }
   if (/\ba week\b|\bone week\b/.test(lower)) return 7;
   return 0;
+}
+
+// Early / mid / late month hint (Dec 9 live test: "mid-March" became
+// "Suggested start: Mar 1"). Returns the month + which part of it the
+// traveler named, or null when no hint was given. The hint drives
+// suggestedStart() so the card, the fare dates and the summary agree.
+export type MonthDayHint = 'early' | 'mid' | 'late';
+export function parseMonthDayHint(text: string): { month: number; hint: MonthDayHint } | null {
+  const lower = text.toLowerCase();
+  const monthAlt =
+    'january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec';
+  const m =
+    lower.match(new RegExp(`\\b(early|mid|late)[-\\s]+(${monthAlt})\\b`)) ??
+    lower.match(new RegExp(`\\b(beginning|start|middle|end)\\s+of\\s+(${monthAlt})\\b`));
+  if (!m) return null;
+  const month = findMonth(m[2]);
+  if (!month) return null;
+  const word = m[1];
+  const hint: MonthDayHint =
+    word === 'early' || word === 'beginning' || word === 'start'
+      ? 'early'
+      : word === 'late' || word === 'end'
+        ? 'late'
+        : 'mid';
+  return { month, hint };
+}
+
+// Explicit tier preference in the traveler's own words (Dec 9 live
+// test: "best value" was ignored and Cheapest came pre-selected).
+// The tier names are normative — Cheapest / Best value / Premium —
+// so naming one is a pick, and it beats the stored budget band and
+// any tier the model guesses. "Cheapest flights" is a flight-style
+// preference, not a tier pick; "make it cheaper" is a revision.
+export function parseTierPreference(text: string): number | null {
+  const lower = text.toLowerCase();
+  if (/\bbest value\b|\bgood value\b/.test(lower)) return 1;
+  if (/\bpremium\b|\bluxury\b/.test(lower)) return 2;
+  if (/\bcheapest\b/.test(lower) && !/\bcheapest\s+(flights?|fares?|tickets?)\b/.test(lower)) return 0;
+  return null;
 }
 
 // Bare-city answer to "where are you flying from?" — the traveler
@@ -1323,8 +1373,8 @@ export function passengerTotals(option: PlanOption, travelers: number, party?: P
   return { people, total: option.total };
 }
 
-export function optionsLine(destination: string, travelers: number, party?: Party): string {
-  const opts = buildPlan(destination, travelers, 3, party).options;
+export function optionsLine(destination: string, travelers: number, party?: Party, days = 3): string {
+  const opts = buildPlan(destination, travelers, days, party).options;
   const kids = (party?.kids ?? []).filter((a) => a >= 0 && a <= 17).slice(0, 6);
   const unknown = Math.max(0, Math.min(6, party?.kidsUnknown ?? 0));
   // The child-fare saving, in one line — the family sees WHY the flight
@@ -1332,7 +1382,7 @@ export function optionsLine(destination: string, travelers: number, party?: Part
   // Best-value flight saving (the tier the line leads with).
   let childLine = '';
   if (kids.length || unknown) {
-    const saving = buildPlan(destination, travelers, 3).options[1].flight - opts[1].flight;
+    const saving = buildPlan(destination, travelers, days).options[1].flight - opts[1].flight;
     const who = kids.length
       ? `kids ages ${kids.join(', ')}`
       : `${unknown} kid${unknown > 1 ? 's' : ''} (ages not given yet)`;
@@ -1360,6 +1410,41 @@ export function optionsLine(destination: string, travelers: number, party?: Part
     }
   }
   return `Your options for ${destination} (${travelers} traveler${travelers > 1 ? 's' : ''}): Cheapest $${opts[0].total.toLocaleString()} · Best value $${opts[1].total.toLocaleString()} ★ our pick · Premium $${opts[2].total.toLocaleString()}.${childLine}${perPersonLine} ${fareClassLine(1)} ${allInFlightLine(opts[1].flight)} Tap Build my plan to pick one.`;
+}
+
+// The chat must converse (Dec 9 live test): a full Paris request got
+// the identical generic greeting twice while the plan built silently
+// in the side pane. The model can misclassify a message that starts
+// with "Hi" as a bare greeting and return the greeting line with the
+// destination parsed. This guard runs on every model/fallback result:
+// when a destination is known but the reply is a generic greeting or
+// decline that never mentions it, the reply is replaced with a
+// composed acknowledgement that names the trip and asks the next
+// question (or shows the options when nothing is missing). A reply
+// that mentions the destination is never touched.
+const GENERIC_REPLIES = [
+  /where are you dreaming of going next/i,
+  /i only help with travel and trip planning/i,
+];
+export function ensureAcknowledgingReply(
+  parsed: { destination: string; travelers: number; reply: string; missing?: string[]; kids?: number[] },
+  opts?: { days?: number; liveFarePresent?: boolean }
+): string {
+  const reply = (parsed.reply ?? '').trim();
+  if (!parsed.destination) return reply;
+  const generic = GENERIC_REPLIES.some((re) => re.test(reply));
+  if (!generic) return reply;
+  if (reply.toLowerCase().includes(parsed.destination.toLowerCase())) return reply;
+  const who = `${parsed.travelers} traveler${parsed.travelers > 1 ? 's' : ''}`;
+  const ack = `Got it — ${parsed.destination} for ${who}.`;
+  const missing = (parsed.missing ?? []).filter((m) => !/budget|pace/i.test(m));
+  if (missing.length) {
+    return `${ack} One thing I still need: ${missing[0].toLowerCase()} — tell me and I’ll build the plan.`;
+  }
+  if (opts?.liveFarePresent) {
+    return `${ack} I found live fares for this trip — your plan below shows the all-in total for Cheapest, Best value and Premium with the live fare inside it, plus every resource with its book link.`;
+  }
+  return `${ack} ${optionsLine(parsed.destination, parsed.travelers, { kids: parsed.kids ?? [] }, opts?.days ?? 3)}`;
 }
 
 // Departure city (origin): the flight fare depends on where the traveler
@@ -1410,8 +1495,16 @@ export function askFujin(
   // A greeting is not off-topic — it is how a new visitor starts. Answer
   // warmly and ask where they want to go, instead of the cold travel-only
   // decline (Nov 11: a pasted live chat opened with "hello" and got told
-  // off). No trip yet, so the destination stays empty.
-  if (/^(hi|hello|hey|good (morning|afternoon|evening)|yo)\b/.test(current.trim()) && !contextDestination) {
+  // off). No trip yet, so the destination stays empty. BUT a greeting
+  // followed by a trip request ("Hi, plan a 5-day trip to Paris…") is a
+  // request, not a greeting (Dec 9 live test — it got the bare greeting
+  // back and the trip was ignored): any destination or travel word in
+  // the message falls through to normal planning.
+  const greetingOnly =
+    /^(hi|hello|hey|good (morning|afternoon|evening)|yo)\b/.test(current.trim()) &&
+    !lastPlaceMentioned(current) &&
+    !/\b(trip|travel|flights?|hotels?|visit|days?|nights?|weeks?|plan|holiday|vacation)\b/.test(current);
+  if (greetingOnly && !contextDestination) {
     return {
       destination: '',
       travelers: 2,

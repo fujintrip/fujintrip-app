@@ -74,6 +74,11 @@ export default function DayStrip({
             Day {selected.day} — {selected.title}
             {typeof selectedWeather === 'number' ? ` · ${selectedWeather}°F typical` : ''}
           </h3>
+          {foodLine && selectedCity && food && (
+            <p className="f2-day-food f2-day-food-headline">
+              <strong>Eat in {selectedCity}:</strong> {foodLine} — Wikivoyage, checked {formatCheckedAt(food.checkedAt)}
+            </p>
+          )}
           <p>
             <strong>Morning:</strong> {selected.morning}
           </p>
@@ -88,11 +93,6 @@ export default function DayStrip({
           {weatherLine && forecastCheckedAt && (
             <p className="f2-day-weather">
               Weather: {weatherLine} — Open-Meteo forecast, checked {formatCheckedAt(forecastCheckedAt)}
-            </p>
-          )}
-          {foodLine && selectedCity && food && (
-            <p className="f2-day-food">
-              Food in {selectedCity}: {foodLine} — Wikivoyage, checked {formatCheckedAt(food.checkedAt)}
             </p>
           )}
         </div>

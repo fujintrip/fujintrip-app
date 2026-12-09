@@ -52,7 +52,8 @@ test('chat homepage (Dec 1, 2026): / renders the chat with the landing nav — n
   assert.ok(html.includes('FujinTrip'), 'the landing renders the brand');
   assert.ok(html.includes('fujin-chat'), 'the landing renders the chat panel');
   assert.ok(html.includes('chat-shell'), 'the landing renders the chat shell');
-  assert.ok(html.includes('f2-split'), 'the landing renders the new chat split');
+  assert.ok(html.includes('f2-column'), 'the landing renders the single-column chat (Dec 9)');
+  assert.ok(!html.includes('f2-split'), 'the split screen is gone (Dec 9)');
   assert.ok(html.includes('chat-landing-nav'), 'the landing nav renders above the chat');
   // The landing nav: My Trips, Search, the 7 category pages.
   for (const href of ['href="/account"', 'href="/search"', 'href="/flights"', 'href="/hotels"', 'href="/cars"', 'href="/activities"', 'href="/cruises"', 'href="/buses"', 'href="/taxis"']) {
@@ -1192,11 +1193,13 @@ test('interface round S0: only the chat renders — panel, map, zonebar, Book al
   const r = await fetch(`${BASE}/chat`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
-  // The chat column renders in the split layout (f2-s0) — the chat
-  // is the left column, the canvas the right; no zones, no switcher.
-  assert.ok(html.includes('f2-chatcol'), 'the chat zone renders');
-  assert.ok(html.includes('f2-split'), 'the split layout renders');
-  assert.ok(html.includes('f2-s0'), 'the S0 split carries the S0 state');
+  // The chat renders in the single column (f2-s0, Dec 9) — one
+  // centered column, conversation first; no zones, no switcher.
+  assert.ok(html.includes('f2-conversation'), 'the conversation renders');
+  assert.ok(html.includes('f2-column'), 'the single-column layout renders');
+  assert.ok(!html.includes('f2-split'), 'the split screen is gone');
+  assert.ok(!html.includes('f2-canvas'), 'the side canvas is gone');
+  assert.ok(html.includes('f2-s0'), 'the S0 column carries the S0 state');
   assert.ok(!html.includes('data-zone='), 'no zone switcher state in the rebuilt chat');
   // Nothing else renders before its data exists: no trip panel (and no
   // "No trip yet" empty state), no map column, no zone switcher — at S0
@@ -1246,8 +1249,8 @@ test('interface round S0 busy budget: at most 10 interactive elements in the fir
   // The budget (§4) is counted in the SSR HTML, not by eye. The
   // rebuilt chat (Nov 24, 2026) has no below-the-fold tools at all —
   // the whole /chat SSR at S0 IS the first viewport: skip link, app
-  // bar (theme toggle, My Trips), chat column (input, Start planning,
-  // 3 chips) and the S0 canvas (photo + text, no interactive
+  // bar (theme toggle, My Trips), column (input, Start planning,
+  // 3 chips) and the S0 welcome card (photo + text, no interactive
   // elements). The footer is gated off on /chat and the composer is
   // closed, so the whole-page count is the first-viewport count:
   // skip link + theme + My Trips + input + Start planning + 3 chips
@@ -1297,22 +1300,23 @@ test('SOS: no SOS markup at S0 (minimal-first) — the button and sheet only exi
   assert.ok(css.includes('.sos-missed'), 'stylesheet has the missed check-in banner');
 });
 
-test('chat rebuild (Nov 24, 2026): split layout — chat column + canvas, one next step, nothing else at S0', async () => {
-  // SSR-visible markers only — the canvas fills in client-side, so the
-  // S0 SSR is the chat column plus the welcome canvas.
+test('chat column (Dec 9, 2026): single column — conversation + welcome, one next step, nothing else at S0', async () => {
+  // SSR-visible markers only — the plan fills in client-side, so the
+  // S0 SSR is the conversation plus the welcome card.
   const r = await fetch(`${BASE}/chat`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
-  // Split screen: chat column left, canvas right, S0 state.
-  assert.ok(html.includes('f2-split'), 'the split layout renders');
-  assert.ok(html.includes('f2-s0'), 'the S0 split carries the S0 state');
-  assert.ok(html.includes('f2-chatcol'), 'the chat column renders');
-  assert.ok(html.includes('f2-canvas'), 'the canvas renders');
-  assert.ok(html.includes('Your trip will appear here.'), 'the S0 canvas welcomes the trip');
+  // Single column (Dec 9): conversation, then the welcome card, S0.
+  assert.ok(html.includes('f2-column'), 'the single-column layout renders');
+  assert.ok(!html.includes('f2-split'), 'the split screen is gone');
+  assert.ok(!html.includes('f2-canvas'), 'the side canvas is gone');
+  assert.ok(html.includes('f2-s0'), 'the S0 column carries the S0 state');
+  assert.ok(html.includes('f2-conversation'), 'the conversation renders');
+  assert.ok(html.includes('Your trip will appear here.'), 'the S0 welcome card welcomes the trip');
   // The S0 photo is the Kyoto pool photo — never a hardcoded URL.
-  assert.ok(html.includes('f2-s0-photo'), 'the S0 canvas photo renders');
+  assert.ok(html.includes('f2-s0-photo'), 'the S0 welcome photo renders');
   assert.ok(html.includes('photo-1493976040374-85c8e12f0c0e'), 'the S0 photo is Kyoto from the pool');
-  // The chat column is only a chat: greeting, input, one chip row.
+  // The column starts as only a chat: greeting, input, one chip row.
   assert.ok(html.includes('f2-greeting'), 'the greeting renders as a headline');
   assert.ok(html.includes('Tell me where. I’ll plan the rest.'), 'the greeting is the short headline');
   assert.ok(html.includes('Start planning'), 'the S0 send action reads Start planning');

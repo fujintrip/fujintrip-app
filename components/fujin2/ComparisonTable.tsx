@@ -6,35 +6,43 @@
 // no data reads "—", never a guessed figure. On mobile the table
 // becomes three stacked cards (CSS) — never a horizontally scrolling
 // table. Header cells are buttons: tapping a column selects that tier.
-import { passengerTotals, type Plan } from '../../lib/planner';
-
-export type ComparisonValue = { separate: { total: number }; save: number; savePercent: number } | null;
+//
+// Dec 9, 2026: rows read lib/displayTotals — the one all-in total
+// every surface shows. The old "booking separately" savings line
+// (13%)" line is REMOVED: it divided the planner total by 0.87, a
+// savings claim with no source that matched neither total on the
+// plan. No invented savings, ever.
+import { displayPerPerson, type DisplayTier } from '../../lib/displayTotals';
 
 export default function ComparisonTable({
-  plan,
+  tiers,
   choice,
   onSelect,
-  comparison,
+  travelers,
   kids,
 }: {
-  plan: Plan;
+  tiers: DisplayTier[];
   choice: number;
   onSelect: (tier: number) => void;
-  comparison: ComparisonValue;
+  travelers: number;
   kids?: number[];
 }) {
-  const perPerson = (o: Plan['options'][number]) =>
+  const perPerson = (o: DisplayTier) =>
     kids && kids.length
-      ? passengerTotals(o, plan.travelers, { kids }).people.map((p) => `${p.label} $${p.total.toLocaleString()}`).join(' · ')
-      : `$${Math.round(o.total / plan.travelers).toLocaleString()}`;
+      ? displayPerPerson(o, travelers, kids).people.map((p) => `${p.label} $${p.total.toLocaleString()}`).join(' · ')
+      : `$${Math.round(o.total / Math.max(1, travelers)).toLocaleString()}`;
+  const feeInAnyTier = tiers.some((o) => o.serviceFee > 0);
   const rows: Array<{ label: string; values: string[] }> = [
-    { label: 'Total', values: plan.options.map((o) => `$${o.total.toLocaleString()}`) },
-    { label: 'Per person', values: plan.options.map(perPerson) },
-    { label: 'Flights', values: plan.options.map((o) => `$${o.flight.toLocaleString()}`) },
-    { label: 'Stays', values: plan.options.map((o) => `$${o.hotel.toLocaleString()}`) },
-    { label: 'Car', values: plan.options.map((o) => `$${o.car.toLocaleString()}`) },
-    { label: 'Activities', values: plan.options.map((o) => `$${o.activities.toLocaleString()}`) },
-    { label: 'What changes', values: plan.options.map((o) => o.note || '—') },
+    { label: 'Total (all-in)', values: tiers.map((o) => `$${o.total.toLocaleString()}`) },
+    { label: 'Per person', values: tiers.map(perPerson) },
+    {
+      label: feeInAnyTier ? 'Flights + fee' : 'Flights',
+      values: tiers.map((o) => `$${(o.flight + o.serviceFee).toLocaleString()}`),
+    },
+    { label: 'Stays', values: tiers.map((o) => `$${o.hotel.toLocaleString()}`) },
+    { label: 'Car', values: tiers.map((o) => `$${o.car.toLocaleString()}`) },
+    { label: 'Activities', values: tiers.map((o) => `$${o.activities.toLocaleString()}`) },
+    { label: 'What changes', values: tiers.map((o) => o.note || '—') },
   ];
   return (
     <div>
@@ -43,7 +51,7 @@ export default function ComparisonTable({
           <span className="f2-compare-label" role="columnheader">
             {' '}
           </span>
-          {plan.options.map((o, i) => (
+          {tiers.map((o, i) => (
             <button
               key={o.name}
               type="button"
@@ -70,12 +78,10 @@ export default function ComparisonTable({
           </div>
         ))}
       </div>
-      {comparison && (
-        <p className="f2-comparison-line">
-          Booking each part separately would cost ${comparison.separate.total.toLocaleString()} — this plan saves you $
-          {comparison.save.toLocaleString()} ({comparison.savePercent}%).
-        </p>
-      )}
+      <p className="f2-comparison-line">
+        Same live fare in every tier when one exists — the tiers differ by stay, car and activities. Stays, car and
+        activities are planning estimates until a supplier is live.
+      </p>
     </div>
   );
 }

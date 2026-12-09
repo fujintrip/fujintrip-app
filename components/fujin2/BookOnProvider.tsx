@@ -1,19 +1,28 @@
 // Book on the provider — Layla Phase 1 (Dec 1, 2026). The referral
 // link on a live fare. LetsFG's booking URL is direct; Ignav's links
 // are fetched on demand when the traveler taps — each lookup is a
-// billable Ignav request, so never on render. The referral disclosure
-// sits on every fare that carries a link. When no link can be fetched
-// the component says so plainly instead of showing a dead button.
+// billable Ignav request, so never on render. When no link can be
+// fetched the component says so plainly instead of showing a dead
+// button.
+//
+// Disclosure is per source (Dec 9, 2026): Ignav booking URLs earn NO
+// commission and the line says so; LetsFG commission is unverified,
+// so no claim is made. The old blanket commission label overclaimed
+// and is gone. onOpened fires when a book link is clicked so the
+// sheet/column can confirm "Opened … in a new tab — your plan stays
+// here" where the traveler is looking.
 'use client';
 import { useState } from 'react';
 import type { IgnavBookingRequest } from '../../lib/fareOptions';
+import { commissionDisclosure } from '../../lib/bookLinks';
 
 type IgnavLink = { providerName: string; url: string; price?: number; currency?: string };
 
-export default function BookOnProvider({ provider, url, ignavRequest }: {
+export default function BookOnProvider({ provider, url, ignavRequest, onOpened }: {
   provider: 'ignav' | 'letsfg';
   url?: string;
   ignavRequest?: IgnavBookingRequest | null;
+  onOpened?: (providerName: string) => void;
 }) {
   const [links, setLinks] = useState<IgnavLink[] | null>(null);
   const [fetching, setFetching] = useState(false);
@@ -59,7 +68,7 @@ export default function BookOnProvider({ provider, url, ignavRequest }: {
     <div>
       {provider === 'letsfg' ? (
         <p className="f2-fare-book">
-          <a href={url} target="_blank" rel="noreferrer">
+          <a href={url} target="_blank" rel="noreferrer" onClick={() => onOpened?.('LetsFG')}>
             Book on LetsFG ↗
           </a>
         </p>
@@ -68,7 +77,7 @@ export default function BookOnProvider({ provider, url, ignavRequest }: {
           <ul className="f2-book-links">
             {links.map((link) => (
               <li key={link.url}>
-                <a href={link.url} target="_blank" rel="noreferrer">
+                <a href={link.url} target="_blank" rel="noreferrer" onClick={() => onOpened?.(link.providerName)}>
                   Book on {link.providerName} ↗{typeof link.price === 'number' ? ` · ${link.price.toLocaleString()} ${link.currency ?? ''}`.trimEnd() : ''}
                 </a>
               </li>
@@ -90,7 +99,7 @@ export default function BookOnProvider({ provider, url, ignavRequest }: {
         </p>
       )}
       {provider === 'ignav' && links === null && error ? <p className="f2-book-note">{error}</p> : null}
-      <p className="f2-fare-commission">You book and pay on the provider’s site — FujinTrip earns a commission if you book.</p>
+      <p className="f2-fare-commission">{commissionDisclosure(provider)}</p>
     </div>
   );
 }

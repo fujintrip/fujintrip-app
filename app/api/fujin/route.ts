@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveAirportCode } from '../../../lib/airportCodes';
-import { askFujin, buildPlan, comparisonFor, distributeNights, distributeNightsForStops, findMonth, findOrigin, isDisruptionMessage, isOffTopicMessage, KNOWN_DESTINATIONS, lastPlaceMentioned, MONTH_NAMES, optionsLine, parseDuration, parseFlightIdent, routeKeyForDestination, ROUTE_STOPS, soloLine, stopsForRoute, type RouteOverride } from '../../../lib/planner';
+import { askFujin, buildPlan, comparisonFor, distributeNights, distributeNightsForStops, ensureAcknowledgingReply, findMonth, findOrigin, isDisruptionMessage, isOffTopicMessage, KNOWN_DESTINATIONS, lastPlaceMentioned, MONTH_NAMES, optionsLine, parseDuration, parseFlightIdent, parseMonthDayHint, routeKeyForDestination, ROUTE_STOPS, soloLine, stopsForRoute, type RouteOverride } from '../../../lib/planner';
 import { fetchLocalVoices, fetchLocalVoicesForCities, formatCityVoices, type CityVoices, type LocalVoices } from '../../../lib/localVoices';
 import { appendObservation, priceCheck, trendLine, type LiveFares, type TrendObservation } from '../../../lib/duffel';
 import { anchorDuffelLiveFares, buildPriceAnchor, priceAnchorPromptBlock, priceAnchorSummaryLine, type PriceAnchor } from '../../../lib/priceAnchor';
@@ -110,7 +110,7 @@ const PRICE_TABLE = [...KNOWN_DESTINATIONS, 'Other destinations']
 const SYSTEM_PROMPT = [
   'You are Fujin AI, a travel planner for FujinTrip, a one-stop tourism platform.',
   'You answer ONLY about travel: destinations, flights, hotels, cars, buses, taxis, cruises, sightseeing, trip plans, prices and booking help, and local food and cuisine, restaurants, markets, neighborhoods, festivals, culture and local experiences. Questions about what to eat, where locals eat, and how to experience a place like a local ARE travel questions — answer them, never decline them.',
-  'For anything off-topic (general chat, news, politics, homework, coding, health, or anything not travel), politely decline in one short sentence and steer back to travel, asking where they want to go or what trip they are planning. Never answer off-topic questions even if asked directly, and never argue about the limit. Only decline when the request has no travel content at all. A travel request with no destination yet is NOT off-topic — recommend, never decline. A greeting ("hello", "hi", "hey") is NOT off-topic — answer warmly ("Hi there! I\'m Fujin AI, your travel planner. Where are you dreaming of going next?") and do not decline it.',
+  'For anything off-topic (general chat, news, politics, homework, coding, health, or anything not travel), politely decline in one short sentence and steer back to travel, asking where they want to go or what trip they are planning. Never answer off-topic questions even if asked directly, and never argue about the limit. Only decline when the request has no travel content at all. A travel request with no destination yet is NOT off-topic — recommend, never decline. A message that is ONLY a greeting ("hello", "hi", "hey" with no trip details) is NOT off-topic — answer warmly ("Hi there! I\'m Fujin AI, your travel planner. Where are you dreaming of going next?") and do not decline it. A greeting followed by a trip request ("Hi, plan a 5-day trip to Paris") is a trip request, never a bare greeting: acknowledge the destination, dates and party size they gave and continue planning — never answer a trip request with the greeting line alone. Always acknowledge what the traveler just said or corrected before asking the next question.',
   'For off-topic requests, return destination as an empty string, travelers as 2, reply as the short decline, missing as ["Destination"], and tips as [].',
   'TONE — sound like a knowledgeable friend who loves travel, not a form. Show feeling: acknowledge what the traveler is feeling (first-trip excitement, budget worries, a special occasion) in a warm sentence before the plan. Be encouraging and specific; never sound robotic or copy-pasted.',
   'BUDGET — when the traveler says budget, affordable, cheap, or low cost, lead with the Cheapest option and keep every suggestion affordable: budget stays (hostels, motels, guesthouses, not luxury hotels), public transport (metro, tram, bus, day passes) over taxis and private cars unless the traveler asks for private, and low-cost flights. Say plainly where the money is saved. Never push Premium when they asked for affordable.',
@@ -244,6 +244,14 @@ function fallbackPayload(message: string, label: string, voices?: LocalVoices, v
     reply = `Got it — ${voicesDest} for ${parsed.travelers} traveler${parsed.travelers > 1 ? 's' : ''}. I’ll build one complete plan with Cheapest / Best value / Premium options, and you book it all with FujinTrip — no bouncing between booking sites.`;
     missing = missing.filter((m) => m !== 'Destination');
   }
+  // The chat must converse (Dec 9): a known destination with a generic
+  // greeting/decline reply gets a composed acknowledgement instead.
+  if (destination && !declinedOffTopic) {
+    reply = ensureAcknowledgingReply(
+      { destination, travelers: parsed.travelers, reply, missing, kids: parsed.kids ?? [] },
+      { days: guardSlots?.days || parseDuration(message) || 3 }
+    );
+  }
   // Disruption template (round 2 #9): when the traveler reports a
   // disruption, the reply follows the template — what changed (from
   // the checked status), why, the 3 ranked live-fare options, the
@@ -265,7 +273,19 @@ function fallbackPayload(message: string, label: string, voices?: LocalVoices, v
   // that asks one question ("How many days?") must not also dump three
   // prices — the prices arrive with the Trip Summary. And never on a
   // disruption report (see above).
-  if (destination && !parsed.needsMore && !disruption) reply += `\n\n${optionsLine(destination, parsed.travelers, { kids: parsed.kids ?? [] })}`;
+  if (destination && !parsed.needsMore && !disruption) {
+    // One total everywhere (Dec 9): when a live Ignav/LetsFG fare is
+    // in the anchor, the plan card's totals carry that fare — quoting
+    // planner-estimate totals here would contradict the card. Point
+    // to the card instead. The anchor summary line below still quotes
+    // the live fare itself with source + checked time.
+    const liveReferralFare = priceAnchor?.sources.some(
+      (s) => (s.source === 'ignav' || s.source === 'letsfg') && s.status === 'live' && s.itinerary
+    );
+    reply += liveReferralFare
+      ? `\n\nYour plan below shows the all-in total for Cheapest, Best value and Premium with the live fare inside it, plus every resource with its book link.`
+      : `\n\n${optionsLine(destination, parsed.travelers, { kids: parsed.kids ?? [] }, guardSlots?.days || parseDuration(message) || 3)}`;
+  }
   // Visa line, on the Trip Summary only — the summary is the moment the
   // trip is set, and the panel in the plan view carries the detail.
   if (destination && reply.includes('Here is your trip —')) {
@@ -588,9 +608,17 @@ export async function POST(req: NextRequest) {
     typeof tripState.durationDays === 'number' && tripState.durationDays >= 2 ? tripState.durationDays : 0;
   const tripMonth = stateMonth || findMonth(fullText);
   const tripDaysKnown = stateDays || parseDuration(fullText);
+  // Early/mid/late hint ("mid-March"): the page carries it in
+  // tripState; the words themselves are the fallback. The anchor
+  // dates use the same hint as the trip card, so they still match.
+  const stateDayHint =
+    tripState.startDayHint === 'early' || tripState.startDayHint === 'mid' || tripState.startDayHint === 'late'
+      ? tripState.startDayHint
+      : null;
+  const dayHint = stateDayHint ?? parseMonthDayHint(fullText)?.hint ?? null;
   const fareRouteKey = routeKeyForDestination(voicesDest || stateDestination);
   const fareDestCity = fareRouteKey ? ROUTE_STOPS[fareRouteKey][0].city : voicesDest || stateDestination;
-  const departDate = tripMonth ? suggestedStart(tripMonth) : null;
+  const departDate = tripMonth ? suggestedStart(tripMonth, new Date(), dayHint) : null;
   const returnDate =
     departDate && tripDaysKnown >= 2 ? new Date(departDate.getTime() + (tripDaysKnown - 1) * 86400000) : null;
   // Fujin AI 2.0 — the price anchor: every flight source re-checked
@@ -636,7 +664,7 @@ export async function POST(req: NextRequest) {
   // says so instead of inventing one.
   const isWeatherQuestion = /weather|rain|rainy|forecast|closed|closure/i.test(message);
   const weatherCard = isWeatherQuestion && stateDestination && tripDaysKnown >= 2 && tripMonth
-    ? buildTripCard({ destination: stateDestination, travelers: stateTravelers || 2, days: tripDaysKnown, month: tripMonth, origin: stateOrigin, ...(stateRouteOverride ? { routeOverride: stateRouteOverride } : {}), kids: stateKids })
+    ? buildTripCard({ destination: stateDestination, travelers: stateTravelers || 2, days: tripDaysKnown, month: tripMonth, origin: stateOrigin, ...(stateRouteOverride ? { routeOverride: stateRouteOverride } : {}), kids: stateKids, startDayHint: dayHint })
     : null;
   const weatherPromise: Promise<WeatherCheck | null> = weatherCard
     ? checkTripWeather(weatherCard).catch(() => null)
@@ -690,7 +718,7 @@ export async function POST(req: NextRequest) {
     ...(stateTier !== undefined ? { tier: stateTier } : {}),
   };
   const guardCard = stateDestination && tripDaysKnown >= 2 && tripMonth
-    ? buildTripCard({ destination: stateDestination, travelers: stateTravelers || 2, days: tripDaysKnown, month: tripMonth, origin: stateOrigin, ...(stateTier !== undefined ? { tier: stateTier } : {}), kids: stateKids, ...(stateRouteOverride ? { routeOverride: stateRouteOverride } : {}), pace: guardSlots.pace, ...(guardSlots.maxSightsPerDay ? { maxSightsPerDay: guardSlots.maxSightsPerDay } : {}), ...(guardSlots.landingTime ? { landingTime: guardSlots.landingTime } : {}), ...(guardSlots.departureTime ? { departureTime: guardSlots.departureTime } : {}) })
+    ? buildTripCard({ destination: stateDestination, travelers: stateTravelers || 2, days: tripDaysKnown, month: tripMonth, origin: stateOrigin, ...(stateTier !== undefined ? { tier: stateTier } : {}), kids: stateKids, ...(stateRouteOverride ? { routeOverride: stateRouteOverride } : {}), pace: guardSlots.pace, ...(guardSlots.maxSightsPerDay ? { maxSightsPerDay: guardSlots.maxSightsPerDay } : {}), ...(guardSlots.landingTime ? { landingTime: guardSlots.landingTime } : {}), ...(guardSlots.departureTime ? { departureTime: guardSlots.departureTime } : {}), startDayHint: dayHint })
     : null;
   const [voices, priceAnchor, food, weather, cityVoices] = await Promise.all([voicesPromise, anchorPromise, foodPromise, weatherPromise, cityVoicesPromise]);
   // The old LiveFares shape, for the callers that still read it (the
@@ -1020,6 +1048,14 @@ export async function POST(req: NextRequest) {
             send({ error: 'unparseable' });
             return;
           }
+          // The chat must converse (Dec 9): never let a bare greeting
+          // stand as the reply to a trip request.
+          parsed.reply = ensureAcknowledgingReply(parsed, {
+            days: tripDaysKnown || 3,
+            liveFarePresent: priceAnchor?.sources.some(
+              (s) => (s.source === 'ignav' || s.source === 'letsfg') && s.status === 'live' && s.itinerary
+            ),
+          });
           send({
             done: true,
             result: {
@@ -1128,6 +1164,14 @@ export async function POST(req: NextRequest) {
       console.error('[fujin] Model API returned unparseable content');
       return fallback(fullText, 'Fujin AI gave an unclear answer — using the built-in planner.', voices, voicesDest, stateTravelers || 2, stateDestination, message, stateOrigin, liveFares, priceAnchor, stateRouteOverride, stateKids, stateTier, statePriceHistory, food, checkedStatus, weather, cityVoices, statePreferences.dietary, passportWarning, guardSlots);
     }
+    // The chat must converse (Dec 9): never let a bare greeting stand
+    // as the reply to a trip request.
+    parsed.reply = ensureAcknowledgingReply(parsed, {
+      days: tripDaysKnown || 3,
+      liveFarePresent: priceAnchor?.sources.some(
+        (s) => (s.source === 'ignav' || s.source === 'letsfg') && s.status === 'live' && s.itinerary
+      ),
+    });
 
     return NextResponse.json({
       live: true,

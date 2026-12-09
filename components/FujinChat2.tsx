@@ -5,6 +5,18 @@
 // with undo, preference memory, deal veracity, checked-at tuples, the
 // approval gate and opt-in price alerts.
 //
+// Dec 9, 2026 — Layla-style single column (user feedback after live
+// test): the split screen is gone. One centered column, chat is the
+// page, the plan renders inline as cards with progressive reveal
+// (summary → resources → day-by-day collapsed), a sticky bottom stack
+// carries chips + input and, once a plan exists, tier + all-in total
+// + Book. "Your trip resources" lists Flights / Stay / Activities /
+// Car, every card clickable to book on the provider's site. Book
+// opens a booking sheet in the column; saving a booking request is
+// the secondary "Ask the FujinTrip team" path. One all-in total
+// everywhere (lib/displayTotals). The landing is greeting + Discover
+// only — a restored trip waits behind a compact saved-trip card.
+//
 // The old chat (components/FujinChat.tsx) is untouched and stays in the
 // repo. This component has the same props contract as <Chat> plus
 // onAddAlert / onRemoveAlert (FujinApp owns alerts) and an optional
@@ -17,10 +29,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { CITY_PHOTOS, GLOBAL_DESTINATIONS } from '../lib/data';
 import {
-  askFujin, applyRevision, buildPlan, findMonth, findOrigin, findOriginAnswer, MONTH_NAMES, parseDuration, parseKidAges, parseRevision,
-  routeKeyForDestination, stopsForRoute, tripDays, type Plan, type RouteOverride,
+  askFujin, applyRevision, buildPlan, findMonth, findOrigin, findOriginAnswer, MONTH_NAMES, parseDuration, parseKidAges, parseMonthDayHint, parseRevision, parseTierPreference,
+  routeKeyForDestination, stopsForRoute, tripDays, type MonthDayHint, type Plan, type RouteOverride,
 } from '../lib/planner';
-import { buildTripCard, cardComparison, CITY_INFO, suggestedStart, type TripCard } from '../lib/tripCard';
+import { buildTripCard, CITY_INFO, suggestedStart, type TripCard } from '../lib/tripCard';
 import { parseLiveFares, type LiveFares } from '../lib/duffel';
 import { formatCheckedAt, parsePriceAnchor, pickAnchoredFlight, type PriceAnchor } from '../lib/priceAnchor';
 import { mergeProfile, parsePreferenceSignals, profileLine, profileSummary, tierForBudgetBand, type TravelerProfile } from '../lib/preferences';
@@ -46,15 +58,13 @@ import {
   appendFareObservations, FARE_OBSERVATIONS_KEY, parseFareObservations, thirtyDayLow,
   type FareObservation,
 } from '../lib/fareObservations';
+import { displayTotals } from '../lib/displayTotals';
+import { buildResources } from '../lib/resources';
 import { SafeImg, FUJIN_IMG, type Trip } from './FujinChat';
 import GenerativeMessage from './fujin2/GenerativeMessage';
-import FareCard from './fujin2/FareCard';
-import StayCard from './fujin2/StayCard';
 import DayStrip from './fujin2/DayStrip';
 import ComparisonTable from './fujin2/ComparisonTable';
 import RankedOptions from './fujin2/RankedOptions';
-import ApprovalGate from './fujin2/ApprovalGate';
-import PreBookingQA from './fujin2/PreBookingQA';
 import DealVeracityBadge from './fujin2/DealVeracityBadge';
 import { type PriceKind } from './fujin2/PriceChip';
 import PreferenceChips from './fujin2/PreferenceChips';
@@ -64,7 +74,9 @@ import PlanHeader from './fujin2/PlanHeader';
 import TripSummary2 from './fujin2/TripSummary2';
 import DiscoverCards from './fujin2/DiscoverCards';
 import WelcomeReel from './fujin2/WelcomeReel';
-import FareOptions from './fujin2/FareOptions';
+import ResourcesList from './fujin2/ResourcesList';
+import BookingSheet from './fujin2/BookingSheet';
+import Expander from './fujin2/Expander';
 import { ignavBookingRequest } from '../lib/fareOptions';
 import type { IgnavItinerary } from '../lib/ignav';
 
@@ -91,6 +103,7 @@ type LastParsed = {
   origin?: string;
   month?: number;
   durationDays?: number;
+  startDayHint?: MonthDayHint;
   routeKey?: string;
   kids?: number[];
   routeOverride?: RouteOverride;
@@ -100,7 +113,7 @@ type LastParsed = {
   departureTime?: string;
 };
 
-// The S0 canvas photo: Kyoto, from the verified pool in lib/data.ts.
+// The S0 photo: Kyoto, from the verified pool in lib/data.ts.
 const S0_PHOTO = GLOBAL_DESTINATIONS.find((d) => d.name === 'Kyoto')?.image ?? null;
 
 function photoForDestination(destination: string, firstCity?: string): string | null {
@@ -112,6 +125,11 @@ function photoForDestination(destination: string, firstCity?: string): string | 
     if (byCity) return byCity;
   }
   return null;
+}
+
+function photoForCity(city: string): string | null {
+  if (CITY_PHOTOS[city]) return CITY_PHOTOS[city];
+  return GLOBAL_DESTINATIONS.find((d) => d.name === city)?.image ?? null;
 }
 
 export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, watches, seed, onSeedUsed, onShareReel, trips, profile, onProfileChange, emergencyContact, embassyNumber, onEmbassyChange, onAddAlert, onRemoveAlert, alertKeys, onDiscoverSelect }: {
@@ -130,7 +148,9 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
   const [msgs, setMsgs] = useState<{ who: string; text: string; tips?: string[] }[]>([{ who: 'ai', text: GREETING }]);
   const [input, setInput] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
-  const chatRef = useRef<HTMLDivElement>(null);
+  const conversationEndRef = useRef<HTMLDivElement>(null);
+  const planSummaryRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [choice, setChoice] = useState(1);
   const [lastParsed, setLastParsed] = useState<LastParsed | null>(null);
@@ -174,6 +194,15 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
   const [foodByCity, setFoodByCity] = useState<Record<string, TonightResult>>({});
   const [observations, setObservations] = useState<FareObservation[]>([]);
   const tierPickedRef = useRef(false);
+  // Dec 9 column state: booking sheet, opened-link confirmation, and
+  // the restored-trip gate (landing = greeting + Discover only until
+  // the traveler opens their saved trip or starts talking).
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [openedMsg, setOpenedMsg] = useState('');
+  const [askTeamMsg, setAskTeamMsg] = useState('');
+  const [pendingRestore, setPendingRestore] = useState(false);
+  const explicitTierRef = useRef<number | null>(null);
+  const firstScrollRef = useRef(true);
 
   const stopThinking = () => {
     if (thinkingTimerRef.current) clearTimeout(thinkingTimerRef.current);
@@ -190,6 +219,16 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     undoTimerRef.current = setTimeout(() => setUndoVisible(false), 30000);
   };
 
+  const scrollToConversationEnd = () => {
+    conversationEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  };
+  const scrollToPlanSummary = () => {
+    // After the render that mounts the summary card.
+    requestAnimationFrame(() => {
+      planSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
     try {
@@ -200,7 +239,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
       const t = localStorage.getItem('fujintrip-current-trip');
       let restored: LastParsed | null = null;
       if (t) {
-        const p = JSON.parse(t) as { destination?: unknown; travelers?: unknown; origin?: unknown; month?: unknown; durationDays?: unknown; routeKey?: unknown; kids?: unknown; routeOverride?: unknown; sourceTips?: unknown; passportExpiry?: unknown; landingTime?: unknown; departureTime?: unknown };
+        const p = JSON.parse(t) as { destination?: unknown; travelers?: unknown; origin?: unknown; month?: unknown; durationDays?: unknown; startDayHint?: unknown; routeKey?: unknown; kids?: unknown; routeOverride?: unknown; sourceTips?: unknown; passportExpiry?: unknown; landingTime?: unknown; departureTime?: unknown };
         if (typeof p.destination === 'string' && typeof p.travelers === 'number') {
           const restoredOverride: RouteOverride | undefined = (() => {
             const o = p.routeOverride as { cities?: unknown; weights?: unknown } | undefined;
@@ -226,12 +265,15 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
           const restoredExpiry = parsePassportExpiryValue(p.passportExpiry);
           const restoredLanding = parseHHMM(p.landingTime);
           const restoredDeparture = parseHHMM(p.departureTime);
+          const restoredHint =
+            p.startDayHint === 'early' || p.startDayHint === 'mid' || p.startDayHint === 'late' ? p.startDayHint : undefined;
           restored = {
             destination: p.destination,
             travelers: p.travelers,
             ...(typeof p.origin === 'string' && p.origin ? { origin: p.origin } : {}),
             ...(typeof p.month === 'number' ? { month: p.month } : {}),
             ...(typeof p.durationDays === 'number' ? { durationDays: p.durationDays } : {}),
+            ...(restoredHint ? { startDayHint: restoredHint } : {}),
             ...(typeof p.routeKey === 'string' && p.routeKey ? { routeKey: p.routeKey } : {}),
             ...(Array.isArray(p.kids) ? { kids: p.kids.filter((k): k is number => typeof k === 'number' && k >= 0 && k <= 17).slice(0, 6) } : {}),
             ...(restoredOverride ? { routeOverride: restoredOverride } : {}),
@@ -265,6 +307,10 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
           }
         }
       }
+      // Landing crowding fix (Dec 9): a restored trip does not stack
+      // its full plan under the greeting. It waits behind a compact
+      // saved-trip card until the traveler opens it or starts talking.
+      if (restored) setPendingRestore(true);
     } catch {}
     setHydrated(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -295,10 +341,24 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
       else localStorage.removeItem('fujintrip-current-plan');
     } catch {}
   }, [hydrated, plan, choice]);
+  // The conversation flows downward in the column: keep the newest
+  // message in view while talking (never on first mount, never while
+  // the booking sheet is open — the traveler is reading it).
   useEffect(() => {
-    const el = chatRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [msgs, streamingText, thinking]);
+    if (firstScrollRef.current) {
+      firstScrollRef.current = false;
+      return;
+    }
+    if (!sheetOpen) scrollToConversationEnd();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [msgs]);
+  useEffect(() => {
+    if (sheetOpen) {
+      requestAnimationFrame(() => {
+        sheetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  }, [sheetOpen]);
 
   // Snapshot the current plan BEFORE a change, for undo.
   const pushSnapshot = (label: string) => {
@@ -313,7 +373,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     }));
   };
 
-  const handleParsed = (parsed: ServerParsed, origin: string, month: number, durationDays: number, kids: number[]) => {
+  const handleParsed = (parsed: ServerParsed, origin: string, month: number, durationDays: number, kids: number[], startDayHint?: MonthDayHint) => {
     setLastMissing(Array.isArray(parsed.missing) ? parsed.missing : []);
     if (parsed.destination) {
       if (lastParsed && parsed.destination !== lastParsed.destination) {
@@ -325,6 +385,9 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
         setAlertOn(false);
         setAlertMsg('');
         setSalePrice(null);
+        setSheetOpen(false);
+        setOpenedMsg('');
+        setAskTeamMsg('');
         setCityVoices(parsed.cityVoices ?? []);
       } else if (parsed.cityVoices?.length) {
         setCityVoices(parsed.cityVoices);
@@ -332,22 +395,43 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
       const isNewTrip = lastParsed ? parsed.destination !== lastParsed.destination : false;
       const routeOverrideOut = isNewTrip ? undefined : parsed.routeOverride ?? lastParsed?.routeOverride;
       const kidsOut = parsed.kids?.length ? parsed.kids : kids.length ? kids : lastParsed?.kids ?? [];
-      if (typeof parsed.tier === 'number' && [0, 1, 2].includes(parsed.tier)) {
+      // The traveler's own tier words win (Dec 9: "best value" was
+      // ignored and Cheapest came pre-selected) — a tier the model
+      // guesses never overrides an explicit pick in this message.
+      if (explicitTierRef.current === null && typeof parsed.tier === 'number' && [0, 1, 2].includes(parsed.tier)) {
         setChoice(parsed.tier);
         tierPickedRef.current = true;
       }
-      setLastParsed({
+      const nextParsed: LastParsed = {
         destination: parsed.destination,
         travelers: parsed.travelers,
         ...(origin ? { origin } : {}),
         ...(month ? { month } : {}),
         ...(durationDays ? { durationDays } : {}),
+        ...(startDayHint ?? lastParsed?.startDayHint ? { startDayHint: startDayHint ?? lastParsed?.startDayHint } : {}),
         ...(routeKeyForDestination(parsed.destination) ? { routeKey: routeKeyForDestination(parsed.destination) } : {}),
         ...(kidsOut.length ? { kids: kidsOut } : {}),
         ...(routeOverrideOut ? { routeOverride: routeOverrideOut } : {}),
         ...(isNewTrip ? {} : lastParsed?.sourceTips ? { sourceTips: lastParsed.sourceTips } : {}),
-      });
+        ...(lastParsed?.passportExpiry ? { passportExpiry: lastParsed.passportExpiry } : {}),
+        ...(lastParsed?.landingTime ? { landingTime: lastParsed.landingTime } : {}),
+        ...(lastParsed?.departureTime ? { departureTime: lastParsed.departureTime } : {}),
+      };
+      setLastParsed(nextParsed);
       onParsed?.({ destination: parsed.destination, travelers: parsed.travelers, ...(kidsOut.length ? { kids: kidsOut } : {}) });
+      // A correction in chat updates the plan (Dec 9): when the length
+      // or party size changed under an existing plan, rebuild it for
+      // the new shape instead of leaving the old plan beside the new
+      // summary. The reply above acknowledges the correction.
+      if (plan && !isNewTrip) {
+        const newDays = tripDays(durationDays || lastParsed?.durationDays);
+        if (newDays !== tripDays(lastParsed?.durationDays) || parsed.travelers !== plan.travelers) {
+          pushSnapshot('Updated the trip');
+          setPlan(buildPlan(parsed.destination, parsed.travelers, newDays, { kids: kidsOut }));
+          setSelectedDay(1);
+          showUndoBar('Updated the trip');
+        }
+      }
     }
     const isFreshTrip = !lastParsed || parsed.destination !== lastParsed.destination;
     const profileNote = isFreshTrip && profileLineRef.current ? `\n\n${profileLineRef.current}` : '';
@@ -396,19 +480,20 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
       const parsedDays = parseDuration(text);
       const newDays = parsedDays || Math.max(2, days - 2);
       if (newDays !== days && newDays >= 2) {
-        const oldTotal = plan.options[choice].total;
         const newPlan = buildPlan(lastParsed.destination, lastParsed.travelers, newDays, { kids: lastParsed.kids ?? [] });
-        const newTotal = newPlan.options[choice].total;
         const label = newDays < days ? `Shortened to ${newDays} days` : `Changed the trip to ${newDays} days`;
         pushSnapshot(label);
         setPlan(newPlan);
+        setLastParsed({ ...lastParsed, durationDays: newDays });
         setSelectedDay(1);
-        const delta = newTotal - oldTotal;
+        // No dollar total here (Dec 9): the one all-in total lives on
+        // the plan card below and updates with the new length; a
+        // planner total quoted in chat would contradict a live fare.
         setMsgs((m) => [
           ...m,
           {
             who: 'ai',
-            text: `Done — your trip is now ${newDays} days. ${newPlan.options[choice].name} total is now $${newTotal.toLocaleString()} (was $${oldTotal.toLocaleString()}, ${delta <= 0 ? `saved $${Math.abs(delta).toLocaleString()}` : `$${delta.toLocaleString()} more`}). Nothing else changed. Undo that change`,
+            text: `Done — your trip is now ${newDays} days. The plan and its all-in total below are updated; flight fares re-check on your next message. Nothing else changed. Undo that change`,
           },
         ]);
         showUndoBar(label);
@@ -441,7 +526,17 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     if (!text) return;
     if (thinking !== null || streamingText !== null) return;
     setInput('');
+    setPendingRestore(false);
     setMsgs((m) => [...m, { who: 'user', text }]);
+    // An explicit tier pick in the traveler's own words ("best value")
+    // applies immediately and beats the stored budget band and any
+    // tier the model returns (Dec 9 live test).
+    const tierPref = parseTierPreference(text);
+    explicitTierRef.current = tierPref;
+    if (tierPref !== null) {
+      setChoice(tierPref);
+      tierPickedRef.current = true;
+    }
     // Day-level revisions are plan-text edits — handled locally.
     if (tryDayRevision(text)) return;
     // A route/tier/budget revision: snapshot BEFORE the server applies
@@ -468,7 +563,10 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     }
     const contextText = [...msgs.filter((m) => m.who === 'user').map((m) => m.text), text].join(' ');
     const origin = findOrigin(contextText) || findOriginAnswer(text) || lastParsed?.origin || '';
-    const month = findMonth(contextText) || lastParsed?.month || 0;
+    // "mid-March" names the month AND the part of it (Dec 9).
+    const hint = parseMonthDayHint(contextText);
+    const month = hint?.month || findMonth(contextText) || lastParsed?.month || 0;
+    const startDayHint = hint?.hint ?? lastParsed?.startDayHint;
     const durationDays = parseDuration(contextText) || lastParsed?.durationDays || 0;
     const kids = parseKidAges(contextText).length ? parseKidAges(contextText) : lastParsed?.kids ?? [];
     // Remembered kids' ages — pre-fill only, never silently applied to
@@ -496,20 +594,27 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     const requestBody = {
       message: text,
       history: msgs.slice(-10).map((m) => ({ role: m.who === 'user' ? 'user' : 'assistant', content: m.text })),
-      ...(lastParsed
-        ? { tripState: { ...lastParsed, ...(origin ? { origin } : {}), tier: choice, ...(profileSummary(profileForRequest) ? { preferences: profileForRequest } : {}), ...(passportExpiry ? { passportExpiry } : {}), ...(landingTime ? { landingTime } : {}), ...(departureTime ? { departureTime } : {}), ...(tripWatch && tripWatch.history.length ? { priceHistory: tripWatch.history } : {}) } }
-        : profileSummary(profileForRequest)
-          ? { tripState: { destination: '', travelers: 2, preferences: profileForRequest } }
-          : passportExpiry
-            ? { tripState: { destination: '', travelers: 2, passportExpiry } }
-            : {}),
+      tripState: {
+        ...(lastParsed ?? { destination: '', travelers: 2 }),
+        ...(origin ? { origin } : {}),
+        ...(month ? { month } : {}),
+        ...(durationDays ? { durationDays } : {}),
+        ...(startDayHint ? { startDayHint } : {}),
+        tier: tierPref ?? choice,
+        ...(profileSummary(profileForRequest) ? { preferences: profileForRequest } : {}),
+        ...(passportExpiry ? { passportExpiry } : {}),
+        ...(landingTime ? { landingTime } : {}),
+        ...(departureTime ? { departureTime } : {}),
+        ...(tripWatch && tripWatch.history.length ? { priceHistory: tripWatch.history } : {}),
+      },
     };
     const parseServerReply = (j: Record<string, unknown>): { parsed: ServerParsed; live: boolean } => {
       const routeStops = Array.isArray(j.routeStops) ? j.routeStops.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0).map((s: string) => s.trim()).slice(0, 8) : [];
       const routeWeights =
         j.routeWeights && typeof j.routeWeights === 'object' && !Array.isArray(j.routeWeights)
           ? Object.fromEntries(
-              Object.entries(j.routeWeights as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] > 0)
+              Object.entries(j.routeWeights as Record<string, unknown>)
+                .filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] > 0)
             )
           : undefined;
       const cityVoicesOut: CityVoices[] = Array.isArray(j.cityVoices)
@@ -600,7 +705,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
         keepFares(doneResult);
         keepAnchor(doneResult);
         const { parsed } = parseServerReply(doneResult);
-        handleParsed(parsed, origin, month, durationDays, kids);
+        handleParsed(parsed, origin, month, durationDays, kids, startDayHint);
         return;
       }
       if (streamedSoFar) {
@@ -635,7 +740,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     } catch {
       parsed = askFujin(contextText, lastParsed?.travelers ?? 2, lastParsed?.destination ?? '', text, origin, lastParsed?.routeOverride, kids.length ? kids : lastParsed?.kids ?? [], choice);
     }
-    handleParsed(parsed, origin, month, durationDays, kids);
+    handleParsed(parsed, origin, month, durationDays, kids, startDayHint);
   };
 
   const stopStream = () => {
@@ -643,7 +748,9 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
   };
 
   // Build the plan. The budget band suggests a default tier on a NEW
-  // trip only — it never overrides an explicit tier pick.
+  // trip only — it never overrides an explicit tier pick. The build
+  // announces itself in the chat (Dec 9: the plan used to appear
+  // silently in the side pane) and scrolls the summary into view.
   const build = () => {
     const dest = lastParsed?.destination ?? 'Kyoto';
     const people = lastParsed?.travelers ?? 2;
@@ -655,7 +762,11 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     setPlan(built);
     setSelectedDay(1);
     setConfirmDismissed(false);
+    setPendingRestore(false);
     setActionMsg('');
+    setSheetOpen(false);
+    setOpenedMsg('');
+    setAskTeamMsg('');
     if (lastParsed) {
       setHistory(pushVersion(emptyPlanHistory<LastParsed>(), {
         label: 'Initial plan',
@@ -667,6 +778,14 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
       }));
     }
     setUndoVisible(false);
+    setMsgs((m) => [
+      ...m,
+      {
+        who: 'ai',
+        text: `Your ${dest} plan is ready below — ${days} days, ${people} traveler${people > 1 ? 's' : ''}, ${built.options[initialChoice].name} selected. Your trip resources are listed with book links for flights, stay, activities and car. Tap Book when you’re ready, or tell me what to change.`,
+      },
+    ]);
+    scrollToPlanSummary();
   };
 
   const selectTier = (i: number) => {
@@ -692,7 +811,9 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
       ...m,
       {
         who: 'ai',
-        text: `Undid: ${left.label}. Back to ${prev.label}. ${prev.lastParsed.destination} — ${prev.plan.options[prev.choice].name} $${prev.plan.options[prev.choice].total.toLocaleString()} total.`,
+        // No dollar total in chat (Dec 9): the one all-in total is on
+        // the plan card; a planner total here could contradict it.
+        text: `Undid: ${left.label}. Back to ${prev.label} — ${prev.lastParsed.destination}, ${prev.plan.options[prev.choice].name}. The total below is updated.`,
       },
     ]);
     setUndoVisible(true);
@@ -712,17 +833,24 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
       ...m,
       {
         who: 'ai',
-        text: `Redid: ${restored.label}. ${restored.lastParsed.destination} — ${restored.plan.options[restored.choice].name} $${restored.plan.options[restored.choice].total.toLocaleString()} total.`,
+        text: `Redid: ${restored.label} — ${restored.lastParsed.destination}, ${restored.plan.options[restored.choice].name}. The total below is updated.`,
       },
     ]);
     setUndoVisible(true);
   };
 
-  const bookPlan = () => {
+  // Secondary path only (Dec 9): Book opens the booking sheet with
+  // real provider links; this saves a request for the team to follow
+  // up, clearly labeled as such in the sheet.
+  const askTeamToBook = (totalLabel: string) => {
     if (!plan) return;
     const chosen = plan.options[choice];
-    onSaveTrip(`${plan.destination} plan — ${chosen.name} $${chosen.total.toLocaleString()}`, 'Booking request — team follows up', plan.destination);
-    setActionMsg('Booking request saved to My Trips. Live booking activates with Duffel live mode — for now the FujinTrip team follows up on your request. Once it’s marked booked, your plan PDF is free.');
+    onSaveTrip(`${plan.destination} plan — ${chosen.name} ${totalLabel}`, 'Booking request — team follows up', plan.destination);
+    setAskTeamMsg('Booking request saved to My Trips — the FujinTrip team will follow up by email. Once it’s marked booked, your plan PDF is free.');
+  };
+
+  const onOpened = (providerName: string) => {
+    setOpenedMsg(`Opened ${providerName} in a new tab — your plan stays here.`);
   };
 
   const planBooked = plan ? bookedDestinations.includes(plan.destination) : false;
@@ -795,6 +923,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     setLastParsed(null);
     setLastMissing([]);
     setLiveFares(null);
+    setPriceAnchor(null);
     setChoice(1);
     setSelectedDay(1);
     setConfirmDismissed(false);
@@ -808,7 +937,12 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     setAlertMsg('');
     setSalePrice(null);
     setCityVoices([]);
+    setSheetOpen(false);
+    setOpenedMsg('');
+    setAskTeamMsg('');
+    setPendingRestore(false);
     tierPickedRef.current = false;
+    explicitTierRef.current = null;
     setMsgs([{ who: 'ai', text: GREETING }]);
   };
   const startNewTrip = () => {
@@ -821,12 +955,15 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     setTripsOpen(false);
     setPlan(null);
     setLiveFares(null);
+    setPriceAnchor(null);
     setLastMissing([]);
     setConfirmDismissed(false);
     setSelectedDay(1);
     setHistory(emptyPlanHistory<LastParsed>());
     setUndoVisible(false);
     setAlertOn(false);
+    setSheetOpen(false);
+    setPendingRestore(false);
     setLastParsed({
       destination: t.destination,
       travelers: 2,
@@ -845,11 +982,14 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     if (!cities.length) return;
     setPlan(null);
     setLiveFares(null);
+    setPriceAnchor(null);
     setLastMissing([]);
     setConfirmDismissed(false);
     setHistory(emptyPlanHistory<LastParsed>());
     setUndoVisible(false);
     setAlertOn(false);
+    setSheetOpen(false);
+    setPendingRestore(false);
     setLastParsed({
       destination: seed.destination,
       travelers: 2,
@@ -878,7 +1018,9 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     ? stopsForRoute(lastParsed.routeKey ?? routeKeyForDestination(lastParsed.destination) ?? '', lastParsed.routeOverride).map((s) => s.city)
     : [];
   const summaryRoute = routeCities.length ? routeCities.join(' → ') : lastParsed?.destination ?? '';
-  const summaryDates = lastParsed?.month ? `${MONTH_NAMES[lastParsed.month - 1]} · ${days} days` : 'Not set yet';
+  const summaryDates = lastParsed?.month
+    ? `${lastParsed.startDayHint ? `${lastParsed.startDayHint === 'mid' ? 'Mid' : lastParsed.startDayHint === 'early' ? 'Early' : 'Late'}-` : ''}${MONTH_NAMES[lastParsed.month - 1]} · ${days} days`
+    : 'Not set yet';
   const summaryTravelers = lastParsed?.travelers ? `${lastParsed.travelers} traveler${lastParsed.travelers > 1 ? 's' : ''}${lastParsed.kids?.length ? ` · kids ${lastParsed.kids.join(', ')}` : ''}` : 'Not set yet';
   const summaryFrom = lastParsed?.origin || 'Not set yet';
   const slotsFilled = !!lastParsed?.destination && !!lastParsed.travelers && !!lastParsed.origin && !!lastParsed.month && !!lastParsed.durationDays;
@@ -1007,6 +1149,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     liveFares,
     priceAnchor,
     pace: paceFromProfile(profile),
+    startDayHint: lastParsed?.startDayHint ?? null,
     ...(profile.maxSightsPerDay ? { maxSightsPerDay: profile.maxSightsPerDay } : {}),
     ...(lastParsed?.landingTime ? { landingTime: lastParsed.landingTime } : {}),
     ...(lastParsed?.departureTime ? { departureTime: lastParsed.departureTime } : {}),
@@ -1098,15 +1241,12 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     [mapCard]
   );
   const mapLegs = useMemo(() => mapCard?.legs ?? [], [mapCard]);
-  const comparison = useMemo(
-    () => (plan ? cardComparison(plan.destination, plan.travelers, { kids: lastParsed?.kids ?? [] }) : null),
-    [plan, lastParsed]
-  );
   const canvasPhoto = lastParsed?.destination ? photoForDestination(lastParsed.destination, routeCities[0]) : null;
   const chosen = plan ? plan.options[choice] : null;
   const stayLegs = (tripCard?.legs ?? []).filter((l) => l.kind === 'stay');
-  const moveLegs = (tripCard?.legs ?? []).filter((l) => l.kind === 'transport' || l.kind === 'car');
-  const suggestedStartLabel = lastParsed?.month ? fmtDate(suggestedStart(lastParsed.month)) : null;
+  const suggestedStartLabel = lastParsed?.month
+    ? fmtDate(suggestedStart(lastParsed.month, new Date(), lastParsed.startDayHint ?? null))
+    : null;
 
   // The anchored pick: one headline fare. Live Ignav/LetsFG only for
   // the deal badge; Duffel test fares are never compared as live.
@@ -1201,6 +1341,28 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
         : { source: 'Planning estimate', kind: 'estimate' as PriceKind, checkedAt: null }
     : { source: 'Planning estimate', kind: 'estimate' as PriceKind, checkedAt: null };
 
+  // One all-in total (Dec 9) + the clickable resources list, both
+  // derived from the same numbers every surface renders.
+  const totals = plan && tripCard ? displayTotals(plan, tripCard, choice) : null;
+  const resources =
+    plan && tripCard && totals
+      ? buildResources({
+          plan,
+          tripCard,
+          totals,
+          kids: lastParsed?.kids ?? [],
+          flightBooking:
+            outBooking?.provider === 'letsfg' && outBooking.url
+              ? { provider: 'letsfg', url: outBooking.url }
+              : outBooking?.provider === 'ignav'
+                ? { provider: 'ignav', hasRequest: !!outBooking.ignavRequest }
+                : null,
+          flightChip,
+          photoForCity,
+          destinationPhoto: canvasPhoto,
+        })
+      : [];
+
   const prefsRow = (
     <PreferenceChips
       profile={profile}
@@ -1231,6 +1393,20 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
       onDismiss={() => setUndoVisible(false)}
     />
   ) : null;
+
+  const openRestored = () => {
+    setPendingRestore(false);
+    if (plan && lastParsed) {
+      setMsgs((m) => [
+        ...m,
+        {
+          who: 'ai',
+          text: `Here’s your ${lastParsed.destination} plan — ${plan.options[choice].name} selected. Your trip resources are below with book links; tap Book when you’re ready, or tell me what to change.`,
+        },
+      ]);
+      scrollToPlanSummary();
+    }
+  };
 
   return (
     <div>
@@ -1292,28 +1468,259 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
         </div>
       </div>
 
-      <div className={`f2-split f2-${uiState.toLowerCase()}`} data-state={uiState}>
-        <section className="f2-chatcol no-print" aria-label="Chat with Fujin AI">
-          <div className="f2-chat" ref={chatRef}>
-            {msgs.map((m, i) => (
-              <div key={i} className="msg">
-                {i === 0 && m.who === 'ai' ? (
-                  <div className="f2-greeting">{m.text}</div>
-                ) : m.who === 'ai' ? (
-                  <GenerativeMessage text={m.text} tips={m.tips} />
-                ) : (
-                  <div className="f2-bubble-user">{m.text}</div>
-                )}
+      <div className={`f2-column f2-${uiState.toLowerCase()}`} data-state={uiState}>
+        <section className="f2-conversation no-print" aria-label="Chat with Fujin AI">
+          {msgs.map((m, i) => (
+            <div key={i} className="msg">
+              {i === 0 && m.who === 'ai' ? (
+                <div className="f2-greeting">{m.text}</div>
+              ) : m.who === 'ai' ? (
+                <GenerativeMessage text={m.text} tips={m.tips} />
+              ) : (
+                <div className="f2-bubble-user">{m.text}</div>
+              )}
+            </div>
+          ))}
+          {streamingText !== null && <GenerativeMessage text={streamingText} streaming />}
+          {thinking !== null && (
+            <div className="f2-thinking-status" role="status">
+              {thinking === 'searching' ? 'Searching live fares…' : 'Thinking…'}
+            </div>
+          )}
+          <div ref={conversationEndRef} className="f2-conversation-end" />
+        </section>
+
+        {pendingRestore && lastParsed && (
+          <div className="f2-saved-card">
+            <h2>Welcome back — your {lastParsed.destination} trip</h2>
+            <p>
+              {summaryRoute} · {summaryDates} · {summaryTravelers}
+              {plan ? ` · ${plan.options[choice].name} selected` : ''}
+            </p>
+            <div className="f2-confirm-actions">
+              <button type="button" className="primary" onClick={openRestored}>
+                {plan ? 'Open my plan' : 'Continue planning'}
+              </button>
+              <button type="button" className="ghost" onClick={startNewTrip}>
+                Start a new trip
+              </button>
+            </div>
+          </div>
+        )}
+
+        {(uiState === 'S0' || pendingRestore) && (
+          <div className="f2-welcome">
+            {S0_PHOTO ? (
+              <div className="f2-s0-photo">
+                <SafeImg src={S0_PHOTO} alt="Yasaka pagoda street at sunset, Kyoto" label="Kyoto" className="f2-s0-photo-img" loading="eager" />
               </div>
-            ))}
-            {streamingText !== null && <GenerativeMessage text={streamingText} streaming />}
-            {thinking !== null && (
-              <div className="f2-thinking-status" role="status">
-                {thinking === 'searching' ? 'Searching live fares…' : 'Thinking…'}
+            ) : null}
+            <h2>Your trip will appear here.</h2>
+            <p>Tell Fujin where you want to go — it asks one question at a time and builds one plan: flights, stay, car and activities, in Cheapest, Best value and Premium.</p>
+            <DiscoverCards onSelect={(d, c) => onDiscoverSelect?.(d, c)} />
+            <WelcomeReel />
+          </div>
+        )}
+
+        {prefsRow}
+
+        {!pendingRestore && uiState !== 'S0' && lastParsed && (
+          <>
+            <TripSummary2
+              destination={lastParsed.destination}
+              photo={canvasPhoto}
+              route={summaryRoute}
+              dates={summaryDates}
+              travelers={summaryTravelers}
+              from={summaryFrom}
+              missingSlots={missingSlots}
+              confirmVisible={!!lastParsed.destination && !plan && !confirmDismissed}
+              onRow={(message) => send(message)}
+              onBuild={build}
+              onChangeSomething={() => {
+                setConfirmDismissed(true);
+                send('I want to change something');
+              }}
+            />
+            {mapCard && mapStops.length > 0 && (
+              <div className="f2-map-card no-print">
+                <TripMap stops={mapStops} legs={mapLegs} dark={theme === 'dark'} />
               </div>
             )}
+          </>
+        )}
+
+        {!pendingRestore && plan && tripCard && chosen && totals && (
+          <>
+            <div className="f2-plan-card plan-print" ref={planSummaryRef}>
+              {undoBar}
+              <PlanHeader
+                plan={plan}
+                tripCard={tripCard}
+                choice={choice}
+                total={totals.chosenTotal}
+                photo={canvasPhoto}
+                datesLabel={summaryDates}
+                suggestedStartLabel={suggestedStartLabel}
+                onShareReel={onShareReel}
+              />
+              <RankedOptions
+                tiers={totals.tiers}
+                choice={choice}
+                onSelect={selectTier}
+                travelers={plan.travelers}
+                kids={lastParsed?.kids}
+                flightKind={flightChip.kind}
+                flightSource={flightChip.source}
+                flightCheckedAt={flightChip.checkedAt}
+              />
+            </div>
+
+            <ResourcesList
+              resources={resources}
+              tripCard={tripCard}
+              totals={totals}
+              outBooking={outBooking}
+              priceAnchor={priceAnchor}
+              fareKind={fareKind}
+              stayLegs={stayLegs}
+              onOpened={onOpened}
+              onCheckLiveFares={() => send('Check live fares again')}
+              checkingFares={busy}
+              alertSlot={
+                canWatch ? (
+                  <button type="button" className="ghost f2-alert-btn" disabled={alertOn} onClick={() => setAlert(true)}>
+                    {alertOn ? 'Price alert set ✓' : 'Set price alert'}
+                  </button>
+                ) : (
+                  <p className="f2-alert-sub">Price alerts work on live Ignav fares — this fare isn’t one, so no alert can be set on it.</p>
+                )
+              }
+            />
+            {openedMsg && !sheetOpen && (
+              <p className="f2-opened-note" role="status">
+                {openedMsg}
+              </p>
+            )}
+
+            <Expander title="Day by day" subtitle={`${days} days · food, weather and the plan for each day`}>
+              <div className="f2-timeline">
+                <h3>Your route</h3>
+                {tripCard.stops.map((s) => (
+                  <div key={s.city} className="f2-timeline-stop">
+                    <strong>
+                      {s.city}
+                      {s.country ? `, ${s.country}` : ''}
+                    </strong>
+                    <span>
+                      {s.nights} night{s.nights !== 1 ? 's' : ''}
+                    </span>
+                    <span>{s.intro}</span>
+                    <span>
+                      {s.transportIn.mode} from {s.transportIn.from} ·{' '}
+                      {s.transportIn.priceLabel ? `${s.transportIn.priceLabel} $${s.transportIn.price.toLocaleString()}` : `$${s.transportIn.price.toLocaleString()}`}
+                    </span>
+                  </div>
+                ))}
+                <p className="f2-timeline-return">
+                  Return: {tripCard.returnTransport.mode} from {tripCard.returnTransport.from} ·{' '}
+                  {tripCard.returnTransport.priceLabel ?? `$${tripCard.returnTransport.price.toLocaleString()}`}
+                </p>
+              </div>
+              <DayStrip days={plan.days} selectedDay={selectedDay} onSelect={setSelectedDay} cardDays={tripCard.stops.flatMap((s) => s.days.map((d) => ({ ...d, city: s.city })))} forecastByCity={forecast?.byCity} forecastCheckedAt={forecast?.checkedAt ?? null} foodByCity={foodByCity} />
+            </Expander>
+
+            <Expander title="Compare the three options" subtitle="Cheapest · Best value · Premium, side by side">
+              <ComparisonTable tiers={totals.tiers} choice={choice} onSelect={selectTier} travelers={plan.travelers} kids={lastParsed?.kids} />
+            </Expander>
+
+            <Expander title="Is this deal real?" subtitle="Same-day check against the live fare">
+              <DealVeracityBadge salePrice={salePrice} livePrice={livePick ? livePick.tripPrice : null} liveSource={liveSourceName} low30={low30} />
+            </Expander>
+
+            <div className="f2-plan-actions no-print">
+              <button type="button" className="primary" onClick={() => setSheetOpen(true)}>
+                Book — {chosen.name} ${totals.chosenTotal.toLocaleString()}
+              </button>
+              <button type="button" className="ghost" onClick={requestPdf}>
+                Save as PDF {planBooked ? '(free — you booked)' : '($1)'}
+              </button>
+              <button type="button" className="ghost" onClick={startNewTrip}>
+                Start a new trip
+              </button>
+            </div>
+            <PriceAlertToggle
+              watching={alertOn}
+              canWatch={canWatch}
+              baseline={pick && pick.source === 'ignav' && pick.status === 'live' ? pick.tripPrice : null}
+              routeLabel={priceAnchor ? `${priceAnchor.origin} → ${priceAnchor.destCity}` : undefined}
+              checkedLabel={pick?.observedAt ? formatCheckedAt(pick.observedAt) : undefined}
+              message={alertMsg}
+              onToggle={setAlert}
+            />
+
+            {sheetOpen && (
+              <div ref={sheetRef} className="f2-sheet-wrap">
+                <BookingSheet
+                  plan={plan}
+                  tripCard={tripCard}
+                  choice={choice}
+                  totals={totals}
+                  resources={resources}
+                  outBooking={outBooking}
+                  flightSource={outBooking?.provider ?? null}
+                  openedMsg={openedMsg}
+                  askTeamMsg={askTeamMsg}
+                  onOpened={onOpened}
+                  onAskTeam={() => askTeamToBook(`$${totals.chosenTotal.toLocaleString()}`)}
+                  onClose={() => setSheetOpen(false)}
+                  onCheckLiveFares={() => send('Check live fares again')}
+                  checkingFares={busy}
+                />
+              </div>
+            )}
+          </>
+        )}
+
+        {pdfGate && (
+          <div className="no-print">
+            <SavePdfGateNotice onDismiss={() => setPdfGate(false)} />
           </div>
-          {uiState === 'S0' && prefsRow}
+        )}
+        {pdfPay && pdfClientSecret && (
+          <div className="no-print">
+            <PlanPdfPayment
+              clientSecret={pdfClientSecret}
+              onPaid={(intentId) => confirmPdfPayment(intentId || pdfPaymentIntentId)}
+              onCancel={() => {
+                setPdfPay(false);
+                setPdfClientSecret('');
+              }}
+            />
+          </div>
+        )}
+        {pdfNotice && (
+          <p className="pdf-notice no-print" role="status">
+            {pdfNotice}
+          </p>
+        )}
+        {actionMsg && (
+          <p className="action-msg no-print" role="status">
+            {actionMsg}
+          </p>
+        )}
+
+        <div className="f2-sticky-stack no-print">
+          {!pendingRestore && plan && chosen && totals && (
+            <div className="f2-book-bar">
+              <span className="f2-book-bar-total">
+                {chosen.name} · <strong>${totals.chosenTotal.toLocaleString()}</strong> all-in
+              </span>
+              <button type="button" className="primary" onClick={() => setSheetOpen(true)}>
+                Book
+              </button>
+            </div>
+          )}
           <div className="f2-chips" role="group" aria-label="Quick replies">
             {chips.map((c) => (
               <button key={c.label} type="button" className="chip" disabled={busy} data-fill={c.action === 'build' || c.action === 'undo' ? undefined : (c.text ?? c.label)} onClick={() => fillChip(c)}>
@@ -1340,191 +1747,8 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
             )}
           </form>
           <p className="f2-chat-hint">One trip, one plan — flights, stay, car and activities. All-in, no hidden fees.</p>
-        </section>
-
-        <aside className="f2-canvas" aria-label="Your trip">
-          {uiState === 'S0' && (
-            <div className="f2-canvas-welcome">
-              {S0_PHOTO ? (
-                <div className="f2-s0-photo">
-                  <SafeImg src={S0_PHOTO} alt="Yasaka pagoda street at sunset, Kyoto" label="Kyoto" className="f2-s0-photo-img" loading="eager" />
-                </div>
-              ) : null}
-              <h2>Your trip will appear here.</h2>
-              <p>Tell Fujin where you want to go — it asks one question at a time and builds one plan: flights, stay, car and activities, in Cheapest, Best value and Premium.</p>
-              <DiscoverCards onSelect={(d, c) => onDiscoverSelect?.(d, c)} />
-              <WelcomeReel />
-            </div>
-          )}
-          {uiState !== 'S0' && lastParsed && (
-            <>
-              {uiState === 'S2' && prefsRow}
-              <TripSummary2
-                destination={lastParsed.destination}
-                photo={canvasPhoto}
-                route={summaryRoute}
-                dates={summaryDates}
-                travelers={summaryTravelers}
-                from={summaryFrom}
-                missingSlots={missingSlots}
-                confirmVisible={!!lastParsed.destination && !plan && !confirmDismissed}
-                onRow={(message) => send(message)}
-                onBuild={build}
-                onChangeSomething={() => {
-                  setConfirmDismissed(true);
-                  send('I want to change something');
-                }}
-              />
-              {uiState === 'S1' && prefsRow}
-              {mapCard && mapStops.length > 0 && (
-                <div className="f2-map-card no-print">
-                  <TripMap stops={mapStops} legs={mapLegs} dark={theme === 'dark'} />
-                </div>
-              )}
-              {plan && tripCard && chosen && (
-                <div className="f2-plan-card plan-print">
-                  {undoBar}
-                  <PlanHeader plan={plan} tripCard={tripCard} choice={choice} suggestedStartLabel={suggestedStartLabel} onShareReel={onShareReel} />
-                  <RankedOptions
-                    options={plan.options}
-                    choice={choice}
-                    onSelect={selectTier}
-                    travelers={plan.travelers}
-                    kids={lastParsed.kids}
-                    flightKind={flightChip.kind}
-                    flightSource={flightChip.source}
-                    flightCheckedAt={flightChip.checkedAt}
-                  />
-                  <div className="f2-timeline">
-                    <h3>Your route</h3>
-                    {tripCard.stops.map((s) => (
-                      <div key={s.city} className="f2-timeline-stop">
-                        <strong>
-                          {s.city}
-                          {s.country ? `, ${s.country}` : ''}
-                        </strong>
-                        <span>
-                          {s.nights} night{s.nights !== 1 ? 's' : ''}
-                        </span>
-                        <span>{s.intro}</span>
-                        <span>
-                          {s.transportIn.mode} from {s.transportIn.from} ·{' '}
-                          {s.transportIn.priceLabel ? `${s.transportIn.priceLabel} $${s.transportIn.price.toLocaleString()}` : `$${s.transportIn.price.toLocaleString()}`}
-                        </span>
-                      </div>
-                    ))}
-                    <p className="f2-timeline-return">
-                      Return: {tripCard.returnTransport.mode} from {tripCard.returnTransport.from} ·{' '}
-                      {tripCard.returnTransport.priceLabel ?? `$${tripCard.returnTransport.price.toLocaleString()}`}
-                    </p>
-                  </div>
-                  <DayStrip days={plan.days} selectedDay={selectedDay} onSelect={setSelectedDay} cardDays={tripCard.stops.flatMap((s) => s.days.map((d) => ({ ...d, city: s.city })))} forecastByCity={forecast?.byCity} forecastCheckedAt={forecast?.checkedAt ?? null} foodByCity={foodByCity} />
-                  <div className="f2-flight-block">
-                    <h3>Flights</h3>
-                    <FareCard
-                      direction="Out"
-                      leg={tripCard.flight.out}
-                      kind={fareKind(tripCard.flight.out)}
-                      booking={outBooking}
-                      alertSlot={
-                        canWatch ? (
-                          <button type="button" className="ghost f2-alert-btn" disabled={alertOn} onClick={() => setAlert(true)}>
-                            {alertOn ? 'Price alert set ✓' : 'Set price alert'}
-                          </button>
-                        ) : (
-                          <p className="f2-alert-sub">Price alerts work on live Ignav fares — this fare isn’t one, so no alert can be set on it.</p>
-                        )
-                      }
-                    />
-                    <FareCard direction="Back" leg={tripCard.flight.back} kind={fareKind(tripCard.flight.back)} />
-                    <FareCard
-                      direction="Between cities"
-                      leg={{ airline: 'Intercity transport', price: tripCard.flight.intercity.price, live: false }}
-                      kind="estimate"
-                    />
-                    <p className="f2-fare-allin">
-                      All-in flights: ${tripCard.flight.total.toLocaleString()} (fares + between-cities estimate)
-                      {tripCard.flight.serviceFee > 0 ? ` + $${tripCard.flight.serviceFee.toLocaleString()} service fee` : ' + $0 service fee (you book on the provider’s site)'} = $
-                      {(tripCard.flight.total + tripCard.flight.serviceFee).toLocaleString()} total. No bag fee is included — no source quoted one.
-                    </p>
-                    <FareOptions anchor={priceAnchor} />
-                  </div>
-                  {stayLegs.length > 0 && (
-                    <div className="f2-stay-cards">
-                      <h3>Where you stay</h3>
-                      {stayLegs.map((l) => (
-                        <StayCard key={l.id} leg={l} />
-                      ))}
-                    </div>
-                  )}
-                  {moveLegs.length > 0 && (
-                    <div className="f2-move-list">
-                      <h3>Getting around</h3>
-                      {moveLegs.map((l) => (
-                        <p key={l.id}>
-                          {l.label} — {l.detail} · ${l.price.toLocaleString()}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                  <ComparisonTable plan={plan} choice={choice} onSelect={selectTier} comparison={comparison} kids={lastParsed.kids} />
-                  <DealVeracityBadge salePrice={salePrice} livePrice={livePick ? livePick.tripPrice : null} liveSource={liveSourceName} low30={low30} />
-                  {chosen.activities > 0 && <PreBookingQA />}
-                  <ApprovalGate plan={plan} tripCard={tripCard} choice={choice} />
-                  <div className="f2-plan-actions no-print">
-                    <button type="button" className="primary" onClick={bookPlan}>
-                      Book — {chosen.name} ${chosen.total.toLocaleString()}
-                    </button>
-                    <button type="button" className="ghost" onClick={requestPdf}>
-                      Save as PDF {planBooked ? '(free — you booked)' : '($1)'}
-                    </button>
-                    <button type="button" className="ghost" onClick={startNewTrip}>
-                      Start a new trip
-                    </button>
-                  </div>
-                  <PriceAlertToggle
-                    watching={alertOn}
-                    canWatch={canWatch}
-                    baseline={pick && pick.source === 'ignav' && pick.status === 'live' ? pick.tripPrice : null}
-                    routeLabel={priceAnchor ? `${priceAnchor.origin} → ${priceAnchor.destCity}` : undefined}
-                    checkedLabel={pick?.observedAt ? formatCheckedAt(pick.observedAt) : undefined}
-                    message={alertMsg}
-                    onToggle={setAlert}
-                  />
-                </div>
-              )}
-            </>
-          )}
-        </aside>
+        </div>
       </div>
-
-      {pdfGate && (
-        <div className="no-print">
-          <SavePdfGateNotice onDismiss={() => setPdfGate(false)} />
-        </div>
-      )}
-      {pdfPay && pdfClientSecret && (
-        <div className="no-print">
-          <PlanPdfPayment
-            clientSecret={pdfClientSecret}
-            onPaid={(intentId) => confirmPdfPayment(intentId || pdfPaymentIntentId)}
-            onCancel={() => {
-              setPdfPay(false);
-              setPdfClientSecret('');
-            }}
-          />
-        </div>
-      )}
-      {pdfNotice && (
-        <p className="pdf-notice no-print" role="status">
-          {pdfNotice}
-        </p>
-      )}
-      {actionMsg && (
-        <p className="action-msg no-print" role="status">
-          {actionMsg}
-        </p>
-      )}
     </div>
   );
 }

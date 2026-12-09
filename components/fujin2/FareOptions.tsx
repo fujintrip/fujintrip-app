@@ -13,7 +13,7 @@ import { formatMinutes } from '../../lib/duffel';
 import BookOnProvider from './BookOnProvider';
 import { ignavBookingRequest } from '../../lib/fareOptions';
 
-function FareOptionRow({ option }: { option: FareOption }) {
+function FareOptionRow({ option, onOpened }: { option: FareOption; onOpened?: (providerName: string) => void }) {
   return (
     <div className="f2-fare-option">
       <div className="f2-fare-option-head">
@@ -29,12 +29,13 @@ function FareOptionRow({ option }: { option: FareOption }) {
         provider={option.source}
         url={option.bookingUrl}
         ignavRequest={option.source === 'ignav' && 'ignavId' in option.itinerary ? ignavBookingRequest(option.itinerary) : null}
+        onOpened={onOpened}
       />
     </div>
   );
 }
 
-export default function FareOptions({ anchor }: { anchor: PriceAnchor | null }) {
+export default function FareOptions({ anchor, onOpened }: { anchor: PriceAnchor | null; onOpened?: (providerName: string) => void }) {
   const [sort, setSort] = useState<FareSort>('cheapest');
   const options = sortFareOptions(fareOptionsFromAnchor(anchor), sort);
   if (options.length === 0) return null;
@@ -52,7 +53,7 @@ export default function FareOptions({ anchor }: { anchor: PriceAnchor | null }) 
         </div>
       ) : null}
       {options.map((option) => (
-        <FareOptionRow key={`${option.source}-${option.price}`} option={option} />
+        <FareOptionRow key={`${option.source}-${option.price}`} option={option} onOpened={onOpened} />
       ))}
     </div>
   );

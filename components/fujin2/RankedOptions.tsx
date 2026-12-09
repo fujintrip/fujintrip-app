@@ -6,13 +6,18 @@
 // the comparison table's selected column and the approval gate from the
 // same `choice` state — a tier switch never requires re-asking the AI.
 // Family parties split per person by age (never total ÷ travelers).
-import { passengerTotals, type PlanOption } from '../../lib/planner';
+//
+// Totals come from lib/displayTotals (Dec 9, 2026): the same one
+// all-in total the summary, comparison, sticky bar, Book button and
+// booking sheet show — a live fare inside every tier, never the
+// planner estimate beside a live headline.
+import { perPersonLine, type DisplayTier } from '../../lib/displayTotals';
 import PriceChip, { type PriceKind } from './PriceChip';
 
 export const TIER_TAGS = ['cheap', 'good value', 'luxury'] as const;
 
 export default function RankedOptions({
-  options,
+  tiers,
   choice,
   onSelect,
   travelers,
@@ -21,7 +26,7 @@ export default function RankedOptions({
   flightSource,
   flightCheckedAt,
 }: {
-  options: PlanOption[];
+  tiers: DisplayTier[];
   choice: number;
   onSelect: (tier: number) => void;
   travelers: number;
@@ -32,11 +37,8 @@ export default function RankedOptions({
 }) {
   return (
     <div className="f2-ranked" role="radiogroup" aria-label="Choose your plan tier">
-      {options.map((o, i) => {
-        const perPerson =
-          kids && kids.length
-            ? passengerTotals(o, travelers, { kids }).people.map((p) => `${p.label} $${p.total.toLocaleString()}`).join(' · ')
-            : `≈ $${Math.round(o.total / travelers).toLocaleString()} per person`;
+      {tiers.map((o, i) => {
+        const perPerson = perPersonLine(o, travelers, kids);
         return (
           <button
             key={o.name}
