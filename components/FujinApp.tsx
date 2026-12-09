@@ -30,6 +30,7 @@ import SearchResults from './SearchResults';
 import PackagesSection, { TripOfTheWeekFeature } from './PackagesSection';
 import { ContinueBar, ContinueStrip, HowItWorksSection, LOCAL_VOICES_PLACES, LocalVoicesTeaser, PriceDropsSection } from './HomeSections';
 import { featuredPackages, readyMadePackages, tripOfTheWeek, type LivePackageFare, type Package } from '../lib/packages';
+import { popularRoutePages } from '../lib/routePages';
 import { isSavedDetail, packageSavedKey, savedDetailLine, tripSavedKey, type SavedDetail } from '../lib/savedTrips';
 import { alertIsDrop, evaluatePriceAlert, isPriceAlert, priceAlertLine, PRICE_ALERTS_STORAGE_KEY, type PriceAlert } from '../lib/priceAlerts';
 import { SafeImg, type PriceCheckData, type PriceWatch, type Trip } from './FujinChat';
@@ -1296,6 +1297,25 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
                 </li>
                 <li>
                   <a href="/privacy">Privacy Policy</a>
+                </li>
+              </ul>
+            </div>
+            {/* Popular routes (Rome2rio lesson #4, Dec 9, 2026):
+                internal links to the static A-to-B route pages —
+                footer only, below the fold, so the first-viewport
+                budget is untouched. */}
+            <div className="footer-col">
+              <h3>Popular routes</h3>
+              <ul>
+                {popularRoutePages().map((p) => (
+                  <li key={p.slug}>
+                    <a href={`/routes/${p.slug}`}>
+                      {p.from} to {p.to}
+                    </a>
+                  </li>
+                ))}
+                <li>
+                  <a href="/routes">All routes</a>
                 </li>
               </ul>
             </div>
