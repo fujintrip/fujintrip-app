@@ -349,7 +349,13 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   // "Make it yours" is the same seed, plus the chat input takes focus
   // — the traveler lands in the app with the cursor ready to
   // personalize the template ("make it cheaper", "3 nights in Prague").
-  const [chatSeed, setChatSeed] = useState<{ destination: string; cities: string[]; sourceTips?: Record<string, string>; theme?: 'food' } | null>(null);
+  // Fujin MCP (Dec 9, 2026): a plan made in ChatGPT/Claude lands
+  // here through /?plan=<destination>&from=&travelers=&days=&month=
+  // &tier= — the seed carries those slots so the chat opens with the
+  // same trip the MCP quoted. Old ?plan= links (destination only)
+  // seed exactly as before.
+  type ChatSeedExtra = { origin?: string; travelers?: number; durationDays?: number; month?: number; tier?: number };
+  const [chatSeed, setChatSeed] = useState<{ destination: string; cities: string[]; sourceTips?: Record<string, string>; theme?: 'food' } & ChatSeedExtra | null>(null);
   // Visible reels on the homepage (audit round, Nov 17, 2026):
   // null while the feed is still loading, then the count — the
   // Travelers' stories section hides while the feed is empty, so
@@ -467,7 +473,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
     } catch {}
     router.push('/chat');
   };
-  const planThisTrip = (name: string, focusInput = false) => {
+  const planThisTrip = (name: string, focusInput = false, extra?: ChatSeedExtra) => {
     // From /search the chat is a different page — hand the seed
     // over and go there. On /chat itself the chat is right here, so the
     // old seed-and-scroll still applies (shared links, ?plan=).
@@ -476,7 +482,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
       return;
     }
     const info = cardInfo[name];
-    setChatSeed({ destination: name, cities: info?.cities ?? [name] });
+    setChatSeed({ destination: name, cities: info?.cities ?? [name], ...(extra ?? {}) });
     document.getElementById('fujin-chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (focusInput) {
       setTimeout(() => window.dispatchEvent(new Event('fujintrip:focus-chat')), 650);
@@ -492,7 +498,8 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   const planParamUsedRef = useRef(false);
   useEffect(() => {
     if (planParamUsedRef.current) return;
-    const q = new URLSearchParams(window.location.search).get('plan');
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('plan');
     if (!q) return;
     planParamUsedRef.current = true;
     if (variant === 'home') {
@@ -501,7 +508,26 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
       // the chat.
       setPrefill({ destination: q, nonce: Date.now() });
     } else {
-      planThisTrip(q);
+      // Fujin MCP deep link (Dec 9, 2026): the same ?plan= seed,
+      // extended with the slots the MCP quoted — origin, travelers,
+      // days, month, tier. Each is validated; anything malformed is
+      // dropped, never guessed. A destination-only link seeds
+      // exactly as before.
+      const num = (key: string, min: number, max: number) => {
+        const raw = params.get(key);
+        if (!raw || !/^\d+$/.test(raw)) return undefined;
+        const n = Number(raw);
+        return n >= min && n <= max ? n : undefined;
+      };
+      const from = (params.get('from') ?? '').trim().slice(0, 60);
+      const extra: ChatSeedExtra = {
+        ...(from ? { origin: from } : {}),
+        ...(num('travelers', 1, 9) ? { travelers: num('travelers', 1, 9) } : {}),
+        ...(num('days', 2, 30) ? { durationDays: num('days', 2, 30) } : {}),
+        ...(num('month', 1, 12) ? { month: num('month', 1, 12) } : {}),
+        ...(num('tier', 0, 2) !== undefined ? { tier: num('tier', 0, 2) } : {}),
+      };
+      planThisTrip(q, false, extra);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

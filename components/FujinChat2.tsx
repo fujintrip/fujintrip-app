@@ -137,7 +137,10 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
   onSaveTrip: (label: string, status: string, destination?: string) => void;
   onWatchPrices: (w: Omit<import('./FujinChat').PriceWatch, 'id' | 'baselineAt' | 'lastCheckedAt'>) => void;
   bookedDestinations: string[]; watches: import('./FujinChat').PriceWatch[];
-  seed?: { destination: string; cities: string[]; sourceTips?: Record<string, string>; theme?: 'food' } | null;
+  // Fujin MCP deep link (Dec 9, 2026): origin/travelers/duration/
+  // month/tier ride the seed when the link carried them, so the chat
+  // opens on the same trip the MCP quoted.
+  seed?: { destination: string; cities: string[]; sourceTips?: Record<string, string>; theme?: 'food'; origin?: string; travelers?: number; durationDays?: number; month?: number; tier?: number } | null;
   onSeedUsed?: () => void; onShareReel?: (destination: string) => void; trips: Trip[];
   profile: TravelerProfile; onProfileChange: (p: TravelerProfile) => void;
   emergencyContact: { name: string; phone: string }; embassyNumber: string; onEmbassyChange: (v: string) => void;
@@ -990,22 +993,44 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     setAlertOn(false);
     setSheetOpen(false);
     setPendingRestore(false);
+    const seedTravelers =
+      typeof seed.travelers === 'number' && seed.travelers >= 1 && seed.travelers <= 9 ? seed.travelers : 2;
+    if (typeof seed.tier === 'number' && [0, 1, 2].includes(seed.tier)) {
+      setChoice(seed.tier);
+      tierPickedRef.current = true;
+    }
     setLastParsed({
       destination: seed.destination,
-      travelers: 2,
+      travelers: seedTravelers,
+      ...(seed.origin ? { origin: seed.origin } : {}),
+      ...(typeof seed.durationDays === 'number' && seed.durationDays >= 2 && seed.durationDays <= 30
+        ? { durationDays: seed.durationDays }
+        : {}),
+      ...(typeof seed.month === 'number' && seed.month >= 1 && seed.month <= 12 ? { month: seed.month } : {}),
       ...(routeKeyForDestination(seed.destination) ? { routeKey: routeKeyForDestination(seed.destination) } : {}),
       routeOverride: { cities },
       ...(seed.sourceTips ? { sourceTips: seed.sourceTips } : {}),
     });
-    onParsed?.({ destination: seed.destination, travelers: 2 });
+    onParsed?.({ destination: seed.destination, travelers: seedTravelers });
+    const seedKnown = [
+      seed.origin ? `from ${seed.origin}` : '',
+      typeof seed.durationDays === 'number' ? `${seed.durationDays} days` : '',
+      typeof seed.month === 'number' && seed.month >= 1 && seed.month <= 12
+        ? `in ${MONTH_NAMES[seed.month - 1]}`
+        : '',
+    ].filter(Boolean);
+    const seedAsk =
+      seed.durationDays && seed.month
+        ? 'Tap Build my plan when you’re ready, or tell me what to change.'
+        : 'When are you going, and for how long?';
     setMsgs((m) => [
       ...m,
       {
         who: 'ai',
         text:
           seed.theme === 'food'
-            ? `Let's plan a food-first trip through ${seed.destination}: ${cities.join(' → ')} — for 2 travelers, eating headline-first every day. When are you going, and for how long?`
-            : `Let's plan ${seed.destination}: ${cities.join(' → ')} — for 2 travelers. When are you going, and for how long?`,
+            ? `Let's plan a food-first trip through ${seed.destination}: ${cities.join(' → ')} — for ${seedTravelers} traveler${seedTravelers > 1 ? 's' : ''}, eating headline-first every day. When are you going, and for how long?`
+            : `Let's plan ${seed.destination}: ${cities.join(' → ')} — for ${seedTravelers} traveler${seedTravelers > 1 ? 's' : ''}${seedKnown.length ? `, ${seedKnown.join(', ')}` : ''}. ${seedAsk}`,
       },
     ]);
     onSeedUsed?.();
