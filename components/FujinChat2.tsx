@@ -137,12 +137,12 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
   onSaveTrip: (label: string, status: string, destination?: string) => void;
   onWatchPrices: (w: Omit<import('./FujinChat').PriceWatch, 'id' | 'baselineAt' | 'lastCheckedAt'>) => void;
   bookedDestinations: string[]; watches: import('./FujinChat').PriceWatch[];
-  seed?: { destination: string; cities: string[]; sourceTips?: Record<string, string> } | null;
+  seed?: { destination: string; cities: string[]; sourceTips?: Record<string, string>; theme?: 'food' } | null;
   onSeedUsed?: () => void; onShareReel?: (destination: string) => void; trips: Trip[];
   profile: TravelerProfile; onProfileChange: (p: TravelerProfile) => void;
   emergencyContact: { name: string; phone: string }; embassyNumber: string; onEmbassyChange: (v: string) => void;
   onAddAlert?: (alert: PriceAlert) => void; onRemoveAlert?: (key: string) => void; alertKeys?: Set<string>;
-  onDiscoverSelect?: (destination: string, cities: string[]) => void;
+  onDiscoverSelect?: (destination: string, cities: string[], theme?: 'food') => void;
 }) {
   const GREETING = 'Tell me where. I’ll plan the rest.';
   const [msgs, setMsgs] = useState<{ who: string; text: string; tips?: string[] }[]>([{ who: 'ai', text: GREETING }]);
@@ -998,7 +998,16 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
       ...(seed.sourceTips ? { sourceTips: seed.sourceTips } : {}),
     });
     onParsed?.({ destination: seed.destination, travelers: 2 });
-    setMsgs((m) => [...m, { who: 'ai', text: `Let's plan ${seed.destination}: ${cities.join(' → ')} — for 2 travelers. When are you going, and for how long?` }]);
+    setMsgs((m) => [
+      ...m,
+      {
+        who: 'ai',
+        text:
+          seed.theme === 'food'
+            ? `Let's plan a food-first trip through ${seed.destination}: ${cities.join(' → ')} — for 2 travelers, eating headline-first every day. When are you going, and for how long?`
+            : `Let's plan ${seed.destination}: ${cities.join(' → ')} — for 2 travelers. When are you going, and for how long?`,
+      },
+    ]);
     onSeedUsed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed]);
@@ -1517,7 +1526,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
             ) : null}
             <h2>Your trip will appear here.</h2>
             <p>Tell Fujin where you want to go — it asks one question at a time and builds one plan: flights, stay, car and activities, in Cheapest, Best value and Premium.</p>
-            <DiscoverCards onSelect={(d, c) => onDiscoverSelect?.(d, c)} />
+            <DiscoverCards onSelect={(d, c, theme) => onDiscoverSelect?.(d, c, theme)} />
             <WelcomeReel />
           </div>
         )}
@@ -1580,6 +1589,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
               resources={resources}
               tripCard={tripCard}
               totals={totals}
+              destination={plan.destination}
               outBooking={outBooking}
               priceAnchor={priceAnchor}
               fareKind={fareKind}

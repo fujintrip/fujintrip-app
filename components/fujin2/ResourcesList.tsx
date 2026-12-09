@@ -15,12 +15,14 @@ import ResourceCard from './ResourceCard';
 import FareCard from './FareCard';
 import FareOptions from './FareOptions';
 import PreBookingQA from './PreBookingQA';
+import GroupPoll from './GroupPoll';
 import type { PriceKind } from './PriceChip';
 
 export default function ResourcesList({
   resources,
   tripCard,
   totals,
+  destination,
   outBooking,
   priceAnchor,
   fareKind,
@@ -33,6 +35,7 @@ export default function ResourcesList({
   resources: TripResource[];
   tripCard: TripCard;
   totals: DisplayTotals;
+  destination: string;
   outBooking?: { provider: 'ignav' | 'letsfg'; url?: string; ignavRequest?: IgnavBookingRequest | null };
   priceAnchor: PriceAnchor | null;
   fareKind: (leg: { live: boolean; sourceLabel?: string }) => PriceKind;
@@ -102,6 +105,7 @@ export default function ResourcesList({
                     Planning estimate — real named stays with ratings arrive with a hotel supplier. Nothing is booked
                     until you confirm it.
                   </p>
+                  <GroupPoll city={leg.city} destination={destination} tiers={totals.tiers} />
                 </>
               )}
             </ResourceCard>

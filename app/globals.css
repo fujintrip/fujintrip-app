@@ -1758,6 +1758,27 @@ button.continue-card:hover{border-color:var(--ink)}
 .f2-book-link{font-weight:700;color:var(--link)}
 .f2-book-primary{font-size:16px}
 .f2-resource-recheck{margin:12px 0 0}
+/* Group poll + food-first Discover themes (Dec 9, 2026 — learning #1 + #2). */
+.f2-discover-food-head{margin:20px 0 8px;font-size:16px}
+.f2-group-poll{margin-top:12px;border-top:1px solid var(--line-soft);padding-top:12px}
+.f2-group-poll h5{margin:0 0 8px;font-size:15px}
+.f2-poll-hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+.f2-poll-error{font-size:14px;color:var(--warn-ink);background:var(--warn-bg);border-radius:var(--r-sm);padding:8px 10px;margin:8px 0 0}
+.f2-poll-results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.f2-poll-results li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:14px}
+.f2-poll-results li.leading{font-weight:700}
+.f2-poll-share{font-size:14px;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.f2-poll-share a{color:var(--link);font-weight:700;word-break:break-all}
+.f2-poll-options{display:flex;flex-direction:column;gap:12px;margin:20px 0}
+.f2-poll-option{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:16px;cursor:pointer;color:var(--ink);font:inherit;width:100%}
+.f2-poll-option:hover{border-color:var(--brand)}
+.f2-poll-option.chosen{border-color:var(--brand);border-width:2px}
+.f2-poll-option-main{display:flex;flex-direction:column;gap:2px}
+.f2-poll-option-label{font-weight:700;font-size:16px}
+.f2-poll-option-detail{font-size:13px;color:var(--muted)}
+.f2-poll-option-count{font-size:14px;color:var(--muted);white-space:nowrap}
+.f2-poll-bar{display:block;flex-basis:100%;height:6px;background:var(--line-soft);border-radius:3px;overflow:hidden}
+.f2-poll-bar-fill{display:block;height:100%;background:var(--brand);border-radius:3px}
 .f2-expander{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
 .f2-expander-head{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;border:none;padding:16px 20px;cursor:pointer;color:var(--ink);font:inherit}
 .f2-expander-title{font-weight:700;font-size:16px}

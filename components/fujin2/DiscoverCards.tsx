@@ -16,11 +16,17 @@
 'use client';
 import { useState } from 'react';
 import { featuredPackages, PACKAGE_ESTIMATE_LABEL } from '../../lib/packages';
+import { foodThemes } from '../../lib/foodThemes';
 import { SafeImg } from '../FujinChat';
 
-export default function DiscoverCards({ onSelect }: { onSelect: (destination: string, cities: string[]) => void }) {
+export default function DiscoverCards({
+  onSelect,
+}: {
+  onSelect: (destination: string, cities: string[], theme?: 'food') => void;
+}) {
   const [open, setOpen] = useState(false);
   const pkgs = featuredPackages();
+  const themes = foodThemes();
   return (
     <div className="f2-discover">
       <h3>Start from a trip</h3>
@@ -46,6 +52,35 @@ export default function DiscoverCards({ onSelect }: { onSelect: (destination: st
                   {pkg.nights} nights · {pkg.experiences} experiences
                 </span>
                 <span className="f2-discover-price">from ${pkg.best.perTraveler.toLocaleString()} per traveler</span>
+                <span className="f2-discover-estimate">{PACKAGE_ESTIMATE_LABEL}</span>
+              </button>
+            ))}
+          </div>
+          {/* Food-first themes (Dec 6 learning #2): same packages,
+              food as the headline. Behind the same toggle, so the S0
+              first-viewport budget is untouched. A tap seeds the
+              chat food-first. */}
+          <h4 className="f2-discover-food-head">Food-first trips</h4>
+          <p className="f2-discover-note">
+            Trips built around eating — markets, street food and local spots headline every day of the plan.
+          </p>
+          <div className="f2-discover-grid">
+            {themes.map((theme) => (
+              <button
+                key={theme.id}
+                type="button"
+                className="f2-discover-card f2-discover-food-card"
+                onClick={() => onSelect(theme.destination, theme.stops, 'food')}
+              >
+                {theme.photo ? (
+                  <span className="f2-discover-photo">
+                    <SafeImg src={theme.photo} alt={theme.destination} label={theme.destination} />
+                  </span>
+                ) : null}
+                <span className="f2-discover-name">{theme.title}</span>
+                <span className="f2-discover-route">{theme.stops.join(' → ')}</span>
+                <span className="f2-discover-meta">{theme.nights} nights · food-first</span>
+                <span className="f2-discover-price">from ${theme.perTraveler.toLocaleString()} per traveler</span>
                 <span className="f2-discover-estimate">{PACKAGE_ESTIMATE_LABEL}</span>
               </button>
             ))}

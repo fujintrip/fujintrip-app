@@ -168,11 +168,11 @@ test('wiring: S0 canvas shows Discover cards + the welcome reel, and the tap see
   const chat = src('../components/FujinChat2.tsx');
   assert.match(chat, /import DiscoverCards from '\.\/fujin2\/DiscoverCards';/);
   assert.match(chat, /import WelcomeReel from '\.\/fujin2\/WelcomeReel';/);
-  assert.match(chat, /<DiscoverCards onSelect=\{\(d, c\) => onDiscoverSelect\?\.\(d, c\)\} \/>/);
+  assert.match(chat, /<DiscoverCards onSelect=\{\(d, c, theme\) => onDiscoverSelect\?\.\(d, c, theme\)\} \/>/);
   assert.match(chat, /<WelcomeReel \/>/);
-  assert.match(chat, /onDiscoverSelect\?: \(destination: string, cities: string\[\]\) => void;/);
+  assert.match(chat, /onDiscoverSelect\?: \(destination: string, cities: string\[\], theme\?: 'food'\) => void;/);
   const app = src('../components/FujinApp.tsx');
-  assert.match(app, /onDiscoverSelect=\{\(d, c\) => setChatSeed\(\{ destination: d, cities: c \}\)\}/);
+  assert.match(app, /onDiscoverSelect=\{\(d, c, theme\) => setChatSeed\(\{ destination: d, cities: c, \.\.\.\(theme \? \{ theme \} : \{\}\) \}\)\}/);
   const cards = src('../components/fujin2/DiscoverCards.tsx');
   assert.match(cards, /featuredPackages\(\)/);
   assert.match(cards, /PACKAGE_ESTIMATE_LABEL/);

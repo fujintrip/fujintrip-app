@@ -349,7 +349,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   // "Make it yours" is the same seed, plus the chat input takes focus
   // — the traveler lands in the app with the cursor ready to
   // personalize the template ("make it cheaper", "3 nights in Prague").
-  const [chatSeed, setChatSeed] = useState<{ destination: string; cities: string[]; sourceTips?: Record<string, string> } | null>(null);
+  const [chatSeed, setChatSeed] = useState<{ destination: string; cities: string[]; sourceTips?: Record<string, string>; theme?: 'food' } | null>(null);
   // Visible reels on the homepage (audit round, Nov 17, 2026):
   // null while the feed is still loading, then the count — the
   // Travelers' stories section hides while the feed is empty, so
@@ -954,7 +954,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
       {variant === 'chat' && (
         <div className="chat-shell">
           <div className="panel chat-panel" id="fujin-chat">
-            <Chat2 onParsed={setAiTrip} onSaveTrip={saveTrip} onWatchPrices={addWatch} bookedDestinations={bookedDestinations} watches={watches} seed={chatSeed} onSeedUsed={() => setChatSeed(null)} onShareReel={(d) => openComposer(d)} trips={trips} profile={profile} onProfileChange={setProfile} emergencyContact={emergencyContact} embassyNumber={embassyNumber} onEmbassyChange={setEmbassyNumber} onAddAlert={addAlert} onRemoveAlert={removeAlert} alertKeys={alertKeys} onDiscoverSelect={(d, c) => setChatSeed({ destination: d, cities: c })} />
+            <Chat2 onParsed={setAiTrip} onSaveTrip={saveTrip} onWatchPrices={addWatch} bookedDestinations={bookedDestinations} watches={watches} seed={chatSeed} onSeedUsed={() => setChatSeed(null)} onShareReel={(d) => openComposer(d)} trips={trips} profile={profile} onProfileChange={setProfile} emergencyContact={emergencyContact} embassyNumber={embassyNumber} onEmbassyChange={setEmbassyNumber} onAddAlert={addAlert} onRemoveAlert={removeAlert} alertKeys={alertKeys} onDiscoverSelect={(d, c, theme) => setChatSeed({ destination: d, cities: c, ...(theme ? { theme } : {}) })} />
           </div>
         </div>
       )}
