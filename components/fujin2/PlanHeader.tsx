@@ -61,7 +61,7 @@ export default function PlanHeader({
           ? `Live fares for your ${chosen.name} option — ${tripCard.flight.anchor.sourceLabel}, checked ${formatCheckedAt(tripCard.flight.anchor.checkedAt)}${tripCard.flight.anchor.status === 'stale' ? ' (last checked — the live re-check failed)' : ''}.${tripCard.flight.anchor.recheckFailed ? ' One source could not be re-checked just now — its last checked price is shown with its time.' : ''}`
           : tripCard.flight.live
             ? 'Live fares — cheapest out and back for this trip.'
-            : 'Planning estimates — flight prices are estimates until live fares are fetched.'}
+            : 'Planning estimates — flight prices are estimates until live fares are fetched. Estimate prices below show as ranges; the total uses the point estimate inside each range.'}
       </p>
       {suggestedStartLabel && <p className="f2-plan-dates">Suggested start: {suggestedStartLabel} — change it any time in the chat.</p>}
       <h3 className="f2-reels-head">Travelers’ reels from {plan.destination}</h3>

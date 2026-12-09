@@ -16,6 +16,7 @@ import type { IgnavBookingRequest } from '../../lib/fareOptions';
 import { BOOK_SOURCE_NAMES } from '../../lib/bookLinks';
 import ApprovalGate from './ApprovalGate';
 import BookOnProvider from './BookOnProvider';
+import { formatPriceForKind } from '../../lib/priceRanges';
 
 export default function BookingSheet({
   plan,
@@ -74,7 +75,7 @@ export default function BookingSheet({
           <li key={`${resource.kind}-${resource.title}`} className="f2-sheet-row">
             <div className="f2-sheet-row-head">
               <span className="f2-sheet-row-title">{resource.title}</span>
-              <span className="f2-sheet-row-price">${resource.price.toLocaleString()}</span>
+              <span className="f2-sheet-row-price">{formatPriceForKind(resource.price, resource.chip.kind)}</span>
             </div>
             {resource.actions.map((action, i) =>
               action.type === 'link' ? (

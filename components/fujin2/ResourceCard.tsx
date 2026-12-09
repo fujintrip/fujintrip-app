@@ -11,6 +11,7 @@ import type { TripResource } from '../../lib/resources';
 import { BOOK_SOURCE_NAMES } from '../../lib/bookLinks';
 import { SafeImg } from '../FujinChat';
 import PriceChip from './PriceChip';
+import { formatPriceForKind } from '../../lib/priceRanges';
 
 export default function ResourceCard({
   resource,
@@ -31,7 +32,7 @@ export default function ResourceCard({
       ) : null}
       <div className="f2-resource-head">
         <h4>{resource.title}</h4>
-        <span className="f2-resource-price">${resource.price.toLocaleString()}</span>
+        <span className="f2-resource-price">{formatPriceForKind(resource.price, resource.chip.kind)}</span>
       </div>
       <PriceChip source={resource.chip.source} kind={resource.chip.kind} checkedAt={resource.chip.checkedAt} />
       <p className="f2-resource-sub">{resource.subtitle}</p>

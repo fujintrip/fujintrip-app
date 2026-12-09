@@ -16,6 +16,9 @@ import FareCard from './FareCard';
 import FareOptions from './FareOptions';
 import PreBookingQA from './PreBookingQA';
 import GroupPoll from './GroupPoll';
+import WaysToGetThere from './WaysToGetThere';
+import { buildWaysToGetThere } from '../../lib/waysToGetThere';
+import { ESTIMATE_RANGE_NOTE } from '../../lib/priceRanges';
 import type { PriceKind } from './PriceChip';
 
 export default function ResourcesList({
@@ -52,7 +55,7 @@ export default function ResourcesList({
       <h3>Your trip resources</h3>
       <p className="f2-resources-note">
         Book each part on the provider’s site — the prices below sum to your ${totals.chosenTotal.toLocaleString()}{' '}
-        all-in total.
+        all-in total. {ESTIMATE_RANGE_NOTE}
       </p>
       {resources.map((resource) => {
         if (resource.kind === 'flights') {
@@ -81,6 +84,7 @@ export default function ResourcesList({
                 included — no source quoted one.
               </p>
               <FareOptions anchor={priceAnchor} onOpened={onOpened} />
+              <WaysToGetThere legs={buildWaysToGetThere(tripCard, totals)} onOpened={onOpened} />
               {!hasLiveBookAction && onCheckLiveFares && (
                 <p className="f2-resource-recheck">
                   <button type="button" className="ghost" onClick={onCheckLiveFares} disabled={checkingFares}>

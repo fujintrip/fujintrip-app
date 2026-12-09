@@ -21,6 +21,7 @@ import PriceChip, { type PriceKind } from './PriceChip';
 import BookOnProvider from './BookOnProvider';
 import type { IgnavBookingRequest } from '../../lib/fareOptions';
 import { commissionDisclosure } from '../../lib/bookLinks';
+import { formatPriceForKind } from '../../lib/priceRanges';
 
 export default function FareCard({
   direction,
@@ -39,7 +40,8 @@ export default function FareCard({
 }) {
   const [open, setOpen] = useState(false);
   const source = leg.sourceLabel ?? (leg.source === 'ignav' ? 'Ignav · live fare' : leg.source === 'letsfg' ? 'LetsFG · live fare' : leg.source === 'duffel' ? 'Duffel · test fare' : 'Planning estimate');
-  const priceText = leg.priceLabel ?? `$${leg.price.toLocaleString()}`;
+  // Estimates render as ranges (Rome2rio lesson #2); fetched fares exact.
+  const priceText = leg.priceLabel ?? formatPriceForKind(leg.price, kind);
   return (
     <div className="f2-fare-card">
       <div className="f2-fare-head">

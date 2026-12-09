@@ -14,6 +14,10 @@
 //    with "may earn" until tracking is verified end to end.
 //  - Booking.com: affiliate needs the Awin signup (not done) — no
 //    commission claim.
+//  - Omio: partner/affiliate application pending (form submitted
+//    Nov 19, 2026, no affiliate ID yet) — plain link to omio.com,
+//    no commission claim. No deep-link pattern is invented; the
+//    traveler enters the route and dates on Omio.
 //  - DiscoverCars: signup not done — no commission claim. It also
 //    has no GET deep link (search needs numeric location IDs via
 //    its autocomplete + a POST), so the link goes to its homepage
@@ -23,7 +27,7 @@
 // destination / dates / party — never invented parameters. Viator
 // and Booking.com search patterns verified Dec 9, 2026.
 
-export type BookSource = 'ignav' | 'letsfg' | 'viator' | 'booking' | 'discovercars';
+export type BookSource = 'ignav' | 'letsfg' | 'viator' | 'booking' | 'discovercars' | 'omio';
 
 export const VIATOR_AFFILIATE_PID = 'P00333805';
 
@@ -33,6 +37,7 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   viator: 'Viator',
   booking: 'Booking.com',
   discovercars: 'DiscoverCars',
+  omio: 'Omio',
 };
 
 // The disclosure line under every book link. Never a blanket claim:
@@ -49,6 +54,8 @@ export function commissionDisclosure(source: BookSource): string {
       return 'You book and pay on Booking.com — FujinTrip earns nothing on this link.';
     case 'discovercars':
       return 'You book and pay on DiscoverCars — FujinTrip earns nothing on this link.';
+    case 'omio':
+      return 'You book and pay on Omio — FujinTrip earns nothing on this link.';
   }
 }
 
@@ -111,4 +118,12 @@ export function bookingSearchUrl(input: {
 // city and dates there. Never guess parameters.
 export function discoverCarsUrl(): string {
   return 'https://www.discovercars.com/';
+}
+
+// Omio train/bus search. No affiliate ID yet (application pending)
+// and no verified deep-link pattern on file, so this is the plain
+// homepage — the card tells the traveler to enter the route and
+// dates there. Never guess parameters.
+export function omioUrl(): string {
+  return 'https://www.omio.com/';
 }

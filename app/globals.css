@@ -1758,6 +1758,20 @@ button.continue-card:hover{border-color:var(--ink)}
 .f2-book-link{font-weight:700;color:var(--link)}
 .f2-book-primary{font-size:16px}
 .f2-resource-recheck{margin:12px 0 0}
+/* Ways to get there (Rome2rio lesson #1, Dec 9, 2026). */
+.f2-ways-note{color:var(--muted);font-size:13px;margin:0;line-height:1.5}
+.f2-ways-leg h5{margin:0 0 8px;font-size:15px}
+.f2-ways-distance{color:var(--muted);font-weight:400;font-size:13px}
+.f2-ways-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.f2-way{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px}
+.f2-way-inplan{border-color:var(--brand)}
+.f2-way-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.f2-way-label{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.f2-way-badge{background:var(--brand);color:var(--on-ink);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700}
+.f2-way-inplan-tag{color:var(--muted);font-size:12px;font-weight:400}
+.f2-way-price{font-weight:700;font-size:14px;white-space:nowrap}
+.f2-way-meta{color:var(--muted);font-size:13px;margin:4px 0 0}
+.f2-way-note{font-size:13px;line-height:1.5;margin:6px 0 0}
 /* Group poll + food-first Discover themes (Dec 9, 2026 — learning #1 + #2). */
 .f2-discover-food-head{margin:20px 0 8px;font-size:16px}
 .f2-group-poll{margin-top:12px;border-top:1px solid var(--line-soft);padding-top:12px}

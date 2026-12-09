@@ -22,6 +22,7 @@ import type { DisplayTotals } from './displayTotals';
 import type { Plan } from './planner';
 import type { PriceKind } from './priceLabels';
 import { ACTIVITY_COMPLAINTS_EMPTY, STAY_COMPLAINTS_EMPTY } from './reviewSlots';
+import { formatEstimateRange } from './priceRanges';
 import type { TripCard } from './tripCard';
 
 export type ResourceKind = 'flights' | 'stay' | 'activities' | 'car';
@@ -179,7 +180,7 @@ export function buildResources(input: {
   if (chosen.car > 0) {
     const firstCity = tripCard.stops[0]?.city ?? plan.destination;
     const carLegs = tripCard.legs.filter((l) => l.kind === 'car');
-    const legLines = carLegs.map((l) => `${l.label} — $${l.price.toLocaleString()}`).join(' · ');
+    const legLines = carLegs.map((l) => `${l.label} — ${formatEstimateRange(l.price)}`).join(' · ');
     resources.push({
       kind: 'car',
       title: 'Car & getting around',
