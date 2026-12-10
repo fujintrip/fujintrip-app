@@ -1755,6 +1755,23 @@ button.continue-card:hover{border-color:var(--ink)}
 .f2-resource-sub{color:var(--muted);font-size:14px;margin:6px 0}
 .f2-resource-actions{margin-top:8px}
 .f2-resource-book{font-size:15px;margin:8px 0 0}
+.f2-resource-book-secondary{font-size:13.5px;margin:6px 0 0}
+.f2-resource-book-secondary .f2-book-link{font-weight:600}
+.f2-extra-detail{color:var(--muted)}
+/* Connect-sources (Dec 9, 2026): LiteAPI stay options + Google rating chips. */
+.f2-stay-options{margin-top:12px;border-top:1px solid var(--line-soft);padding-top:12px}
+.f2-stay-options h5{margin:0 0 6px;font-size:15px}
+.f2-stay-options-note{color:var(--muted);font-size:13px;margin:0 0 10px;line-height:1.5}
+.f2-stay-options-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.f2-stay-option{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px}
+.f2-stay-option-pick{border-color:var(--brand)}
+.f2-stay-option-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.f2-stay-option-name{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.f2-stay-option-stars{color:var(--muted);font-size:13px;font-weight:400}
+.f2-stay-option-price{font-weight:700;font-size:14px;white-space:nowrap}
+.f2-stay-option-meta{color:var(--muted);font-size:13px;margin:4px 0 0}
+.f2-rating-chip{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;color:var(--link);text-decoration:none}
+.f2-day-food .f2-rating-chip{margin-top:0}
 .f2-book-link{font-weight:700;color:var(--link)}
 .f2-book-primary{font-size:16px}
 .f2-resource-recheck{margin:12px 0 0}

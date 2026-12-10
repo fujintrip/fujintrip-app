@@ -6,7 +6,9 @@
 // re-check action). Resource prices are the display-total legs, so
 // they sum to the one all-in total.
 import type { ReactNode } from 'react';
-import type { TripResource } from '../../lib/resources';
+import { buildTripExtras, type TripResource } from '../../lib/resources';
+import type { AffiliateConfig } from '../../lib/bookLinks';
+import { BOOK_SOURCE_NAMES } from '../../lib/bookLinks';
 import type { DisplayTotals } from '../../lib/displayTotals';
 import type { PriceAnchor } from '../../lib/priceAnchor';
 import type { TripCard, TripLeg } from '../../lib/tripCard';
@@ -17,6 +19,8 @@ import FareOptions from './FareOptions';
 import PreBookingQA from './PreBookingQA';
 import GroupPoll from './GroupPoll';
 import WaysToGetThere from './WaysToGetThere';
+import StayOptions, { type StayOptionsData } from './StayOptions';
+import type { RatingChipData } from './RatingChip';
 import { buildWaysToGetThere } from '../../lib/waysToGetThere';
 import { ESTIMATE_RANGE_NOTE } from '../../lib/priceRanges';
 import type { PriceKind } from './PriceChip';
@@ -34,6 +38,10 @@ export default function ResourcesList({
   onOpened,
   onCheckLiveFares,
   checkingFares,
+  choice = 1,
+  stayOptionsByCity,
+  ratings,
+  affiliates,
 }: {
   resources: TripResource[];
   tripCard: TripCard;
@@ -47,6 +55,14 @@ export default function ResourcesList({
   onOpened?: (providerName: string) => void;
   onCheckLiveFares?: () => void;
   checkingFares?: boolean;
+  // Connect-sources (Dec 9, 2026): chosen tier for stay picks,
+  // LiteAPI options per city, Google rating chips, affiliate config
+  // for the trip-extras card. All optional — absent means today's
+  // estimate-only cards, unchanged.
+  choice?: number;
+  stayOptionsByCity?: Record<string, StayOptionsData>;
+  ratings?: Record<string, RatingChipData | null>;
+  affiliates?: AffiliateConfig;
 }) {
   const flights = resources.find((r) => r.kind === 'flights');
   const hasLiveBookAction = flights?.actions.some((a) => a.type === 'link' || a.type === 'ignav-fetch') ?? false;
@@ -109,6 +125,7 @@ export default function ResourcesList({
                     Planning estimate — real named stays with ratings arrive with a hotel supplier. Nothing is booked
                     until you confirm it.
                   </p>
+                  <StayOptions city={leg.city} data={stayOptionsByCity?.[leg.city]} choice={choice} ratings={ratings} />
                   <GroupPoll city={leg.city} destination={destination} tiers={totals.tiers} />
                 </>
               )}
@@ -124,6 +141,37 @@ export default function ResourcesList({
         }
         return <ResourceCard key={resource.kind} resource={resource} onOpened={onOpened} />;
       })}
+      {/* Trip extras (connect-sources, Dec 9, 2026): optional
+          add-ons, deliberately outside the all-in total. */}
+      <article className="f2-resource-card f2-resource-extras">
+        <div className="f2-resource-head">
+          <h4>Trip extras</h4>
+          <span className="f2-resource-price">Optional</span>
+        </div>
+        <p className="f2-resource-sub">
+          Not in your all-in total — add only what you want, paid on the provider’s site.
+        </p>
+        <div className="f2-resource-actions">
+          {buildTripExtras({
+            firstCity: tripCard.stops[0]?.city ?? destination,
+            affiliates,
+          }).map((extra) => (
+            <p key={extra.source} className="f2-resource-book f2-resource-book-secondary">
+              <a
+                className="f2-book-link"
+                href={extra.url}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => onOpened?.(BOOK_SOURCE_NAMES[extra.source])}
+              >
+                {extra.label}
+              </a>{' '}
+              <span className="f2-extra-detail">{extra.detail}</span>
+              <span className="f2-fare-commission"> {extra.disclosure}</span>
+            </p>
+          ))}
+        </div>
+      </article>
     </section>
   );
 }

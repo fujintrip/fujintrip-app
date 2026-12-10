@@ -20,6 +20,7 @@ import { dayWeatherLine, forecastForDay } from '../../lib/dayWeather';
 import type { TonightResult } from '../../lib/food';
 import { foodLineForCity } from '../../lib/dayFood';
 import type { Plan } from '../../lib/planner';
+import RatingChip, { type RatingChipData } from './RatingChip';
 
 export default function DayStrip({
   days,
@@ -29,6 +30,7 @@ export default function DayStrip({
   forecastByCity,
   forecastCheckedAt,
   foodByCity,
+  foodRatings,
 }: {
   days: Plan['days'];
   selectedDay: number;
@@ -41,6 +43,9 @@ export default function DayStrip({
   forecastByCity?: ForecastByCity;
   forecastCheckedAt?: string | null;
   foodByCity?: Record<string, TonightResult>;
+  // Google rating chips keyed `food:<city>` (connect-sources,
+  // Dec 9, 2026). Absent/null renders no chip — never invented.
+  foodRatings?: Record<string, RatingChipData | null>;
 }) {
   const selected = days.find((d) => d.day === selectedDay) ?? null;
   const selectedCard = cardDays?.find((d) => d.day === selectedDay);
@@ -76,7 +81,8 @@ export default function DayStrip({
           </h3>
           {foodLine && selectedCity && food && (
             <p className="f2-day-food f2-day-food-headline">
-              <strong>Eat in {selectedCity}:</strong> {foodLine} — Wikivoyage, checked {formatCheckedAt(food.checkedAt)}
+              <strong>Eat in {selectedCity}:</strong> {foodLine} — Wikivoyage, checked {formatCheckedAt(food.checkedAt)}{' '}
+              <RatingChip rating={foodRatings?.[`food:${selectedCity}`]} />
             </p>
           )}
           <p>

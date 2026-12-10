@@ -13,9 +13,16 @@
 import {
   bookLinkLabel,
   bookingSearchUrl,
+  civitatisUrl,
   commissionDisclosure,
   discoverCarsUrl,
+  expediaSearchUrl,
+  fareHarborUrl,
+  travelpayoutsUrl,
   viatorSearchUrl,
+  walksDevourUrl,
+  EMPTY_AFFILIATES,
+  type AffiliateConfig,
   type BookSource,
 } from './bookLinks';
 import type { DisplayTotals } from './displayTotals';
@@ -28,7 +35,16 @@ import type { TripCard } from './tripCard';
 export type ResourceKind = 'flights' | 'stay' | 'activities' | 'car';
 
 export type ResourceBookAction =
-  | { type: 'link'; source: BookSource; label: string; url: string; disclosure: string }
+  | {
+      type: 'link';
+      source: BookSource;
+      label: string;
+      url: string;
+      disclosure: string;
+      // Secondary book options (more ways to book the same part)
+      // render smaller so the card never turns into a link farm.
+      secondary?: boolean;
+    }
   | { type: 'ignav-fetch'; source: 'ignav'; label: string; disclosure: string }
   | { type: 'none'; reason: string };
 
@@ -66,8 +82,13 @@ export function buildResources(input: {
   flightChip: { source: string; kind: PriceKind; checkedAt: string | null };
   photoForCity: (city: string) => string | null;
   destinationPhoto: string | null;
+  // Public affiliate configuration (connect-sources, Dec 9, 2026).
+  // Default empty = no accounts yet: every new link is plain and
+  // its disclosure says FujinTrip earns nothing.
+  affiliates?: AffiliateConfig;
 }): TripResource[] {
   const { plan, tripCard, totals } = input;
+  const affiliates = input.affiliates ?? EMPTY_AFFILIATES;
   const chosen = totals.chosen;
   const kids = input.kids ?? [];
   const adults = Math.max(1, plan.travelers - kids.length);
@@ -144,7 +165,22 @@ export function buildResources(input: {
             adults,
             childrenAges: kids,
           }),
-          disclosure: commissionDisclosure('booking'),
+          disclosure: commissionDisclosure('booking', affiliates),
+        },
+        {
+          type: 'link',
+          source: 'expedia',
+          label: bookLinkLabel('expedia', city),
+          url: expediaSearchUrl(
+            {
+              city,
+              checkin: isoLocal(leg.startDate),
+              checkout: isoLocal(addDaysLocal(leg.endDate, 1)),
+            },
+            affiliates
+          ),
+          disclosure: commissionDisclosure('expedia', affiliates),
+          secondary: true,
         },
       ],
     });
@@ -163,13 +199,44 @@ export function buildResources(input: {
       price: chosen.activities,
       chip: { source: 'Planning estimate', kind: 'estimate', checkedAt: null },
       feedbackNote: ACTIVITY_COMPLAINTS_EMPTY,
-      actions: cities.map((city) => ({
-        type: 'link' as const,
-        source: 'viator' as const,
-        label: bookLinkLabel('viator', city),
-        url: viatorSearchUrl(city),
-        disclosure: commissionDisclosure('viator'),
-      })),
+      actions: [
+        ...cities.map((city) => ({
+          type: 'link' as const,
+          source: 'viator' as const,
+          label: bookLinkLabel('viator', city),
+          url: viatorSearchUrl(city),
+          disclosure: commissionDisclosure('viator', affiliates),
+        })),
+        // More ways to book the same part (connect-sources, Dec 9,
+        // 2026): FareHarbor experiences, Civitatis tours, Walks &
+        // Devour food tours — one link each for the first stop,
+        // secondary so the card stays readable. Plain links earning
+        // nothing until the affiliate accounts exist.
+        {
+          type: 'link' as const,
+          source: 'fareharbor' as const,
+          label: bookLinkLabel('fareharbor', cities[0]),
+          url: fareHarborUrl(cities[0] ?? plan.destination, affiliates),
+          disclosure: commissionDisclosure('fareharbor', affiliates),
+          secondary: true,
+        },
+        {
+          type: 'link' as const,
+          source: 'civitatis' as const,
+          label: bookLinkLabel('civitatis', cities[0]),
+          url: civitatisUrl(cities[0] ?? plan.destination, affiliates),
+          disclosure: commissionDisclosure('civitatis', affiliates),
+          secondary: true,
+        },
+        {
+          type: 'link' as const,
+          source: 'walksdevour' as const,
+          label: bookLinkLabel('walksdevour', cities[0]),
+          url: walksDevourUrl(cities[0] ?? plan.destination, affiliates),
+          disclosure: commissionDisclosure('walksdevour', affiliates),
+          secondary: true,
+        },
+      ],
     });
   }
 
@@ -202,4 +269,50 @@ export function buildResources(input: {
   }
 
   return resources;
+}
+
+// Trip extras — connect-sources build (Dec 9, 2026). Optional
+// add-ons that complete the plan (travel eSIM, airport taxi,
+// lounge access) via the Travelpayouts bundle. Deliberately NOT
+// part of the resources array: they carry no price in the plan, so
+// they must never touch the one all-in total or the booking sheet
+// arithmetic. Rendered as their own card under the resources.
+// Plain brand links earning nothing until TRAVELPAYOUTS_MARKER is
+// configured; the disclosure switches with the marker.
+export type TripExtra = {
+  source: BookSource;
+  label: string;
+  detail: string;
+  url: string;
+  disclosure: string;
+};
+
+export function buildTripExtras(input: {
+  firstCity: string;
+  affiliates?: AffiliateConfig;
+}): TripExtra[] {
+  const affiliates = input.affiliates ?? EMPTY_AFFILIATES;
+  return [
+    {
+      source: 'airalo',
+      label: bookLinkLabel('airalo'),
+      detail: 'Data eSIM for the trip — install before you fly, no roaming bill.',
+      url: travelpayoutsUrl('airalo', affiliates),
+      disclosure: commissionDisclosure('airalo', affiliates),
+    },
+    {
+      source: 'welcomepickups',
+      label: bookLinkLabel('welcomepickups', input.firstCity),
+      detail: `Pre-booked airport taxi in ${input.firstCity} — driver waits with a name sign.`,
+      url: travelpayoutsUrl('welcomepickups', affiliates),
+      disclosure: commissionDisclosure('welcomepickups', affiliates),
+    },
+    {
+      source: 'prioritypass',
+      label: bookLinkLabel('prioritypass'),
+      detail: 'Airport lounge membership — quiet seat, food and showers between flights.',
+      url: travelpayoutsUrl('prioritypass', affiliates),
+      disclosure: commissionDisclosure('prioritypass', affiliates),
+    },
+  ];
 }

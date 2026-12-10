@@ -79,7 +79,7 @@ export default function BookingSheet({
             </div>
             {resource.actions.map((action, i) =>
               action.type === 'link' ? (
-                <p key={i} className="f2-resource-book">
+                <p key={i} className={`f2-resource-book${action.secondary ? ' f2-resource-book-secondary' : ''}`}>
                   <a
                     className={resource.kind === 'flights' ? 'f2-book-link f2-book-primary' : 'f2-book-link'}
                     href={action.url}

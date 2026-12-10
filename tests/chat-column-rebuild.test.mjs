@@ -251,7 +251,14 @@ test('resources: Flights / Stay / Activities / Car, every card has a book action
   assert.ok(stay.actions[0].url.includes('booking.com'));
   assert.ok(stay.actions[0].url.includes('checkin=2027-03-15'), 'stay search opens on the suggested dates');
   const activities = resources.find((r) => r.kind === 'activities');
-  assert.ok(activities.actions.every((a) => a.type === 'link' && a.url.includes('viator.com') && a.url.includes('pid=P00333805')));
+  // Primary activity links are Viator with the Affiliate PID;
+  // secondary "more ways to book" links (connect-sources, Dec 9,
+  // 2026) sit behind them.
+  assert.ok(
+    activities.actions
+      .filter((a) => !a.secondary)
+      .every((a) => a.type === 'link' && a.url.includes('viator.com') && a.url.includes('pid=P00333805'))
+  );
   const car = resources.find((r) => r.kind === 'car');
   assert.ok(car.actions[0].url.includes('discovercars.com'));
   // Resource prices sum to the one all-in total.

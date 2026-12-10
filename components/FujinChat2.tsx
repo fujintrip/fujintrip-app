@@ -75,6 +75,9 @@ import TripSummary2 from './fujin2/TripSummary2';
 import DiscoverCards from './fujin2/DiscoverCards';
 import WelcomeReel from './fujin2/WelcomeReel';
 import ResourcesList from './fujin2/ResourcesList';
+import type { StayOptionsData } from './fujin2/StayOptions';
+import type { RatingChipData } from './fujin2/RatingChip';
+import { EMPTY_AFFILIATES, type AffiliateConfig } from '../lib/bookLinks';
 import BookingSheet from './fujin2/BookingSheet';
 import Expander from './fujin2/Expander';
 import { ignavBookingRequest } from '../lib/fareOptions';
@@ -195,6 +198,12 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
   // forecast or an invented restaurant.
   const [forecast, setForecast] = useState<{ byCity: ForecastByCity; checkedAt: string | null } | null>(null);
   const [foodByCity, setFoodByCity] = useState<Record<string, TonightResult>>({});
+  // Connect-sources (Dec 9, 2026): public affiliate config + LiteAPI
+  // stay options + Google rating chips. All start empty — absent
+  // config/keys render exactly the estimate-only cards as before.
+  const [affiliates, setAffiliates] = useState<AffiliateConfig>(EMPTY_AFFILIATES);
+  const [stayOptionsByCity, setStayOptionsByCity] = useState<Record<string, StayOptionsData>>({});
+  const [ratings, setRatings] = useState<Record<string, RatingChipData | null>>({});
   const [observations, setObservations] = useState<FareObservation[]>([]);
   const tierPickedRef = useRef(false);
   // Dec 9 column state: booking sheet, opened-link confirmation, and
@@ -1264,6 +1273,134 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayExtrasKey]);
+
+  // Connect-sources (Dec 9, 2026): public affiliate config once, then
+  // LiteAPI stay options + Google rating chips per plan. One fetch
+  // per plan signature (stops + dates + party) — never per keystroke
+  // or per tier switch (tier picks come back together). Any failure
+  // or unconfigured source leaves the estimate-only cards unchanged.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/sources-config');
+        const j = (await res.json().catch(() => null)) as { affiliates?: AffiliateConfig } | null;
+        if (!cancelled && j?.affiliates) setAffiliates(j.affiliates);
+      } catch {
+        // No config — plain links, earns-nothing disclosures.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const isoDay = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const stayStops = (tripCard?.legs ?? [])
+    .filter((l) => l.kind === 'stay')
+    .map((l) => {
+      const checkout = new Date(l.endDate);
+      checkout.setDate(checkout.getDate() + 1);
+      return { city: l.city, lat: l.lat, lng: l.lng, checkin: isoDay(l.startDate), checkout: isoDay(checkout) };
+    });
+  const staysKey = plan
+    ? `${stayStops.map((s) => `${s.city}:${s.checkin}:${s.checkout}`).join('|')}#${plan.travelers}#${(lastParsed?.kids ?? []).join('.')}`
+    : '';
+  useEffect(() => {
+    if (!plan || !stayStops.length) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    setStayOptionsByCity({});
+    (async () => {
+      try {
+        const kids = lastParsed?.kids ?? [];
+        const res = await fetch('/api/stays', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            stops: stayStops,
+            adults: Math.max(1, plan.travelers - kids.length),
+            childrenAges: kids,
+          }),
+          signal: controller.signal,
+        });
+        const j = (await res.json().catch(() => null)) as {
+          configured?: boolean;
+          env?: 'sandbox' | 'production' | null;
+          checkedAt?: string | null;
+          byCity?: Record<string, { available?: boolean; stays?: StayOptionsData['stays']; picks?: StayOptionsData['picks'] }>;
+        } | null;
+        if (cancelled || !j?.configured || !j.byCity) return;
+        const next: Record<string, StayOptionsData> = {};
+        const ratingPlaces: Array<{ key: string; name: string; city: string }> = [];
+        for (const [city, entry] of Object.entries(j.byCity)) {
+          if (!entry?.available || !entry.stays?.length || !entry.picks) continue;
+          next[city] = { env: j.env ?? null, checkedAt: j.checkedAt ?? null, stays: entry.stays, picks: entry.picks };
+          for (const stay of entry.stays) {
+            ratingPlaces.push({ key: `stay:${stay.hotelId}`, name: stay.name, city });
+          }
+        }
+        setStayOptionsByCity(next);
+        // Rating chips for the named stays (Google, rating + count
+        // only). Quota-guarded server-side; absence is fine.
+        if (ratingPlaces.length) {
+          const r = await fetch('/api/ratings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ places: ratingPlaces.slice(0, 12) }),
+            signal: controller.signal,
+          });
+          const rj = (await r.json().catch(() => null)) as {
+            ratings?: Record<string, RatingChipData | null>;
+          } | null;
+          if (!cancelled && rj?.ratings) setRatings((prev) => ({ ...prev, ...rj.ratings }));
+        }
+      } catch {
+        // No stay options — the estimate card stands as before.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staysKey]);
+
+  // Food-place rating chips, once the Wikivoyage listings land.
+  const foodRatingsKey = Object.entries(foodByCity)
+    .map(([city, food]) => `${city}:${food.places?.[0]?.name ?? ''}`)
+    .join('|');
+  useEffect(() => {
+    const places = Object.entries(foodByCity)
+      .map(([city, food]) => ({ key: `food:${city}`, name: food.places?.[0]?.name ?? '', city }))
+      .filter((p) => p.name);
+    if (!places.length) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const res = await fetch('/api/ratings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ places }),
+          signal: controller.signal,
+        });
+        const j = (await res.json().catch(() => null)) as {
+          ratings?: Record<string, RatingChipData | null>;
+        } | null;
+        if (!cancelled && j?.ratings) setRatings((prev) => ({ ...prev, ...j.ratings }));
+      } catch {
+        // No chips — the food line stands on its Wikivoyage source.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foodRatingsKey]);
+
   const previewCard: TripCard | null = useMemo(
     () => (lastParsed?.destination && !plan ? buildTripCard(cardOpts(choice)) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1394,6 +1531,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
           flightChip,
           photoForCity,
           destinationPhoto: canvasPhoto,
+          affiliates,
         })
       : [];
 
@@ -1619,6 +1757,10 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
               priceAnchor={priceAnchor}
               fareKind={fareKind}
               stayLegs={stayLegs}
+              choice={choice}
+              stayOptionsByCity={stayOptionsByCity}
+              ratings={ratings}
+              affiliates={affiliates}
               onOpened={onOpened}
               onCheckLiveFares={() => send('Check live fares again')}
               checkingFares={busy}
@@ -1662,7 +1804,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
                   {tripCard.returnTransport.priceLabel ?? `$${tripCard.returnTransport.price.toLocaleString()}`}
                 </p>
               </div>
-              <DayStrip days={plan.days} selectedDay={selectedDay} onSelect={setSelectedDay} cardDays={tripCard.stops.flatMap((s) => s.days.map((d) => ({ ...d, city: s.city })))} forecastByCity={forecast?.byCity} forecastCheckedAt={forecast?.checkedAt ?? null} foodByCity={foodByCity} />
+              <DayStrip days={plan.days} selectedDay={selectedDay} onSelect={setSelectedDay} cardDays={tripCard.stops.flatMap((s) => s.days.map((d) => ({ ...d, city: s.city })))} forecastByCity={forecast?.byCity} forecastCheckedAt={forecast?.checkedAt ?? null} foodByCity={foodByCity} foodRatings={ratings} />
             </Expander>
 
             <Expander title="Compare the three options" subtitle="Cheapest · Best value · Premium, side by side">

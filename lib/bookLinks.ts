@@ -1,4 +1,5 @@
-// Book links + commission disclosure — chat column rebuild (Dec 9, 2026).
+// Book links + commission disclosure — chat column rebuild (Dec 9, 2026),
+// extended by the connect-sources build (Dec 9, 2026).
 //
 // Every resource in the plan carries a real outbound book link. The
 // disclosure is PER SOURCE and only claims what is verified:
@@ -23,11 +24,52 @@
 //    its autocomplete + a POST), so the link goes to its homepage
 //    search and the label says so honestly.
 //
+// Connect-sources additions (Dec 9, 2026) — every one is wired
+// behind an env var the user sets in DigitalOcean after creating
+// the free account (files/connect-sources-user-steps.md). The IDs
+// are public (they ride in the links themselves), so the server
+// hands them to the client via GET /api/sources-config; no secret
+// ever reaches the browser. Until an ID is configured the link is
+// plain and the disclosure says FujinTrip earns nothing:
+//
+//  - Expedia (Travel Creator, up to 4%): Hotel-Search deep link
+//    with destination/dates — pattern observed on Rome2rio's own
+//    Expedia affiliate link, Dec 9, 2026. With EXPEDIA_AFFILIATE_ID
+//    set, the Partnerize affcid parameters mirror that observed
+//    link; confirm the exact values in Creator Toolbox after
+//    signup (user-steps doc).
+//  - FareHarbor Distribution (15%) / Walks-Devour food tours (15%):
+//    tracked links are generated in their dashboards, so the env
+//    value may be a full link template with {city} where the city
+//    goes. A bare ID cannot be turned into a tracked link without
+//    inventing parameters, so it stays a plain link earning
+//    nothing until a template is pasted in.
+//  - Civitatis (8–10%): affiliate links carry ?aid=<id>; confirm
+//    in the dashboard after signup.
+//  - Travelpayouts bundle (Airalo eSIM, Welcome Pickups taxi,
+//    Priority Pass lounge): tp.media/r?marker=<id>&u=<encoded
+//    target> — pattern from Travelpayouts' own help center, Dec 9,
+//    2026. Per-brand program ids (p=) from the dashboard can be set
+//    via TRAVELPAYOUTS_PROGRAM_<BRAND> to complete attribution.
+//
 // Search URLs are built deterministically from the traveler's own
 // destination / dates / party — never invented parameters. Viator
 // and Booking.com search patterns verified Dec 9, 2026.
 
-export type BookSource = 'ignav' | 'letsfg' | 'viator' | 'booking' | 'discovercars' | 'omio';
+export type BookSource =
+  | 'ignav'
+  | 'letsfg'
+  | 'viator'
+  | 'booking'
+  | 'discovercars'
+  | 'omio'
+  | 'expedia'
+  | 'fareharbor'
+  | 'civitatis'
+  | 'walksdevour'
+  | 'airalo'
+  | 'welcomepickups'
+  | 'prioritypass';
 
 export const VIATOR_AFFILIATE_PID = 'P00333805';
 
@@ -38,37 +80,95 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   booking: 'Booking.com',
   discovercars: 'DiscoverCars',
   omio: 'Omio',
+  expedia: 'Expedia',
+  fareharbor: 'FareHarbor',
+  civitatis: 'Civitatis',
+  walksdevour: 'Walks & Devour',
+  airalo: 'Airalo',
+  welcomepickups: 'Welcome Pickups',
+  prioritypass: 'Priority Pass',
 };
 
-// The disclosure line under every book link. Never a blanket claim:
-// commission is claimed only where a program is verified active.
-export function commissionDisclosure(source: BookSource): string {
+// Public affiliate configuration. Every field is optional; unset
+// means "account not created yet" and the link/disclosure stay in
+// the earns-nothing state. Served by GET /api/sources-config from
+// env vars; never contains a secret.
+export type AffiliateConfig = {
+  expediaId?: string;
+  fareHarborLink?: string; // dashboard link template, may contain {city}
+  civitatisId?: string;
+  walksDevourLink?: string; // dashboard link template, may contain {city}
+  travelpayoutsMarker?: string;
+  travelpayoutsPrograms?: Partial<Record<'airalo' | 'welcomepickups' | 'prioritypass', string>>;
+};
+
+export const EMPTY_AFFILIATES: AffiliateConfig = {};
+
+const clean = (v: string | undefined) => {
+  const t = (v ?? '').trim();
+  return t ? t : undefined;
+};
+
+// True when the link for this source actually carries tracking
+// under the given config — the only state in which commission may
+// be claimed in copy.
+export function linkCarriesTracking(source: BookSource, config: AffiliateConfig = EMPTY_AFFILIATES): boolean {
   switch (source) {
-    case 'ignav':
-      return 'You book and pay on the provider’s site — FujinTrip earns nothing on this link.';
-    case 'letsfg':
-      return 'You book and pay on LetsFG’s site.';
     case 'viator':
-      return 'You book and pay on Viator. FujinTrip may earn a commission if you book through this link — it costs you nothing extra.';
-    case 'booking':
-      return 'You book and pay on Booking.com — FujinTrip earns nothing on this link.';
-    case 'discovercars':
-      return 'You book and pay on DiscoverCars — FujinTrip earns nothing on this link.';
-    case 'omio':
-      return 'You book and pay on Omio — FujinTrip earns nothing on this link.';
+      return true; // program active; disclosed with "may" (MCID pending)
+    case 'expedia':
+      return Boolean(clean(config.expediaId));
+    case 'civitatis':
+      return Boolean(clean(config.civitatisId));
+    case 'fareharbor':
+      return isLinkTemplate(config.fareHarborLink);
+    case 'walksdevour':
+      return isLinkTemplate(config.walksDevourLink);
+    case 'airalo':
+    case 'welcomepickups':
+    case 'prioritypass':
+      return Boolean(clean(config.travelpayoutsMarker));
+    default:
+      return false;
   }
 }
 
-// True only where commission may be claimed in copy. Ignav, Booking.com
-// and DiscoverCars earn nothing today; LetsFG is unverified, so no
-// claim; Viator's program is active (disclosed with "may").
-export function earnsCommission(source: BookSource): boolean {
-  return source === 'viator';
+function isLinkTemplate(value: string | undefined): boolean {
+  const t = clean(value);
+  return Boolean(t && /^https:\/\//i.test(t));
+}
+
+// The disclosure line under every book link. Never a blanket claim:
+// commission is claimed only where a program is verified active or
+// the configured link actually carries tracking.
+export function commissionDisclosure(source: BookSource, config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  const name = BOOK_SOURCE_NAMES[source];
+  if (source === 'ignav') {
+    return 'You book and pay on the provider’s site — FujinTrip earns nothing on this link.';
+  }
+  if (source === 'letsfg') {
+    return 'You book and pay on LetsFG’s site.';
+  }
+  if (linkCarriesTracking(source, config)) {
+    return `You book and pay on ${name}. FujinTrip may earn a commission if you book through this link — it costs you nothing extra.`;
+  }
+  return `You book and pay on ${name} — FujinTrip earns nothing on this link.`;
+}
+
+// True only where commission may be claimed in copy.
+export function earnsCommission(source: BookSource, config: AffiliateConfig = EMPTY_AFFILIATES): boolean {
+  return linkCarriesTracking(source, config);
 }
 
 export function bookLinkLabel(source: BookSource, place?: string): string {
   const name = BOOK_SOURCE_NAMES[source];
   if (source === 'discovercars') return `Book a car on ${name} ↗`;
+  if (source === 'fareharbor') return place ? `More experiences in ${place} on ${name} ↗` : `Experiences on ${name} ↗`;
+  if (source === 'civitatis') return place ? `Tours in ${place} on ${name} ↗` : `Tours on ${name} ↗`;
+  if (source === 'walksdevour') return place ? `Food tours in ${place} on ${name} ↗` : `Food tours on ${name} ↗`;
+  if (source === 'airalo') return `Travel eSIM on ${name} ↗`;
+  if (source === 'welcomepickups') return place ? `Airport taxi in ${place} on ${name} ↗` : `Airport taxi on ${name} ↗`;
+  if (source === 'prioritypass') return `Airport lounge access on ${name} ↗`;
   return place ? `Book in ${place} on ${name} ↗` : `Book on ${name} ↗`;
 }
 
@@ -110,6 +210,82 @@ export function bookingSearchUrl(input: {
     for (const age of ages) params.append('age', String(age));
   }
   return `https://www.booking.com/searchresults.html?${params.toString()}`;
+}
+
+// Expedia stay search for one stop. The Hotel-Search pattern
+// (destination / startDate / endDate / sort) is the one Rome2rio's
+// own affiliate link used on Dec 9, 2026. With the Travel Creator
+// ID configured, the Partnerize affcid parameters mirror that
+// observed link (affcid=US.DIRECT.PHG.<id>.0); confirm the exact
+// values in Creator Toolbox after signup — see the user-steps doc.
+export function expediaSearchUrl(
+  input: { city: string; checkin: string; checkout: string },
+  config: AffiliateConfig = EMPTY_AFFILIATES
+): string {
+  const params = new URLSearchParams({
+    destination: input.city,
+    startDate: input.checkin,
+    endDate: input.checkout,
+    sort: 'RECOMMENDED',
+  });
+  const id = clean(config.expediaId);
+  if (id) {
+    params.set('affcid', `US.DIRECT.PHG.${id}.0`);
+    params.set('my_ad', `AFF.US.DIRECT.PHG.${id}.0`);
+  }
+  return `https://www.expedia.com/Hotel-Search?${params.toString()}`;
+}
+
+// Dashboard-template links (FareHarbor, Walks & Devour): the env
+// value is a tracked link copied from the partner dashboard, with
+// {city} where the city belongs. Without a template the link is
+// the plain homepage and earns nothing — parameters are never
+// invented to fake tracking.
+function templateUrl(template: string | undefined, city: string, fallback: string): string {
+  if (!isLinkTemplate(template)) return fallback;
+  return (template as string).split('{city}').join(encodeURIComponent(city));
+}
+
+export function fareHarborUrl(city: string, config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  return templateUrl(config.fareHarborLink, city, 'https://fareharbor.com/');
+}
+
+export function walksDevourUrl(city: string, config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  return templateUrl(config.walksDevourLink, city, 'https://www.walksdevour.com/');
+}
+
+// Civitatis tours. Affiliate links carry ?aid=<id> (confirm in the
+// dashboard after signup); without an ID, plain homepage.
+export function civitatisUrl(city: string, config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  const id = clean(config.civitatisId);
+  const base = 'https://www.civitatis.com/en/';
+  void city; // city deep links come from the dashboard; never guessed
+  return id ? `${base}?aid=${encodeURIComponent(id)}` : base;
+}
+
+// Travelpayouts bundle: one marker wraps any brand target in the
+// tp.media redirect (pattern from Travelpayouts' help center).
+// Without a marker the link goes straight to the brand and earns
+// nothing. A per-brand program id (p=) from the dashboard, when
+// configured, completes attribution.
+const TRAVELPAYOUTS_TARGETS: Record<'airalo' | 'welcomepickups' | 'prioritypass', string> = {
+  airalo: 'https://www.airalo.com/',
+  welcomepickups: 'https://www.welcomepickups.com/',
+  prioritypass: 'https://www.prioritypass.com/',
+};
+
+export function travelpayoutsUrl(
+  brand: 'airalo' | 'welcomepickups' | 'prioritypass',
+  config: AffiliateConfig = EMPTY_AFFILIATES
+): string {
+  const target = TRAVELPAYOUTS_TARGETS[brand];
+  const marker = clean(config.travelpayoutsMarker);
+  if (!marker) return target;
+  const params = new URLSearchParams({ marker });
+  const program = clean(config.travelpayoutsPrograms?.[brand]);
+  if (program) params.set('p', program);
+  params.set('u', target);
+  return `https://tp.media/r?${params.toString()}`;
 }
 
 // DiscoverCars has no GET deep link — its search needs numeric
