@@ -1,16 +1,15 @@
 import type { Metadata } from 'next';
-import FujinApp from '../components/FujinApp';
+import Planner from '../components/planner/Planner';
 
 export const metadata: Metadata = {
   title: 'FujinTrip — Plan your trip with Fujin AI',
-  description: 'Tell Fujin AI where to go — one day-by-day plan in Cheapest, Best value and Premium, with live prices checked before you see them.',
+  description:
+    'Tell Fujin AI where you want to go. Get a day-by-day plan with a map, live flight and hotel prices, and Cheapest / Best value / Premium options in seconds — then refine it in chat.',
 };
 
-// Chat-first landing (Dec 1, 2026 — user direction): fujintrip.com opens
-// straight into the new chat, like Layla — no search box, no tabs, no
-// destination cards on the landing. The same <Chat2> as /chat, plus the
-// slim landing nav (My Trips, Search, category pages). The old search
-// homepage stays available at /search as a safety net.
+// AI planner landing (Dec 11, 2026 rebuild): chat on the left, the live
+// trip (itinerary, map, prices) on the right. The previous chat stays
+// available at /chat and the search homepage at /search.
 export default function HomePage() {
-  return <FujinApp variant="chat" landingNav />;
+  return <Planner />;
 }

@@ -1,0 +1,373 @@
+// Fujin AI planner agent (Dec 11, 2026 rebuild) — server-only.
+//
+// Claude plans the trip and edits it through tools:
+//   update_trip     — writes the whole itinerary (rendered live in the page)
+//   search_flights  — live fares (Ignav, else Duffel), never invented
+//   search_hotels   — live stays (LiteAPI), never invented
+// The executors below reuse the existing supplier libraries, so keys and
+// supplier quirks stay in one place.
+import type Anthropic from '@anthropic-ai/sdk';
+import { resolveAirportCode } from './airportCodes';
+import { ignavConfigured, searchIgnavFares } from './ignav';
+import { fetchLiveFares, duffelMode } from './duffel';
+import { liteApiConfigured, liteApiEnv, searchLiteApiStays } from './liteapi';
+import { bookingSearchUrl } from './bookLinks';
+import { ACTIVITY_KINDS, BUDGET_LEVELS, PACE_LEVELS, googleFlightsUrl } from './tripPlan';
+
+export const PLANNER_MODEL = process.env.PLANNER_MODEL || 'claude-opus-5-5';
+
+export const SYSTEM_PROMPT = `You are Fujin AI, the travel planner inside FujinTrip (fujintrip.com). FujinTrip's promise: "Ride the wind. Pay less." — great trips at honest prices.
+
+How you work with the traveler:
+- Talk like a well-traveled friend: warm, specific, brief. Replies are short chat messages (2–6 sentences, or a few bullets); the full itinerary lives in the trip panel beside the chat, so never paste the day-by-day plan into the chat.
+- Build first, refine after. As soon as you know roughly where and how long, call update_trip with a complete draft plan using sensible defaults for anything missing (2 adults, mid budget, moderate pace, dates about 6–8 weeks out in a good season for the place). Then say what you assumed and ask at most one or two questions that would most improve the plan (e.g. dates, departure city, budget).
+- If the traveler has no destination in mind, suggest 2–3 concrete options that fit what they said, each in one line, and ask which they like. Don't build a plan until they pick (or say "surprise me", then pick the best one yourself).
+- Every change the traveler asks for ("slower day 3", "swap Rome for Florence", "add a cooking class") means calling update_trip again with the full revised plan, then confirming in one or two sentences what changed.
+- Only travel topics. For anything unrelated, decline in one friendly sentence and steer back to their trip.
+- Reply in the traveler's language.
+
+Writing the plan (update_trip):
+- Real, specific places: named sights, neighborhoods, restaurants, markets, dishes. Give accurate coordinates for each activity (decimal lat/lng) — they are pinned on a map, so only include coordinates you are confident about, otherwise use null.
+- Realistic days: respect the pace (relaxed ≈ 2–3 main things a day, moderate ≈ 3–4, packed ≈ 5+), group nearby places, include meals, account for travel days between cities and arrival/departure days.
+- With kids, plan kid-friendly days and earlier evenings.
+- Price tiers: give three whole-party, whole-trip totals in USD — Cheapest, Best value, Premium — covering flights, stays, local transport, activities and food, each with a one-line note on what changes between tiers. These are planning estimates; when you have live results from search_flights or search_hotels, base the estimates on them.
+- tips: 3–6 practical, place-specific tips (transport passes, booking-ahead warnings, local etiquette, scams to avoid, visa basics with "check official sources").
+
+Live prices:
+- When the traveler has a departure city and dates, call search_flights; when the plan has dates, call search_hotels for each stop (at most 3 cities per turn). Run independent searches in parallel.
+- Quote prices only from tool results, and say where they came from. If a search returns nothing or is unavailable, say so plainly and give the planning estimate instead — never invent a fare, a hotel price, a review score or availability.
+- FujinTrip does not take payment: travelers book through the links shown on each card. Never claim something is booked or reserved.
+
+Today's date and the current trip panel contents arrive in a system note with each message.`;
+
+const activitySchema = {
+  type: 'object',
+  properties: {
+    time: { type: 'string', description: 'Start time like "09:00", or "Morning"/"Afternoon"/"Evening"' },
+    title: { type: 'string' },
+    kind: { type: 'string', enum: [...ACTIVITY_KINDS] },
+    place: { type: 'string', description: 'Exact place name' },
+    description: { type: 'string', description: 'One or two sentences: why go, what to do, a tip' },
+    lat: { type: ['number', 'null'] },
+    lng: { type: ['number', 'null'] },
+    durationMin: { type: ['integer', 'null'] },
+    estCostUsd: { type: ['number', 'null'], description: 'Per person estimate; 0 if free' },
+  },
+  required: ['time', 'title', 'kind', 'place', 'description', 'lat', 'lng', 'durationMin', 'estCostUsd'],
+  additionalProperties: false,
+};
+
+export const TOOLS: Anthropic.Tool[] = [
+  {
+    name: 'update_trip',
+    description:
+      'Create or replace the trip shown in the trip panel. Always send the COMPLETE plan (every stop, every day, every activity), not a diff.',
+    eager_input_streaming: true,
+    input_schema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Short, evocative trip title, e.g. "Lisbon & Porto: tiles, tascas and the Douro"' },
+        summary: { type: 'string', description: 'Two sentences on the shape of the trip' },
+        origin: { type: ['string', 'null'], description: 'Departure city, null if unknown' },
+        startDate: { type: ['string', 'null'], description: 'YYYY-MM-DD' },
+        endDate: { type: ['string', 'null'], description: 'YYYY-MM-DD' },
+        adults: { type: 'integer' },
+        children: { type: 'integer' },
+        budget: { type: 'string', enum: [...BUDGET_LEVELS] },
+        pace: { type: 'string', enum: [...PACE_LEVELS] },
+        stops: {
+          type: 'array',
+          description: 'Overnight stops in order',
+          items: {
+            type: 'object',
+            properties: {
+              city: { type: 'string' },
+              country: { type: 'string' },
+              nights: { type: 'integer' },
+              lat: { type: 'number' },
+              lng: { type: 'number' },
+              stayArea: { type: 'string', description: 'Best neighborhood to stay in and why (one line)' },
+            },
+            required: ['city', 'country', 'nights', 'lat', 'lng', 'stayArea'],
+            additionalProperties: false,
+          },
+        },
+        days: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              date: { type: ['string', 'null'], description: 'YYYY-MM-DD' },
+              city: { type: 'string' },
+              title: { type: 'string' },
+              summary: { type: 'string' },
+              activities: { type: 'array', items: activitySchema },
+            },
+            required: ['date', 'city', 'title', 'summary', 'activities'],
+            additionalProperties: false,
+          },
+        },
+        tiers: {
+          type: 'array',
+          description: 'Exactly three: Cheapest, Best value, Premium',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', enum: ['Cheapest', 'Best value', 'Premium'] },
+              totalUsd: { type: 'number', description: 'Whole party, whole trip, USD' },
+              note: { type: 'string' },
+            },
+            required: ['name', 'totalUsd', 'note'],
+            additionalProperties: false,
+          },
+        },
+        tips: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['title', 'summary', 'origin', 'startDate', 'endDate', 'adults', 'children', 'budget', 'pace', 'stops', 'days', 'tiers', 'tips'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'search_flights',
+    description:
+      'Search live flight fares. Returns up to 5 offers with airline, total price for all travelers, stops and times, or a reason when live fares are unavailable.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        origin_city: { type: 'string', description: 'City or airport name, e.g. "New York"' },
+        origin_iata: { type: ['string', 'null'], description: 'IATA code if you are sure of it, e.g. "JFK"' },
+        destination_city: { type: 'string' },
+        destination_iata: { type: ['string', 'null'] },
+        depart_date: { type: 'string', description: 'YYYY-MM-DD' },
+        return_date: { type: ['string', 'null'], description: 'YYYY-MM-DD, null for one way' },
+        adults: { type: 'integer' },
+      },
+      required: ['origin_city', 'origin_iata', 'destination_city', 'destination_iata', 'depart_date', 'return_date', 'adults'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'search_hotels',
+    description:
+      'Search live hotel rates for one city. Returns up to 6 stays with total and nightly price, stars and guest rating, or a reason when live rates are unavailable.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        city: { type: 'string' },
+        lat: { type: 'number' },
+        lng: { type: 'number' },
+        checkin: { type: 'string', description: 'YYYY-MM-DD' },
+        checkout: { type: 'string', description: 'YYYY-MM-DD' },
+        adults: { type: 'integer' },
+      },
+      required: ['city', 'lat', 'lng', 'checkin', 'checkout', 'adults'],
+      additionalProperties: false,
+    },
+  },
+];
+
+// ---- tool executors ---------------------------------------------------
+
+export type FlightCard = {
+  airline: string;
+  price: number;
+  currency: string;
+  stops: number;
+  duration: string;
+  departTime?: string;
+  arriveTime?: string;
+};
+
+export type FlightsResult = {
+  kind: 'flights';
+  from: string;
+  to: string;
+  departDate: string;
+  returnDate: string | null;
+  adults: number;
+  source: string; // "Ignav (live)", "Duffel test data", …
+  live: boolean;
+  offers: FlightCard[];
+  bookUrl: string;
+  reason?: string;
+};
+
+export type StayCard = {
+  name: string;
+  stars: number | null;
+  rating: number | null;
+  reviewCount: number | null;
+  total: number;
+  nightly: number;
+  currency: string;
+  refundable: boolean | null;
+};
+
+export type StaysResult = {
+  kind: 'stays';
+  city: string;
+  checkin: string;
+  checkout: string;
+  adults: number;
+  source: string;
+  live: boolean;
+  stays: StayCard[];
+  bookUrl: string;
+  reason?: string;
+};
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const s = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 80) : '');
+const clampAdults = (v: unknown) => (typeof v === 'number' && v >= 1 ? Math.min(9, Math.round(v)) : 2);
+
+export async function runSearchFlights(input: Record<string, unknown>): Promise<FlightsResult> {
+  const from = s(input.origin_city);
+  const to = s(input.destination_city);
+  const depart = s(input.depart_date);
+  const ret = ISO.test(s(input.return_date)) ? s(input.return_date) : null;
+  const adults = clampAdults(input.adults);
+  const base: FlightsResult = {
+    kind: 'flights',
+    from,
+    to,
+    departDate: depart,
+    returnDate: ret,
+    adults,
+    source: 'none',
+    live: false,
+    offers: [],
+    bookUrl: googleFlightsUrl(from, to, depart, ret),
+  };
+  if (!from || !to || !ISO.test(depart)) return { ...base, reason: 'missing origin, destination or departure date' };
+  if (Date.parse(depart) < Date.now() - 86_400_000) return { ...base, reason: 'departure date is in the past' };
+
+  const originIata = resolveAirportCode(from, s(input.origin_iata) || null);
+  const destIata = resolveAirportCode(to, s(input.destination_iata) || null);
+  if (!originIata || !destIata) return { ...base, reason: `no airport code found for ${!originIata ? from : to}` };
+
+  if (ignavConfigured()) {
+    try {
+      const r = await searchIgnavFares({
+        tripType: ret ? 'roundtrip' : 'oneway',
+        origin: originIata,
+        destination: destIata,
+        departDate: depart,
+        returnDate: ret ?? undefined,
+        travelers: adults,
+      });
+      if (r.itineraries.length) {
+        const offers = [...r.itineraries]
+          .sort((a, b) => a.price - b.price)
+          .slice(0, 5)
+          .map((it): FlightCard => {
+            const first = it.legs[0];
+            return {
+              airline: first?.airline ?? 'Airline',
+              price: Math.round(it.price),
+              currency: it.currency,
+              stops: first?.stops ?? 0,
+              duration: first?.duration ?? '',
+              departTime: first?.departTime,
+              arriveTime: first?.arriveTime,
+            };
+          });
+        return { ...base, source: 'Ignav live fares', live: r.live, offers };
+      }
+    } catch (e) {
+      console.error('[planner] ignav search failed', e);
+    }
+  }
+
+  if (process.env.DUFFEL_API_KEY && ret) {
+    try {
+      const r = await fetchLiveFares({
+        origin: from,
+        destCity: to,
+        departDate: depart,
+        returnDate: ret,
+        travelers: adults,
+        originIata,
+        destIata,
+      });
+      if (r.live && r.out.length) {
+        const mode = duffelMode();
+        const offers = [...r.out]
+          .sort((a, b) => a.price - b.price)
+          .slice(0, 5)
+          .map((o): FlightCard => ({
+            airline: o.airline,
+            price: Math.round(o.price),
+            currency: o.currency,
+            stops: o.stops,
+            duration: o.duration,
+            departTime: o.departTime,
+            arriveTime: o.arriveTime,
+          }));
+        return {
+          ...base,
+          source: mode === 'live' ? 'Duffel live fares' : 'Duffel TEST data (not real fares)',
+          live: mode === 'live',
+          offers,
+        };
+      }
+    } catch (e) {
+      console.error('[planner] duffel search failed', e);
+    }
+  }
+
+  return { ...base, reason: 'live fares are not available for this search right now' };
+}
+
+export async function runSearchHotels(input: Record<string, unknown>): Promise<StaysResult> {
+  const city = s(input.city);
+  const checkin = s(input.checkin);
+  const checkout = s(input.checkout);
+  const adults = clampAdults(input.adults);
+  const la = typeof input.lat === 'number' ? input.lat : NaN;
+  const ln = typeof input.lng === 'number' ? input.lng : NaN;
+  const base: StaysResult = {
+    kind: 'stays',
+    city,
+    checkin,
+    checkout,
+    adults,
+    source: 'none',
+    live: false,
+    stays: [],
+    bookUrl: bookingSearchUrl({ city, checkin, checkout, adults }),
+  };
+  if (!city || !ISO.test(checkin) || !ISO.test(checkout) || checkout <= checkin) {
+    return { ...base, reason: 'missing city or valid dates' };
+  }
+  if (!liteApiConfigured()) return { ...base, reason: 'live hotel rates are not connected yet' };
+  if (!Number.isFinite(la) || !Number.isFinite(ln)) return { ...base, reason: 'missing city coordinates' };
+  try {
+    const r = await searchLiteApiStays({ city, lat: la, lng: ln, checkin, checkout, adults });
+    if (!r.available || !r.stays.length) return { ...base, reason: r.reason ?? 'no rates returned' };
+    const sandbox = liteApiEnv() === 'sandbox';
+    return {
+      ...base,
+      source: sandbox ? 'LiteAPI SANDBOX (test rates, not real)' : 'LiteAPI live rates',
+      live: !sandbox,
+      stays: r.stays.slice(0, 6).map((h) => ({
+        name: h.name,
+        stars: h.starClass,
+        rating: h.rating,
+        reviewCount: h.reviewCount,
+        total: Math.round(h.price),
+        nightly: Math.round(h.nightlyPrice),
+        currency: h.currency,
+        refundable: h.refundable,
+      })),
+    };
+  } catch (e) {
+    console.error('[planner] liteapi search failed', e);
+    return { ...base, reason: 'hotel search failed' };
+  }
+}
+
+// Compact text the model reads back; the page gets the full object.
+export function toolResultText(r: FlightsResult | StaysResult): string {
+  const { bookUrl: _omit, ...rest } = r;
+  return JSON.stringify(rest);
+}

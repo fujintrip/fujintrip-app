@@ -45,28 +45,20 @@ after(async () => {
   }
 });
 
-test('chat homepage (Dec 1, 2026): / renders the chat with the landing nav — no search homepage on the landing', async () => {
+test('AI planner homepage (Dec 11, 2026): / renders the planner — chat, starters and the site nav', async () => {
   const r = await fetch(`${BASE}/`);
   assert.equal(r.status, 200);
-  const html = await r.text();
+  const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes('FujinTrip'), 'the landing renders the brand');
-  assert.ok(html.includes('fujin-chat'), 'the landing renders the chat panel');
-  assert.ok(html.includes('chat-shell'), 'the landing renders the chat shell');
-  assert.ok(html.includes('f2-column'), 'the landing renders the single-column chat (Dec 9)');
-  assert.ok(!html.includes('f2-split'), 'the split screen is gone (Dec 9)');
-  assert.ok(html.includes('chat-landing-nav'), 'the landing nav renders above the chat');
-  // The landing nav: My Trips, Search, the 7 category pages.
-  for (const href of ['href="/account"', 'href="/search"', 'href="/flights"', 'href="/hotels"', 'href="/cars"', 'href="/activities"', 'href="/cruises"', 'href="/buses"', 'href="/taxis"']) {
-    assert.ok(html.includes(href), `the landing nav links ${href}`);
+  assert.ok(html.includes('Where to next?'), 'the planner greets the traveler');
+  assert.ok(html.includes('Message Fujin AI'), 'the chat composer renders');
+  assert.ok(html.includes('5 days in Lisbon on a budget'), 'starter prompts render');
+  for (const href of ['href="/account"', 'href="/search"', 'href="/flights"', 'href="/hotels"']) {
+    assert.ok(html.includes(href), `the planner header links ${href}`);
   }
-  // No search homepage on the landing: no hero, no widget, no tabs, no cards.
-  assert.ok(!html.includes('hero-booking'), 'no photo hero on the chat landing');
-  assert.ok(!html.includes('Where to?'), 'no search field on the chat landing');
-  assert.ok(!html.includes('sw-bar'), 'no search widget on the chat landing');
-  assert.ok(!html.includes('Popular destinations'), 'no destination cards on the chat landing');
-  assert.ok(!html.includes('Travel globally.'), 'no hero headline on the chat landing');
-  // No Plan with AI pill — you are already in the chat.
-  assert.equal((html.match(/Plan with AI/g) || []).length, 0, 'no Plan with AI pill on the chat landing');
+  // No search homepage on the landing.
+  assert.ok(!html.includes('sw-bar'), 'no search widget on the planner landing');
+  assert.ok(!html.includes('Travel globally.'), 'no old hero headline on the planner landing');
 });
 
 test('chat homepage (Dec 1, 2026): /search renders the old homepage — hero, widget, 7 tabs', async () => {

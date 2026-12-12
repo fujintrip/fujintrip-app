@@ -1,0 +1,263 @@
+// Trip plan model for the AI planner (Dec 11, 2026 rebuild).
+//
+// The AI writes the whole plan through one tool, update_trip. Its input
+// is untrusted model output, so sanitizeTrip() checks every field and
+// drops or clamps anything malformed before the plan reaches the page.
+// Pure functions only: shared by the API route, the client and tests.
+
+export const ACTIVITY_KINDS = [
+  'sight',
+  'food',
+  'activity',
+  'nature',
+  'shopping',
+  'nightlife',
+  'transport',
+  'stay',
+] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+
+export const BUDGET_LEVELS = ['budget', 'mid', 'luxury'] as const;
+export type BudgetLevel = (typeof BUDGET_LEVELS)[number];
+
+export const PACE_LEVELS = ['relaxed', 'moderate', 'packed'] as const;
+export type PaceLevel = (typeof PACE_LEVELS)[number];
+
+export type TripActivity = {
+  time: string; // "09:00" or "Morning"
+  title: string;
+  kind: ActivityKind;
+  place: string;
+  description: string;
+  lat: number | null;
+  lng: number | null;
+  durationMin: number | null;
+  estCostUsd: number | null; // per person, estimate
+};
+
+export type TripDay = {
+  day: number;
+  date: string | null; // YYYY-MM-DD
+  city: string;
+  title: string;
+  summary: string;
+  activities: TripActivity[];
+};
+
+export type TripStop = {
+  city: string;
+  country: string;
+  nights: number;
+  lat: number;
+  lng: number;
+  stayArea: string; // neighborhood recommendation
+};
+
+export type TripTier = {
+  name: 'Cheapest' | 'Best value' | 'Premium';
+  totalUsd: number | null; // whole party, whole trip, estimate
+  note: string;
+};
+
+export type TripPlan = {
+  title: string;
+  summary: string;
+  origin: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  adults: number;
+  children: number;
+  budget: BudgetLevel;
+  pace: PaceLevel;
+  stops: TripStop[];
+  days: TripDay[];
+  tiers: TripTier[];
+  tips: string[];
+};
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIER_NAMES: TripTier['name'][] = ['Cheapest', 'Best value', 'Premium'];
+
+function obj(v: unknown): Record<string, unknown> {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+function str(v: unknown, max = 400): string {
+  return typeof v === 'string' ? v.trim().slice(0, max) : '';
+}
+function num(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+function intIn(v: unknown, min: number, max: number, fallback: number): number {
+  const n = num(v);
+  if (n === null) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+function date(v: unknown): string | null {
+  const s = str(v, 10);
+  return ISO_DATE.test(s) && !Number.isNaN(Date.parse(s)) ? s : null;
+}
+function lat(v: unknown): number | null {
+  const n = num(v);
+  return n !== null && n >= -90 && n <= 90 ? n : null;
+}
+function lng(v: unknown): number | null {
+  const n = num(v);
+  return n !== null && n >= -180 && n <= 180 ? n : null;
+}
+function money(v: unknown): number | null {
+  const n = num(v);
+  return n !== null && n >= 0 && n < 10_000_000 ? Math.round(n) : null;
+}
+function oneOf<T extends string>(v: unknown, list: readonly T[], fallback: T): T {
+  return (list as readonly string[]).includes(v as string) ? (v as T) : fallback;
+}
+
+export function sanitizeActivity(v: unknown): TripActivity | null {
+  const a = obj(v);
+  const title = str(a.title, 120);
+  if (!title) return null;
+  const la = lat(a.lat);
+  const ln = lng(a.lng);
+  const dur = num(a.durationMin);
+  return {
+    time: str(a.time, 20),
+    title,
+    kind: oneOf(a.kind, ACTIVITY_KINDS, 'sight'),
+    place: str(a.place, 160),
+    description: str(a.description, 600),
+    // A point needs both halves; one alone is dropped.
+    lat: la !== null && ln !== null ? la : null,
+    lng: la !== null && ln !== null ? ln : null,
+    durationMin: dur !== null && dur > 0 && dur <= 24 * 60 ? Math.round(dur) : null,
+    estCostUsd: money(a.estCostUsd),
+  };
+}
+
+export function sanitizeTrip(v: unknown): TripPlan | null {
+  const t = obj(v);
+  const stops = (Array.isArray(t.stops) ? t.stops : [])
+    .map((s): TripStop | null => {
+      const o = obj(s);
+      const city = str(o.city, 80);
+      const la = lat(o.lat);
+      const ln = lng(o.lng);
+      if (!city || la === null || ln === null) return null;
+      return {
+        city,
+        country: str(o.country, 80),
+        nights: intIn(o.nights, 0, 60, 1),
+        lat: la,
+        lng: ln,
+        stayArea: str(o.stayArea, 200),
+      };
+    })
+    .filter((s): s is TripStop => s !== null)
+    .slice(0, 12);
+
+  const days = (Array.isArray(t.days) ? t.days : [])
+    .map((d, i): TripDay | null => {
+      const o = obj(d);
+      const activities = (Array.isArray(o.activities) ? o.activities : [])
+        .map(sanitizeActivity)
+        .filter((a): a is TripActivity => a !== null)
+        .slice(0, 12);
+      const city = str(o.city, 80);
+      if (!city && activities.length === 0) return null;
+      return {
+        day: i + 1, // renumbered: the model's numbering is never trusted
+        date: date(o.date),
+        city,
+        title: str(o.title, 120),
+        summary: str(o.summary, 600),
+        activities,
+      };
+    })
+    .filter((d): d is TripDay => d !== null)
+    .slice(0, 60);
+
+  const title = str(t.title, 120);
+  if (!title || (stops.length === 0 && days.length === 0)) return null;
+
+  const rawTiers = Array.isArray(t.tiers) ? t.tiers.map(obj) : [];
+  const tiers: TripTier[] = TIER_NAMES.map((name) => {
+    const found = rawTiers.find((r) => r.name === name);
+    return { name, totalUsd: found ? money(found.totalUsd) : null, note: found ? str(found.note, 240) : '' };
+  });
+
+  const startDate = date(t.startDate);
+  let endDate = date(t.endDate);
+  if (startDate && endDate && endDate < startDate) endDate = null;
+
+  return {
+    title,
+    summary: str(t.summary, 800),
+    origin: str(t.origin, 80) || null,
+    startDate,
+    endDate,
+    adults: intIn(t.adults, 1, 9, 2),
+    children: intIn(t.children, 0, 8, 0),
+    budget: oneOf(t.budget, BUDGET_LEVELS, 'mid'),
+    pace: oneOf(t.pace, PACE_LEVELS, 'moderate'),
+    stops,
+    days,
+    tiers,
+    tips: (Array.isArray(t.tips) ? t.tips : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 8),
+  };
+}
+
+export function tripNights(trip: TripPlan): number {
+  const fromStops = trip.stops.reduce((n, s) => n + s.nights, 0);
+  return fromStops || Math.max(0, trip.days.length - 1);
+}
+
+export function travelerLabel(trip: Pick<TripPlan, 'adults' | 'children'>): string {
+  const a = `${trip.adults} adult${trip.adults === 1 ? '' : 's'}`;
+  if (!trip.children) return a;
+  return `${a}, ${trip.children} child${trip.children === 1 ? '' : 'ren'}`;
+}
+
+export function formatUsd(n: number | null): string {
+  return n === null ? '—' : `$${n.toLocaleString('en-US')}`;
+}
+
+// Check-in/check-out per stop, walking forward from the trip start.
+export function stopDates(trip: TripPlan): { city: string; checkin: string; checkout: string }[] {
+  if (!trip.startDate) return [];
+  const out: { city: string; checkin: string; checkout: string }[] = [];
+  let cursor = Date.parse(`${trip.startDate}T00:00:00Z`);
+  for (const s of trip.stops) {
+    if (s.nights <= 0) continue;
+    const next = cursor + s.nights * 86_400_000;
+    out.push({
+      city: s.city,
+      checkin: new Date(cursor).toISOString().slice(0, 10),
+      checkout: new Date(next).toISOString().slice(0, 10),
+    });
+    cursor = next;
+  }
+  return out;
+}
+
+// Every mappable point of the trip, in order: activities with
+// coordinates, else the stop itself.
+export function mapPoints(trip: TripPlan): { label: string; lat: number; lng: number; day: number | null }[] {
+  const pts: { label: string; lat: number; lng: number; day: number | null }[] = [];
+  for (const d of trip.days) {
+    for (const a of d.activities) {
+      if (a.lat !== null && a.lng !== null) pts.push({ label: a.title, lat: a.lat, lng: a.lng, day: d.day });
+    }
+  }
+  if (pts.length === 0) {
+    for (const s of trip.stops) pts.push({ label: s.city, lat: s.lat, lng: s.lng, day: null });
+  }
+  return pts;
+}
+
+export function googleFlightsUrl(from: string, to: string, depart: string, ret?: string | null): string {
+  const q = `Flights from ${from} to ${to} on ${depart}${ret ? ` through ${ret}` : ''}`;
+  return `https://www.google.com/travel/flights?q=${encodeURIComponent(q)}`;
+}
+
+export function googleMapsUrl(place: string, city: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place}, ${city}`)}`;
+}
