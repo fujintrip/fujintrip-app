@@ -17,6 +17,11 @@ import {
   rankCards,
   matchesQuery,
   communityEvidence,
+  destinationSlug,
+  isIndexable,
+  destinationWords,
+  suggestScore,
+  countDestinations,
 } from '../lib/tripLibrary.ts';
 import { parseYoutubeSearch } from '../lib/youtube.ts';
 import { sanitizeTrip } from '../lib/tripPlan.ts';
@@ -155,6 +160,43 @@ test('file store: save, owner-only update, reuse credit, reviews roll up to the 
     assert.equal((await store.listPublicTrips('')).length, 0);
     assert.equal(await store.deleteTrip(fork.id, 'anon:A'), false);
     assert.equal(await store.deleteTrip(fork.id, 'anon:B'), true);
+  } finally {
+    process.chdir(prevCwd);
+    if (prevDb !== undefined) process.env.DATABASE_URL = prevDb;
+  }
+});
+
+test('SEO helpers: slugs, indexable plans, destination words, matching', () => {
+  assert.equal(destinationSlug('São Paulo'), 'sao-paulo');
+  assert.equal(destinationSlug('  Kyoto!! '), 'kyoto');
+  assert.equal(isIndexable(plan), false, 'one thin day is not indexed');
+  const rich = { ...plan, days: [0, 1, 2].map((i) => ({ ...plan.days[0], day: i + 1, activities: [1, 2, 3].map((n) => ({ time: '', title: `A${n}`, kind: 'sight', place: '', description: '', lat: null, lng: null, durationMin: null, estCostUsd: null })) })) };
+  assert.equal(isIndexable(rich), false, 'summary too short');
+  assert.equal(isIndexable({ ...rich, summary: 'A relaxed first visit to Lisbon and Porto with food.' }), true);
+  assert.deepEqual(destinationWords('5 days in Lisbon on a budget, from New York'), ['lisbon', 'york']);
+  assert.ok(suggestScore(plan, ['lisbon']) >= 3);
+  assert.equal(suggestScore(plan, ['york']), 0);
+  assert.equal(suggestScore(plan, ['tokyo']), 0);
+  const counts = countDestinations([plan, plan, { ...plan, stops: [plan.stops[0]] }]);
+  assert.deepEqual(counts.map((c) => [c.slug, c.count]), [['lisbon', 3], ['porto', 2]]);
+});
+
+test('file store: suggestions, destinations, sitemap ids, and claiming trips at sign-in', async () => {
+  const prevCwd = process.cwd();
+  const prevDb = process.env.DATABASE_URL;
+  delete process.env.DATABASE_URL;
+  process.chdir(mkdtempSync(path.join(tmpdir(), 'fj-lib2-')));
+  try {
+    const store = await import('../lib/tripStore.ts?file-test-2');
+    const pub = await store.saveTrip({ id: null, ownerId: 'anon:X', plan, visibility: 'public', authorName: '', forkedFrom: null });
+    await store.saveTrip({ id: null, ownerId: 'anon:X', plan: { ...plan, title: 'Secret' }, visibility: 'private', authorName: '', forkedFrom: null });
+    assert.deepEqual((await store.suggestTrips(destinationWords('Plan 4 days in Porto please'))).map((t) => t.id), [pub.id]);
+    assert.equal((await store.suggestTrips(destinationWords('Trip to Tokyo'))).length, 0);
+    assert.deepEqual((await store.listDestinations()).map((d) => d.slug), ['lisbon', 'porto']);
+    assert.equal((await store.listPublicIds()).length, 1, 'private trips stay out of the sitemap');
+    assert.equal(await store.claimTrips('anon:X', 'user:42'), 2);
+    assert.equal((await store.listOwnerTrips('user:42')).length, 2);
+    assert.equal((await store.listOwnerTrips('anon:X')).length, 0);
   } finally {
     process.chdir(prevCwd);
     if (prevDb !== undefined) process.env.DATABASE_URL = prevDb;

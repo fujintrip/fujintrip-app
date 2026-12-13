@@ -258,3 +258,13 @@
 .reviewNudge { display: block; text-decoration: none; color: var(--ink); background: var(--success-soft); border: 1px solid var(--success); border-radius: var(--r-md); padding: 12px 16px; margin: 0 0 18px; text-align: left; max-width: 380px; }
 .reviewNudge b { display: block; }
 .reviewNudge small { color: var(--muted); }
+.savedTag { font-size: 13px; font-weight: 700; color: var(--muted); }
+.privateTag { font-size: 13px; font-weight: 700; background: var(--line-soft); padding: 6px 12px; border-radius: 999px; }
+.readyPlans { margin-top: 10px; display: grid; gap: 6px; background: var(--accent-soft); border: 1px solid var(--brand); border-radius: var(--r-md); padding: 12px; }
+.readyPlans > b { font-size: 14px; }
+.readyPlan { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; padding: 9px 12px; cursor: pointer; font: inherit; }
+.readyPlan:hover { border-color: var(--brand); }
+.readyPlan b { display: block; font-size: 13.5px; }
+.readyPlan small { color: var(--muted); font-size: 12px; }
+.readyOpen { flex-shrink: 0; background: var(--brand); color: #fff; font-weight: 700; font-size: 13px; padding: 6px 12px; border-radius: 999px; }
+.readyNote { color: var(--muted); font-size: 12px; }

@@ -18,7 +18,8 @@ import {
 } from '../../lib/tripPlan';
 import type { CommunityResult, FlightsResult, StaysResult, TipsResult } from '../../lib/plannerAgent';
 import type { VideosResult } from '../../lib/youtube';
-import { EMPTY_EVIDENCE, RatingChip, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type SaveInfo } from './TripExtras';
+import type { LibraryCard } from '../../lib/tripLibrary';
+import { EMPTY_EVIDENCE, RatingChip, ReadyPlans, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type SaveInfo } from './TripExtras';
 import { bookingSearchUrl, viatorSearchUrl, type AffiliateConfig } from '../../lib/bookLinks';
 import { FREE_PLAN_DAYS, isDayLocked } from '../../lib/plannerGate';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
@@ -32,7 +33,7 @@ const PlannerMap = dynamic(() => import('./PlannerMap'), {
   loading: () => <div className={s.mapLoading}>Loading map…</div>,
 });
 
-type Msg = { id: string; role: 'user' | 'assistant'; content: string; status?: string; error?: string; gate?: boolean };
+type Msg = { id: string; role: 'user' | 'assistant'; content: string; status?: string; error?: string; gate?: boolean; ready?: LibraryCard[] };
 type Saved = {
   v: 1;
   messages: Msg[];
@@ -151,6 +152,39 @@ export default function Planner() {
   const chatEnd = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
+  // Open a trip from the library (or the traveler's own) in the planner —
+  // instant, no AI tokens spent.
+  const openLibraryTrip = useCallback((id: string) => {
+    abortRef.current?.abort();
+      fetch(`/api/trips/${id}/reuse`, { method: 'POST' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: { plan?: unknown; rootId?: string | null; ownId?: string; visibility?: 'private' | 'public' } | null) => {
+          const plan = j?.plan ? sanitizeTrip(j.plan) : null;
+          if (!plan) return;
+          setTrip(plan);
+          setFlights(null);
+          setStays({});
+          setEvidence(EMPTY_EVIDENCE);
+          setFocusDay(null);
+          setTab('plan');
+          setMobileView('trip');
+          if (j?.ownId) {
+            setSave({ id: j.ownId, visibility: j.visibility ?? 'private', forkedFrom: j.rootId ?? null });
+            setMessages([{ id: uid(), role: 'assistant', content: `Your saved trip **${plan.title}** is open. What would you like to change?` }]);
+            return;
+          }
+          setSave({ id: null, visibility: 'private', forkedFrom: j?.rootId ?? id });
+          setMessages([
+            {
+              id: uid(),
+              role: 'assistant',
+              content: `Here's **${plan.title}** from the FujinTrip library — a plan another traveler used, now yours to change for free.\n\nTell me your dates, where you're flying from and anything you'd like different, and I'll tailor it and check live prices.`,
+            },
+          ]);
+        })
+        .catch(() => {});
+  }, []);
+
   // Restore the last conversation and trip from this browser.
   useEffect(() => {
     try {
@@ -173,33 +207,7 @@ export default function Planner() {
     const reuseId = new URLSearchParams(window.location.search).get('reuse');
     if (reuseId && /^[A-Za-z0-9_-]{6,40}$/.test(reuseId)) {
       window.history.replaceState(null, '', '/');
-      fetch(`/api/trips/${reuseId}/reuse`, { method: 'POST' })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((j: { plan?: unknown; rootId?: string | null; ownId?: string; visibility?: 'private' | 'public' } | null) => {
-          const plan = j?.plan ? sanitizeTrip(j.plan) : null;
-          if (!plan) return;
-          setTrip(plan);
-          setFlights(null);
-          setStays({});
-          setEvidence(EMPTY_EVIDENCE);
-          setFocusDay(null);
-          setTab('plan');
-          setMobileView('trip');
-          if (j?.ownId) {
-            setSave({ id: j.ownId, visibility: j.visibility ?? 'private', forkedFrom: j.rootId ?? null });
-            setMessages([{ id: uid(), role: 'assistant', content: `Your saved trip **${plan.title}** is open. What would you like to change?` }]);
-            return;
-          }
-          setSave({ id: null, visibility: 'private', forkedFrom: j?.rootId ?? reuseId });
-          setMessages([
-            {
-              id: uid(),
-              role: 'assistant',
-              content: `Here's **${plan.title}** from the FujinTrip library — a plan another traveler used, now yours to change for free.\n\nTell me your dates, where you're flying from and anything you'd like different, and I'll tailor it and check live prices.`,
-            },
-          ]);
-        })
-        .catch(() => {});
+      openLibraryTrip(reuseId);
     }
     // A trip that has ended and hasn't been reviewed yet.
     fetch('/api/trips')
@@ -258,7 +266,17 @@ export default function Planner() {
       setInput('');
       const userMsg: Msg = { id: uid(), role: 'user', content: text };
       const history = [...messages.filter((m) => m.content && !m.error), userMsg].map((m) => ({ role: m.role, content: m.content }));
-      setMessages((list) => [...list, userMsg, { id: uid(), role: 'assistant', content: '', status: 'Thinking…' }]);
+      const aiId = uid();
+      setMessages((list) => [...list, userMsg, { id: aiId, role: 'assistant', content: '', status: 'Thinking…' }]);
+      // Before a plan exists, look for ready-made plans for the same place.
+      if (!trip) {
+        fetch(`/api/library/suggest?text=${encodeURIComponent(text)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j: { trips?: LibraryCard[] } | null) => {
+            if (j?.trips?.length) setMessages((list) => list.map((m) => (m.id === aiId ? { ...m, ready: j.trips } : m)));
+          })
+          .catch(() => {});
+      }
       setBusy(true);
       const ctrl = new AbortController();
       abortRef.current = ctrl;
@@ -267,7 +285,7 @@ export default function Planner() {
         const res = await fetch('/api/planner', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: history, trip }),
+          body: JSON.stringify({ messages: history, trip, save }),
           signal: ctrl.signal,
         });
         if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
@@ -320,6 +338,9 @@ export default function Planner() {
               case 'videos':
                 setEvidence((prev) => ({ ...prev, videos: ev.result as VideosResult }));
                 break;
+              case 'saved':
+                setSave((prev) => ({ ...prev, id: String(ev.id), visibility: ev.visibility === 'private' ? 'private' : 'public' }));
+                break;
               case 'error':
                 patchLast((m) => ({ ...m, error: String(ev.message ?? 'Something went wrong.'), status: undefined }));
                 break;
@@ -340,7 +361,7 @@ export default function Planner() {
         inputRef.current?.focus();
       }
     },
-    [input, busy, messages, trip, patchLast]
+    [input, busy, messages, trip, save, patchLast]
   );
 
   const stop = () => abortRef.current?.abort();
@@ -456,6 +477,7 @@ export default function Planner() {
                         )}
                         {m.error && <div className={s.errorBox}>{m.error}</div>}
                         {m.gate && <SignUpCard />}
+                        {m.ready && !trip && <ReadyPlans cards={m.ready} onOpen={openLibraryTrip} />}
                       </div>
                     </div>
                   )
@@ -519,7 +541,10 @@ export default function Planner() {
                 <a href={signUpHref}>Sign up free for unlimited planning</a>
               </p>
             )}
-            <p className={s.fineprint}>Fujin AI can make mistakes. Prices are estimates unless marked live — always confirm before booking.</p>
+            <p className={s.fineprint}>
+              Fujin AI can make mistakes; prices are estimates unless marked live. New plans are shared anonymously in the{' '}
+              <Link href="/trips">trip library</Link> — you can make yours private.
+            </p>
           </div>
         </section>
 
@@ -641,7 +666,7 @@ function TripView({
           {busy && <div className={s.updating}>Updating…</div>}
         </div>
 
-        {!busy && <SaveBar trip={trip} save={save} onSaved={setSave} signUpHref={signUpHref} />}
+        {!busy && <SaveBar trip={trip} save={save} onSaved={setSave} showPageLink={unlocked} />}
 
         <div className={s.tabs} role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'plan'} className={tab === 'plan' ? s.tabOn : ''} onClick={() => setTab('plan')}>

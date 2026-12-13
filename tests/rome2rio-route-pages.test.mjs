@@ -127,8 +127,8 @@ test('JSON-LD FAQPage mirrors the real FAQ', () => {
   );
 });
 
-test('sitemap includes home, categories, destinations and every route page', () => {
-  const urls = sitemap().map((e) => e.url);
+test('sitemap includes home, categories, destinations and every route page', async () => {
+  const urls = (await sitemap()).map((e) => e.url);
   for (const path of ['/', '/flights', '/hotels', '/routes']) {
     assert.ok(urls.includes(`https://fujintrip.com${path}`), path);
   }

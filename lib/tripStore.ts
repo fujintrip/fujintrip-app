@@ -15,6 +15,9 @@ import type { Pool as PgPool } from 'pg';
 import { DATA_DIR, readJsonFile, writeJsonFile } from './serverStore';
 import type { TripPlan } from './tripPlan';
 import {
+  countDestinations,
+  suggestScore,
+  type DestinationCount,
   matchesQuery,
   searchTerms,
   type ReviewInput,
@@ -395,4 +398,78 @@ export async function storeHealth(): Promise<{ mode: 'postgres' | 'file'; ok: bo
   } catch (e) {
     return { mode: 'postgres', ok: false, trips: null, error: e instanceof Error ? e.message.slice(0, 160) : 'failed' };
   }
+}
+
+// Plans whose places match words from a visitor's message ("5 days in
+// Lisbon on a budget" → Lisbon plans), best match first. Used to offer
+// ready-made plans before the AI spends tokens on a new one.
+export async function suggestTrips(words: string[], limit = 3): Promise<StoredTrip[]> {
+  if (!words.length) return [];
+  let candidates: StoredTrip[];
+  if (storeMode() === 'postgres') {
+    const params = words.map((w) => `%${w}%`);
+    const conds = params.map((_, i) => `search LIKE $${i + 1}`).join(' OR ');
+    const r = await (await pool()).query<TripRow>(
+      `SELECT * FROM fj_trips WHERE visibility = 'public' AND NOT hidden AND (${conds})
+       ORDER BY reuse_count DESC, updated_at DESC LIMIT 60`,
+      params
+    );
+    candidates = r.rows.map(tripFromRow);
+  } else {
+    candidates = Object.values((await readDoc()).trips).filter((t) => t.visibility === 'public' && !t.hidden);
+  }
+  return candidates
+    .map((t) => ({ t, score: suggestScore(t.plan, words) }))
+    .filter((x) => x.score >= 3)
+    .sort((a, b) => b.score - a.score || b.t.reuseCount - a.t.reuseCount || b.t.updatedAt.localeCompare(a.t.updatedAt))
+    .slice(0, limit)
+    .map((x) => x.t);
+}
+
+// Destinations with public plans, for hub pages and the sitemap.
+export async function listDestinations(limit = 300): Promise<DestinationCount[]> {
+  if (storeMode() === 'postgres') {
+    const r = await (await pool()).query<{ plan: TripPlan }>(
+      `SELECT plan FROM fj_trips WHERE visibility = 'public' AND NOT hidden ORDER BY updated_at DESC LIMIT 5000`
+    );
+    return countDestinations(r.rows.map((x) => x.plan)).slice(0, limit);
+  }
+  const trips = Object.values((await readDoc()).trips).filter((t) => t.visibility === 'public' && !t.hidden);
+  return countDestinations(trips.map((t) => t.plan)).slice(0, limit);
+}
+
+// Public trips for the sitemap (id + last change).
+export async function listPublicIds(limit = 20000): Promise<{ id: string; updatedAt: string; plan: TripPlan }[]> {
+  if (storeMode() === 'postgres') {
+    const r = await (await pool()).query<{ id: string; updated_at: Date; plan: TripPlan }>(
+      `SELECT id, updated_at, plan FROM fj_trips WHERE visibility = 'public' AND NOT hidden ORDER BY updated_at DESC LIMIT $1`,
+      [limit]
+    );
+    return r.rows.map((x) => ({ id: x.id, updatedAt: new Date(x.updated_at).toISOString(), plan: x.plan }));
+  }
+  return Object.values((await readDoc()).trips)
+    .filter((t) => t.visibility === 'public' && !t.hidden)
+    .map((t) => ({ id: t.id, updatedAt: t.updatedAt, plan: t.plan }));
+}
+
+// A traveler who planned signed out and then signs in keeps their trips:
+// everything saved under the browser cookie moves to the account.
+export async function claimTrips(fromOwner: string, toOwner: string): Promise<number> {
+  if (fromOwner === toOwner) return 0;
+  if (storeMode() === 'postgres') {
+    const db = await pool();
+    const r = await db.query('UPDATE fj_trips SET owner_id = $2 WHERE owner_id = $1', [fromOwner, toOwner]);
+    await db.query(
+      `UPDATE fj_trip_reviews SET author_id = $2 WHERE author_id = $1
+       AND NOT EXISTS (SELECT 1 FROM fj_trip_reviews x WHERE x.author_id = $2 AND x.trip_id = fj_trip_reviews.trip_id)`,
+      [fromOwner, toOwner]
+    );
+    return r.rowCount ?? 0;
+  }
+  const doc = await readDoc();
+  let n = 0;
+  for (const t of Object.values(doc.trips)) if (t.ownerId === fromOwner) (t.ownerId = toOwner), n++;
+  for (const r of Object.values(doc.reviews)) if (r.authorId === fromOwner) r.authorId = toOwner;
+  if (n) await writeJsonFile(LIBRARY_FILE, doc);
+  return n;
 }

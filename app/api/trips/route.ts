@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const plan = planFromBody(body.plan);
   if (!plan) return NextResponse.json({ error: 'That plan is incomplete.' }, { status: 400 });
-  const { ownerId, needsSignIn } = await currentOwner({ create: true });
+  const { ownerId, needsSignIn } = await currentOwner({ create: true, allowAnon: true });
   if (!ownerId) return NextResponse.json({ error: 'Sign up free to save trips.', signup: needsSignIn }, { status: 401 });
   try {
     const trip = await saveTrip({

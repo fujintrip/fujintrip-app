@@ -27,23 +27,51 @@ export async function signedInUserId(): Promise<string | null> {
   }
 }
 
-// create: set the cookie when there is none (only for actions that save).
-export async function currentOwner(opts: { create: boolean }): Promise<{ ownerId: string | null; needsSignIn: boolean }> {
-  if (authConfigured()) {
-    const userId = await signedInUserId();
-    return userId ? { ownerId: `user:${userId}`, needsSignIn: false } : { ownerId: null, needsSignIn: true };
-  }
-  const jar = cookies();
-  const existing = jar.get(COOKIE)?.value;
-  if (existing && /^[A-Za-z0-9_-]{16,64}$/.test(existing)) return { ownerId: `anon:${existing}`, needsSignIn: false };
-  if (!opts.create) return { ownerId: null, needsSignIn: false };
+function anonFromCookie(): string | null {
+  const v = cookies().get(COOKIE)?.value;
+  return v && /^[A-Za-z0-9_-]{16,64}$/.test(v) ? v : null;
+}
+
+function newAnonCookie(): string {
   const token = randomBytes(18).toString('base64url');
-  jar.set(COOKIE, token, {
+  cookies().set(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
     maxAge: 60 * 60 * 24 * 365 * 2,
   });
-  return { ownerId: `anon:${token}`, needsSignIn: false };
+  return token;
+}
+
+// create: set the cookie when there is none (only for actions that save).
+// allowAnon: when sign-in is set up but the traveler is signed out, use
+// the browser cookie instead of refusing (auto-saving AI plans, which
+// happens before sign-up). Their trips move to the account at sign-in.
+export async function currentOwner(opts: { create: boolean; allowAnon?: boolean }): Promise<{ ownerId: string | null; needsSignIn: boolean }> {
+  if (authConfigured()) {
+    const userId = await signedInUserId();
+    if (userId) {
+      const anon = anonFromCookie();
+      if (anon) {
+        try {
+          const { claimTrips } = await import('./tripStore');
+          await claimTrips(`anon:${anon}`, `user:${userId}`);
+          cookies().delete(COOKIE); // throws in server components; harmless
+        } catch {
+          /* claim again next time */
+        }
+      }
+      return { ownerId: `user:${userId}`, needsSignIn: false };
+    }
+    if (!opts.allowAnon) {
+      const anon = anonFromCookie();
+      // Reading/reviewing a trip saved signed-out still works by cookie.
+      return anon && !opts.create ? { ownerId: `anon:${anon}`, needsSignIn: true } : { ownerId: null, needsSignIn: true };
+    }
+  }
+  const existing = anonFromCookie();
+  if (existing) return { ownerId: `anon:${existing}`, needsSignIn: false };
+  if (!opts.create) return { ownerId: null, needsSignIn: false };
+  return { ownerId: `anon:${newAnonCookie()}`, needsSignIn: false };
 }

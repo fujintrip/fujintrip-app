@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import type { TripPlan } from '../../lib/tripPlan';
 import type { CommunityResult, FlightsResult, StaysResult, TipsResult } from '../../lib/plannerAgent';
 import type { VideosResult } from '../../lib/youtube';
+import type { LibraryCard } from '../../lib/tripLibrary';
 import s from './Planner.module.css';
 
 export type Evidence = {
@@ -18,92 +19,99 @@ export const EMPTY_EVIDENCE: Evidence = { community: null, tips: [], videos: nul
 
 export type SaveInfo = { id: string | null; visibility: 'private' | 'public'; forkedFrom: string | null };
 
-// ---- save & publish ---------------------------------------------------
+// ---- auto-saved; public by default ------------------------------------
+// Every plan Fujin AI writes is saved and shared anonymously in the
+// public trip library (that's what lets the next traveler start from it
+// and lets search engines find it). The traveler can switch it to private.
 
 export function SaveBar({
   trip,
   save,
   onSaved,
-  signUpHref,
+  showPageLink,
 }: {
   trip: TripPlan;
   save: SaveInfo;
   onSaved: (next: SaveInfo) => void;
-  signUpHref: string;
+  showPageLink: boolean;
 }) {
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error' | 'signup'>('idle');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [publishing, setPublishing] = useState(false);
-  const [name, setName] = useState('');
-  const [agree, setAgree] = useState(false);
 
-  // Edits after a save make it "unsaved" again.
-  useEffect(() => {
-    setState((st) => (st === 'saved' ? 'idle' : st));
-  }, [trip]);
-
-  async function doSave(visibility: 'private' | 'public') {
-    setState('saving');
+  async function setVisibility(visibility: 'private' | 'public') {
+    setBusy(true);
     setError('');
     try {
       const res = await fetch('/api/trips', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: save.id, plan: trip, visibility, authorName: name, forkedFrom: save.forkedFrom }),
+        body: JSON.stringify({ id: save.id, plan: trip, visibility, forkedFrom: save.forkedFrom }),
       });
-      const j = (await res.json().catch(() => ({}))) as { trip?: { id: string }; error?: string; signup?: boolean };
-      if (res.status === 401 && j.signup) return setState('signup');
-      if (!res.ok || !j.trip) throw new Error(j.error || 'Saving failed');
+      const j = (await res.json().catch(() => ({}))) as { trip?: { id: string }; error?: string };
+      if (!res.ok || !j.trip) throw new Error(j.error || 'Could not change sharing');
       onSaved({ ...save, id: j.trip.id, visibility });
-      setPublishing(false);
-      setState('saved');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Saving failed');
-      setState('error');
+      setError(e instanceof Error ? e.message : 'Could not change sharing');
+    } finally {
+      setBusy(false);
     }
   }
 
+  if (!save.id) return null;
   return (
     <div className={s.saveBar}>
       <div className={s.saveRow}>
-        <button type="button" className={s.bookBtnBtn} disabled={state === 'saving'} onClick={() => doSave(save.visibility)}>
-          {state === 'saving' ? 'Saving…' : state === 'saved' ? '✓ Saved' : save.id ? 'Save changes' : '♡ Save trip'}
-        </button>
+        <span className={s.savedTag}>✓ Saved</span>
         {save.visibility === 'public' ? (
-          <span className={s.publicTag}>🌍 In the public library</span>
+          <>
+            <span className={s.publicTag} title="Shared without your name or departure city">
+              🌍 Shared anonymously in the trip library
+            </span>
+            <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setVisibility('private')}>
+              Make private
+            </button>
+          </>
         ) : (
-          <button type="button" className={s.linkBtnBtn} onClick={() => setPublishing((v) => !v)}>
-            🌍 Share to the library
-          </button>
+          <>
+            <span className={s.privateTag}>🔒 Private</span>
+            <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setVisibility('public')}>
+              🌍 Share to help other travelers
+            </button>
+          </>
         )}
-        {save.id && (
+        {showPageLink && (
           <Link className={s.saveLink} href={`/trips/${save.id}`}>
             Trip page →
           </Link>
         )}
       </div>
-      {publishing && save.visibility !== 'public' && (
-        <div className={s.publishBox}>
-          <b>Help the next traveler — share this plan free</b>
-          <p>
-            It appears in the FujinTrip library for anyone to reuse. Your departure city is removed; nothing else about you is shown except the
-            name below. After your trip we&apos;ll ask how it went, so others know what really worked.
-          </p>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Display name (optional), e.g. Sam from Toronto" aria-label="Display name" />
-          <label className={s.agree}>
-            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> Publish this trip in the public library
-          </label>
-          <button type="button" className={s.bookBtnBtn} disabled={!agree || state === 'saving'} onClick={() => doSave('public')}>
-            Publish
-          </button>
-        </div>
-      )}
-      {state === 'signup' && (
-        <p className={s.saveNote}>
-          <a href={signUpHref}>Sign up free</a> to save trips and share them.
-        </p>
-      )}
-      {state === 'error' && <p className={s.saveNote}>{error}</p>}
+      {error && <p className={s.saveNote}>{error}</p>}
+    </div>
+  );
+}
+
+// Ready-made plans other travelers made for the destination the visitor
+// asked about — opening one is instant and costs no AI tokens.
+export function ReadyPlans({ cards, onOpen }: { cards: LibraryCard[]; onOpen: (id: string) => void }) {
+  if (!cards.length) return null;
+  return (
+    <div className={s.readyPlans}>
+      <b>⚡ Ready now — {cards.length} plan{cards.length === 1 ? '' : 's'} other travelers made</b>
+      {cards.map((c) => (
+        <button key={c.id} type="button" className={s.readyPlan} onClick={() => onOpen(c.id)}>
+          <span>
+            <b>{c.title}</b>
+            <small>
+              {c.days} days · {c.pace}
+              {c.bestValueUsd !== null ? ` · ≈ $${c.bestValueUsd.toLocaleString('en-US')}` : ''}
+              {c.reviewCount ? ` · ★ ${c.avgOverall} (${c.reviewCount})` : ''}
+              {c.reuseCount ? ` · used ${c.reuseCount}×` : ''}
+            </small>
+          </span>
+          <span className={s.readyOpen}>Open</span>
+        </button>
+      ))}
+      <small className={s.readyNote}>Opening one is instant — Fujin AI can then adapt it to your dates and budget.</small>
     </div>
   );
 }

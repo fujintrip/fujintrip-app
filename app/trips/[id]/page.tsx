@@ -8,7 +8,8 @@ import ReviewForm from '../../../components/library/ReviewForm';
 import s from '../../../components/library/Library.module.css';
 import { getTrip, reviewOf, reviewsForRoots } from '../../../lib/tripStore';
 import { currentOwner } from '../../../lib/owner';
-import { isPublicReview, isReviewDue, isTripId, publicPlan, reviewStats, shownAuthor } from '../../../lib/tripLibrary';
+import { destinationSlug, isIndexable, isPublicReview, isReviewDue, isTripId, publicPlan, reviewStats, shownAuthor } from '../../../lib/tripLibrary';
+import { SITE_URL } from '../../../lib/routePages';
 import { formatUsd, googleMapsUrl, travelerLabel, tripNights } from '../../../lib/tripPlan';
 import { leadPhotoFor } from '../../../lib/data';
 
@@ -30,10 +31,18 @@ async function load(id: string) {
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const data = await load(params.id);
   if (!data) return { title: 'Trip not found | FujinTrip' };
+  const { plan, trip } = data;
+  const title = `${plan.title} — ${plan.days.length}-day itinerary | FujinTrip`;
+  const description = (plan.summary || `A ${plan.days.length}-day plan for ${plan.stops.map((x) => x.city).join(', ')}.`).slice(0, 160);
+  const url = `${SITE_URL}/trips/${trip.id}`;
+  // Search engines only get public plans with real substance.
+  const indexable = trip.visibility === 'public' && !trip.hidden && isIndexable(plan);
   return {
-    title: `${data.plan.title} — ${data.plan.days.length}-day itinerary | FujinTrip`,
-    description: data.plan.summary.slice(0, 160),
-    robots: data.trip.visibility === 'public' ? undefined : { index: false },
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { title, description, url, type: 'article' },
+    robots: indexable ? undefined : { index: false, follow: true },
   };
 }
 
@@ -48,11 +57,43 @@ export default async function TripPage({ params }: { params: { id: string } }) {
   const photo = leadPhotoFor(plan.stops[0]?.city ?? plan.title, plan.stops.map((x) => x.city));
   const due = isOwner && isReviewDue(plan);
   const nights = tripNights(plan);
+  // Structured data so search engines understand the page is an itinerary.
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'TouristTrip',
+    name: plan.title,
+    description: plan.summary,
+    url: `${SITE_URL}/trips/${trip.id}`,
+    touristType: plan.children ? 'Family' : undefined,
+    itinerary: {
+      '@type': 'ItemList',
+      itemListElement: plan.days.map((d, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        item: { '@type': 'TouristDestination', name: `Day ${d.day}: ${d.title || d.city}`, description: d.summary || undefined },
+      })),
+    },
+    ...(stats.count
+      ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: stats.avgOverall, reviewCount: stats.count, bestRating: 5, worstRating: 1 } }
+      : {}),
+  };
 
   return (
     <div className={s.page}>
       <LibraryHeader />
+      {trip.visibility === 'public' && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      )}
       <div className={s.wrap}>
+        <p className={s.muted} style={{ margin: '0 0 12px' }}>
+          <Link href="/trips">Trip library</Link>
+          {plan.stops[0] && (
+            <>
+              {' › '}
+              <Link href={`/trips/d/${destinationSlug(plan.stops[0].city)}`}>{plan.stops[0].city} itineraries</Link>
+            </>
+          )}
+        </p>
         <div className={s.tripHero} style={photo ? { backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.05) 30%,rgba(0,0,0,.7)),url(${photo})` } : undefined}>
           <div>
             <h1>{plan.title}</h1>
@@ -61,7 +102,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
               <span>{travelerLabel(plan)}</span>
               <span>{plan.pace} pace</span>
               <span>{plan.budget === 'mid' ? 'mid-range' : plan.budget}</span>
-              <span>by {shownAuthor(trip.authorName)}</span>
+              <span>{trip.authorName ? `by ${trip.authorName}` : stats.count ? 'shared by a traveler' : 'AI plan · not reviewed yet'}</span>
               {trip.visibility !== 'public' && <span>🔒 Private — only you can see this</span>}
             </div>
           </div>

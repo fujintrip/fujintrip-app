@@ -265,3 +265,77 @@ export function communityEvidence(trip: StoredTrip, reviews: TripReview[]): Reco
 export function planFromBody(v: unknown): TripPlan | null {
   return sanitizeTrip(v);
 }
+
+// ---- SEO + reuse-first (Dec 12, 2026) ----------------------------------
+// Every AI plan is published to the library by default (anonymously,
+// the traveler can switch it to private). Only plans with real
+// substance are offered to search engines, so the site doesn't fill
+// Google with thin pages.
+
+export function destinationSlug(city: string): string {
+  return city
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+}
+
+export const INDEX_MIN_DAYS = 2;
+export const INDEX_MIN_ACTIVITIES = 6;
+
+export function isIndexable(plan: TripPlan): boolean {
+  const acts = plan.days.reduce((n, d) => n + d.activities.length, 0);
+  return plan.days.length >= INDEX_MIN_DAYS && acts >= INDEX_MIN_ACTIVITIES && plan.summary.length >= 30;
+}
+
+const STOP = new Set(
+  'the and for with from trip days day week weeks weekend plan plans travel visit going want would like some about into over near best cheap budget luxury family kids romantic honeymoon spring summer autumn fall winter january february march april may june july august september october november december inspire warm beach city cities country nights night around more less make give show find need help please this that what where when then them they their have has had will just also first time solo couple friends adults children things food history'.split(
+    ' '
+  )
+);
+
+// Words in a visitor's message that could name a destination.
+export function destinationWords(text: string): string[] {
+  const words = text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((w) => w.length >= 4 && !STOP.has(w));
+  return Array.from(new Set(words)).slice(0, 8);
+}
+
+// How well a plan matches those words: city/country hits count most.
+export function suggestScore(plan: TripPlan, words: string[]): number {
+  if (!words.length) return 0;
+  const places = [...plan.stops.flatMap((s) => [s.city, s.country]), ...plan.days.map((d) => d.city)]
+    .map((p) => destinationSlug(p).replace(/-/g, ' '))
+    .join(' ');
+  const title = destinationSlug(plan.title).replace(/-/g, ' ');
+  let score = 0;
+  for (const w of words) {
+    if (places.includes(w)) score += 3;
+    else if (title.includes(w)) score += 1;
+  }
+  return score;
+}
+
+export type DestinationCount = { city: string; country: string; slug: string; count: number };
+
+export function countDestinations(plans: TripPlan[]): DestinationCount[] {
+  const map = new Map<string, DestinationCount>();
+  for (const p of plans) {
+    const seen = new Set<string>();
+    for (const st of p.stops) {
+      const slug = destinationSlug(st.city);
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
+      const cur = map.get(slug) ?? { city: st.city, country: st.country, slug, count: 0 };
+      cur.count += 1;
+      map.set(slug, cur);
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => b.count - a.count || a.city.localeCompare(b.city));
+}

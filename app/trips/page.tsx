@@ -4,7 +4,11 @@
 import type { Metadata } from 'next';
 import LibraryHeader from '../../components/library/LibraryHeader';
 import TripLibrary from '../../components/library/TripLibrary';
+import Link from 'next/link';
 import s from '../../components/library/Library.module.css';
+import { listDestinations } from '../../lib/tripStore';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Trip library — real itineraries from real travelers | FujinTrip',
@@ -12,8 +16,9 @@ export const metadata: Metadata = {
     'Day-by-day trip plans other travelers took and shared, with honest post-trip reviews: did it go as planned, was the budget right, what would they change. Reuse any trip free.',
 };
 
-export default function TripsPage({ searchParams }: { searchParams: { tab?: string; q?: string } }) {
+export default async function TripsPage({ searchParams }: { searchParams: { tab?: string; q?: string } }) {
   const tab = searchParams.tab === 'mine' ? 'mine' : 'library';
+  const destinations = tab === 'library' ? (await listDestinations(24).catch(() => [])) : [];
   return (
     <div className={s.page}>
       <LibraryHeader active={tab} />
@@ -30,6 +35,15 @@ export default function TripsPage({ searchParams }: { searchParams: { tab?: stri
             <span>🆓 Reuse any trip free</span>
           </div>
         </div>
+        {destinations.length > 0 && (
+          <nav className={s.trust} aria-label="Popular destinations" style={{ marginBottom: 18 }}>
+            {destinations.map((d) => (
+              <Link key={d.slug} href={`/trips/d/${d.slug}`} className={s.ghost}>
+                {d.city} · {d.count}
+              </Link>
+            ))}
+          </nav>
+        )}
         <TripLibrary initialTab={tab} initialQuery={(searchParams.q ?? '').slice(0, 80)} />
       </div>
     </div>

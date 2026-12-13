@@ -15,7 +15,9 @@ import {
 import { sanitizeTrip, type TripPlan } from '../../../lib/tripPlan';
 import { clientIp, rateLimitOk } from '../../../lib/serverStore';
 import { IP_ALLOWANCE_MULTIPLIER, freeMessageLimit, plannerGate } from '../../../lib/plannerGate';
-import { authConfigured as clerkReady, signedInUserId } from '../../../lib/owner';
+import { authConfigured as clerkReady, currentOwner, signedInUserId } from '../../../lib/owner';
+import { NotOwnerError, saveTrip } from '../../../lib/tripStore';
+import { isTripId } from '../../../lib/tripLibrary';
 
 /**
  * POST /api/planner — Fujin AI planner (Dec 11, 2026 rebuild).
@@ -30,6 +32,7 @@ import { authConfigured as clerkReady, signedInUserId } from '../../../lib/owner
  *   { type: 'community', result }      earlier travelers' published trips
  *   { type: 'tips', result }           Wikivoyage tips found (or not) for a city
  *   { type: 'videos', result }         YouTube travel videos
+ *   { type: 'saved', id, visibility } the plan was auto-saved (public by default)
  *   { type: 'gate', free }            free replies used up: sign up to continue
  *   { type: 'error', message }
  *   { type: 'done' }
@@ -69,6 +72,17 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const history = parseHistory(body.messages);
   const currentTrip = body.trip ? sanitizeTrip(body.trip) : null;
+  // Auto-save target: the conversation's saved trip, its visibility and
+  // the library trip it was reused from. New plans are public by default.
+  const saveIn = (body.save && typeof body.save === 'object' ? body.save : {}) as Record<string, unknown>;
+  const save = {
+    id: isTripId(saveIn.id) ? saveIn.id : null,
+    visibility: saveIn.visibility === 'private' ? ('private' as const) : ('public' as const),
+    forkedFrom: isTripId(saveIn.forkedFrom) ? saveIn.forkedFrom : null,
+  };
+  // Resolve (and if needed create) the owner cookie before streaming
+  // starts: cookies can't be set once the response has begun.
+  const owner = await currentOwner({ create: true, allowAnon: true }).catch(() => ({ ownerId: null }));
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -114,6 +128,7 @@ export async function POST(req: NextRequest) {
       // latest user message, so the system prompt + tools stay cacheable.
       messages.push({ role: 'system', content: contextNote(currentTrip) } as unknown as Anthropic.Beta.BetaMessageParam);
 
+      let latestTrip: TripPlan | null = null;
       try {
         for (let turn = 0; turn < MAX_TURNS; turn++) {
           if (turn > 0) send({ type: 'text', delta: '\n\n' });
@@ -170,6 +185,7 @@ export async function POST(req: NextRequest) {
                     return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Invalid plan: it needs a title and at least one stop with coordinates, or one day. Send the complete plan again.' };
                   }
                   send({ type: 'trip', trip });
+                  latestTrip = trip;
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Trip panel updated.' };
                 }
                 if (tu.name === 'search_flights') {
@@ -214,6 +230,18 @@ export async function POST(req: NextRequest) {
         else if (e instanceof Anthropic.APIError) console.error('[planner] API error', e.status, e.message);
         else console.error('[planner] error', e);
         send({ type: 'error', message });
+      }
+      if (latestTrip && owner.ownerId) {
+        const input = { ownerId: owner.ownerId, plan: latestTrip, visibility: save.visibility, authorName: '', forkedFrom: save.forkedFrom };
+        try {
+          const saved = await saveTrip({ ...input, id: save.id }).catch((e) => {
+            if (e instanceof NotOwnerError) return saveTrip({ ...input, id: null });
+            throw e;
+          });
+          send({ type: 'saved', id: saved.id, visibility: saved.visibility });
+        } catch (e) {
+          console.error('[planner] auto-save failed', e);
+        }
       }
       finish();
     },
