@@ -81,11 +81,29 @@ Generate a random 32-character string, for example with a password manager. Add 
 
 ### 4.5 Deploy
 
-The owner or developer does this, or you can if you have terminal and GitHub access:
+As of Dec 12, the new version exists only on the owner's Mac, on branch `rebuild/ai-planner`. The live site keeps running the old version until this branch is merged into `main`.
 
-1. Push the branch: `cd ~/claude_code/fujintrip-app && git push -u origin rebuild/ai-planner`
-2. On GitHub, open a pull request from `rebuild/ai-planner` into `main`, titled "AI planner + trip library". Don't merge it yet.
-3. When 4.1–4.4 are done and the owner says go, **merge**. DigitalOcean deploys automatically. Watch Apps → fujintrip → **Activity** until the deploy shows "Live". If it fails, copy the build log's error lines to the developer.
+**Step A: put the branch on GitHub (owner, 2 minutes, does not change the live site).** The Mac has no saved GitHub login, so the owner signs in once:
+1. In VS Code, open the folder `~/claude_code/fujintrip-app`.
+2. Open the **Source Control** panel (the branch icon in the left bar) and click **Publish Branch** (or **Sync Changes**).
+3. When VS Code asks, choose **Sign in with GitHub**, approve in the browser, and come back.
+4. Check: https://github.com/fujintrip/fujintrip-app/branches lists `rebuild/ai-planner`.
+
+The terminal alternative is `git push -u origin rebuild/ai-planner`. It asks for a GitHub username and a **personal access token** (not the password). Create the token at GitHub → Settings → Developer settings → Fine-grained tokens, with Contents: read and write on this repo only.
+
+**Step B (recommended): check the new version safely on a preview app first.** About $5/month; delete it after launch.
+1. In DigitalOcean, go to Apps → **Create App** → GitHub → `fujintrip/fujintrip-app` → branch **`rebuild/ai-planner`**, with autodeploy on.
+2. Choose the smallest instance. Name it `fujintrip-preview`.
+3. Add at least `ANTHROPIC_API_KEY`, `PLANNER_MODEL=claude-haiku-5-5` and `STATUS_KEY`.
+   - Skip the Clerk keys: without them there is no sign-up limit, so all features can be tried.
+   - Skip `DATABASE_URL`: the preview then stores trips in a temporary file, and test trips stay out of the real library.
+4. Open the preview URL DigitalOcean gives (`…ondigitalocean.app`) and run the checks in section 5. Ignore the Clerk and Postgres items.
+
+**Step C: go live.**
+1. On GitHub, open a pull request from `rebuild/ai-planner` into `main`, titled "AI planner + trip library".
+2. **Do not merge until 4.1–4.4 are done on the main app "fujintrip".** Merging replaces the homepage with the AI planner. Without `ANTHROPIC_API_KEY`, visitors would see "Fujin AI is not connected".
+3. When the owner says go, **merge**. DigitalOcean deploys automatically. Watch Apps → fujintrip → **Activity** until the deploy shows "Live". If it fails, copy the build log's error lines to the developer.
+4. To undo: in Apps → fujintrip → Activity, pick the previous deployment and **Rollback**.
 
 ## 5. Go-live checklist: report "ready to publish" only when every box is ticked
 
