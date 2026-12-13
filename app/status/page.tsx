@@ -7,6 +7,7 @@ import { freeMessageLimit } from '../../lib/plannerGate';
 import { liteApiEnv } from '../../lib/liteapi';
 import { duffelMode } from '../../lib/duffel';
 import { VIATOR_AFFILIATE_PID } from '../../lib/bookLinks';
+import { storeHealth } from '../../lib/tripStore';
 
 /**
  * /status?key=… — system wiring checklist for the site owner (Dec 12,
@@ -43,6 +44,7 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
   const ai = await anthropicCheck();
   const clerk = isClerkConfigured(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) && has('CLERK_SECRET_KEY');
   const lite = liteApiEnv();
+  const db = await storeHealth().catch((e) => ({ mode: 'postgres' as const, ok: false, trips: null, error: String(e).slice(0, 120) }));
 
   const rows: Row[] = [
     { name: 'Anthropic (Claude)', role: 'Fujin AI planner', ...ai, env: 'ANTHROPIC_API_KEY (+ PLANNER_MODEL)', signup: 'https://console.anthropic.com', priority: 'Required' },
@@ -146,13 +148,27 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
       priority: 'Optional',
     },
     {
-      name: 'Postgres',
-      role: 'Accounts & saved trips (next build)',
-      state: has('DATABASE_URL') ? 'ok' : 'missing',
-      detail: has('DATABASE_URL') ? 'Bound — not used by the app yet' : 'Not bound',
-      env: 'DATABASE_URL',
-      signup: 'DigitalOcean → Databases',
+      name: 'YouTube Data API',
+      role: 'Recent travel videos in each plan',
+      state: has('YOUTUBE_API_KEY') ? 'ok' : 'missing',
+      detail: has('YOUTUBE_API_KEY') ? 'Connected (≈90 searches/day cap)' : 'Not connected',
+      env: 'YOUTUBE_API_KEY',
+      signup: 'https://console.cloud.google.com/apis/library/youtube.googleapis.com',
       priority: 'Recommended',
+    },
+    {
+      name: 'Postgres',
+      role: 'Saved trips, public library, reviews',
+      state: db.mode === 'postgres' ? (db.ok ? 'ok' : 'error') : 'missing',
+      detail:
+        db.mode === 'postgres'
+          ? db.ok
+            ? `Connected · ${db.trips} saved trip${db.trips === 1 ? '' : 's'}`
+            : `Error: ${'error' in db ? db.error : 'failed'}`
+          : `Not bound — trips go to a local file that a redeploy wipes (${db.trips ?? 0} now)`,
+      env: 'DATABASE_URL (+ DATABASE_CA_CERT)',
+      signup: 'DigitalOcean → Databases',
+      priority: 'Required',
     },
   ];
 

@@ -16,7 +16,9 @@ import {
   type ActivityKind,
   type TripPlan,
 } from '../../lib/tripPlan';
-import type { FlightsResult, StaysResult } from '../../lib/plannerAgent';
+import type { CommunityResult, FlightsResult, StaysResult, TipsResult } from '../../lib/plannerAgent';
+import type { VideosResult } from '../../lib/youtube';
+import { EMPTY_EVIDENCE, RatingChip, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type SaveInfo } from './TripExtras';
 import { bookingSearchUrl, viatorSearchUrl, type AffiliateConfig } from '../../lib/bookLinks';
 import { FREE_PLAN_DAYS, isDayLocked } from '../../lib/plannerGate';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
@@ -31,7 +33,17 @@ const PlannerMap = dynamic(() => import('./PlannerMap'), {
 });
 
 type Msg = { id: string; role: 'user' | 'assistant'; content: string; status?: string; error?: string; gate?: boolean };
-type Saved = { v: 1; messages: Msg[]; trip: TripPlan | null; flights: FlightsResult | null; stays: Record<string, StaysResult> };
+type Saved = {
+  v: 1;
+  messages: Msg[];
+  trip: TripPlan | null;
+  flights: FlightsResult | null;
+  stays: Record<string, StaysResult>;
+  evidence?: Evidence;
+  save?: SaveInfo;
+};
+type DueReview = { id: string; title: string };
+const NEW_SAVE: SaveInfo = { id: null, visibility: 'private', forkedFrom: null };
 
 const STORE_KEY = 'fujin-planner-v1';
 // Mirrors PLANNER_FREE_MESSAGES' default; the server is the real gate.
@@ -43,6 +55,7 @@ const signInHref = `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent('/')}
 const VALUE_PROPS = [
   { icon: '💰', title: 'One trip, three prices', text: 'Cheapest, Best value and Premium side by side — you see exactly what more money buys.' },
   { icon: '✈️', title: 'Real prices, clearly labeled', text: 'Live fares and hotel rates where we have them. Estimates are marked — never dressed up.' },
+  { icon: '🧳', title: 'Built on real trips', text: 'Learns from travelers who went — their post-trip reviews, plus travel guides and recent videos. Every source shown.' },
   { icon: '🤝', title: 'Book direct, no FujinTrip fees', text: 'You book with the airline, hotel or site you trust. Planning is free.' },
 ];
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -127,6 +140,9 @@ export default function Planner() {
   const [tripPulse, setTripPulse] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [affiliates, setAffiliates] = useState<AffiliateConfig>({});
+  const [evidence, setEvidence] = useState<Evidence>(EMPTY_EVIDENCE);
+  const [save, setSave] = useState<SaveInfo>(NEW_SAVE);
+  const [dueReview, setDueReview] = useState<DueReview | null>(null);
   const account = useAccount();
   // The gate only applies once sign-up exists (Clerk configured).
   const unlocked = !account.configured || account.signedIn;
@@ -146,11 +162,53 @@ export default function Planner() {
           setTrip(saved.trip ? sanitizeTrip(saved.trip) : null);
           setFlights(saved.flights ?? null);
           setStays(saved.stays ?? {});
+          setEvidence(saved.evidence ?? EMPTY_EVIDENCE);
+          setSave(saved.save ?? NEW_SAVE);
         }
       }
     } catch {
       /* a corrupt store just starts fresh */
     }
+    // "Use this trip, free" from the library: /?reuse=<id>
+    const reuseId = new URLSearchParams(window.location.search).get('reuse');
+    if (reuseId && /^[A-Za-z0-9_-]{6,40}$/.test(reuseId)) {
+      window.history.replaceState(null, '', '/');
+      fetch(`/api/trips/${reuseId}/reuse`, { method: 'POST' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: { plan?: unknown; rootId?: string | null; ownId?: string; visibility?: 'private' | 'public' } | null) => {
+          const plan = j?.plan ? sanitizeTrip(j.plan) : null;
+          if (!plan) return;
+          setTrip(plan);
+          setFlights(null);
+          setStays({});
+          setEvidence(EMPTY_EVIDENCE);
+          setFocusDay(null);
+          setTab('plan');
+          setMobileView('trip');
+          if (j?.ownId) {
+            setSave({ id: j.ownId, visibility: j.visibility ?? 'private', forkedFrom: j.rootId ?? null });
+            setMessages([{ id: uid(), role: 'assistant', content: `Your saved trip **${plan.title}** is open. What would you like to change?` }]);
+            return;
+          }
+          setSave({ id: null, visibility: 'private', forkedFrom: j?.rootId ?? reuseId });
+          setMessages([
+            {
+              id: uid(),
+              role: 'assistant',
+              content: `Here's **${plan.title}** from the FujinTrip library — a plan another traveler used, now yours to change for free.\n\nTell me your dates, where you're flying from and anything you'd like different, and I'll tailor it and check live prices.`,
+            },
+          ]);
+        })
+        .catch(() => {});
+    }
+    // A trip that has ended and hasn't been reviewed yet.
+    fetch('/api/trips')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { trips?: { id: string; title: string; reviewDue: boolean }[] } | null) => {
+        const due = j?.trips?.find((t) => t.reviewDue);
+        if (due) setDueReview({ id: due.id, title: due.title });
+      })
+      .catch(() => {});
     setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
     loaded.current = true;
     fetch('/api/sources-config')
@@ -161,13 +219,13 @@ export default function Planner() {
 
   useEffect(() => {
     if (!loaded.current || busy) return;
-    const saved: Saved = { v: 1, messages, trip, flights, stays };
+    const saved: Saved = { v: 1, messages, trip, flights, stays, evidence, save };
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(saved));
     } catch {
       /* storage full or blocked: the session still works */
     }
-  }, [messages, trip, flights, stays, busy]);
+  }, [messages, trip, flights, stays, evidence, save, busy]);
 
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -251,6 +309,17 @@ export default function Planner() {
                 setStays((prev) => ({ ...prev, [r.city]: r }));
                 break;
               }
+              case 'community':
+                setEvidence((prev) => ({ ...prev, community: ev.result as CommunityResult }));
+                break;
+              case 'tips': {
+                const r = ev.result as TipsResult;
+                setEvidence((prev) => ({ ...prev, tips: [...prev.tips.filter((t) => t.city !== r.city), r].slice(-6) }));
+                break;
+              }
+              case 'videos':
+                setEvidence((prev) => ({ ...prev, videos: ev.result as VideosResult }));
+                break;
               case 'error':
                 patchLast((m) => ({ ...m, error: String(ev.message ?? 'Something went wrong.'), status: undefined }));
                 break;
@@ -283,6 +352,8 @@ export default function Planner() {
     setTrip(null);
     setFlights(null);
     setStays({});
+    setEvidence(EMPTY_EVIDENCE);
+    setSave(NEW_SAVE);
     setFocusDay(null);
     setTab('plan');
     setMobileView('chat');
@@ -306,8 +377,8 @@ export default function Planner() {
           <Link href="/search">Explore</Link>
           <Link href="/flights">Flights</Link>
           <Link href="/hotels">Stays</Link>
-          <Link href="/community">Community</Link>
-          <Link href="/account">My Trips</Link>
+          <Link href="/trips">Trip library</Link>
+          <Link href="/trips?tab=mine">My trips</Link>
         </nav>
         <div className={s.headerActions}>
           <button type="button" className={s.ghostBtn} onClick={reset}>
@@ -352,6 +423,12 @@ export default function Planner() {
                     </li>
                   ))}
                 </ul>
+                {dueReview && (
+                  <Link href={`/trips/${dueReview.id}#review`} className={s.reviewNudge}>
+                    <b>How was {dueReview.title}?</b>
+                    <small>Tell the next traveler what worked — takes a minute →</small>
+                  </Link>
+                )}
                 <div className={s.chips}>
                   {STARTERS.map((t) => (
                     <button key={t} type="button" className={s.chip} onClick={() => send(t)}>
@@ -460,6 +537,9 @@ export default function Planner() {
               busy={busy}
               unlocked={unlocked}
               affiliates={affiliates}
+              evidence={evidence}
+              save={save}
+              setSave={setSave}
             />
           ) : (
             <Inspiration onPick={(t) => send(t)} busy={busy} />
@@ -510,9 +590,15 @@ function TripView({
   busy,
   unlocked,
   affiliates,
+  evidence,
+  save,
+  setSave,
 }: {
   unlocked: boolean;
   affiliates: AffiliateConfig;
+  evidence: Evidence;
+  save: SaveInfo;
+  setSave: (v: SaveInfo) => void;
   trip: TripPlan;
   flights: FlightsResult | null;
   stays: Record<string, StaysResult>;
@@ -534,6 +620,9 @@ function TripView({
     [trip, lockedCount, unlocked]
   );
   const liveCount = (flights?.offers.length ? 1 : 0) + Object.values(stays).filter((r) => r.stays.length).length;
+  // Google ratings only for the day being looked at (and only if unlocked).
+  const ratedDay = focusDay !== null && !isDayLocked(focusDay, unlocked) ? trip.days.find((d) => d.day === focusDay) ?? null : null;
+  const ratings = useDayRatings(ratedDay);
 
   return (
     <div className={s.tripWrap}>
@@ -551,6 +640,8 @@ function TripView({
           </div>
           {busy && <div className={s.updating}>Updating…</div>}
         </div>
+
+        {!busy && <SaveBar trip={trip} save={save} onSaved={setSave} signUpHref={signUpHref} />}
 
         <div className={s.tabs} role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'plan'} className={tab === 'plan' ? s.tabOn : ''} onClick={() => setTab('plan')}>
@@ -573,6 +664,8 @@ function TripView({
         {tab === 'plan' && (
           <div className={s.planBody}>
             {trip.summary && <p className={s.summary}>{trip.summary}</p>}
+
+            <SourcesPanel evidence={evidence} flights={flights} stays={stays} />
 
             <h3 className={s.sectionTitle}>Same trip, three ways to pay</h3>
             <div className={s.tiers}>
@@ -681,6 +774,7 @@ function TripView({
                               <span>⏱ {a.durationMin >= 60 ? `${Math.round((a.durationMin / 60) * 10) / 10} h` : `${a.durationMin} min`}</span>
                             )}
                             {a.estCostUsd !== null && <span>{a.estCostUsd === 0 ? 'Free' : `~${formatUsd(a.estCostUsd)} pp`}</span>}
+                            {ratedDay?.day === d.day && <RatingChip rating={ratings[`${d.city}|${a.place || a.title}`]} />}
                           </div>
                         </div>
                       </li>
@@ -705,6 +799,12 @@ function TripView({
                   </a>
                 </div>
               </div>
+            )}
+
+            {lockedCount === 0 && <VideoStrip videos={evidence.videos} />}
+
+            {focusDay === null && lockedCount === 0 && trip.days.length > 0 && (
+              <p className={s.fineprint}>Tap a day to see Google ratings for its places.</p>
             )}
 
             {trip.tips.length > 0 && lockedCount === 0 && (

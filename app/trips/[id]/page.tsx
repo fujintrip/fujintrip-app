@@ -1,0 +1,214 @@
+// A trip page (Dec 12, 2026): the full plan, free to read and reuse,
+// with post-trip reviews from the travelers who took it.
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import LibraryHeader from '../../../components/library/LibraryHeader';
+import ReviewForm from '../../../components/library/ReviewForm';
+import s from '../../../components/library/Library.module.css';
+import { getTrip, reviewOf, reviewsForRoots } from '../../../lib/tripStore';
+import { currentOwner } from '../../../lib/owner';
+import { isPublicReview, isReviewDue, isTripId, publicPlan, reviewStats, shownAuthor } from '../../../lib/tripLibrary';
+import { formatUsd, googleMapsUrl, travelerLabel, tripNights } from '../../../lib/tripPlan';
+import { leadPhotoFor } from '../../../lib/data';
+
+export const dynamic = 'force-dynamic';
+
+async function load(id: string) {
+  if (!isTripId(id)) return null;
+  const trip = await getTrip(id).catch(() => null);
+  if (!trip) return null;
+  const { ownerId } = await currentOwner({ create: false });
+  const isOwner = Boolean(ownerId && trip.ownerId === ownerId);
+  if (!isOwner && (trip.visibility !== 'public' || trip.hidden)) return null;
+  const root = trip.forkedFrom ?? trip.id;
+  const reviews = (await reviewsForRoots([root])).get(root) ?? [];
+  const mine = isOwner && ownerId ? await reviewOf(trip.id, ownerId) : null;
+  return { trip, isOwner, reviews, mine, plan: isOwner ? trip.plan : publicPlan(trip.plan) };
+}
+
+export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+  const data = await load(params.id);
+  if (!data) return { title: 'Trip not found | FujinTrip' };
+  return {
+    title: `${data.plan.title} — ${data.plan.days.length}-day itinerary | FujinTrip`,
+    description: data.plan.summary.slice(0, 160),
+    robots: data.trip.visibility === 'public' ? undefined : { index: false },
+  };
+}
+
+const BUDGET_TEXT = { under: 'Spent less than planned', on: 'Budget about right', over: 'Spent more than planned' } as const;
+
+export default async function TripPage({ params }: { params: { id: string } }) {
+  const data = await load(params.id);
+  if (!data) notFound();
+  const { trip, plan, isOwner, reviews, mine } = data;
+  const stats = reviewStats(reviews);
+  const shown = reviews.filter(isPublicReview);
+  const photo = leadPhotoFor(plan.stops[0]?.city ?? plan.title, plan.stops.map((x) => x.city));
+  const due = isOwner && isReviewDue(plan);
+  const nights = tripNights(plan);
+
+  return (
+    <div className={s.page}>
+      <LibraryHeader />
+      <div className={s.wrap}>
+        <div className={s.tripHero} style={photo ? { backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.05) 30%,rgba(0,0,0,.7)),url(${photo})` } : undefined}>
+          <div>
+            <h1>{plan.title}</h1>
+            <div className={s.facts}>
+              <span>{plan.days.length} days · {nights} nights</span>
+              <span>{travelerLabel(plan)}</span>
+              <span>{plan.pace} pace</span>
+              <span>{plan.budget === 'mid' ? 'mid-range' : plan.budget}</span>
+              <span>by {shownAuthor(trip.authorName)}</span>
+              {trip.visibility !== 'public' && <span>🔒 Private — only you can see this</span>}
+            </div>
+          </div>
+        </div>
+
+        <div className={s.cols}>
+          <div>
+            {plan.summary && <p style={{ fontSize: 16, marginTop: 0 }}>{plan.summary}</p>}
+            <div className={s.tiers}>
+              {plan.tiers.map((t) => (
+                <div key={t.name} className={s.tier}>
+                  <b>{t.name}</b>
+                  <strong>{formatUsd(t.totalUsd)}</strong>
+                  <p>{t.note || 'estimate'}</p>
+                </div>
+              ))}
+            </div>
+            {plan.days.map((d) => (
+              <section key={d.day} className={s.day}>
+                <div className={s.kicker}>
+                  Day {d.day}
+                  {d.city ? ` · ${d.city}` : ''}
+                </div>
+                <h3>{d.title || d.city}</h3>
+                {d.summary && <p className={s.muted}>{d.summary}</p>}
+                <ol className={s.acts}>
+                  {d.activities.map((a, i) => (
+                    <li key={i}>
+                      <time>{a.time}</time>
+                      <div>
+                        <b>{a.title}</b>
+                        {a.place && (
+                          <>
+                            {' '}
+                            <a href={googleMapsUrl(a.place, d.city)} target="_blank" rel="noopener noreferrer">
+                              📍 {a.place}
+                            </a>
+                          </>
+                        )}
+                        {a.description && <p>{a.description}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ))}
+            {plan.tips.length > 0 && (
+              <section className={s.box}>
+                <h2>Good to know</h2>
+                <ul>
+                  {plan.tips.map((t, i) => (
+                    <li key={i}>{t}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <section id="reviews" style={{ marginTop: 24 }}>
+              <h2 style={{ font: '700 22px var(--font-display), system-ui' }}>How it went — reviews from travelers who took this trip</h2>
+              {shown.length === 0 ? (
+                <p className={s.muted}>No reviews yet. Travelers review a trip after it ends.</p>
+              ) : (
+                <div className={s.reviews}>
+                  {shown.map((r) => (
+                    <article key={r.id} className={s.review}>
+                      <header>
+                        <span>
+                          <b>{shownAuthor(r.authorName)}</b>
+                          {r.tripId !== (trip.forkedFrom ?? trip.id) ? ' · reused this plan' : ''} · {r.createdAt.slice(0, 10)}
+                        </span>
+                        <span className={s.stars}>
+                          {'★'.repeat(r.overall)}
+                          {'☆'.repeat(5 - r.overall)}
+                        </span>
+                      </header>
+                      <p className={s.muted}>
+                        Followed the plan {r.asPlanned}/5 · {BUDGET_TEXT[r.budget]}
+                        {r.actualSpendUsd ? ` · spent ${formatUsd(r.actualSpendUsd)}` : ''}
+                      </p>
+                      {r.highlight && (
+                        <p>
+                          <em>Loved:</em> {r.highlight}
+                        </p>
+                      )}
+                      {r.change && (
+                        <p>
+                          <em>Would change:</em> {r.change}
+                        </p>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <aside className={s.side}>
+            <div className={s.box}>
+              {stats.count ? (
+                <>
+                  <div className={s.big}>
+                    <span className={s.stars}>★</span> {stats.avgOverall}
+                  </div>
+                  <p className={s.muted}>
+                    {stats.count} post-trip review{stats.count === 1 ? '' : 's'} · followed the plan {stats.avgAsPlanned}/5 on average
+                  </p>
+                  <div className={s.bars}>
+                    {(['under', 'on', 'over'] as const).map((k) => (
+                      <div key={k}>
+                        <span>{k === 'under' ? 'Under' : k === 'on' ? 'On budget' : 'Over'}</span>
+                        <span className="track" style={{ display: 'block', background: 'var(--line-soft)', borderRadius: 99 }}>
+                          <i style={{ width: `${(stats.budget[k] / stats.count) * 100}%` }} />
+                        </span>
+                        <span>{stats.budget[k]}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className={s.muted}>Not reviewed yet.</p>
+              )}
+              {trip.reuseCount > 0 && <p className={s.muted} style={{ marginTop: 10 }}>Reused by {trip.reuseCount} traveler{trip.reuseCount === 1 ? '' : 's'}</p>}
+            </div>
+            <div className={s.box}>
+              <h3>{isOwner ? 'Your trip' : 'Like this trip?'}</h3>
+              <p className={s.muted} style={{ marginBottom: 12 }}>
+                {isOwner
+                  ? 'Open it in the planner to change anything with Fujin AI.'
+                  : 'Make it yours free: Fujin AI adapts it to your dates, budget and departure city, with live prices.'}
+              </p>
+              <Link className={s.cta} href={`/?reuse=${trip.id}`}>
+                {isOwner ? 'Open in planner' : 'Use this trip free'}
+              </Link>
+            </div>
+            {isOwner && (
+              <div className={s.box} id="review">
+                <h3>{mine ? 'Update your review' : 'How did it go?'}</h3>
+                {due ? (
+                  <ReviewForm tripId={trip.id} isPublic={trip.visibility === 'public'} />
+                ) : (
+                  <p className={s.muted}>You can review this trip once it ends{plan.endDate ? ` (${plan.endDate})` : ''}. We&apos;ll remind you in the planner.</p>
+                )}
+              </div>
+            )}
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}

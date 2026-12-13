@@ -1,0 +1,398 @@
+// Trip library storage (Dec 12, 2026) — server-only.
+//
+// Postgres when DATABASE_URL is set (the DigitalOcean managed database
+// "fujintrip-db" is already bound to the app), so saved trips, the
+// public library and reviews survive deploys. Without DATABASE_URL
+// (local development) the same functions use a JSON file under data/,
+// which a redeploy would wipe — never rely on it in production; the
+// /status page shows which one is active.
+//
+// Tables are created on first use (CREATE TABLE IF NOT EXISTS), so no
+// migration step is needed.
+import path from 'path';
+import { randomBytes } from 'crypto';
+import type { Pool as PgPool } from 'pg';
+import { DATA_DIR, readJsonFile, writeJsonFile } from './serverStore';
+import type { TripPlan } from './tripPlan';
+import {
+  matchesQuery,
+  searchTerms,
+  type ReviewInput,
+  type StoredTrip,
+  type TripReview,
+  type Visibility,
+} from './tripLibrary';
+
+export function newId(): string {
+  return randomBytes(8).toString('base64url');
+}
+
+export function storeMode(): 'postgres' | 'file' {
+  return (process.env.DATABASE_URL ?? '').trim() ? 'postgres' : 'file';
+}
+
+// ---- Postgres ---------------------------------------------------------
+
+let poolPromise: Promise<PgPool> | null = null;
+
+function connectionConfig(raw: string): { connectionString: string; ssl: false | { rejectUnauthorized: boolean; ca?: string } } {
+  // node-postgres treats sslmode=require as full certificate checking,
+  // which fails on DigitalOcean's own CA unless it is supplied. Use the
+  // CA when the app has it (DATABASE_CA_CERT, bind ${fujintrip-db.CA_CERT}),
+  // otherwise keep the connection encrypted without checking the CA.
+  let connectionString = raw;
+  let wantsSsl = !/localhost|127\.0\.0\.1/.test(raw);
+  try {
+    const u = new URL(raw);
+    const mode = u.searchParams.get('sslmode');
+    if (mode === 'disable') wantsSsl = false;
+    u.searchParams.delete('sslmode');
+    connectionString = u.toString();
+  } catch {
+    /* keep raw */
+  }
+  if (!wantsSsl) return { connectionString, ssl: false };
+  const ca = (process.env.DATABASE_CA_CERT ?? '').trim();
+  return { connectionString, ssl: ca ? { rejectUnauthorized: true, ca } : { rejectUnauthorized: false } };
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS fj_trips (
+  id text PRIMARY KEY,
+  owner_id text NOT NULL,
+  plan jsonb NOT NULL,
+  visibility text NOT NULL DEFAULT 'private',
+  author_name text NOT NULL DEFAULT '',
+  forked_from text,
+  reuse_count integer NOT NULL DEFAULT 0,
+  hidden boolean NOT NULL DEFAULT false,
+  search text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS fj_trips_owner_idx ON fj_trips (owner_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS fj_trips_public_idx ON fj_trips (visibility, hidden, updated_at DESC);
+CREATE INDEX IF NOT EXISTS fj_trips_fork_idx ON fj_trips (forked_from);
+CREATE TABLE IF NOT EXISTS fj_trip_reviews (
+  id text PRIMARY KEY,
+  trip_id text NOT NULL REFERENCES fj_trips(id) ON DELETE CASCADE,
+  author_id text NOT NULL,
+  author_name text NOT NULL DEFAULT '',
+  overall smallint NOT NULL,
+  as_planned smallint NOT NULL,
+  budget text NOT NULL,
+  actual_spend_usd integer,
+  highlight text NOT NULL DEFAULT '',
+  change text NOT NULL DEFAULT '',
+  publish boolean NOT NULL DEFAULT true,
+  hidden boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (trip_id, author_id)
+);
+`;
+
+async function pool(): Promise<PgPool> {
+  if (!poolPromise) {
+    poolPromise = (async () => {
+      const { Pool } = await import('pg');
+      const p = new Pool({ ...connectionConfig(process.env.DATABASE_URL!.trim()), max: 4, idleTimeoutMillis: 30_000 });
+      await p.query(SCHEMA);
+      return p;
+    })().catch((e) => {
+      poolPromise = null; // retry on the next request
+      throw e;
+    });
+  }
+  return poolPromise;
+}
+
+type TripRow = {
+  id: string;
+  owner_id: string;
+  plan: TripPlan;
+  visibility: Visibility;
+  author_name: string;
+  forked_from: string | null;
+  reuse_count: number;
+  hidden: boolean;
+  created_at: Date;
+  updated_at: Date;
+};
+
+type ReviewRow = {
+  id: string;
+  trip_id: string;
+  author_id: string;
+  author_name: string;
+  overall: number;
+  as_planned: number;
+  budget: TripReview['budget'];
+  actual_spend_usd: number | null;
+  highlight: string;
+  change: string;
+  publish: boolean;
+  hidden: boolean;
+  created_at: Date;
+};
+
+const tripFromRow = (r: TripRow): StoredTrip => ({
+  id: r.id,
+  ownerId: r.owner_id,
+  plan: r.plan,
+  visibility: r.visibility,
+  authorName: r.author_name,
+  forkedFrom: r.forked_from,
+  reuseCount: r.reuse_count,
+  hidden: r.hidden,
+  createdAt: new Date(r.created_at).toISOString(),
+  updatedAt: new Date(r.updated_at).toISOString(),
+});
+
+const reviewFromRow = (r: ReviewRow): TripReview => ({
+  id: r.id,
+  tripId: r.trip_id,
+  authorId: r.author_id,
+  authorName: r.author_name,
+  overall: r.overall,
+  asPlanned: r.as_planned,
+  budget: r.budget,
+  actualSpendUsd: r.actual_spend_usd,
+  highlight: r.highlight,
+  change: r.change,
+  publish: r.publish,
+  hidden: r.hidden,
+  createdAt: new Date(r.created_at).toISOString(),
+});
+
+// ---- JSON file fallback -----------------------------------------------
+
+const LIBRARY_FILE = path.join(DATA_DIR, 'library.json');
+type LibraryDoc = { trips: Record<string, StoredTrip>; reviews: Record<string, TripReview> };
+const readDoc = () => readJsonFile<LibraryDoc>(LIBRARY_FILE, { trips: {}, reviews: {} });
+
+// ---- public API -------------------------------------------------------
+
+export type SaveInput = {
+  id: string | null;
+  ownerId: string;
+  plan: TripPlan;
+  visibility: Visibility;
+  authorName: string;
+  forkedFrom: string | null;
+};
+
+export class NotOwnerError extends Error {}
+
+// The root of a reuse chain: reusing a reused trip credits the original.
+export async function rootOf(id: string): Promise<string> {
+  const t = await getTrip(id);
+  return t?.forkedFrom ?? id;
+}
+
+export async function saveTrip(input: SaveInput): Promise<StoredTrip> {
+  const now = new Date().toISOString();
+  if (storeMode() === 'postgres') {
+    const db = await pool();
+    if (input.id) {
+      const r = await db.query<TripRow>(
+        `UPDATE fj_trips SET plan = $3, visibility = $4, author_name = $5, search = $6, updated_at = now()
+         WHERE id = $1 AND owner_id = $2 RETURNING *`,
+        [input.id, input.ownerId, JSON.stringify(input.plan), input.visibility, input.authorName, searchTerms(input.plan)]
+      );
+      if (r.rows[0]) return tripFromRow(r.rows[0]);
+      const exists = await db.query('SELECT 1 FROM fj_trips WHERE id = $1', [input.id]);
+      if (exists.rowCount) throw new NotOwnerError('not the owner');
+    }
+    const r = await db.query<TripRow>(
+      `INSERT INTO fj_trips (id, owner_id, plan, visibility, author_name, forked_from, search)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [newId(), input.ownerId, JSON.stringify(input.plan), input.visibility, input.authorName, input.forkedFrom, searchTerms(input.plan)]
+    );
+    return tripFromRow(r.rows[0]);
+  }
+
+  const doc = await readDoc();
+  if (input.id && doc.trips[input.id]) {
+    const t = doc.trips[input.id];
+    if (t.ownerId !== input.ownerId) throw new NotOwnerError('not the owner');
+    const next = { ...t, plan: input.plan, visibility: input.visibility, authorName: input.authorName, updatedAt: now };
+    doc.trips[t.id] = next;
+    await writeJsonFile(LIBRARY_FILE, doc);
+    return next;
+  }
+  const trip: StoredTrip = {
+    id: newId(),
+    ownerId: input.ownerId,
+    plan: input.plan,
+    visibility: input.visibility,
+    authorName: input.authorName,
+    forkedFrom: input.forkedFrom,
+    reuseCount: 0,
+    hidden: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+  doc.trips[trip.id] = trip;
+  await writeJsonFile(LIBRARY_FILE, doc);
+  return trip;
+}
+
+export async function getTrip(id: string): Promise<StoredTrip | null> {
+  if (storeMode() === 'postgres') {
+    const r = await (await pool()).query<TripRow>('SELECT * FROM fj_trips WHERE id = $1', [id]);
+    return r.rows[0] ? tripFromRow(r.rows[0]) : null;
+  }
+  return (await readDoc()).trips[id] ?? null;
+}
+
+export async function deleteTrip(id: string, ownerId: string): Promise<boolean> {
+  if (storeMode() === 'postgres') {
+    const r = await (await pool()).query('DELETE FROM fj_trips WHERE id = $1 AND owner_id = $2', [id, ownerId]);
+    return Boolean(r.rowCount);
+  }
+  const doc = await readDoc();
+  if (doc.trips[id]?.ownerId !== ownerId) return false;
+  delete doc.trips[id];
+  for (const [rid, r] of Object.entries(doc.reviews)) if (r.tripId === id) delete doc.reviews[rid];
+  await writeJsonFile(LIBRARY_FILE, doc);
+  return true;
+}
+
+export async function listOwnerTrips(ownerId: string): Promise<StoredTrip[]> {
+  if (storeMode() === 'postgres') {
+    const r = await (await pool()).query<TripRow>(
+      'SELECT * FROM fj_trips WHERE owner_id = $1 ORDER BY updated_at DESC LIMIT 100',
+      [ownerId]
+    );
+    return r.rows.map(tripFromRow);
+  }
+  return Object.values((await readDoc()).trips)
+    .filter((t) => t.ownerId === ownerId)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 100);
+}
+
+export async function listPublicTrips(q: string, limit = 60): Promise<StoredTrip[]> {
+  const words = q.toLowerCase().split(/[\s,]+/).filter((w) => w.length >= 2).slice(0, 6);
+  if (storeMode() === 'postgres') {
+    const params: unknown[] = [];
+    const conds = words.map((w) => {
+      params.push(`%${w.replace(/[%_\\]/g, (c) => `\\${c}`)}%`);
+      return `search LIKE $${params.length}`;
+    });
+    params.push(Math.min(200, limit));
+    const r = await (await pool()).query<TripRow>(
+      `SELECT * FROM fj_trips WHERE visibility = 'public' AND NOT hidden ${conds.length ? `AND ${conds.join(' AND ')}` : ''}
+       ORDER BY reuse_count DESC, updated_at DESC LIMIT $${params.length}`,
+      params
+    );
+    return r.rows.map(tripFromRow);
+  }
+  return Object.values((await readDoc()).trips)
+    .filter((t) => t.visibility === 'public' && !t.hidden && matchesQuery(t.plan, q))
+    .sort((a, b) => b.reuseCount - a.reuseCount || b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, limit);
+}
+
+export async function bumpReuse(id: string): Promise<void> {
+  if (storeMode() === 'postgres') {
+    await (await pool()).query('UPDATE fj_trips SET reuse_count = reuse_count + 1 WHERE id = $1', [id]);
+    return;
+  }
+  const doc = await readDoc();
+  if (!doc.trips[id]) return;
+  doc.trips[id].reuseCount += 1;
+  await writeJsonFile(LIBRARY_FILE, doc);
+}
+
+// Reviews of the given trips and of every trip reused from them, keyed
+// by the root trip id — a reuse's review counts toward the original.
+export async function reviewsForRoots(rootIds: string[]): Promise<Map<string, TripReview[]>> {
+  const out = new Map<string, TripReview[]>(rootIds.map((id) => [id, []]));
+  if (!rootIds.length) return out;
+  if (storeMode() === 'postgres') {
+    const r = await (await pool()).query<ReviewRow & { root: string }>(
+      `SELECT r.*, COALESCE(t.forked_from, t.id) AS root FROM fj_trip_reviews r
+       JOIN fj_trips t ON t.id = r.trip_id
+       WHERE COALESCE(t.forked_from, t.id) = ANY($1) ORDER BY r.created_at DESC`,
+      [rootIds]
+    );
+    for (const row of r.rows) out.get(row.root)?.push(reviewFromRow(row));
+    return out;
+  }
+  const doc = await readDoc();
+  for (const rev of Object.values(doc.reviews).sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+    const t = doc.trips[rev.tripId];
+    if (!t) continue;
+    out.get(t.forkedFrom ?? t.id)?.push(rev);
+  }
+  return out;
+}
+
+export async function reviewOf(tripId: string, authorId: string): Promise<TripReview | null> {
+  if (storeMode() === 'postgres') {
+    const r = await (await pool()).query<ReviewRow>(
+      'SELECT * FROM fj_trip_reviews WHERE trip_id = $1 AND author_id = $2',
+      [tripId, authorId]
+    );
+    return r.rows[0] ? reviewFromRow(r.rows[0]) : null;
+  }
+  return Object.values((await readDoc()).reviews).find((r) => r.tripId === tripId && r.authorId === authorId) ?? null;
+}
+
+// One review per traveler per trip; sending again replaces it.
+export async function upsertReview(tripId: string, authorId: string, input: ReviewInput): Promise<TripReview> {
+  if (storeMode() === 'postgres') {
+    const r = await (await pool()).query<ReviewRow>(
+      `INSERT INTO fj_trip_reviews (id, trip_id, author_id, author_name, overall, as_planned, budget, actual_spend_usd, highlight, change, publish)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       ON CONFLICT (trip_id, author_id) DO UPDATE SET author_name = EXCLUDED.author_name, overall = EXCLUDED.overall,
+         as_planned = EXCLUDED.as_planned, budget = EXCLUDED.budget, actual_spend_usd = EXCLUDED.actual_spend_usd,
+         highlight = EXCLUDED.highlight, change = EXCLUDED.change, publish = EXCLUDED.publish, created_at = now()
+       RETURNING *`,
+      [newId(), tripId, authorId, input.authorName, input.overall, input.asPlanned, input.budget, input.actualSpendUsd, input.highlight, input.change, input.publish]
+    );
+    return reviewFromRow(r.rows[0]);
+  }
+  const doc = await readDoc();
+  const existing = Object.values(doc.reviews).find((r) => r.tripId === tripId && r.authorId === authorId);
+  const review: TripReview = {
+    ...input,
+    id: existing?.id ?? newId(),
+    tripId,
+    authorId,
+    hidden: existing?.hidden ?? false,
+    createdAt: new Date().toISOString(),
+  };
+  doc.reviews[review.id] = review;
+  await writeJsonFile(LIBRARY_FILE, doc);
+  return review;
+}
+
+// Admin moderation (STATUS_KEY): hide or show a trip or a review.
+export async function setHidden(kind: 'trip' | 'review', id: string, hidden: boolean): Promise<boolean> {
+  if (storeMode() === 'postgres') {
+    const table = kind === 'trip' ? 'fj_trips' : 'fj_trip_reviews';
+    const r = await (await pool()).query(`UPDATE ${table} SET hidden = $2 WHERE id = $1`, [id, hidden]);
+    return Boolean(r.rowCount);
+  }
+  const doc = await readDoc();
+  const bucket = kind === 'trip' ? doc.trips : doc.reviews;
+  if (!bucket[id]) return false;
+  bucket[id].hidden = hidden;
+  await writeJsonFile(LIBRARY_FILE, doc);
+  return true;
+}
+
+// Connection check for /status.
+export async function storeHealth(): Promise<{ mode: 'postgres' | 'file'; ok: boolean; trips: number | null; error?: string }> {
+  if (storeMode() === 'file') {
+    return { mode: 'file', ok: true, trips: Object.keys((await readDoc()).trips).length };
+  }
+  try {
+    const r = await (await pool()).query<{ n: string }>('SELECT count(*)::text AS n FROM fj_trips');
+    return { mode: 'postgres', ok: true, trips: Number(r.rows[0]?.n ?? 0) };
+  } catch (e) {
+    return { mode: 'postgres', ok: false, trips: null, error: e instanceof Error ? e.message.slice(0, 160) : 'failed' };
+  }
+}

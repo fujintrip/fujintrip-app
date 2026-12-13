@@ -53,12 +53,26 @@ test('AI planner homepage (Dec 11, 2026): / renders the planner — chat, starte
   assert.ok(html.includes('Where to next?'), 'the planner greets the traveler');
   assert.ok(html.includes('Message Fujin AI'), 'the chat composer renders');
   assert.ok(html.includes('5 days in Lisbon on a budget'), 'starter prompts render');
-  for (const href of ['href="/account"', 'href="/search"', 'href="/flights"', 'href="/hotels"']) {
+  for (const href of ['href="/trips"', 'href="/trips?tab=mine"', 'href="/search"', 'href="/flights"', 'href="/hotels"']) {
     assert.ok(html.includes(href), `the planner header links ${href}`);
   }
   // No search homepage on the landing.
   assert.ok(!html.includes('sw-bar'), 'no search widget on the planner landing');
   assert.ok(!html.includes('Travel globally.'), 'no old hero headline on the planner landing');
+});
+
+test('Trip library (Dec 12, 2026): /trips renders, the library API answers, unknown trips 404', async () => {
+  const page = await fetch(`${BASE}/trips`);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.ok(html.includes('Trips real travelers took'), 'library hero renders');
+  const lib = await fetch(`${BASE}/api/library?q=lisbon`);
+  assert.equal(lib.status, 200);
+  assert.ok(Array.isArray((await lib.json()).trips), 'library returns a list');
+  assert.equal((await fetch(`${BASE}/trips/doesnotexist1`)).status, 404);
+  assert.equal((await fetch(`${BASE}/api/trips/doesnotexist1`)).status, 404);
+  const bad = await fetch(`${BASE}/api/trips`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"plan":{}}' });
+  assert.equal(bad.status, 400, 'an incomplete plan is refused');
 });
 
 test('chat homepage (Dec 1, 2026): /search renders the old homepage — hero, widget, 7 tabs', async () => {

@@ -4,6 +4,10 @@
 //   update_trip     — writes the whole itinerary (rendered live in the page)
 //   search_flights  — live fares (Ignav, else Duffel), never invented
 //   search_hotels   — live stays (LiteAPI), never invented
+//   find_community_trips — earlier FujinTrip travelers' published trips
+//                     and their post-trip reviews (our own data)
+//   get_local_tips  — traveler-written Wikivoyage guide, fetched live
+//   find_travel_videos — recent YouTube travel videos (official API)
 // The executors below reuse the existing supplier libraries, so keys and
 // supplier quirks stay in one place.
 import type Anthropic from '@anthropic-ai/sdk';
@@ -13,6 +17,10 @@ import { fetchLiveFares, duffelMode } from './duffel';
 import { liteApiConfigured, liteApiEnv, searchLiteApiStays } from './liteapi';
 import { bookingSearchUrl } from './bookLinks';
 import { ACTIVITY_KINDS, BUDGET_LEVELS, PACE_LEVELS, googleFlightsUrl } from './tripPlan';
+import { fetchLocalVoices } from './localVoices';
+import { listPublicTrips, reviewsForRoots } from './tripStore';
+import { communityEvidence, libraryCard, rankCards, type LibraryCard } from './tripLibrary';
+import { searchTravelVideos, type VideosResult } from './youtube';
 
 // Default: Claude Haiku 5.5 while testing (user direction, Dec 12, 2026
 // — cheapest). For launch set PLANNER_MODEL in DigitalOcean, e.g.
@@ -42,10 +50,17 @@ Writing the plan (update_trip):
 - Price tiers: give three whole-party, whole-trip totals in USD — Cheapest, Best value, Premium — covering flights, stays, local transport, activities and food, each with a one-line note on what changes between tiers. These are planning estimates; when you have live results from search_flights or search_hotels, base the estimates on them.
 - tips: 3–6 practical, place-specific tips (transport passes, booking-ahead warnings, local etiquette, scams to avoid, visa basics with "check official sources").
 
+Evidence first — plans built on what real travelers did:
+- For a new destination, before the first update_trip, call find_community_trips and get_local_tips for the main city, and find_travel_videos once, all in parallel in the same turn.
+- If earlier FujinTrip travelers published reviewed trips there, build on what worked and fix what they said they would change; tell the traveler in one line (e.g. "3 travelers who did a similar trip rated it 4.6/5 and said to skip X"). Prefer places the local tips name.
+- Only repeat what tools returned. Never invent a traveler quote, review, rating, video or source. If the tools return nothing, plan from your own knowledge and don't claim traveler evidence.
+
 Live prices:
 - When the traveler has a departure city and dates, call search_flights; when the plan has dates, call search_hotels for each stop (at most 3 cities per turn). Run independent searches in parallel.
 - Quote prices only from tool results, and say where they came from. If a search returns nothing or is unavailable, say so plainly and give the planning estimate instead — never invent a fare, a hotel price, a review score or availability.
 - FujinTrip does not take payment: travelers book through the links shown on each card. Never claim something is booked or reserved.
+
+The panel shows travelers the sources behind the plan (earlier trips, guides, videos, live prices), so keep the plan consistent with what those sources said.
 
 Today's date and the current trip panel contents arrive in a system note with each message.`;
 
@@ -170,6 +185,39 @@ export const TOOLS: Anthropic.Tool[] = [
         adults: { type: 'integer' },
       },
       required: ['city', 'lat', 'lng', 'checkin', 'checkout', 'adults'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'find_community_trips',
+    description:
+      "Find trips earlier FujinTrip travelers took and published for a destination, with their post-trip reviews: rating, whether it went as planned, budget outcome, what they loved and what they would change. Returns up to 3 trips, best reviewed first, or none.",
+    input_schema: {
+      type: 'object',
+      properties: { destination: { type: 'string', description: 'City or country, e.g. "Lisbon"' } },
+      required: ['destination'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_local_tips',
+    description:
+      'Fetch traveler-written tips for one city from the Wikivoyage guide (what to see, do, eat, drink), live. Returns text, or empty when nothing was found.',
+    input_schema: {
+      type: 'object',
+      properties: { city: { type: 'string' } },
+      required: ['city'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'find_travel_videos',
+    description:
+      'Find recent YouTube travel videos about a destination. They are shown to the traveler in the trip panel; you get titles and channels.',
+    input_schema: {
+      type: 'object',
+      properties: { destination: { type: 'string' } },
+      required: ['destination'],
       additionalProperties: false,
     },
   },
@@ -379,4 +427,45 @@ export async function runSearchHotels(input: Record<string, unknown>): Promise<S
 export function toolResultText(r: FlightsResult | StaysResult): string {
   const { bookUrl: _omit, ...rest } = r;
   return JSON.stringify(rest);
+}
+
+// ---- evidence tools ---------------------------------------------------
+
+export type CommunityResult = { kind: 'community'; destination: string; trips: LibraryCard[] };
+
+export async function runFindCommunityTrips(input: Record<string, unknown>): Promise<{ result: CommunityResult; text: string }> {
+  const destination = s(input.destination);
+  const empty = { result: { kind: 'community' as const, destination, trips: [] }, text: 'No published FujinTrip trips for this destination yet.' };
+  if (!destination) return empty;
+  try {
+    const trips = await listPublicTrips(destination, 20);
+    if (!trips.length) return empty;
+    const reviews = await reviewsForRoots(trips.map((t) => t.id));
+    const cards = rankCards(trips.map((t) => libraryCard(t, reviews.get(t.id) ?? []))).slice(0, 3);
+    const byId = new Map(trips.map((t) => [t.id, t]));
+    const evidence = cards.map((c) => communityEvidence(byId.get(c.id)!, reviews.get(c.id) ?? []));
+    return { result: { kind: 'community', destination, trips: cards }, text: JSON.stringify(evidence) };
+  } catch (e) {
+    console.error('[planner] community lookup failed', e);
+    return { ...empty, text: 'The trip library is unavailable right now.' };
+  }
+}
+
+export type TipsResult = { kind: 'tips'; city: string; source: string; found: boolean };
+
+export async function runGetLocalTips(input: Record<string, unknown>): Promise<{ result: TipsResult; text: string }> {
+  const city = s(input.city);
+  const voices = city ? await fetchLocalVoices(city).catch(() => ({ text: '', source: '' })) : { text: '', source: '' };
+  return {
+    result: { kind: 'tips', city, source: voices.text ? 'Wikivoyage' : '', found: Boolean(voices.text) },
+    text: voices.text || `No traveler tips found for ${city || 'that city'} — do not invent any.`,
+  };
+}
+
+export async function runFindTravelVideos(input: Record<string, unknown>): Promise<{ result: VideosResult; text: string }> {
+  const r = await searchTravelVideos(s(input.destination));
+  const text = r.videos.length
+    ? JSON.stringify(r.videos.map((v) => ({ title: v.title, channel: v.channel, published: v.publishedAt })))
+    : `No videos (${r.reason ?? 'none found'}).`;
+  return { result: r, text };
 }

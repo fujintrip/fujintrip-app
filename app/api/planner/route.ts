@@ -1,24 +1,21 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { NextRequest } from 'next/server';
-import { PLANNER_MODEL, supportsServerFallback, SYSTEM_PROMPT, TOOLS, runSearchFlights, runSearchHotels, toolResultText } from '../../../lib/plannerAgent';
+import {
+  PLANNER_MODEL,
+  supportsServerFallback,
+  SYSTEM_PROMPT,
+  TOOLS,
+  runFindCommunityTrips,
+  runFindTravelVideos,
+  runGetLocalTips,
+  runSearchFlights,
+  runSearchHotels,
+  toolResultText,
+} from '../../../lib/plannerAgent';
 import { sanitizeTrip, type TripPlan } from '../../../lib/tripPlan';
 import { clientIp, rateLimitOk } from '../../../lib/serverStore';
 import { IP_ALLOWANCE_MULTIPLIER, freeMessageLimit, plannerGate } from '../../../lib/plannerGate';
-import { isClerkConfigured } from '../../../lib/auth';
-
-// Signed-in check. Clerk only runs when its keys are set (middleware.ts),
-// so auth() is only called then; any failure counts as signed out.
-async function signedInUserId(): Promise<string | null> {
-  if (!process.env.CLERK_SECRET_KEY) return null;
-  try {
-    const { auth } = await import('@clerk/nextjs/server');
-    const { userId } = await auth();
-    return userId ?? null;
-  } catch (e) {
-    console.error('[planner] auth check failed', e);
-    return null;
-  }
-}
+import { authConfigured as clerkReady, signedInUserId } from '../../../lib/owner';
 
 /**
  * POST /api/planner — Fujin AI planner (Dec 11, 2026 rebuild).
@@ -30,6 +27,9 @@ async function signedInUserId(): Promise<string | null> {
  *   { type: 'trip', trip }             the full, sanitized plan
  *   { type: 'flights', result }        live fare results
  *   { type: 'stays', result }          live hotel results
+ *   { type: 'community', result }      earlier travelers' published trips
+ *   { type: 'tips', result }           Wikivoyage tips found (or not) for a city
+ *   { type: 'videos', result }         YouTube travel videos
  *   { type: 'gate', free }            free replies used up: sign up to continue
  *   { type: 'error', message }
  *   { type: 'done' }
@@ -90,8 +90,7 @@ export async function POST(req: NextRequest) {
         return finish();
       }
       const ip = clientIp(req);
-      const authConfigured =
-        isClerkConfigured(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) && Boolean(process.env.CLERK_SECRET_KEY);
+      const authConfigured = clerkReady();
       const userId = authConfigured ? await signedInUserId() : null;
       const free = freeMessageLimit();
       const userTurns = history.filter((m) => m.role === 'user').length;
@@ -139,15 +138,15 @@ export async function POST(req: NextRequest) {
               send({ type: 'text', delta: event.delta.text });
             } else if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
               const name = event.content_block.name;
-              send({
-                type: 'status',
-                label:
-                  name === 'update_trip'
-                    ? 'Building your itinerary…'
-                    : name === 'search_flights'
-                      ? 'Checking live flight prices…'
-                      : 'Checking hotel rates…',
-              });
+              const labels: Record<string, string> = {
+                update_trip: 'Building your itinerary…',
+                search_flights: 'Checking live flight prices…',
+                search_hotels: 'Checking hotel rates…',
+                find_community_trips: 'Reading trips past travelers took…',
+                get_local_tips: 'Reading traveler guides…',
+                find_travel_videos: 'Finding recent travel videos…',
+              };
+              send({ type: 'status', label: labels[name] ?? 'Working…' });
             }
           }
 
@@ -182,6 +181,21 @@ export async function POST(req: NextRequest) {
                   const r = await runSearchHotels(input);
                   send({ type: 'stays', result: r });
                   return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
+                }
+                if (tu.name === 'find_community_trips') {
+                  const { result, text } = await runFindCommunityTrips(input);
+                  send({ type: 'community', result });
+                  return { type: 'tool_result', tool_use_id: tu.id, content: text };
+                }
+                if (tu.name === 'get_local_tips') {
+                  const { result, text } = await runGetLocalTips(input);
+                  send({ type: 'tips', result });
+                  return { type: 'tool_result', tool_use_id: tu.id, content: text };
+                }
+                if (tu.name === 'find_travel_videos') {
+                  const { result, text } = await runFindTravelVideos(input);
+                  send({ type: 'videos', result });
+                  return { type: 'tool_result', tool_use_id: tu.id, content: text };
                 }
                 return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: `Unknown tool ${tu.name}` };
               } catch (e) {
