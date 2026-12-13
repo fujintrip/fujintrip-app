@@ -1,8 +1,24 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { NextRequest } from 'next/server';
-import { PLANNER_MODEL, SYSTEM_PROMPT, TOOLS, runSearchFlights, runSearchHotels, toolResultText } from '../../../lib/plannerAgent';
+import { PLANNER_MODEL, supportsServerFallback, SYSTEM_PROMPT, TOOLS, runSearchFlights, runSearchHotels, toolResultText } from '../../../lib/plannerAgent';
 import { sanitizeTrip, type TripPlan } from '../../../lib/tripPlan';
 import { clientIp, rateLimitOk } from '../../../lib/serverStore';
+import { IP_ALLOWANCE_MULTIPLIER, freeMessageLimit, plannerGate } from '../../../lib/plannerGate';
+import { isClerkConfigured } from '../../../lib/auth';
+
+// Signed-in check. Clerk only runs when its keys are set (middleware.ts),
+// so auth() is only called then; any failure counts as signed out.
+async function signedInUserId(): Promise<string | null> {
+  if (!process.env.CLERK_SECRET_KEY) return null;
+  try {
+    const { auth } = await import('@clerk/nextjs/server');
+    const { userId } = await auth();
+    return userId ?? null;
+  } catch (e) {
+    console.error('[planner] auth check failed', e);
+    return null;
+  }
+}
 
 /**
  * POST /api/planner — Fujin AI planner (Dec 11, 2026 rebuild).
@@ -14,6 +30,7 @@ import { clientIp, rateLimitOk } from '../../../lib/serverStore';
  *   { type: 'trip', trip }             the full, sanitized plan
  *   { type: 'flights', result }        live fare results
  *   { type: 'stays', result }          live hotel results
+ *   { type: 'gate', free }            free replies used up: sign up to continue
  *   { type: 'error', message }
  *   { type: 'done' }
  * ANTHROPIC_API_KEY never leaves the server.
@@ -72,7 +89,22 @@ export async function POST(req: NextRequest) {
         send({ type: 'error', message: 'Fujin AI is not connected yet (ANTHROPIC_API_KEY is not set on the server).' });
         return finish();
       }
-      if (!rateLimitOk(`planner:${clientIp(req)}`, 60, 60 * 60 * 1000)) {
+      const ip = clientIp(req);
+      const authConfigured =
+        isClerkConfigured(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) && Boolean(process.env.CLERK_SECRET_KEY);
+      const userId = authConfigured ? await signedInUserId() : null;
+      const free = freeMessageLimit();
+      const userTurns = history.filter((m) => m.role === 'user').length;
+      // Only anonymous requests that would otherwise pass spend the IP allowance.
+      const ipAllowed =
+        !authConfigured || userId !== null || userTurns > free
+          ? true
+          : rateLimitOk(`planner-anon:${ip}`, free * IP_ALLOWANCE_MULTIPLIER, 24 * 60 * 60 * 1000);
+      if (plannerGate({ authConfigured, signedIn: userId !== null, userTurns, ipAllowed, free }) === 'signup') {
+        send({ type: 'gate', free });
+        return finish();
+      }
+      if (!rateLimitOk(`planner:${userId ?? ip}`, 60, 60 * 60 * 1000)) {
         send({ type: 'error', message: 'You have sent a lot of messages this hour — please try again in a little while.' });
         return finish();
       }
@@ -90,8 +122,9 @@ export async function POST(req: NextRequest) {
             {
               model: PLANNER_MODEL,
               max_tokens: 32000,
-              betas: ['server-side-fallback-2026-07-01'],
-              fallbacks: 'default',
+              ...(supportsServerFallback(PLANNER_MODEL)
+                ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }
+                : {}),
               output_config: { effort: (process.env.PLANNER_EFFORT as 'low' | 'medium' | 'high') || 'low' },
               cache_control: { type: 'ephemeral' },
               system: SYSTEM_PROMPT,

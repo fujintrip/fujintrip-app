@@ -94,6 +94,7 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
 // the earns-nothing state. Served by GET /api/sources-config from
 // env vars; never contains a secret.
 export type AffiliateConfig = {
+  bookingAid?: string; // Booking.com Affiliate Partner ID (aid)
   expediaId?: string;
   fareHarborLink?: string; // dashboard link template, may contain {city}
   civitatisId?: string;
@@ -194,7 +195,7 @@ export function bookingSearchUrl(input: {
   checkout: string; // YYYY-MM-DD
   adults: number;
   childrenAges?: number[];
-}): string {
+}, config: AffiliateConfig = EMPTY_AFFILIATES): string {
   const params = new URLSearchParams({
     ss: input.city,
     checkin: input.checkin,
@@ -209,6 +210,9 @@ export function bookingSearchUrl(input: {
     params.set('group_children', String(ages.length));
     for (const age of ages) params.append('age', String(age));
   }
+  // Booking.com affiliate links carry the partner id as aid=<id>.
+  const aid = clean(config.bookingAid);
+  if (aid) params.set('aid', aid);
   return `https://www.booking.com/searchresults.html?${params.toString()}`;
 }
 

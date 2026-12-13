@@ -17,7 +17,10 @@ import {
   type TripPlan,
 } from '../../lib/tripPlan';
 import type { FlightsResult, StaysResult } from '../../lib/plannerAgent';
-import { bookingSearchUrl } from '../../lib/bookLinks';
+import { bookingSearchUrl, viatorSearchUrl, type AffiliateConfig } from '../../lib/bookLinks';
+import { FREE_PLAN_DAYS, isDayLocked } from '../../lib/plannerGate';
+import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
+import { useAccount } from '../AccountGate';
 import { GLOBAL_DESTINATIONS, leadPhotoFor } from '../../lib/data';
 import { dayColor } from './dayColors';
 import s from './Planner.module.css';
@@ -27,10 +30,21 @@ const PlannerMap = dynamic(() => import('./PlannerMap'), {
   loading: () => <div className={s.mapLoading}>Loading map…</div>,
 });
 
-type Msg = { id: string; role: 'user' | 'assistant'; content: string; status?: string; error?: string };
+type Msg = { id: string; role: 'user' | 'assistant'; content: string; status?: string; error?: string; gate?: boolean };
 type Saved = { v: 1; messages: Msg[]; trip: TripPlan | null; flights: FlightsResult | null; stays: Record<string, StaysResult> };
 
 const STORE_KEY = 'fujin-planner-v1';
+// Mirrors PLANNER_FREE_MESSAGES' default; the server is the real gate.
+const FREE_MESSAGES = 2;
+const signUpHref = `${CLERK_SIGN_UP_URL}?redirect_url=${encodeURIComponent('/')}`;
+const signInHref = `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent('/')}`;
+
+// FujinTrip's strongest selling points, shown on the welcome screen.
+const VALUE_PROPS = [
+  { icon: '💰', title: 'One trip, three prices', text: 'Cheapest, Best value and Premium side by side — you see exactly what more money buys.' },
+  { icon: '✈️', title: 'Real prices, clearly labeled', text: 'Live fares and hotel rates where we have them. Estimates are marked — never dressed up.' },
+  { icon: '🤝', title: 'Book direct, no FujinTrip fees', text: 'You book with the airline, hotel or site you trust. Planning is free.' },
+];
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 const STARTERS = [
@@ -112,6 +126,10 @@ export default function Planner() {
   const [focusDay, setFocusDay] = useState<number | null>(null);
   const [tripPulse, setTripPulse] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [affiliates, setAffiliates] = useState<AffiliateConfig>({});
+  const account = useAccount();
+  // The gate only applies once sign-up exists (Clerk configured).
+  const unlocked = !account.configured || account.signedIn;
   const loaded = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const chatEnd = useRef<HTMLDivElement>(null);
@@ -124,7 +142,7 @@ export default function Planner() {
       if (raw) {
         const saved = JSON.parse(raw) as Saved;
         if (saved.v === 1) {
-          setMessages((saved.messages ?? []).filter((m) => m.content || m.error));
+          setMessages((saved.messages ?? []).filter((m) => m.content || m.error || m.gate));
           setTrip(saved.trip ? sanitizeTrip(saved.trip) : null);
           setFlights(saved.flights ?? null);
           setStays(saved.stays ?? {});
@@ -135,6 +153,10 @@ export default function Planner() {
     }
     setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
     loaded.current = true;
+    fetch('/api/sources-config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j?.affiliates && setAffiliates(j.affiliates as AffiliateConfig))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -232,6 +254,9 @@ export default function Planner() {
               case 'error':
                 patchLast((m) => ({ ...m, error: String(ev.message ?? 'Something went wrong.'), status: undefined }));
                 break;
+              case 'gate':
+                patchLast((m) => ({ ...m, gate: true, status: undefined }));
+                break;
             }
           }
         }
@@ -264,6 +289,9 @@ export default function Planner() {
   };
 
   const empty = messages.length === 0;
+  const userTurns = messages.filter((m) => m.role === 'user').length;
+  const freeLeft = Math.max(0, FREE_MESSAGES - userTurns);
+  const gated = !unlocked && messages.some((m) => m.gate);
 
   return (
     <div className={s.app}>
@@ -308,10 +336,22 @@ export default function Planner() {
               <div className={s.welcome}>
                 <div className={s.avatarLg}>風</div>
                 <h1 className={s.welcomeTitle}>Where to next?</h1>
+                <p className={s.kicker}>One trip. Three prices. You choose.</p>
                 <p className={s.welcomeSub}>
                   Tell me where you dream of going — or just a vibe. I&apos;ll build a day-by-day plan with a map and live prices in seconds,
                   then refine it with you.
                 </p>
+                <ul className={s.props}>
+                  {VALUE_PROPS.map((v) => (
+                    <li key={v.title}>
+                      <span aria-hidden>{v.icon}</span>
+                      <div>
+                        <b>{v.title}</b>
+                        <small>{v.text}</small>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
                 <div className={s.chips}>
                   {STARTERS.map((t) => (
                     <button key={t} type="button" className={s.chip} onClick={() => send(t)}>
@@ -338,6 +378,7 @@ export default function Planner() {
                           </div>
                         )}
                         {m.error && <div className={s.errorBox}>{m.error}</div>}
+                        {m.gate && <SignUpCard />}
                       </div>
                     </div>
                   )
@@ -353,7 +394,7 @@ export default function Planner() {
           </div>
 
           <div className={s.composerWrap}>
-            {trip && !busy && (
+            {trip && !busy && !gated && (
               <div className={s.refiners}>
                 {REFINERS.map((t) => (
                   <button key={t} type="button" className={s.chipSm} onClick={() => send(t)}>
@@ -371,6 +412,7 @@ export default function Planner() {
             >
               <textarea
                 ref={inputRef}
+                disabled={gated}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -394,6 +436,12 @@ export default function Planner() {
                 </button>
               )}
             </form>
+            {!unlocked && !gated && userTurns > 0 && (
+              <p className={s.freeLeft}>
+                {freeLeft > 0 ? `${freeLeft} free message${freeLeft === 1 ? '' : 's'} left · ` : 'Free messages used · '}
+                <a href={signUpHref}>Sign up free for unlimited planning</a>
+              </p>
+            )}
             <p className={s.fineprint}>Fujin AI can make mistakes. Prices are estimates unless marked live — always confirm before booking.</p>
           </div>
         </section>
@@ -410,6 +458,8 @@ export default function Planner() {
               focusDay={focusDay}
               setFocusDay={setFocusDay}
               busy={busy}
+              unlocked={unlocked}
+              affiliates={affiliates}
             />
           ) : (
             <Inspiration onPick={(t) => send(t)} busy={busy} />
@@ -458,7 +508,11 @@ function TripView({
   focusDay,
   setFocusDay,
   busy,
+  unlocked,
+  affiliates,
 }: {
+  unlocked: boolean;
+  affiliates: AffiliateConfig;
   trip: TripPlan;
   flights: FlightsResult | null;
   stays: Record<string, StaysResult>;
@@ -474,6 +528,11 @@ function TripView({
     trip.startDate && trip.endDate
       ? `${fmtDate(trip.startDate, { month: 'short', day: 'numeric' })} – ${fmtDate(trip.endDate, { month: 'short', day: 'numeric', year: 'numeric' })}`
       : 'Dates flexible';
+  const lockedCount = trip.days.filter((d) => isDayLocked(d.day, unlocked)).length;
+  const mapTrip = useMemo(
+    () => (lockedCount ? { ...trip, days: trip.days.filter((d) => !isDayLocked(d.day, unlocked)) } : trip),
+    [trip, lockedCount, unlocked]
+  );
   const liveCount = (flights?.offers.length ? 1 : 0) + Object.values(stays).filter((r) => r.stays.length).length;
 
   return (
@@ -507,7 +566,7 @@ function TripView({
 
         {tab === 'map' && (
           <div className={s.mapInline}>
-            <PlannerMap trip={trip} focusDay={focusDay} />
+            <PlannerMap trip={mapTrip} focusDay={focusDay} />
           </div>
         )}
 
@@ -515,6 +574,7 @@ function TripView({
           <div className={s.planBody}>
             {trip.summary && <p className={s.summary}>{trip.summary}</p>}
 
+            <h3 className={s.sectionTitle}>Same trip, three ways to pay</h3>
             <div className={s.tiers}>
               {trip.tiers.map((t) => (
                 <div key={t.name} className={`${s.tier} ${t.name === 'Best value' ? s.tierBest : ''}`}>
@@ -583,7 +643,12 @@ function TripView({
             {trip.days
               .filter((d) => focusDay === null || d.day === focusDay)
               .map((d) => (
-                <article key={d.day} className={s.day} style={{ ['--day' as string]: dayColor(d.day) }}>
+                <article
+                  key={d.day}
+                  className={`${s.day} ${isDayLocked(d.day, unlocked) ? s.locked : ''}`}
+                  style={{ ['--day' as string]: dayColor(d.day) }}
+                  aria-hidden={isDayLocked(d.day, unlocked) || undefined}
+                >
                   <header className={s.dayHead}>
                     <span className={s.dayNum}>{d.day}</span>
                     <div>
@@ -624,7 +689,25 @@ function TripView({
                 </article>
               ))}
 
-            {trip.tips.length > 0 && (
+            {lockedCount > 0 && (
+              <div className={s.unlockCard}>
+                <b>
+                  Unlock day{lockedCount === 1 ? '' : 's'} {FREE_PLAN_DAYS + 1}
+                  {lockedCount > 1 ? `–${FREE_PLAN_DAYS + lockedCount}` : ''}, the full map and local tips
+                </b>
+                <p>Create a free account — no password, just a magic link to your email. Keep chatting with Fujin AI as long as you like.</p>
+                <div className={s.unlockBtns}>
+                  <a className={s.bookBtn} href={signUpHref}>
+                    Sign up free
+                  </a>
+                  <a className={s.linkBtn} href={signInHref}>
+                    I have an account
+                  </a>
+                </div>
+              </div>
+            )}
+
+            {trip.tips.length > 0 && lockedCount === 0 && (
               <div className={s.tips}>
                 <h3>Good to know</h3>
                 <ul>
@@ -637,17 +720,27 @@ function TripView({
           </div>
         )}
 
-        {tab === 'book' && <Bookings trip={trip} flights={flights} stays={stays} />}
+        {tab === 'book' && <Bookings trip={trip} flights={flights} stays={stays} affiliates={affiliates} />}
       </div>
 
       <aside className={s.mapSide} aria-label="Trip map">
-        <PlannerMap trip={trip} focusDay={focusDay} />
+        <PlannerMap trip={mapTrip} focusDay={focusDay} />
       </aside>
     </div>
   );
 }
 
-function Bookings({ trip, flights, stays }: { trip: TripPlan; flights: FlightsResult | null; stays: Record<string, StaysResult> }) {
+function Bookings({
+  trip,
+  flights,
+  stays,
+  affiliates,
+}: {
+  trip: TripPlan;
+  flights: FlightsResult | null;
+  stays: Record<string, StaysResult>;
+  affiliates: AffiliateConfig;
+}) {
   const legs = stopDates(trip);
   return (
     <div className={s.planBody}>
@@ -700,7 +793,9 @@ function Bookings({ trip, flights, stays }: { trip: TripPlan; flights: FlightsRe
         const stop = trip.stops.find((st) => st.city === leg.city);
         const url =
           r?.bookUrl ??
-          (leg.checkin ? bookingSearchUrl({ city: leg.city, checkin: leg.checkin, checkout: leg.checkout, adults: trip.adults }) : `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(leg.city)}`);
+          (leg.checkin
+            ? bookingSearchUrl({ city: leg.city, checkin: leg.checkin, checkout: leg.checkout, adults: trip.adults }, affiliates)
+            : `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(leg.city)}${affiliates.bookingAid ? `&aid=${encodeURIComponent(affiliates.bookingAid)}` : ''}`);
         return (
           <section key={leg.city} className={s.bookCard}>
             <h3>🛏️ Stay in {leg.city}</h3>
@@ -733,13 +828,35 @@ function Bookings({ trip, flights, stays }: { trip: TripPlan; flights: FlightsRe
             ) : r ? (
               <p className={s.muted}>No live rates ({r.reason ?? 'unavailable'}).</p>
             ) : null}
-            <a className={s.bookBtn} href={url} target="_blank" rel="noopener noreferrer">
-              See stays on Booking.com ↗
-            </a>
+            <div className={s.unlockBtns}>
+              <a className={s.bookBtn} href={url} target="_blank" rel="noopener noreferrer sponsored">
+                See stays on Booking.com ↗
+              </a>
+              <a className={s.linkBtn} href={viatorSearchUrl(leg.city)} target="_blank" rel="noopener noreferrer sponsored">
+                🎟️ Tours & tickets in {leg.city} ↗
+              </a>
+            </div>
           </section>
         );
       })}
       <p className={s.fineprint}>FujinTrip doesn&apos;t take payment — you book directly with the airline, hotel or booking site. We may earn a commission on some links.</p>
+    </div>
+  );
+}
+
+function SignUpCard() {
+  return (
+    <div className={s.gateCard}>
+      <b>You&apos;ve used your {FREE_MESSAGES} free messages ✨</b>
+      <p>Create a free account to keep planning, unlock the full day-by-day plan and save your trip. No password — we email you a magic link.</p>
+      <div className={s.unlockBtns}>
+        <a className={s.bookBtn} href={signUpHref}>
+          Sign up free
+        </a>
+        <a className={s.linkBtn} href={signInHref}>
+          Sign in
+        </a>
+      </div>
     </div>
   );
 }

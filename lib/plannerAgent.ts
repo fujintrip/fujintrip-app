@@ -14,7 +14,16 @@ import { liteApiConfigured, liteApiEnv, searchLiteApiStays } from './liteapi';
 import { bookingSearchUrl } from './bookLinks';
 import { ACTIVITY_KINDS, BUDGET_LEVELS, PACE_LEVELS, googleFlightsUrl } from './tripPlan';
 
-export const PLANNER_MODEL = process.env.PLANNER_MODEL || 'claude-opus-5-5';
+// Default: Claude Haiku 5.5 while testing (user direction, Dec 12, 2026
+// — cheapest). For launch set PLANNER_MODEL in DigitalOcean, e.g.
+// claude-sonnet-5-5 or claude-opus-5-5; no code change needed.
+export const PLANNER_MODEL = process.env.PLANNER_MODEL || 'claude-haiku-5-5';
+
+// Server-side refusal fallbacks exist only for some models (not Haiku);
+// sending the parameter to others would fail the request.
+export function supportsServerFallback(model: string): boolean {
+  return /^claude-(opus-5-5|opus-5|sonnet-5-5|fable-5)/.test(model);
+}
 
 export const SYSTEM_PROMPT = `You are Fujin AI, the travel planner inside FujinTrip (fujintrip.com). FujinTrip's promise: "Ride the wind. Pay less." — great trips at honest prices.
 
@@ -334,7 +343,7 @@ export async function runSearchHotels(input: Record<string, unknown>): Promise<S
     source: 'none',
     live: false,
     stays: [],
-    bookUrl: bookingSearchUrl({ city, checkin, checkout, adults }),
+    bookUrl: bookingSearchUrl({ city, checkin, checkout, adults }, { bookingAid: process.env.BOOKING_AFFILIATE_ID?.trim() || undefined }),
   };
   if (!city || !ISO.test(checkin) || !ISO.test(checkout) || checkout <= checkin) {
     return { ...base, reason: 'missing city or valid dates' };

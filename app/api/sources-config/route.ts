@@ -32,6 +32,7 @@ export async function GET() {
     return v ? v : undefined;
   };
   const affiliates: AffiliateConfig = {
+    bookingAid: clean('BOOKING_AFFILIATE_ID'),
     expediaId: clean('EXPEDIA_AFFILIATE_ID'),
     fareHarborLink: clean('FAREHARBOR_AFFILIATE_LINK'),
     civitatisId: clean('CIVITATIS_AFFILIATE_ID'),
