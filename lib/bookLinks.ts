@@ -32,12 +32,12 @@
 // ever reaches the browser. Until an ID is configured the link is
 // plain and the disclosure says FujinTrip earns nothing:
 //
-//  - Expedia (Travel Creator, up to 4%): Hotel-Search deep link
-//    with destination/dates — pattern observed on Rome2rio's own
-//    Expedia affiliate link, Dec 9, 2026. With EXPEDIA_AFFILIATE_ID
-//    set, the Partnerize affcid parameters mirror that observed
-//    link; confirm the exact values in Creator Toolbox after
-//    signup (user-steps doc).
+//  - Expedia (Travel Creator, up to 4%): affiliate wrapper link
+//    verified in Creator Toolbox after signup, Dec 12, 2026:
+//    expedia.com/affiliate?siteid=1&landingPage=<encoded
+//    Hotel-Search>&camref=<EXPEDIA_AFFILIATE_ID>&creativeref=<
+//    EXPEDIA_CREATIVE_REF>. camref and creativeref are constant
+//    per account; adref is per generated link and omitted.
 //  - FareHarbor Distribution (15%) / Walks-Devour food tours (15%):
 //    tracked links are generated in their dashboards, so the env
 //    value may be a full link template with {city} where the city
@@ -95,7 +95,8 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
 // env vars; never contains a secret.
 export type AffiliateConfig = {
   bookingAid?: string; // Booking.com Affiliate Partner ID (aid)
-  expediaId?: string;
+  expediaId?: string; // Travel Creator camref
+  expediaCreativeRef?: string; // Travel Creator creativeref
   fareHarborLink?: string; // dashboard link template, may contain {city}
   civitatisId?: string;
   walksDevourLink?: string; // dashboard link template, may contain {city}
@@ -216,12 +217,13 @@ export function bookingSearchUrl(input: {
   return `https://www.booking.com/searchresults.html?${params.toString()}`;
 }
 
-// Expedia stay search for one stop. The Hotel-Search pattern
-// (destination / startDate / endDate / sort) is the one Rome2rio's
-// own affiliate link used on Dec 9, 2026. With the Travel Creator
-// ID configured, the Partnerize affcid parameters mirror that
-// observed link (affcid=US.DIRECT.PHG.<id>.0); confirm the exact
-// values in Creator Toolbox after signup — see the user-steps doc.
+// Expedia stay search for one stop. Plain: Hotel-Search deep link
+// (destination / startDate / endDate / sort). With the Travel
+// Creator camref configured, the search URL rides inside the
+// affiliate wrapper verified in Creator Toolbox on Dec 12, 2026:
+// expedia.com/affiliate?siteid=1&landingPage=<encoded search>
+// &camref=<id>&creativeref=<ref>. adref is per generated link in
+// the Toolbox and is omitted rather than invented.
 export function expediaSearchUrl(
   input: { city: string; checkin: string; checkout: string },
   config: AffiliateConfig = EMPTY_AFFILIATES
@@ -232,12 +234,17 @@ export function expediaSearchUrl(
     endDate: input.checkout,
     sort: 'RECOMMENDED',
   });
+  const search = `https://www.expedia.com/Hotel-Search?${params.toString()}`;
   const id = clean(config.expediaId);
-  if (id) {
-    params.set('affcid', `US.DIRECT.PHG.${id}.0`);
-    params.set('my_ad', `AFF.US.DIRECT.PHG.${id}.0`);
-  }
-  return `https://www.expedia.com/Hotel-Search?${params.toString()}`;
+  if (!id) return search;
+  const wrapper = new URLSearchParams({
+    siteid: '1',
+    landingPage: search,
+    camref: id,
+  });
+  const creativeRef = clean(config.expediaCreativeRef);
+  if (creativeRef) wrapper.set('creativeref', creativeRef);
+  return `https://www.expedia.com/affiliate?${wrapper.toString()}`;
 }
 
 // Dashboard-template links (FareHarbor, Walks & Devour): the env

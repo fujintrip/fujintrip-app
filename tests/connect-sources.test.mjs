@@ -121,18 +121,27 @@ test('disclosures: earns-nothing until the ID/template/marker is configured', ()
   assert.match(commissionDisclosure('viator', config), /may earn a commission/);
 });
 
-test('expediaSearchUrl: Hotel-Search pattern, Partnerize params only with ID', () => {
+test('expediaSearchUrl: plain Hotel-Search; Creator wrapper only with camref', () => {
   const plain = expediaSearchUrl({ city: 'Paris', checkin: '2027-03-10', checkout: '2027-03-13' });
   assert.ok(plain.startsWith('https://www.expedia.com/Hotel-Search?'));
   assert.match(plain, /destination=Paris/);
   assert.match(plain, /startDate=2027-03-10/);
   assert.match(plain, /endDate=2027-03-13/);
-  assert.doesNotMatch(plain, /affcid/);
+  assert.doesNotMatch(plain, /camref/);
+  // Structure verified in Creator Toolbox Dec 12, 2026.
   const tracked = expediaSearchUrl(
     { city: 'Paris', checkin: '2027-03-10', checkout: '2027-03-13' },
-    { expediaId: '1011l999' }
+    { expediaId: '1100l6ANw6', expediaCreativeRef: '1100l68075' }
   );
-  assert.match(tracked, /affcid=US\.DIRECT\.PHG\.1011l999\.0/);
+  const url = new URL(tracked);
+  assert.equal(url.origin + url.pathname, 'https://www.expedia.com/affiliate');
+  assert.equal(url.searchParams.get('siteid'), '1');
+  assert.equal(url.searchParams.get('camref'), '1100l6ANw6');
+  assert.equal(url.searchParams.get('creativeref'), '1100l68075');
+  const landing = new URL(url.searchParams.get('landingPage'));
+  assert.equal(landing.pathname, '/Hotel-Search');
+  assert.equal(landing.searchParams.get('destination'), 'Paris');
+  assert.equal(landing.searchParams.get('startDate'), '2027-03-10');
 });
 
 test('template links substitute {city}; plain links stay plain without one', () => {

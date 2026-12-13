@@ -34,6 +34,7 @@ export async function GET() {
   const affiliates: AffiliateConfig = {
     bookingAid: clean('BOOKING_AFFILIATE_ID'),
     expediaId: clean('EXPEDIA_AFFILIATE_ID'),
+    expediaCreativeRef: clean('EXPEDIA_CREATIVE_REF'),
     fareHarborLink: clean('FAREHARBOR_AFFILIATE_LINK'),
     civitatisId: clean('CIVITATIS_AFFILIATE_ID'),
     walksDevourLink: clean('WALKS_DEVOUR_AFFILIATE_LINK'),
