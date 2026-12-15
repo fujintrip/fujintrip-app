@@ -1,13 +1,14 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { isClerkConfigured } from '../../lib/auth';
 import { PLANNER_MODEL } from '../../lib/plannerAgent';
 import { freeMessageLimit } from '../../lib/plannerGate';
 import { liteApiEnv } from '../../lib/liteapi';
 import { duffelMode } from '../../lib/duffel';
 import { VIATOR_AFFILIATE_PID } from '../../lib/bookLinks';
 import { storeHealth } from '../../lib/tripStore';
+import { checkClerk, checkLiteApi, checkPlaces, checkYouTube } from '../../lib/statusChecks';
+import { googlePlacesQuotaState } from '../../lib/googlePlaces';
 
 /**
  * /status?key=… — system wiring checklist for the site owner (Dec 12,
@@ -41,9 +42,16 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
   const expected = (process.env.STATUS_KEY ?? '').trim();
   if (!expected || searchParams.key !== expected) notFound();
 
-  const ai = await anthropicCheck();
-  const clerk = isClerkConfigured(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) && has('CLERK_SECRET_KEY');
   const lite = liteApiEnv();
+  // Live checks run in parallel: each makes the cheapest real call.
+  const [ai, clerkCheck, liteCheck, placesCheck, ytCheck] = await Promise.all([
+    anthropicCheck(),
+    checkClerk(),
+    checkLiteApi(fetch, lite),
+    checkPlaces(),
+    checkYouTube(),
+  ]);
+  const placesQuota = googlePlacesQuotaState();
   const db = await storeHealth().catch((e) => ({ mode: 'postgres' as const, ok: false, trips: null, error: String(e).slice(0, 120) }));
 
   const rows: Row[] = [
@@ -51,9 +59,8 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
     {
       name: 'Clerk',
       role: `Sign-up · free-message gate (${freeMessageLimit()} free)`,
-      state: clerk ? (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith('pk_test_') ? 'test' : 'ok') : 'missing',
-      detail: clerk ? 'Gate ON: visitors get the free messages, then sign up.' : 'Gate OFF: chat is unlimited and nobody can sign up.',
-      env: 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY',
+      ...clerkCheck,
+      env: 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY (Run AND build time), CLERK_SECRET_KEY',
       signup: 'https://clerk.com',
       priority: 'Required',
     },
@@ -78,9 +85,8 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
     {
       name: 'LiteAPI',
       role: 'Live hotel rates + your margin',
-      state: lite === 'production' ? 'ok' : lite === 'sandbox' ? 'test' : 'missing',
-      detail: lite ? `${lite} · margin ${process.env.LITEAPI_MARGIN_PERCENT || '5'}%` : 'Planner shows Booking.com links only.',
-      env: 'LITEAPI_API_KEY, LITEAPI_ENV, LITEAPI_MARGIN_PERCENT',
+      ...liteCheck,
+      env: 'LITEAPI_API_KEY (+ optional LITEAPI_ENV, LITEAPI_MARGIN_PERCENT)',
       signup: 'https://liteapi.travel',
       priority: 'Revenue',
     },
@@ -158,10 +164,13 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
     },
     {
       name: 'Google Places',
-      role: 'Ratings on stays and places',
-      state: has('GOOGLE_PLACES_API_KEY') ? 'ok' : 'missing',
-      detail: has('GOOGLE_PLACES_API_KEY') ? 'Connected (capped in code)' : 'Not connected',
-      env: 'GOOGLE_PLACES_API_KEY',
+      role: 'Google rating + review count on places (not stored — Google terms)',
+      state: placesCheck.state,
+      detail:
+        placesCheck.state === 'ok'
+          ? `Key works · rating chips used today ${placesQuota.dayCount}/${placesQuota.dayCap}, this month ${placesQuota.monthCount}/${placesQuota.monthCap} (since last restart)`
+          : placesCheck.detail,
+      env: 'GOOGLE_PLACES_API_KEY (+ optional GOOGLE_PLACES_DAILY_CAP, GOOGLE_PLACES_MONTHLY_CAP)',
       signup: 'https://console.cloud.google.com',
       priority: 'Optional',
     },
@@ -177,9 +186,8 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
     {
       name: 'YouTube Data API',
       role: 'Recent travel videos in each plan',
-      state: has('YOUTUBE_API_KEY') ? 'ok' : 'missing',
-      detail: has('YOUTUBE_API_KEY') ? 'Connected (≈90 searches/day cap)' : 'Not connected',
-      env: 'YOUTUBE_API_KEY',
+      ...ytCheck,
+      env: 'YOUTUBE_API_KEY (+ optional YOUTUBE_DAILY_CAP)',
       signup: 'https://console.cloud.google.com/apis/library/youtube.googleapis.com',
       priority: 'Recommended',
     },

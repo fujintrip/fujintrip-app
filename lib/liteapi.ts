@@ -11,7 +11,8 @@
 //    false and the stay card keeps today's planning estimate +
 //    Booking.com/Expedia links, byte-for-byte the old behavior.
 //  - Environment: LITEAPI_ENV=sandbox|production, else the key
-//    prefix decides (sand_/sandbox_ = sandbox, prod_ = production).
+//    prefix decides (san… — sand_/sandbox_/san_ — = sandbox, prod_ =
+//    production; Nuitée sandbox keys start with "san", Dec 14).
 //    Any doubt resolves to sandbox, so test data is never labeled
 //    live. Sandbox rates render labeled "sandbox test data".
 //  - Margin: LITEAPI_MARGIN_PERCENT, default 5 — modest on purpose
@@ -94,7 +95,7 @@ export function liteApiEnv(): LiteApiEnv | null {
   if (declared === 'sandbox') return 'sandbox';
   if (declared === 'production') {
     // A sandbox key can never be production, whatever the env says.
-    return /^(sand_|sandbox_)/.test(key) ? 'sandbox' : 'production';
+    return /^san/i.test(key) ? 'sandbox' : 'production';
   }
   return key.startsWith('prod_') ? 'production' : 'sandbox';
 }
