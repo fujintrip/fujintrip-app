@@ -5,7 +5,7 @@ import { PLANNER_MODEL } from '../../lib/plannerAgent';
 import { freeMessageLimit } from '../../lib/plannerGate';
 import { liteApiEnv } from '../../lib/liteapi';
 import { duffelMode } from '../../lib/duffel';
-import { VIATOR_AFFILIATE_PID } from '../../lib/bookLinks';
+import { DISCOVERCARS_AFFILIATE_ID, VIATOR_AFFILIATE_PID } from '../../lib/bookLinks';
 import { storeHealth } from '../../lib/tripStore';
 import { checkClerk, checkLiteApi, checkPlaces, checkYouTube } from '../../lib/statusChecks';
 import { googlePlacesQuotaState } from '../../lib/googlePlaces';
@@ -133,6 +133,15 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
       detail: 'Partner ID OAG9JIZ built into links (partner_id + utm_medium=online_publisher)',
       env: 'GETYOURGUIDE_PARTNER_ID (optional override)',
       signup: 'https://partner.getyourguide.com',
+      priority: 'Revenue',
+    },
+    {
+      name: 'DiscoverCars',
+      role: 'Commission on rental cars (% of provider profit)',
+      state: 'ok',
+      detail: `Affiliate ID ${(process.env.DISCOVERCARS_AFFILIATE_ID ?? '').trim() || DISCOVERCARS_AFFILIATE_ID} built into links (a_aid=)${(process.env.DISCOVERCARS_AFFILIATE_ID ?? '').trim() ? ' · env override set' : ''} · no key to test`,
+      env: 'DISCOVERCARS_AFFILIATE_ID (optional override)',
+      signup: 'DiscoverCars affiliate dashboard',
       priority: 'Revenue',
     },
     {

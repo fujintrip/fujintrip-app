@@ -19,7 +19,8 @@
 //  - Drive appears only when the tier carries a rental-car
 //    estimate: the car is already in the plan total, so the way is
 //    labeled "included in the car estimate" with fuel/tolls/parking
-//    honestly excluded, linking to DiscoverCars (earns nothing).
+//    honestly excluded, linking to DiscoverCars (affiliate a_aid,
+//    approved Dec 15, 2026 — disclosed as "may earn").
 //  - Distance is the straight-line distance between the city
 //    coordinates the map already uses (lib/tripCard.ts CITY_INFO),
 //    labeled approximate. Durations are never invented: where no
@@ -35,8 +36,9 @@
 // (the plan's pick for this leg). When Omio inventory lands, real
 // alternative prices/durations slot into the same model.
 import {
+  bookLinkLabel,
   commissionDisclosure,
-  discoverCarsUrl,
+  discovercarsUrl,
   omioUrl,
   type BookSource,
 } from './bookLinks';
@@ -214,8 +216,8 @@ export function buildWaysToGetThere(tripCard: TripCard, totals: DisplayTotals): 
         note: 'Fuel, tolls and parking are not included in the plan total. DiscoverCars search opens on its homepage — enter pickup city and dates there.',
         action: {
           source: 'discovercars',
-          label: 'Book a car on DiscoverCars ↗',
-          url: discoverCarsUrl(),
+          label: bookLinkLabel('discovercars'),
+          url: discovercarsUrl(),
           disclosure: commissionDisclosure('discovercars'),
         },
       });

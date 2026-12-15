@@ -20,7 +20,15 @@ import type { CommunityResult, FlightsResult, StaysResult, TipsResult } from '..
 import type { VideosResult } from '../../lib/youtube';
 import type { LibraryCard } from '../../lib/tripLibrary';
 import { EMPTY_EVIDENCE, RatingChip, ReadyPlans, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type SaveInfo } from './TripExtras';
-import { bookingSearchUrl, viatorSearchUrl, type AffiliateConfig } from '../../lib/bookLinks';
+import {
+  bookLinkLabel,
+  bookingSearchUrl,
+  commissionDisclosure,
+  discovercarsUrl,
+  tripInvolvesDriving,
+  viatorSearchUrl,
+  type AffiliateConfig,
+} from '../../lib/bookLinks';
 import { FREE_PLAN_DAYS, isDayLocked } from '../../lib/plannerGate';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
 import { useAccount } from '../AccountGate';
@@ -964,6 +972,16 @@ function Bookings({
           </section>
         );
       })}
+      {tripInvolvesDriving(trip) ? (
+        <section className={s.bookCard}>
+          <h3>🚗 Rental car</h3>
+          <p className={s.bookMeta}>Your plan includes driving. Enter pickup in {trip.stops[0]?.city ?? 'your first stop'} and your dates on DiscoverCars.</p>
+          <a className={s.linkBtn} href={discovercarsUrl(affiliates)} target="_blank" rel="noopener noreferrer sponsored">
+            {bookLinkLabel('discovercars')}
+          </a>
+          <p className={s.fineprint}>{commissionDisclosure('discovercars', affiliates)}</p>
+        </section>
+      ) : null}
       <p className={s.fineprint}>FujinTrip doesn&apos;t take payment — you book directly with the airline, hotel or booking site. We may earn a commission on some links.</p>
     </div>
   );

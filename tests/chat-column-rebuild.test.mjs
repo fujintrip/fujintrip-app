@@ -201,19 +201,19 @@ test('bookLinks: search URLs carry the traveler inputs and the Viator PID', () =
   assert.ok(booking.includes('group_adults=2'));
   assert.ok(booking.includes('group_children=1'));
   assert.ok(booking.includes('age=7'));
-  assert.equal(discoverCarsUrl(), 'https://www.discovercars.com/');
+  assert.equal(discoverCarsUrl(), 'https://www.discovercars.com/?a_aid=fujintrip');
 });
 
 test('commission disclosure is per-source accurate — never a blanket claim', () => {
   assert.match(commissionDisclosure('ignav'), /earns nothing/);
   assert.match(commissionDisclosure('booking'), /earns nothing/);
-  assert.match(commissionDisclosure('discovercars'), /earns nothing/);
+  assert.match(commissionDisclosure('discovercars'), /may earn a commission/);
   assert.match(commissionDisclosure('viator'), /may earn a commission/);
   assert.ok(!/commission/.test(commissionDisclosure('letsfg')), 'LetsFG: no claim either way');
   assert.equal(earnsCommission('ignav'), false);
   assert.equal(earnsCommission('letsfg'), false);
   assert.equal(earnsCommission('booking'), false);
-  assert.equal(earnsCommission('discovercars'), false);
+  assert.equal(earnsCommission('discovercars'), true);
   assert.equal(earnsCommission('viator'), true);
 });
 
@@ -261,6 +261,7 @@ test('resources: Flights / Stay / Activities / Car, every card has a book action
   );
   const car = resources.find((r) => r.kind === 'car');
   assert.ok(car.actions[0].url.includes('discovercars.com'));
+  assert.ok(car.actions[0].url.includes('a_aid=fujintrip'));
   // Resource prices sum to the one all-in total.
   assert.equal(resources.reduce((s, r) => s + r.price, 0), totals.chosenTotal);
 });

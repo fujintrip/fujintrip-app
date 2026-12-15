@@ -1707,12 +1707,13 @@ test('Layla-dynamic: motion CSS and map styles are served', async () => {
 test('ground transport: checkout status lists the trains category with nothing live', async () => {
   // The registry now has 38 suppliers (31 + 7 new ground entries:
   // trainline-api, trainline-affiliate, omio, rail-europe, eurail,
-  // karhoo, holidaytaxis). Nothing in it is live — the trains
+  // karhoo, holidaytaxis), plus DiscoverCars (affiliate, Dec 15,
+  // 2026) = 39. Nothing in it is live — the trains
   // category is tracked, not bookable, until the user's partner steps.
   const r = await fetch(`${BASE}/api/checkout`);
   assert.equal(r.status, 200);
   const j = await r.json();
-  assert.equal(j.suppliers.total, 38);
+  assert.equal(j.suppliers.total, 39);
   assert.equal(j.suppliers.live, 0);
   const ids = j.suppliers.states.map((s) => s.id);
   for (const id of ['trainline-api', 'trainline-affiliate', 'omio', 'rail-europe', 'eurail', 'karhoo', 'holidaytaxis']) {

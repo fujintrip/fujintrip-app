@@ -20,6 +20,7 @@ import { googlePlacesConfigured } from '../../../lib/googlePlaces';
  *  template, {city} placeholder), CIVITATIS_AFFILIATE_ID,
  *  KLOOK_AFFILIATE_ID (optional override; AID 148236 built in),
  *  GETYOURGUIDE_PARTNER_ID (optional override; OAG9JIZ built in),
+ *  DISCOVERCARS_AFFILIATE_ID (optional override; fujintrip built in),
  *  WALKS_DEVOUR_AFFILIATE_LINK (template), TRAVELPAYOUTS_MARKER,
  *  TRAVELPAYOUTS_PROGRAM_AIRALO / _WELCOMEPICKUPS / _PRIORITYPASS.
  */
@@ -41,6 +42,7 @@ export async function GET() {
     civitatisId: clean('CIVITATIS_AFFILIATE_ID'),
     klookId: clean('KLOOK_AFFILIATE_ID'),
     getyourguideId: clean('GETYOURGUIDE_PARTNER_ID'),
+    discovercarsId: clean('DISCOVERCARS_AFFILIATE_ID'),
     walksDevourLink: clean('WALKS_DEVOUR_AFFILIATE_LINK'),
     travelpayoutsMarker: clean('TRAVELPAYOUTS_MARKER'),
     travelpayoutsPrograms: {

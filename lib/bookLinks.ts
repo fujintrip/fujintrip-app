@@ -19,10 +19,15 @@
 //    Nov 19, 2026, no affiliate ID yet) — plain link to omio.com,
 //    no commission claim. No deep-link pattern is invented; the
 //    traveler enters the route and dates on Omio.
-//  - DiscoverCars: signup not done — no commission claim. It also
-//    has no GET deep link (search needs numeric location IDs via
-//    its autocomplete + a POST), so the link goes to its homepage
-//    search and the label says so honestly.
+//  - DiscoverCars: affiliate approved Dec 15, 2026 (affiliate ID
+//    fujintrip, built in; DISCOVERCARS_AFFILIATE_ID env overrides).
+//    Verified from the approval email: tracked link is
+//    https://www.discovercars.com/?a_aid=fujintrip, and a_aid may be
+//    appended to real discovercars.com destination pages (their
+//    landing-page generator). Commission is a share of DiscoverCars'
+//    profit, so copy says "may earn" and never promises a %. No
+//    destination slug is ever guessed — without a verified page the
+//    link is the tracked homepage.
 //
 // Connect-sources additions (Dec 9, 2026) — every one is wired
 // behind an env var the user sets in DigitalOcean after creating
@@ -94,6 +99,8 @@ export const KLOOK_AFFILIATE_ID = '148236';
 
 export const GETYOURGUIDE_PARTNER_ID = 'OAG9JIZ'; // letter O, not zero
 
+export const DISCOVERCARS_AFFILIATE_ID = 'fujintrip';
+
 export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   ignav: 'Ignav',
   letsfg: 'LetsFG',
@@ -124,6 +131,7 @@ export type AffiliateConfig = {
   civitatisId?: string;
   klookId?: string; // overrides built-in KLOOK_AFFILIATE_ID
   getyourguideId?: string; // overrides built-in GETYOURGUIDE_PARTNER_ID
+  discovercarsId?: string; // overrides built-in DISCOVERCARS_AFFILIATE_ID
   walksDevourLink?: string; // dashboard link template, may contain {city}
   travelpayoutsMarker?: string;
   travelpayoutsPrograms?: Partial<Record<'airalo' | 'welcomepickups' | 'prioritypass', string>>;
@@ -151,6 +159,8 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
       return true; // account active, AID built in (env may override)
     case 'getyourguide':
       return true; // partner account active, ID built in (env may override)
+    case 'discovercars':
+      return true; // affiliate approved, a_aid built in (env may override)
     case 'fareharbor':
       return isLinkTemplate(config.fareHarborLink);
     case 'walksdevour':
@@ -193,7 +203,7 @@ export function earnsCommission(source: BookSource, config: AffiliateConfig = EM
 
 export function bookLinkLabel(source: BookSource, place?: string): string {
   const name = BOOK_SOURCE_NAMES[source];
-  if (source === 'discovercars') return `Book a car on ${name} ↗`;
+  if (source === 'discovercars') return `Rental cars on ${name} ↗`;
   if (source === 'fareharbor') return place ? `More experiences in ${place} on ${name} ↗` : `Experiences on ${name} ↗`;
   if (source === 'civitatis') return place ? `Tours in ${place} on ${name} ↗` : `Tours on ${name} ↗`;
   if (source === 'klook') return `Activities on ${name} ↗`;
@@ -371,12 +381,54 @@ export function travelpayoutsUrl(
   return `https://tp.media/r?${params.toString()}`;
 }
 
-// DiscoverCars has no GET deep link — its search needs numeric
-// country/city/location IDs from its own autocomplete. Link to the
-// homepage search; the card tells the traveler to enter the pickup
-// city and dates there. Never guess parameters.
-export function discoverCarsUrl(): string {
-  return 'https://www.discovercars.com/';
+// DiscoverCars. Affiliate approved Dec 15, 2026 (ID fujintrip).
+// Verified pattern (approval email): a_aid=<id> on any real
+// discovercars.com page — the homepage or a destination page made
+// with their landing-page generator. discovercarsTrack() adds it to
+// a real DiscoverCars https URL; anything else falls back to the
+// homepage. Search itself needs DiscoverCars' numeric location IDs,
+// so the traveler enters pickup city and dates there.
+export function discovercarsTrack(target: string, config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  const id = clean(config.discovercarsId) ?? DISCOVERCARS_AFFILIATE_ID;
+  let url: URL;
+  try {
+    url = new URL(target);
+  } catch {
+    url = new URL('https://www.discovercars.com/');
+  }
+  if (url.protocol !== 'https:' || !/(^|\.)discovercars\.com$/i.test(url.hostname)) {
+    url = new URL('https://www.discovercars.com/');
+  }
+  url.searchParams.set('a_aid', id);
+  return url.toString();
+}
+
+// The rental-car link for a trip: the tracked homepage. No verified
+// destination page is on file, and slugs are never guessed.
+export function discovercarsUrl(config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  return discovercarsTrack('https://www.discovercars.com/', config);
+}
+
+// Older name kept for existing callers.
+export const discoverCarsUrl = discovercarsUrl;
+
+// True when the plan itself involves driving: a transport item that
+// mentions a car, a drive or a road trip. Only then does the AI
+// planner show a rental-car link — never on a city break by metro.
+const CAR_WORDS = /\b(car|cars|rental car|car rental|car hire|hire car|rent a car|drive|driving|road ?trip|self-drive)\b/i;
+export function tripInvolvesDriving(plan: {
+  title?: string;
+  summary?: string;
+  days?: { activities?: { kind?: string; title?: string; description?: string }[] }[];
+}): boolean {
+  if (/\b(road ?trip|self-drive)\b/i.test(`${plan.title ?? ''} ${plan.summary ?? ''}`)) return true;
+  // Rail and cable "cars" are not rental cars.
+  const NOT_RENTAL = /\b(cable|tram|sleeper|dining|street|funicular|train|railway|buffet) ?cars?\b/gi;
+  return (plan.days ?? []).some((d) =>
+    (d.activities ?? []).some(
+      (a) => a.kind === 'transport' && CAR_WORDS.test(`${a.title ?? ''} ${a.description ?? ''}`.replace(NOT_RENTAL, ''))
+    )
+  );
 }
 
 // Omio train/bus search. No affiliate ID yet (application pending)

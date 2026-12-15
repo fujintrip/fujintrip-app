@@ -166,6 +166,14 @@ export const SUPPLIERS: SupplierConnector[] = [
     envVar: 'DUFFEL_API_KEY', notes: 'Only postpaid (pay at counter) quotes can be reserved natively; guarantee/prepaid go to the supplier site. Driver age on pickup date must match the birth date.',
   },
   {
+    id: 'discovercars', name: 'DiscoverCars', categories: ['cars'],
+    data: 'Rental-car comparison across local and international suppliers; booking happens on DiscoverCars',
+    feeModel: '% of provider profit (e.g. 70% on bookings / 30% on full coverage; limited-time 75–80% offers) — never promised to travellers',
+    freeToStart: true, access: 'Affiliate signup (approved Dec 15, 2026)', leadTime: 'Done',
+    state: 'live', mode: 'affiliate_link', quickWin: true,
+    envVar: 'DISCOVERCARS_AFFILIATE_ID', notes: '% of provider profit, affiliate link a_aid=fujintrip (built into links; env overrides). Deep links only to real discovercars.com pages from their landing-page generator — destination slugs never guessed.',
+  },
+  {
     id: 'rentalcars', name: 'Rentalcars.com', categories: ['cars'],
     data: 'Unified search across Hertz, Avis, Enterprise, Sixt, Europcar, Budget, Alamo, Dollar, Thrifty, Firefly; 60,000+ locations',
     feeModel: 'Commission typically 3–10% (one source claims up to 60% — unverified)',
