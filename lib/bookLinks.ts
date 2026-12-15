@@ -46,6 +46,13 @@
 //    nothing until a template is pasted in.
 //  - Civitatis (8–10%): affiliate links carry ?aid=<id>; confirm
 //    in the dashboard after signup.
+//  - Klook: affiliate account active Dec 14, 2026 (AID 148236,
+//    public ID built in like Viator's PID; KLOOK_AFFILIATE_ID env
+//    overrides). Verified in the affiliate dashboard Link
+//    Converter: append aid=<id> to any www.klook.com link — deep
+//    links to activity pages track; s.klook.com short links do
+//    not. No city search pattern is on file, so the link is the
+//    tracked homepage, never a guessed search URL.
 //  - Travelpayouts bundle (Airalo eSIM, Welcome Pickups taxi,
 //    Priority Pass lounge): tp.media/r?marker=<id>&u=<encoded
 //    target> — pattern from Travelpayouts' own help center, Dec 9,
@@ -66,12 +73,15 @@ export type BookSource =
   | 'expedia'
   | 'fareharbor'
   | 'civitatis'
+  | 'klook'
   | 'walksdevour'
   | 'airalo'
   | 'welcomepickups'
   | 'prioritypass';
 
 export const VIATOR_AFFILIATE_PID = 'P00333805';
+
+export const KLOOK_AFFILIATE_ID = '148236';
 
 export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   ignav: 'Ignav',
@@ -83,6 +93,7 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   expedia: 'Expedia',
   fareharbor: 'FareHarbor',
   civitatis: 'Civitatis',
+  klook: 'Klook',
   walksdevour: 'Walks & Devour',
   airalo: 'Airalo',
   welcomepickups: 'Welcome Pickups',
@@ -99,6 +110,7 @@ export type AffiliateConfig = {
   expediaCreativeRef?: string; // Travel Creator creativeref
   fareHarborLink?: string; // dashboard link template, may contain {city}
   civitatisId?: string;
+  klookId?: string; // overrides built-in KLOOK_AFFILIATE_ID
   walksDevourLink?: string; // dashboard link template, may contain {city}
   travelpayoutsMarker?: string;
   travelpayoutsPrograms?: Partial<Record<'airalo' | 'welcomepickups' | 'prioritypass', string>>;
@@ -122,6 +134,8 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
       return Boolean(clean(config.expediaId));
     case 'civitatis':
       return Boolean(clean(config.civitatisId));
+    case 'klook':
+      return true; // account active, AID built in (env may override)
     case 'fareharbor':
       return isLinkTemplate(config.fareHarborLink);
     case 'walksdevour':
@@ -167,6 +181,7 @@ export function bookLinkLabel(source: BookSource, place?: string): string {
   if (source === 'discovercars') return `Book a car on ${name} ↗`;
   if (source === 'fareharbor') return place ? `More experiences in ${place} on ${name} ↗` : `Experiences on ${name} ↗`;
   if (source === 'civitatis') return place ? `Tours in ${place} on ${name} ↗` : `Tours on ${name} ↗`;
+  if (source === 'klook') return `Activities on ${name} ↗`;
   if (source === 'walksdevour') return place ? `Food tours in ${place} on ${name} ↗` : `Food tours on ${name} ↗`;
   if (source === 'airalo') return `Travel eSIM on ${name} ↗`;
   if (source === 'welcomepickups') return place ? `Airport taxi in ${place} on ${name} ↗` : `Airport taxi on ${name} ↗`;
@@ -272,6 +287,16 @@ export function civitatisUrl(city: string, config: AffiliateConfig = EMPTY_AFFIL
   const base = 'https://www.civitatis.com/en/';
   void city; // city deep links come from the dashboard; never guessed
   return id ? `${base}?aid=${encodeURIComponent(id)}` : base;
+}
+
+// Klook activities. Account active Dec 14, 2026 (AID 148236).
+// Verified pattern: aid=<id> appended to any www.klook.com link
+// tracks, including activity deep links. No verified city search
+// pattern is on file, so this is the tracked homepage — the
+// traveler searches their city on Klook. Never guess parameters.
+export function klookUrl(config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  const id = clean(config.klookId) ?? KLOOK_AFFILIATE_ID;
+  return `https://www.klook.com/?aid=${encodeURIComponent(id)}`;
 }
 
 // Travelpayouts bundle: one marker wraps any brand target in the

@@ -112,6 +112,15 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
       priority: 'Revenue',
     },
     {
+      name: 'Klook',
+      role: 'Commission on activities (APAC depth)',
+      state: 'ok',
+      detail: 'Affiliate AID 148236 built into links (aid= parameter)',
+      env: 'KLOOK_AFFILIATE_ID (optional override)',
+      signup: 'https://affiliate.klook.com',
+      priority: 'Revenue',
+    },
+    {
       name: 'Travelpayouts',
       role: 'Flight price data · eSIM/transfer commissions',
       state: has('TRAVELPAYOUTS_MARKER') && has('TRAVELPAYOUTS_TOKEN') ? 'ok' : has('TRAVELPAYOUTS_MARKER') || has('TRAVELPAYOUTS_TOKEN') ? 'test' : 'missing',

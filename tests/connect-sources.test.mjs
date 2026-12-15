@@ -13,6 +13,7 @@ import {
   expediaSearchUrl,
   fareHarborUrl,
   civitatisUrl,
+  klookUrl,
   walksDevourUrl,
   travelpayoutsUrl,
 } from '../lib/bookLinks.ts';
@@ -119,6 +120,9 @@ test('disclosures: earns-nothing until the ID/template/marker is configured', ()
   // Untouched sources keep their verified disclosures.
   assert.match(commissionDisclosure('ignav', config), /earns nothing/);
   assert.match(commissionDisclosure('viator', config), /may earn a commission/);
+  // Klook account active Dec 14, 2026 — AID built in, may-earn by default.
+  assert.match(commissionDisclosure('klook'), /may earn a commission/);
+  assert.equal(earnsCommission('klook'), true);
 });
 
 test('expediaSearchUrl: plain Hotel-Search; Creator wrapper only with camref', () => {
@@ -153,6 +157,9 @@ test('template links substitute {city}; plain links stay plain without one', () 
   assert.equal(walksDevourUrl('Rome'), 'https://www.walksdevour.com/');
   assert.equal(civitatisUrl('Rome'), 'https://www.civitatis.com/en/');
   assert.equal(civitatisUrl('Rome', { civitatisId: '12345' }), 'https://www.civitatis.com/en/?aid=12345');
+  // Klook: verified aid= pattern, built-in AID 148236, env override wins.
+  assert.equal(klookUrl(), 'https://www.klook.com/?aid=148236');
+  assert.equal(klookUrl({ klookId: '999' }), 'https://www.klook.com/?aid=999');
 });
 
 test('travelpayoutsUrl: plain brand link without marker, tp.media wrap with one', () => {
@@ -345,10 +352,13 @@ test('resources: new links present, totals untouched, disclosures honest by defa
   assert.match(stay.actions[1].disclosure, /earns nothing/);
   const activities = resources.find((r) => r.kind === 'activities');
   const secondary = activities.actions.filter((a) => a.secondary).map((a) => a.source);
-  assert.deepEqual(secondary, ['fareharbor', 'civitatis', 'walksdevour']);
-  for (const a of activities.actions.filter((x) => x.secondary)) {
+  assert.deepEqual(secondary, ['fareharbor', 'civitatis', 'klook', 'walksdevour']);
+  for (const a of activities.actions.filter((x) => x.secondary && x.source !== 'klook')) {
     assert.match(a.disclosure, /earns nothing/, a.source);
   }
+  const klook = activities.actions.find((x) => x.source === 'klook');
+  assert.equal(klook.url, 'https://www.klook.com/?aid=148236');
+  assert.match(klook.disclosure, /may earn a commission/);
 });
 
 test('resources: configured affiliates flip disclosures, never the total', () => {

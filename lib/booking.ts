@@ -375,8 +375,8 @@ export const SUPPLIERS: SupplierConnector[] = [
     data: '530,000+ activities, 1,700+ destinations; APAC strength; also hotels, car rentals, transport passes, eSIM',
     feeModel: 'Affiliate 2–20% by category (tours 6.5%, attractions 5%, eSIM 20%); 30-day cookie (7 days hotels/cars); Partner API tier 5–12%',
     freeToStart: true, access: 'Affiliate signup (via Involve Asia ~2 working days, or direct); Partner API: application + certification, 2–4 weeks',
-    leadTime: 'Days (affiliate); 2–4 weeks (Partner API)', state: 'not_configured', mode: 'affiliate_link', quickWin: true,
-    notes: 'APAC activities depth Viator/GetYourGuide lack.',
+    leadTime: 'Days (affiliate); 2–4 weeks (Partner API)', state: 'live', mode: 'affiliate_link', quickWin: true,
+    envVar: 'KLOOK_AFFILIATE_ID', notes: 'Affiliate active Dec 14, 2026 (AID 148236 built into links; env overrides). APAC activities depth Viator/GetYourGuide lack.',
   },
 ];
 

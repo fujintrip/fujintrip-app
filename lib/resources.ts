@@ -18,6 +18,7 @@ import {
   discoverCarsUrl,
   expediaSearchUrl,
   fareHarborUrl,
+  klookUrl,
   travelpayoutsUrl,
   viatorSearchUrl,
   walksDevourUrl,
@@ -211,7 +212,8 @@ export function buildResources(input: {
         // 2026): FareHarbor experiences, Civitatis tours, Walks &
         // Devour food tours — one link each for the first stop,
         // secondary so the card stays readable. Plain links earning
-        // nothing until the affiliate accounts exist.
+        // nothing until the affiliate accounts exist. Klook (active
+        // Dec 14, 2026, AID built in) carries tracking already.
         {
           type: 'link' as const,
           source: 'fareharbor' as const,
@@ -226,6 +228,14 @@ export function buildResources(input: {
           label: bookLinkLabel('civitatis', cities[0]),
           url: civitatisUrl(cities[0] ?? plan.destination, affiliates),
           disclosure: commissionDisclosure('civitatis', affiliates),
+          secondary: true,
+        },
+        {
+          type: 'link' as const,
+          source: 'klook' as const,
+          label: bookLinkLabel('klook'),
+          url: klookUrl(affiliates),
+          disclosure: commissionDisclosure('klook', affiliates),
           secondary: true,
         },
         {
