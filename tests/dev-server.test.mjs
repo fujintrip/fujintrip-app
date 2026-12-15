@@ -1940,9 +1940,9 @@ test('packages API: GET /api/packages serves the 21 trips as JSON with labeled e
     assert.equal(pkg.price.label, 'planning estimate', `${pkg.destination}: planning estimate`);
     assert.equal(pkg.price.source, null);
   }
-  assert.equal(body.sources.tourRadar.status, 'awaiting_reply');
+  assert.equal(body.sources.tourRadar.status, 'active');
   assert.equal(body.sources.intrepid.status, 'awaiting_reply');
-  assert.equal(body.sources.viator.status, 'awaiting_reply');
+  assert.equal(body.sources.viator.status, 'active');
   // Dev server has no keys: Bundle is switched on but not configured.
   assert.equal(body.sources.hotelbedsBundle.enabled, true);
   assert.equal(body.sources.hotelbedsBundle.configured, false);

@@ -19,9 +19,12 @@ import { hotelbedsBundleStatus } from '../../../lib/hotelbeds-bundle';
  * searched on the 1st of its best month at its next occurrence).
  * Always 200. The `sources` block says plainly what is live and
  * what is still waiting: Hotelbeds Bundle (packaged hotel rates, its
- * own route at /api/hotelbeds-bundle) and the three tour suppliers
- * whose enquiries went out Nov 17, 2026 — TourRadar, Intrepid,
- * Viator.
+ * own route at /api/hotelbeds-bundle) and the three tour suppliers.
+ * As of Dec 13, 2026: TourRadar agent account active (commission only
+ * via dashboard-generated Share Adventure links for a specific tour —
+ * no generic tracked link exists); Viator affiliate active (PID
+ * P00333805, 8%; the separate Merchant tier is still pending credit
+ * review/deposit); Intrepid enquiry (Nov 17) still awaiting a reply.
  */
 export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;

@@ -435,9 +435,9 @@ export type PackageApiResponse = {
   liveFares: LivePackageFare[];
   sources: {
     hotelbedsBundle: { enabled: boolean; configured: boolean; active: boolean; sandbox: true };
-    tourRadar: { status: 'awaiting_reply'; note: string };
+    tourRadar: { status: 'active'; note: string };
     intrepid: { status: 'awaiting_reply'; note: string };
-    viator: { status: 'awaiting_reply'; note: string };
+    viator: { status: 'active'; note: string };
   };
   note: string;
 };
@@ -475,18 +475,18 @@ export async function packagesResponse(
     sources: {
       hotelbedsBundle: bundleStatus,
       tourRadar: {
-        status: 'awaiting_reply',
-        note: 'Wholesale enquiry sent Nov 17, 2026 — no key yet.',
+        status: 'active',
+        note: 'Agent account active (partner fujintrip-car-source-llc, Dec 12, 2026). Commission tracks only via dashboard-generated Share Adventure links for a specific tour; no generic tracked link exists.',
       },
       intrepid: {
         status: 'awaiting_reply',
         note: 'API enquiry sent Nov 17, 2026 — payment model unconfirmed.',
       },
       viator: {
-        status: 'awaiting_reply',
-        note: 'Merchant tier enquiry sent Nov 17, 2026 — approval pending.',
+        status: 'active',
+        note: 'Affiliate active (PID P00333805, 8%); tracked search links live. Merchant tier still pending credit review/deposit.',
       },
     },
-    note: 'Prices are planning estimates unless a Hotelbeds Bundle fare is shown: Bundle fares are sandbox test data (hotel leg from the packaging search, other legs planner estimates) and are labeled "Test data — not a real price". Tour suppliers (TourRadar, Intrepid, Viator) are still awaiting replies.',
+    note: 'Prices are planning estimates unless a Hotelbeds Bundle fare is shown: Bundle fares are sandbox test data (hotel leg from the packaging search, other legs planner estimates) and are labeled "Test data — not a real price". Tour suppliers: TourRadar (agent account) and Viator (affiliate) are active; only Intrepid is still awaiting a reply. Package prices remain planning estimates.',
   };
 }

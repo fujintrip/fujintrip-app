@@ -109,16 +109,23 @@ test('response: featured narrows to six; destination narrows to one; unknown des
   assert.deepEqual(none.liveFares, []);
 });
 
-test('sources: the three tour suppliers are awaiting_reply; Bundle status is passed through, never invented', async () => {
+test('sources: TourRadar and Viator active, Intrepid awaiting_reply; Bundle status is passed through, never invented', async () => {
   const off = await packagesResponse({}, BUNDLE_OFF);
-  assert.equal(off.sources.tourRadar.status, 'awaiting_reply');
+  assert.equal(off.sources.tourRadar.status, 'active');
+  assert.match(off.sources.tourRadar.note, /fujintrip-car-source-llc/);
+  assert.match(off.sources.tourRadar.note, /no generic tracked link/);
   assert.equal(off.sources.intrepid.status, 'awaiting_reply');
-  assert.equal(off.sources.viator.status, 'awaiting_reply');
+  assert.equal(off.sources.viator.status, 'active');
+  assert.match(off.sources.viator.note, /P00333805/);
+  assert.match(off.sources.viator.note, /Merchant tier still pending/);
+  assert.ok(!/still awaiting replies/.test(off.note), 'no false "awaiting replies" claim');
+  assert.match(off.note, /only Intrepid is still awaiting a reply/);
   assert.deepEqual(off.sources.hotelbedsBundle, BUNDLE_OFF);
 
   const on = await packagesResponse({}, BUNDLE_ON);
   assert.deepEqual(on.sources.hotelbedsBundle, BUNDLE_ON);
-  assert.equal(on.sources.tourRadar.status, 'awaiting_reply', 'Bundle on does not fake a tour supplier');
+  assert.equal(on.sources.tourRadar.status, 'active', 'Bundle on does not change tour supplier statuses');
+  assert.equal(on.sources.intrepid.status, 'awaiting_reply', 'Bundle on does not fake a tour supplier');
 });
 
 test('wiring: the route serves packagesResponse and reports the Bundle status', () => {

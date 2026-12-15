@@ -103,6 +103,15 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
       priority: 'Revenue',
     },
     {
+      name: 'TourRadar',
+      role: 'Commission on multi-day tours (agent Share links)',
+      state: 'ok',
+      detail: 'Partner fujintrip-car-source-llc · dashboard-generated Share Adventure links only — no generic tracked link',
+      env: '— (dashboard links)',
+      signup: 'TourRadar agent dashboard',
+      priority: 'Revenue',
+    },
+    {
       name: 'Travelpayouts',
       role: 'Flight price data · eSIM/transfer commissions',
       state: has('TRAVELPAYOUTS_MARKER') && has('TRAVELPAYOUTS_TOKEN') ? 'ok' : has('TRAVELPAYOUTS_MARKER') || has('TRAVELPAYOUTS_TOKEN') ? 'test' : 'missing',
