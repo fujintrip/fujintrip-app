@@ -53,6 +53,14 @@
 //    links to activity pages track; s.klook.com short links do
 //    not. No city search pattern is on file, so the link is the
 //    tracked homepage, never a guessed search URL.
+//  - GetYourGuide: partner account active Dec 14, 2026 (partner ID
+//    OAG9JIZ — letter O; built in, GETYOURGUIDE_PARTNER_ID env
+//    overrides). Minimum 8% commission, paid monthly. Verified in
+//    the portal link builder: append
+//    ?partner_id=<id>&utm_medium=online_publisher to any
+//    getyourguide.com city/activity URL. City pages need
+//    GetYourGuide's own location id (e.g. new-york-l59), so a city
+//    name alone gives the tracked homepage, never a guessed URL.
 //  - Travelpayouts bundle (Airalo eSIM, Welcome Pickups taxi,
 //    Priority Pass lounge): tp.media/r?marker=<id>&u=<encoded
 //    target> — pattern from Travelpayouts' own help center, Dec 9,
@@ -74,6 +82,7 @@ export type BookSource =
   | 'fareharbor'
   | 'civitatis'
   | 'klook'
+  | 'getyourguide'
   | 'walksdevour'
   | 'airalo'
   | 'welcomepickups'
@@ -82,6 +91,8 @@ export type BookSource =
 export const VIATOR_AFFILIATE_PID = 'P00333805';
 
 export const KLOOK_AFFILIATE_ID = '148236';
+
+export const GETYOURGUIDE_PARTNER_ID = 'OAG9JIZ'; // letter O, not zero
 
 export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   ignav: 'Ignav',
@@ -94,6 +105,7 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   fareharbor: 'FareHarbor',
   civitatis: 'Civitatis',
   klook: 'Klook',
+  getyourguide: 'GetYourGuide',
   walksdevour: 'Walks & Devour',
   airalo: 'Airalo',
   welcomepickups: 'Welcome Pickups',
@@ -111,6 +123,7 @@ export type AffiliateConfig = {
   fareHarborLink?: string; // dashboard link template, may contain {city}
   civitatisId?: string;
   klookId?: string; // overrides built-in KLOOK_AFFILIATE_ID
+  getyourguideId?: string; // overrides built-in GETYOURGUIDE_PARTNER_ID
   walksDevourLink?: string; // dashboard link template, may contain {city}
   travelpayoutsMarker?: string;
   travelpayoutsPrograms?: Partial<Record<'airalo' | 'welcomepickups' | 'prioritypass', string>>;
@@ -136,6 +149,8 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
       return Boolean(clean(config.civitatisId));
     case 'klook':
       return true; // account active, AID built in (env may override)
+    case 'getyourguide':
+      return true; // partner account active, ID built in (env may override)
     case 'fareharbor':
       return isLinkTemplate(config.fareHarborLink);
     case 'walksdevour':
@@ -182,6 +197,7 @@ export function bookLinkLabel(source: BookSource, place?: string): string {
   if (source === 'fareharbor') return place ? `More experiences in ${place} on ${name} ↗` : `Experiences on ${name} ↗`;
   if (source === 'civitatis') return place ? `Tours in ${place} on ${name} ↗` : `Tours on ${name} ↗`;
   if (source === 'klook') return `Activities on ${name} ↗`;
+  if (source === 'getyourguide') return `Activities on ${name} ↗`;
   if (source === 'walksdevour') return place ? `Food tours in ${place} on ${name} ↗` : `Food tours on ${name} ↗`;
   if (source === 'airalo') return `Travel eSIM on ${name} ↗`;
   if (source === 'welcomepickups') return place ? `Airport taxi in ${place} on ${name} ↗` : `Airport taxi on ${name} ↗`;
@@ -297,6 +313,37 @@ export function civitatisUrl(city: string, config: AffiliateConfig = EMPTY_AFFIL
 export function klookUrl(config: AffiliateConfig = EMPTY_AFFILIATES): string {
   const id = clean(config.klookId) ?? KLOOK_AFFILIATE_ID;
   return `https://www.klook.com/?aid=${encodeURIComponent(id)}`;
+}
+
+// GetYourGuide. Partner account active Dec 14, 2026 (OAG9JIZ).
+// Verified pattern (portal link builder): any getyourguide.com
+// city/activity URL + partner_id=<id>&utm_medium=online_publisher.
+// getyourguideTrack() adds that to a real GetYourGuide URL (e.g. a
+// city page like /new-york-l59/ taken from the site); anything that
+// isn't a getyourguide.com https URL falls back to the homepage.
+export function getyourguideTrack(target: string, config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  const id = clean(config.getyourguideId) ?? GETYOURGUIDE_PARTNER_ID;
+  let url: URL;
+  try {
+    url = new URL(target);
+  } catch {
+    url = new URL('https://www.getyourguide.com/');
+  }
+  if (url.protocol !== 'https:' || !/(^|\.)getyourguide\.com$/i.test(url.hostname)) {
+    url = new URL('https://www.getyourguide.com/');
+  }
+  url.searchParams.set('partner_id', id);
+  url.searchParams.set('utm_medium', 'online_publisher');
+  return url.toString();
+}
+
+// The activities link for a trip. City pages need GetYourGuide's own
+// location id, which a city name doesn't give us, so this is the
+// tracked homepage (the traveler searches their city there) — never a
+// guessed search URL. city is accepted for the call shape only.
+export function getyourguideUrl(city?: string, config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  void city;
+  return getyourguideTrack('https://www.getyourguide.com/', config);
 }
 
 // Travelpayouts bundle: one marker wraps any brand target in the

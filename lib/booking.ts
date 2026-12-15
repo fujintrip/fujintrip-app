@@ -357,10 +357,11 @@ export const SUPPLIERS: SupplierConnector[] = [
   },
   {
     id: 'getyourguide', name: 'GetYourGuide', categories: ['activities'],
-    data: 'Tours, attractions, tickets; partner share up to ~8%',
+    data: 'Tours, attractions, tickets; partner commission minimum 8%, paid monthly',
     feeModel: 'Affiliate commission via dashboard (booking happens on GetYourGuide); Partner API tier gated by partner type, expected volume, use-case alignment; enterprise custom',
     freeToStart: true, access: 'Affiliate signup (1–4 weeks setup); Partner API by application',
-    leadTime: '1–4 weeks (affiliate)', state: 'not_configured', mode: 'affiliate_link', quickWin: true,
+    leadTime: '1–4 weeks (affiliate)', state: 'live', mode: 'affiliate_link', quickWin: true,
+    envVar: 'GETYOURGUIDE_PARTNER_ID', notes: 'Partner account active Dec 14, 2026 (partner ID OAG9JIZ built into links; env overrides). Minimum 8% commission, paid monthly. Tracked via partner_id + utm_medium=online_publisher on getyourguide.com links.',
   },
   {
     id: 'tiqets', name: 'Tiqets', categories: ['activities'],

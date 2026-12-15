@@ -19,6 +19,7 @@ import {
   expediaSearchUrl,
   fareHarborUrl,
   klookUrl,
+  getyourguideUrl,
   travelpayoutsUrl,
   viatorSearchUrl,
   walksDevourUrl,
@@ -236,6 +237,16 @@ export function buildResources(input: {
           label: bookLinkLabel('klook'),
           url: klookUrl(affiliates),
           disclosure: commissionDisclosure('klook', affiliates),
+          secondary: true,
+        },
+        // GetYourGuide (active Dec 14, 2026, partner ID built in):
+        // tracked homepage, may-earn disclosure.
+        {
+          type: 'link' as const,
+          source: 'getyourguide' as const,
+          label: bookLinkLabel('getyourguide'),
+          url: getyourguideUrl(cities[0] ?? plan.destination, affiliates),
+          disclosure: commissionDisclosure('getyourguide', affiliates),
           secondary: true,
         },
         {

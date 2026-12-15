@@ -14,6 +14,8 @@ import {
   fareHarborUrl,
   civitatisUrl,
   klookUrl,
+  getyourguideUrl,
+  getyourguideTrack,
   walksDevourUrl,
   travelpayoutsUrl,
 } from '../lib/bookLinks.ts';
@@ -123,6 +125,9 @@ test('disclosures: earns-nothing until the ID/template/marker is configured', ()
   // Klook account active Dec 14, 2026 — AID built in, may-earn by default.
   assert.match(commissionDisclosure('klook'), /may earn a commission/);
   assert.equal(earnsCommission('klook'), true);
+  // GetYourGuide partner account active Dec 14, 2026 — ID built in, may-earn by default.
+  assert.match(commissionDisclosure('getyourguide'), /may earn a commission/);
+  assert.equal(earnsCommission('getyourguide'), true);
 });
 
 test('expediaSearchUrl: plain Hotel-Search; Creator wrapper only with camref', () => {
@@ -160,6 +165,15 @@ test('template links substitute {city}; plain links stay plain without one', () 
   // Klook: verified aid= pattern, built-in AID 148236, env override wins.
   assert.equal(klookUrl(), 'https://www.klook.com/?aid=148236');
   assert.equal(klookUrl({ klookId: '999' }), 'https://www.klook.com/?aid=999');
+  // GetYourGuide: verified partner_id + utm_medium pattern, built-in OAG9JIZ, env override wins.
+  assert.equal(getyourguideUrl('Rome'), 'https://www.getyourguide.com/?partner_id=OAG9JIZ&utm_medium=online_publisher');
+  assert.equal(getyourguideUrl(undefined, { getyourguideId: 'ZZZ1' }), 'https://www.getyourguide.com/?partner_id=ZZZ1&utm_medium=online_publisher');
+  assert.equal(
+    getyourguideTrack('https://www.getyourguide.com/new-york-l59/'),
+    'https://www.getyourguide.com/new-york-l59/?partner_id=OAG9JIZ&utm_medium=online_publisher',
+    'matches the portal link-builder example'
+  );
+  assert.equal(getyourguideTrack('https://evil.example.com/x'), 'https://www.getyourguide.com/?partner_id=OAG9JIZ&utm_medium=online_publisher', 'only getyourguide.com is tracked');
 });
 
 test('travelpayoutsUrl: plain brand link without marker, tp.media wrap with one', () => {
@@ -352,13 +366,17 @@ test('resources: new links present, totals untouched, disclosures honest by defa
   assert.match(stay.actions[1].disclosure, /earns nothing/);
   const activities = resources.find((r) => r.kind === 'activities');
   const secondary = activities.actions.filter((a) => a.secondary).map((a) => a.source);
-  assert.deepEqual(secondary, ['fareharbor', 'civitatis', 'klook', 'walksdevour']);
-  for (const a of activities.actions.filter((x) => x.secondary && x.source !== 'klook')) {
+  assert.deepEqual(secondary, ['fareharbor', 'civitatis', 'klook', 'getyourguide', 'walksdevour']);
+  for (const a of activities.actions.filter((x) => x.secondary && x.source !== 'klook' && x.source !== 'getyourguide')) {
     assert.match(a.disclosure, /earns nothing/, a.source);
   }
   const klook = activities.actions.find((x) => x.source === 'klook');
   assert.equal(klook.url, 'https://www.klook.com/?aid=148236');
   assert.match(klook.disclosure, /may earn a commission/);
+  const gyg = activities.actions.find((x) => x.source === 'getyourguide');
+  assert.equal(gyg.url, 'https://www.getyourguide.com/?partner_id=OAG9JIZ&utm_medium=online_publisher');
+  assert.equal(gyg.label, 'Activities on GetYourGuide ↗');
+  assert.match(gyg.disclosure, /may earn a commission/);
 });
 
 test('resources: configured affiliates flip disclosures, never the total', () => {

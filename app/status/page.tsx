@@ -121,6 +121,15 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
       priority: 'Revenue',
     },
     {
+      name: 'GetYourGuide',
+      role: 'Commission on tours & activities (min 8%, monthly)',
+      state: 'ok',
+      detail: 'Partner ID OAG9JIZ built into links (partner_id + utm_medium=online_publisher)',
+      env: 'GETYOURGUIDE_PARTNER_ID (optional override)',
+      signup: 'https://partner.getyourguide.com',
+      priority: 'Revenue',
+    },
+    {
       name: 'Travelpayouts',
       role: 'Flight price data · eSIM/transfer commissions',
       state: has('TRAVELPAYOUTS_MARKER') && has('TRAVELPAYOUTS_TOKEN') ? 'ok' : has('TRAVELPAYOUTS_MARKER') || has('TRAVELPAYOUTS_TOKEN') ? 'test' : 'missing',
