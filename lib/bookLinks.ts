@@ -135,6 +135,10 @@ export type AffiliateConfig = {
   walksDevourLink?: string; // dashboard link template, may contain {city}
   travelpayoutsMarker?: string;
   travelpayoutsPrograms?: Partial<Record<'airalo' | 'welcomepickups' | 'prioritypass', string>>;
+  // Pending-source slots (lib/linkSources.ts): env var → tracked link
+  // pasted from the partner dashboard after approval. Empty until then,
+  // and a pending source shows no link while its slot is empty.
+  slots?: Record<string, string | undefined>;
 };
 
 export const EMPTY_AFFILIATES: AffiliateConfig = {};

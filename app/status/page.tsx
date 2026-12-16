@@ -5,7 +5,8 @@ import { PLANNER_MODEL } from '../../lib/plannerAgent';
 import { freeMessageLimit } from '../../lib/plannerGate';
 import { liteApiEnv } from '../../lib/liteapi';
 import { duffelMode } from '../../lib/duffel';
-import { DISCOVERCARS_AFFILIATE_ID, VIATOR_AFFILIATE_PID } from '../../lib/bookLinks';
+import { LINK_SOURCES, sourceStatusRows } from '../../lib/linkSources';
+import { TOURRADAR_SHARE_LINKS } from '../../lib/tourRadarLinks';
 import { storeHealth } from '../../lib/tripStore';
 import { checkClerk, checkLiteApi, checkPlaces, checkYouTube } from '../../lib/statusChecks';
 import { googlePlacesQuotaState } from '../../lib/googlePlaces';
@@ -19,7 +20,7 @@ import { googlePlacesQuotaState } from '../../lib/googlePlaces';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'System status — FujinTrip', robots: { index: false, follow: false } };
 
-type State = 'ok' | 'test' | 'missing' | 'error';
+type State = 'ok' | 'test' | 'missing' | 'error' | 'pending' | 'info';
 type Row = { name: string; role: string; state: State; detail: string; env: string; signup: string; priority: 'Required' | 'Revenue' | 'Recommended' | 'Optional' };
 
 const has = (k: string) => Boolean((process.env[k] ?? '').trim());
@@ -65,83 +66,11 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
       priority: 'Required',
     },
     {
-      name: 'Ignav',
-      role: 'Live flight fares (planner, first choice)',
-      state: has('IGNAV_API_KEY') ? 'ok' : 'missing',
-      detail: has('IGNAV_API_KEY') ? 'Connected' : 'Planner falls back to Duffel, then Google Flights link.',
-      env: 'IGNAV_API_KEY',
-      signup: 'https://ignav.com/api',
-      priority: 'Recommended',
-    },
-    {
-      name: 'Duffel',
-      role: 'Flight fares (fallback) · future in-app booking',
-      state: has('DUFFEL_API_KEY') ? (duffelMode() === 'live' ? 'ok' : 'test') : 'missing',
-      detail: has('DUFFEL_API_KEY') ? (duffelMode() === 'live' ? 'Live key' : 'Test key — fares are test data') : 'Not connected',
-      env: 'DUFFEL_API_KEY',
-      signup: 'https://duffel.com',
-      priority: 'Recommended',
-    },
-    {
       name: 'LiteAPI',
       role: 'Live hotel rates + your margin',
       ...liteCheck,
       env: 'LITEAPI_API_KEY (+ optional LITEAPI_ENV, LITEAPI_MARGIN_PERCENT)',
       signup: 'https://liteapi.travel',
-      priority: 'Revenue',
-    },
-    {
-      name: 'Booking.com Affiliate',
-      role: 'Commission on hotel links',
-      state: has('BOOKING_AFFILIATE_ID') ? 'ok' : 'missing',
-      detail: has('BOOKING_AFFILIATE_ID') ? 'aid added to every stay link' : 'Stay links earn nothing yet.',
-      env: 'BOOKING_AFFILIATE_ID',
-      signup: 'Booking.com Affiliate Partner Programme',
-      priority: 'Revenue',
-    },
-    {
-      name: 'Viator',
-      role: 'Commission on tours & tickets',
-      state: 'ok',
-      detail: `Partner id ${VIATOR_AFFILIATE_PID} built into links`,
-      env: '— (in code)',
-      signup: 'Viator Partner Programme',
-      priority: 'Revenue',
-    },
-    {
-      name: 'TourRadar',
-      role: 'Commission on multi-day tours (agent Share links)',
-      state: 'ok',
-      detail: 'Partner fujintrip-car-source-llc · dashboard-generated Share Adventure links only — no generic tracked link',
-      env: '— (dashboard links)',
-      signup: 'TourRadar agent dashboard',
-      priority: 'Revenue',
-    },
-    {
-      name: 'Klook',
-      role: 'Commission on activities (APAC depth)',
-      state: 'ok',
-      detail: 'Affiliate AID 148236 built into links (aid= parameter)',
-      env: 'KLOOK_AFFILIATE_ID (optional override)',
-      signup: 'https://affiliate.klook.com',
-      priority: 'Revenue',
-    },
-    {
-      name: 'GetYourGuide',
-      role: 'Commission on tours & activities (min 8%, monthly)',
-      state: 'ok',
-      detail: 'Partner ID OAG9JIZ built into links (partner_id + utm_medium=online_publisher)',
-      env: 'GETYOURGUIDE_PARTNER_ID (optional override)',
-      signup: 'https://partner.getyourguide.com',
-      priority: 'Revenue',
-    },
-    {
-      name: 'DiscoverCars',
-      role: 'Commission on rental cars (% of provider profit)',
-      state: 'ok',
-      detail: `Affiliate ID ${(process.env.DISCOVERCARS_AFFILIATE_ID ?? '').trim() || DISCOVERCARS_AFFILIATE_ID} built into links (a_aid=)${(process.env.DISCOVERCARS_AFFILIATE_ID ?? '').trim() ? ' · env override set' : ''} · no key to test`,
-      env: 'DISCOVERCARS_AFFILIATE_ID (optional override)',
-      signup: 'DiscoverCars affiliate dashboard',
       priority: 'Revenue',
     },
     {
@@ -152,24 +81,6 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
       env: 'TRAVELPAYOUTS_TOKEN, TRAVELPAYOUTS_MARKER',
       signup: 'https://www.travelpayouts.com',
       priority: 'Revenue',
-    },
-    {
-      name: 'Expedia Creator',
-      role: 'Commission on Expedia stay links',
-      state: has('EXPEDIA_AFFILIATE_ID') ? 'ok' : 'missing',
-      detail: has('EXPEDIA_AFFILIATE_ID') ? 'Connected' : 'Not connected',
-      env: 'EXPEDIA_AFFILIATE_ID',
-      signup: 'Expedia Group Affiliate Program',
-      priority: 'Optional',
-    },
-    {
-      name: 'LetsFG',
-      role: 'Flight fares on /flights',
-      state: has('LETSFG_API_KEY') ? 'ok' : 'missing',
-      detail: has('LETSFG_API_KEY') ? 'Connected' : 'Not connected',
-      env: 'LETSFG_API_KEY',
-      signup: 'https://letsfg.co/developers/api/docs',
-      priority: 'Optional',
     },
     {
       name: 'Google Places',
@@ -214,6 +125,23 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
       signup: 'DigitalOcean → Databases',
       priority: 'Required',
     },
+    // Every outbound link source, from the one list in lib/linkSources.ts
+    // (live-checked keys above are not repeated).
+    ...sourceStatusRows(process.env).filter((r) => !['LiteAPI', 'Google Places', 'YouTube'].includes(r.name)).map(
+      (r): Row => {
+        const src = LINK_SOURCES.find((x) => x.name === r.name)!;
+        const extra = src.id === 'tourradar' ? ` · ${TOURRADAR_SHARE_LINKS.length} curated Share link${TOURRADAR_SHARE_LINKS.length === 1 ? '' : 's'} configured` : '';
+        return {
+          name: r.name,
+          role: `${r.category[0].toUpperCase()}${r.category.slice(1)} · ${src.role}`,
+          state: r.state,
+          detail: r.detail + extra,
+          env: r.env,
+          signup: src.via,
+          priority: src.status === 'live' ? 'Revenue' : 'Optional',
+        };
+      }
+    ),
   ];
 
   const badge: Record<State, { label: string; bg: string; fg: string }> = {
@@ -221,6 +149,8 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
     test: { label: 'Test mode', bg: 'var(--warn-bg)', fg: 'var(--warn-ink)' },
     missing: { label: 'Not set', bg: 'var(--line-soft)', fg: 'var(--muted)' },
     error: { label: 'Error', bg: 'var(--danger-soft)', fg: 'var(--danger)' },
+    pending: { label: 'Awaiting approval', bg: 'var(--line-soft)', fg: 'var(--ink, inherit)' },
+    info: { label: 'Data only', bg: 'var(--line-soft)', fg: 'var(--muted)' },
   };
   const done = rows.filter((r) => r.state === 'ok').length;
 

@@ -27,6 +27,7 @@ import {
   type AffiliateConfig,
   type BookSource,
 } from './bookLinks';
+import { linkAllowed } from './linkSources';
 import type { DisplayTotals } from './displayTotals';
 import type { Plan } from './planner';
 import type { PriceKind } from './priceLabels';
@@ -209,12 +210,11 @@ export function buildResources(input: {
           url: viatorSearchUrl(city),
           disclosure: commissionDisclosure('viator', affiliates),
         })),
-        // More ways to book the same part (connect-sources, Dec 9,
-        // 2026): FareHarbor experiences, Civitatis tours, Walks &
-        // Devour food tours — one link each for the first stop,
-        // secondary so the card stays readable. Plain links earning
-        // nothing until the affiliate accounts exist. Klook (active
-        // Dec 14, 2026, AID built in) carries tracking already.
+        // More ways to book the same part, secondary so the card
+        // stays readable. Live: Klook, GetYourGuide. Pending (Dec 15,
+        // 2026 — FareHarbor, Civitatis, Walks & Devour): not shown at
+        // all until approved (lib/linkSources.ts), never an earning
+        // claim.
         {
           type: 'link' as const,
           source: 'fareharbor' as const,
@@ -257,7 +257,7 @@ export function buildResources(input: {
           disclosure: commissionDisclosure('walksdevour', affiliates),
           secondary: true,
         },
-      ],
+      ].filter((a) => a.source === 'viator' || linkAllowed(a.source, affiliates.slots ?? {})),
     });
   }
 

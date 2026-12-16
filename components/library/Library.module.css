@@ -108,3 +108,9 @@
   .topNav { display: none; }
   .hero h1, .tripHero h1 { font-size: 30px; }
 }
+
+/* sort chips (Dec 15, 2026) */
+.sortRow { display: flex; gap: 8px; flex-wrap: wrap; margin: -6px 0 18px; }
+.sortRow button { border: 1px solid var(--line); background: var(--card); color: var(--ink); font-weight: 700; font-size: 13px; padding: 6px 13px; border-radius: 999px; cursor: pointer; }
+.sortRow button:hover { border-color: var(--ink); }
+.sortRow .sortOn { background: var(--ink); color: var(--card); border-color: var(--ink); }

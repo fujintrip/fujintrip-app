@@ -2,7 +2,7 @@
 //
 // Claude plans the trip and edits it through tools:
 //   update_trip     — writes the whole itinerary (rendered live in the page)
-//   search_flights  — live fares (Ignav, else Duffel), never invented
+//   search_flights  — live fares (LetsFG, else Ignav, else Duffel), never invented
 //   search_hotels   — live stays (LiteAPI), never invented
 //   find_community_trips — earlier FujinTrip travelers' published trips
 //                     and their post-trip reviews (our own data)
@@ -13,9 +13,10 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { resolveAirportCode } from './airportCodes';
 import { ignavConfigured, searchIgnavFares } from './ignav';
+import { letsfgConfigured, searchLetsfgFares, type LetsfgItinerary } from './letsfg';
 import { fetchLiveFares, duffelMode } from './duffel';
 import { liteApiConfigured, liteApiEnv, searchLiteApiStays } from './liteapi';
-import { bookingSearchUrl } from './bookLinks';
+import { bookingSearchUrl, expediaSearchUrl } from './bookLinks';
 import { ACTIVITY_KINDS, BUDGET_LEVELS, PACE_LEVELS, googleFlightsUrl } from './tripPlan';
 import { fetchLocalVoices } from './localVoices';
 import { listPublicTrips, reviewsForRoots } from './tripStore';
@@ -234,6 +235,9 @@ export type FlightCard = {
   duration: string;
   departTime?: string;
   arriveTime?: string;
+  // The offer's own booking link (LetsFG) — absent when the source
+  // gives none, never guessed.
+  bookUrl?: string;
 };
 
 export type FlightsResult = {
@@ -247,6 +251,8 @@ export type FlightsResult = {
   live: boolean;
   offers: FlightCard[];
   bookUrl: string;
+  // When these prices were fetched (ISO) — shown as "checked …".
+  checkedAt?: string;
   reason?: string;
 };
 
@@ -271,6 +277,9 @@ export type StaysResult = {
   live: boolean;
   stays: StayCard[];
   bookUrl: string;
+  // Expedia search for the same city and dates (second hotel link).
+  expediaUrl?: string;
+  checkedAt?: string;
   reason?: string;
 };
 
@@ -303,6 +312,35 @@ export async function runSearchFlights(input: Record<string, unknown>): Promise<
   const destIata = resolveAirportCode(to, s(input.destination_iata) || null);
   if (!originIata || !destIata) return { ...base, reason: `no airport code found for ${!originIata ? from : to}` };
 
+  // 1) LetsFG — the primary flight source (owner, Dec 15, 2026): live
+  // fares with each offer's own booking link. Polling is capped at
+  // ~45s inside a chat turn; a timeout falls through to Ignav.
+  if (letsfgConfigured()) {
+    try {
+      const r = await searchLetsfgFares(
+        {
+          tripType: ret ? 'roundtrip' : 'oneway',
+          origin: originIata,
+          destination: destIata,
+          departDate: depart,
+          returnDate: ret ?? undefined,
+          travelers: adults,
+        },
+        { maxPolls: 9 }
+      );
+      if (r.live && r.itineraries.length) {
+        const offers = [...r.itineraries]
+          .sort((a, b) => a.price - b.price)
+          .slice(0, 5)
+          .map((it) => letsfgCard(it));
+        return { ...base, source: 'LetsFG live fares', live: true, offers, checkedAt: r.observedAt ?? new Date().toISOString() };
+      }
+    } catch (e) {
+      console.error('[planner] letsfg search failed', e);
+    }
+  }
+
+  // 2) Ignav — fare data only (no commission); fallback.
   if (ignavConfigured()) {
     try {
       const r = await searchIgnavFares({
@@ -329,7 +367,7 @@ export async function runSearchFlights(input: Record<string, unknown>): Promise<
               arriveTime: first?.arriveTime,
             };
           });
-        return { ...base, source: 'Ignav live fares', live: r.live, offers };
+        return { ...base, source: 'Ignav live fares', live: r.live, offers, checkedAt: new Date().toISOString() };
       }
     } catch (e) {
       console.error('[planner] ignav search failed', e);
@@ -366,6 +404,7 @@ export async function runSearchFlights(input: Record<string, unknown>): Promise<
           source: mode === 'live' ? 'Duffel live fares' : 'Duffel TEST data (not real fares)',
           live: mode === 'live',
           offers,
+          checkedAt: new Date().toISOString(),
         };
       }
     } catch (e) {
@@ -374,6 +413,20 @@ export async function runSearchFlights(input: Record<string, unknown>): Promise<
   }
 
   return { ...base, reason: 'live fares are not available for this search right now' };
+}
+
+export function letsfgCard(it: LetsfgItinerary): FlightCard {
+  const first = it.legs[0];
+  return {
+    airline: first?.airline ?? 'Airline',
+    price: Math.round(it.price),
+    currency: it.currency,
+    stops: first?.stops ?? 0,
+    duration: first?.duration ?? '',
+    departTime: first?.departTime,
+    arriveTime: first?.arriveTime,
+    ...(it.bookingUrl && /^https:\/\//i.test(it.bookingUrl) ? { bookUrl: it.bookingUrl } : {}),
+  };
 }
 
 export async function runSearchHotels(input: Record<string, unknown>): Promise<StaysResult> {
@@ -393,6 +446,13 @@ export async function runSearchHotels(input: Record<string, unknown>): Promise<S
     live: false,
     stays: [],
     bookUrl: bookingSearchUrl({ city, checkin, checkout, adults }, { bookingAid: process.env.BOOKING_AFFILIATE_ID?.trim() || undefined }),
+    expediaUrl:
+      city && ISO.test(checkin) && ISO.test(checkout)
+        ? expediaSearchUrl(
+            { city, checkin, checkout },
+            { expediaId: process.env.EXPEDIA_AFFILIATE_ID?.trim() || undefined, expediaCreativeRef: process.env.EXPEDIA_CREATIVE_REF?.trim() || undefined }
+          )
+        : undefined,
   };
   if (!city || !ISO.test(checkin) || !ISO.test(checkout) || checkout <= checkin) {
     return { ...base, reason: 'missing city or valid dates' };
@@ -407,7 +467,9 @@ export async function runSearchHotels(input: Record<string, unknown>): Promise<S
       ...base,
       source: sandbox ? 'LiteAPI SANDBOX (test rates, not real)' : 'LiteAPI live rates',
       live: !sandbox,
-      stays: r.stays.slice(0, 6).map((h) => ({
+      checkedAt: new Date().toISOString(),
+      // Cheapest first.
+      stays: [...r.stays].sort((a, b) => a.price - b.price).slice(0, 6).map((h) => ({
         name: h.name,
         stars: h.starClass,
         rating: h.rating,
@@ -426,7 +488,12 @@ export async function runSearchHotels(input: Record<string, unknown>): Promise<S
 
 // Compact text the model reads back; the page gets the full object.
 export function toolResultText(r: FlightsResult | StaysResult): string {
-  const { bookUrl: _omit, ...rest } = r;
+  // Links stay out of the model's context (the page shows them).
+  if (r.kind === 'flights') {
+    const { bookUrl: _omit, ...rest } = r;
+    return JSON.stringify({ ...rest, offers: rest.offers.map(({ bookUrl: _u, ...o }) => o) });
+  }
+  const { bookUrl: _omit, expediaUrl: _e, ...rest } = r;
   return JSON.stringify(rest);
 }
 
@@ -452,13 +519,26 @@ export async function runFindCommunityTrips(input: Record<string, unknown>): Pro
   }
 }
 
-export type TipsResult = { kind: 'tips'; city: string; source: string; found: boolean };
+export type TipsResult = {
+  kind: 'tips';
+  city: string;
+  source: string; // exactly where the material came from
+  found: boolean;
+  url?: string; // the Wikivoyage page for the city
+  checkedAt?: string;
+};
 
 export async function runGetLocalTips(input: Record<string, unknown>): Promise<{ result: TipsResult; text: string }> {
   const city = s(input.city);
   const voices = city ? await fetchLocalVoices(city).catch(() => ({ text: '', source: '' })) : { text: '', source: '' };
   return {
-    result: { kind: 'tips', city, source: voices.text ? 'Wikivoyage' : '', found: Boolean(voices.text) },
+    result: {
+      kind: 'tips',
+      city,
+      source: voices.text ? voices.source || 'Wikivoyage' : '',
+      found: Boolean(voices.text),
+      ...(voices.text ? { url: `https://en.wikivoyage.org/wiki/${encodeURIComponent(city.replace(/ /g, '_'))}`, checkedAt: new Date().toISOString() } : {}),
+    },
     text: voices.text || `No traveler tips found for ${city || 'that city'} — do not invent any.`,
   };
 }

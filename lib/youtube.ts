@@ -28,6 +28,8 @@ export type VideosResult = {
   query: string;
   configured: boolean;
   videos: TravelVideo[];
+  // When this list was fetched from YouTube (ISO) — "checked …".
+  checkedAt?: string;
   reason?: string;
 };
 
@@ -78,7 +80,7 @@ export async function searchTravelVideos(destination: string, fetchImpl: typeof 
   if (!base.configured) return { ...base, reason: 'YouTube is not connected yet' };
   const key = query.toLowerCase();
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_MS) return { ...base, videos: hit.videos };
+  if (hit && Date.now() - hit.at < CACHE_MS) return { ...base, videos: hit.videos, checkedAt: new Date(hit.at).toISOString() };
 
   const today = new Date().toISOString().slice(0, 10);
   if (day.key !== today) {
@@ -107,7 +109,7 @@ export async function searchTravelVideos(destination: string, fetchImpl: typeof 
     if (!res.ok) return { ...base, reason: `YouTube answered ${res.status}` };
     const videos = parseYoutubeSearch(await res.json().catch(() => null));
     if (videos.length) cache.set(key, { at: Date.now(), videos });
-    return { ...base, videos, ...(videos.length ? {} : { reason: 'no recent videos found' }) };
+    return { ...base, videos, checkedAt: new Date().toISOString(), ...(videos.length ? {} : { reason: 'no recent videos found' }) };
   } catch {
     return { ...base, reason: 'YouTube search failed' };
   }

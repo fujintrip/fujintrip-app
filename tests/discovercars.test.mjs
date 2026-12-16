@@ -77,9 +77,8 @@ test('registry + /status + sources-config list DiscoverCars as live', () => {
   assert.equal(dc.mode, 'affiliate_link');
   assert.match(dc.notes, /% of provider profit, affiliate link a_aid=fujintrip/);
   assert.ok(listSuppliers('cars').some((x) => x.id === 'rentalcars'), 'existing car providers kept');
-  const status = src('../app/status/page.tsx');
-  assert.match(status, /name: 'DiscoverCars'/);
-  assert.match(status, /DISCOVERCARS_AFFILIATE_ID/);
+  assert.match(src('../app/status/page.tsx'), /sourceStatusRows\(process\.env\)/);
+  assert.match(src('../lib/linkSources.ts'), /id: 'discovercars'[^}]*status: 'live'[^}]*DISCOVERCARS_AFFILIATE_ID/s);
   assert.match(src('../app/api/sources-config/route.ts'), /discovercarsId: clean\('DISCOVERCARS_AFFILIATE_ID'\)/);
 });
 

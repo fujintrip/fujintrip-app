@@ -8,6 +8,8 @@ import type { TripPlan } from '../../lib/tripPlan';
 import type { CommunityResult, FlightsResult, StaysResult, TipsResult } from '../../lib/plannerAgent';
 import type { VideosResult } from '../../lib/youtube';
 import type { LibraryCard } from '../../lib/tripLibrary';
+import { buildLocalGuide, guideIsEmpty, type GuidePlace } from '../../lib/localGuide';
+import { checkedLabel } from '../../lib/checkedLabel';
 import s from './Planner.module.css';
 
 export type Evidence = {
@@ -79,6 +81,9 @@ export function SaveBar({
             </button>
           </>
         )}
+        <a className={s.saveLink} href={`/api/trips/${save.id}/download`} download>
+          ⬇ Download plan (free)
+        </a>
         {showPageLink && (
           <Link className={s.saveLink} href={`/trips/${save.id}`}>
             Trip page →
@@ -142,10 +147,11 @@ export function SourcesPanel({
       sub: reviews ? `${avg}★ from ${reviews} post-trip review${reviews === 1 ? '' : 's'}` : 'not reviewed yet',
     });
   }
-  if (tipsFound.length) items.push({ icon: '📖', text: 'Traveler guide tips', sub: `Wikivoyage · ${tipsFound.map((t) => t.city).join(', ')}` });
-  if (videos.length) items.push({ icon: '▶️', text: `${videos.length} recent travel videos`, sub: 'YouTube' });
-  if (flights?.offers.length) items.push({ icon: '✈️', text: 'Flight prices', sub: flights.source });
-  if (liveStays.length) items.push({ icon: '🛏️', text: `Hotel rates in ${liveStays.length} cit${liveStays.length === 1 ? 'y' : 'ies'}`, sub: liveStays[0].source });
+  const when = (iso?: string | null) => (iso ? ` · ${checkedLabel(iso)}` : '');
+  if (tipsFound.length) items.push({ icon: '📖', text: 'Traveler guide tips', sub: `${tipsFound[0].source} · ${tipsFound.map((t) => t.city).join(', ')}${when(tipsFound[0].checkedAt)}` });
+  if (videos.length) items.push({ icon: '▶️', text: `${videos.length} recent travel videos`, sub: `YouTube${when(evidence.videos?.checkedAt)}` });
+  if (flights?.offers.length) items.push({ icon: '✈️', text: 'Flight prices', sub: `${flights.source}${when(flights.checkedAt)}` });
+  if (liveStays.length) items.push({ icon: '🛏️', text: `Hotel rates in ${liveStays.length} cit${liveStays.length === 1 ? 'y' : 'ies'}`, sub: `${liveStays[0].source}${when(liveStays[0].checkedAt)}` });
   if (!items.length) return null;
   return (
     <div className={s.sources}>
@@ -197,7 +203,7 @@ export function VideoStrip({ videos }: { videos: VideosResult | null }) {
         ))}
       </div>
       <p className={s.fineprint}>
-        Videos from YouTube; opening one takes you to YouTube (
+        {videos.checkedAt ? `List ${checkedLabel(videos.checkedAt)}. ` : ''}Videos from YouTube; opening one takes you to YouTube (
         <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">
           YouTube Terms of Service
         </a>
@@ -209,21 +215,18 @@ export function VideoStrip({ videos }: { videos: VideosResult | null }) {
 
 // ---- Google rating chips ------------------------------------------------
 
-export type Rating = { name: string; rating: number; reviewCount: number; mapsUrl: string | null } | null;
+export type Rating = { name: string; rating: number; reviewCount: number; mapsUrl: string | null; checkedAt?: string } | null;
 const ratingCache = new Map<string, Rating>();
 
-// Ratings for one day's sights, food and activities, fetched only when
-// the traveler opens that day (Google is billed per lookup; the server
-// caps it). Never stored on our server — Google's terms.
-export function useDayRatings(day: { city: string; activities: { title: string; place: string; kind: string }[] } | null): Record<string, Rating> {
+// Ratings for a handful of places, fetched only when the traveler
+// looks at them (Google is billed per lookup; the server caps it).
+// Never stored on our server — Google's terms. Keys are "city|name".
+export function usePlaceRatings(places: { name: string; city: string }[], enabled = true): Record<string, Rating> {
   const [ratings, setRatings] = useState<Record<string, Rating>>({});
-  const sig = day ? `${day.city}|${day.activities.map((a) => a.place || a.title).join('|')}` : '';
+  const sig = enabled ? places.map((p) => `${p.city}|${p.name}`).join('||') : '';
   useEffect(() => {
-    if (!day) return;
-    const wanted = day.activities
-      .filter((a) => ['sight', 'food', 'activity', 'nature', 'nightlife', 'shopping'].includes(a.kind))
-      .map((a) => ({ key: `${day.city}|${a.place || a.title}`, name: a.place || a.title, city: day.city }))
-      .slice(0, 6);
+    if (!sig) return;
+    const wanted = places.map((p) => ({ key: `${p.city}|${p.name}`, name: p.name, city: p.city })).slice(0, 8);
     const known: Record<string, Rating> = {};
     const missing = wanted.filter((w) => {
       if (ratingCache.has(w.key)) {
@@ -251,11 +254,107 @@ export function useDayRatings(day: { city: string; activities: { title: string; 
   return ratings;
 }
 
+// Ratings for the day a traveler has open (sights, food, activities).
+export function useDayRatings(day: { city: string; activities: { title: string; place: string; kind: string }[] } | null): Record<string, Rating> {
+  const places = day
+    ? day.activities
+        .filter((a) => ['sight', 'food', 'activity', 'nature', 'nightlife', 'shopping'].includes(a.kind))
+        .map((a) => ({ name: a.place || a.title, city: day.city }))
+        .slice(0, 6)
+    : [];
+  return usePlaceRatings(places, Boolean(day));
+}
+
 export function RatingChip({ rating }: { rating: Rating | undefined }) {
   if (!rating) return null;
   return (
     <a className={s.gChip} href={rating.mapsUrl ?? '#'} target="_blank" rel="noopener noreferrer" title={`${rating.name} on Google Maps`}>
-      ★ {rating.rating.toFixed(1)} <small>({rating.reviewCount.toLocaleString('en-US')}) · Google</small>
+      ★ {rating.rating.toFixed(1)} <small>({rating.reviewCount.toLocaleString('en-US')}) · Google{rating.checkedAt ? ` · ${checkedLabel(rating.checkedAt)}` : ''}</small>
     </a>
+  );
+}
+
+// ---- local guide ----------------------------------------------------------
+// Landmarks, food, neighbourhoods and tips from the plan, with source
+// labels. Google ratings load only when the traveler opens the guide.
+
+export function LocalGuide({ trip, tips }: { trip: TripPlan; tips: TipsResult[] }) {
+  const [open, setOpen] = useState(false);
+  const guide = buildLocalGuide(trip, tips);
+  const ratings = usePlaceRatings([...guide.landmarks, ...guide.food], open);
+  if (guideIsEmpty(guide)) return null;
+  const place = (p: GuidePlace) => (
+    <li key={`${p.city}|${p.name}`}>
+      <div>
+        <b>{p.name}</b>
+        <small>
+          {p.city}
+          {p.note ? ` · ${p.note}` : ''}
+        </small>
+      </div>
+      <RatingChip rating={ratings[`${p.city}|${p.name}`]} />
+    </li>
+  );
+  return (
+    <details className={s.guide} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary>
+        <h3 className={s.sectionTitle}>Local guide</h3>
+        <small>Landmarks, food, neighbourhoods and tips — with where each comes from</small>
+      </summary>
+      {guide.landmarks.length > 0 && (
+        <>
+          <h4>🏛️ Landmarks</h4>
+          <ul className={s.guideList}>{guide.landmarks.map(place)}</ul>
+        </>
+      )}
+      {guide.food.length > 0 && (
+        <>
+          <h4>🍽️ Food</h4>
+          <ul className={s.guideList}>{guide.food.map(place)}</ul>
+        </>
+      )}
+      {guide.neighbourhoods.length > 0 && (
+        <>
+          <h4>🏘️ Where to stay</h4>
+          <ul className={s.guideList}>
+            {guide.neighbourhoods.map((n) => (
+              <li key={n.city}>
+                <div>
+                  <b>{n.area}</b>
+                  <small>{n.city}</small>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {guide.tips.length > 0 && (
+        <>
+          <h4>💡 Local tips</h4>
+          <ul className={s.guideTips}>
+            {guide.tips.map((t, i) => (
+              <li key={i}>{t}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className={s.fineprint} style={{ textAlign: 'left' }}>
+        Places, areas and tips: Fujin AI&apos;s plan — check opening times and details before you go.
+        {guide.guides.map((g) => (
+          <span key={g.city}>
+            {' '}
+            {g.city}: {g.url ? (
+              <a href={g.url} target="_blank" rel="noopener noreferrer">
+                {g.source}
+              </a>
+            ) : (
+              g.source
+            )}
+            {g.checkedAt ? ` (${checkedLabel(g.checkedAt)})` : ''}.
+          </span>
+        ))}{' '}
+        {open ? 'Ratings: Google, fetched just now — shown only where Google has a match.' : ''}
+      </p>
+    </details>
   );
 }

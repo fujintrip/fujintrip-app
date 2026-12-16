@@ -100,7 +100,7 @@ export default function ResourcesList({
                 included — no source quoted one.
               </p>
               <FareOptions anchor={priceAnchor} onOpened={onOpened} />
-              <WaysToGetThere legs={buildWaysToGetThere(tripCard, totals)} onOpened={onOpened} />
+              <WaysToGetThere legs={buildWaysToGetThere(tripCard, totals, affiliates)} onOpened={onOpened} />
               {!hasLiveBookAction && onCheckLiveFares && (
                 <p className="f2-resource-recheck">
                   <button type="button" className="ghost" onClick={onCheckLiveFares} disabled={checkingFares}>

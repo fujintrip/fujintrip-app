@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { AffiliateConfig } from '../../../lib/bookLinks';
 import { liteApiConfigured, liteApiEnv } from '../../../lib/liteapi';
 import { googlePlacesConfigured } from '../../../lib/googlePlaces';
+import { LINK_SOURCES } from '../../../lib/linkSources';
 
 /**
  * GET /api/sources-config — which planning sources are connected
@@ -23,6 +24,11 @@ import { googlePlacesConfigured } from '../../../lib/googlePlaces';
  *  DISCOVERCARS_AFFILIATE_ID (optional override; fujintrip built in),
  *  WALKS_DEVOUR_AFFILIATE_LINK (template), TRAVELPAYOUTS_MARKER,
  *  TRAVELPAYOUTS_PROGRAM_AIRALO / _WELCOMEPICKUPS / _PRIORITYPASS.
+ *  Pending-source slots (lib/linkSources.ts): OMIO_AFFILIATE_LINK,
+ *  MOZIO_AFFILIATE_LINK, RAIL_EUROPE_AFFILIATE_LINK,
+ *  CRUISEBOUND_AFFILIATE_LINK, ETRAVELI_AFFILIATE_LINK,
+ *  TIQETS_AFFILIATE_LINK — tracked links pasted after approval;
+ *  empty = no link shown.
  */
 
 // Env is read per request: DigitalOcean RUN_TIME variables must
@@ -50,6 +56,9 @@ export async function GET() {
       welcomepickups: clean('TRAVELPAYOUTS_PROGRAM_WELCOMEPICKUPS'),
       prioritypass: clean('TRAVELPAYOUTS_PROGRAM_PRIORITYPASS'),
     },
+    slots: Object.fromEntries(
+      LINK_SOURCES.filter((s) => s.slotEnv).map((s) => [s.slotEnv as string, clean(s.slotEnv as string)])
+    ),
   };
   return NextResponse.json({
     affiliates,

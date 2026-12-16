@@ -20,6 +20,7 @@ import {
   type DestinationCount,
   matchesQuery,
   searchTerms,
+  type LibrarySort,
   type ReviewInput,
   type StoredTrip,
   type TripReview,
@@ -92,7 +93,30 @@ CREATE TABLE IF NOT EXISTS fj_trip_reviews (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (trip_id, author_id)
 );
+ALTER TABLE fj_trips ADD COLUMN IF NOT EXISTS rating_avg real;
+ALTER TABLE fj_trips ADD COLUMN IF NOT EXISTS rating_count integer NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS fj_trips_rating_idx ON fj_trips (visibility, hidden, rating_count DESC, rating_avg DESC);
 `;
+
+// The stored rating of root trips, from their published reviews and
+// their reuses' reviews. One statement for one root, or all roots.
+const RATING_SQL = (oneRoot: boolean) => `
+UPDATE fj_trips t SET rating_avg = agg.avg, rating_count = agg.n
+FROM (
+  SELECT x.id AS root,
+         (SELECT avg(r.overall)::real FROM fj_trip_reviews r JOIN fj_trips f ON f.id = r.trip_id
+            WHERE COALESCE(f.forked_from, f.id) = x.id AND r.publish AND NOT r.hidden) AS avg,
+         (SELECT count(*)::int FROM fj_trip_reviews r JOIN fj_trips f ON f.id = r.trip_id
+            WHERE COALESCE(f.forked_from, f.id) = x.id AND r.publish AND NOT r.hidden) AS n
+  FROM fj_trips x WHERE x.forked_from IS NULL ${oneRoot ? 'AND x.id = $1' : 'AND EXISTS (SELECT 1 FROM fj_trip_reviews)'}
+) agg
+WHERE t.id = agg.root AND (t.rating_count IS DISTINCT FROM agg.n OR t.rating_avg IS DISTINCT FROM agg.avg)`;
+
+const ORDER_BY: Record<LibrarySort, string> = {
+  top: 'COALESCE(rating_avg, 0) * LEAST(rating_count, 5) DESC, reuse_count DESC, updated_at DESC',
+  popular: 'reuse_count DESC, updated_at DESC',
+  new: 'created_at DESC',
+};
 
 async function pool(): Promise<PgPool> {
   if (!poolPromise) {
@@ -100,6 +124,8 @@ async function pool(): Promise<PgPool> {
       const { Pool } = await import('pg');
       const p = new Pool({ ...connectionConfig(process.env.DATABASE_URL!.trim()), max: 4, idleTimeoutMillis: 30_000 });
       await p.query(SCHEMA);
+      // Backfill stored ratings once per start (cheap; no-op when current).
+      await p.query(RATING_SQL(false)).catch((e) => console.error('[tripStore] rating backfill failed', e));
       return p;
     })().catch((e) => {
       poolPromise = null; // retry on the next request
@@ -120,6 +146,8 @@ type TripRow = {
   hidden: boolean;
   created_at: Date;
   updated_at: Date;
+  rating_avg?: number | null;
+  rating_count?: number;
 };
 
 type ReviewRow = {
@@ -149,7 +177,16 @@ const tripFromRow = (r: TripRow): StoredTrip => ({
   hidden: r.hidden,
   createdAt: new Date(r.created_at).toISOString(),
   updatedAt: new Date(r.updated_at).toISOString(),
+  ratingAvg: r.rating_avg ?? null,
+  ratingCount: r.rating_count ?? 0,
 });
+
+// Keep a root trip's stored rating in step after a review changes.
+export async function refreshRating(tripId: string): Promise<void> {
+  if (storeMode() !== 'postgres') return; // file mode computes ratings on read
+  const root = await rootOf(tripId);
+  await (await pool()).query(RATING_SQL(true), [root]);
+}
 
 const reviewFromRow = (r: ReviewRow): TripReview => ({
   id: r.id,
@@ -275,7 +312,7 @@ export async function listOwnerTrips(ownerId: string): Promise<StoredTrip[]> {
     .slice(0, 100);
 }
 
-export async function listPublicTrips(q: string, limit = 60): Promise<StoredTrip[]> {
+export async function listPublicTrips(q: string, limit = 60, sort: LibrarySort = 'top'): Promise<StoredTrip[]> {
   const words = q.toLowerCase().split(/[\s,]+/).filter((w) => w.length >= 2).slice(0, 6);
   if (storeMode() === 'postgres') {
     const params: unknown[] = [];
@@ -286,15 +323,17 @@ export async function listPublicTrips(q: string, limit = 60): Promise<StoredTrip
     params.push(Math.min(200, limit));
     const r = await (await pool()).query<TripRow>(
       `SELECT * FROM fj_trips WHERE visibility = 'public' AND NOT hidden ${conds.length ? `AND ${conds.join(' AND ')}` : ''}
-       ORDER BY reuse_count DESC, updated_at DESC LIMIT $${params.length}`,
+       ORDER BY ${ORDER_BY[sort]} LIMIT $${params.length}`,
       params
     );
     return r.rows.map(tripFromRow);
   }
+  // File mode (local development): the caller sorts the cards with
+  // their reviews (sortCards), so every public match is returned.
   return Object.values((await readDoc()).trips)
     .filter((t) => t.visibility === 'public' && !t.hidden && matchesQuery(t.plan, q))
     .sort((a, b) => b.reuseCount - a.reuseCount || b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, limit);
+    .slice(0, Math.max(limit, 500));
 }
 
 export async function bumpReuse(id: string): Promise<void> {
@@ -355,6 +394,7 @@ export async function upsertReview(tripId: string, authorId: string, input: Revi
        RETURNING *`,
       [newId(), tripId, authorId, input.authorName, input.overall, input.asPlanned, input.budget, input.actualSpendUsd, input.highlight, input.change, input.publish]
     );
+    await refreshRating(tripId).catch((e) => console.error('[tripStore] rating refresh failed', e));
     return reviewFromRow(r.rows[0]);
   }
   const doc = await readDoc();
@@ -375,8 +415,15 @@ export async function upsertReview(tripId: string, authorId: string, input: Revi
 // Admin moderation (STATUS_KEY): hide or show a trip or a review.
 export async function setHidden(kind: 'trip' | 'review', id: string, hidden: boolean): Promise<boolean> {
   if (storeMode() === 'postgres') {
-    const table = kind === 'trip' ? 'fj_trips' : 'fj_trip_reviews';
-    const r = await (await pool()).query(`UPDATE ${table} SET hidden = $2 WHERE id = $1`, [id, hidden]);
+    if (kind === 'review') {
+      const r = await (await pool()).query<{ trip_id: string }>(
+        'UPDATE fj_trip_reviews SET hidden = $2 WHERE id = $1 RETURNING trip_id',
+        [id, hidden]
+      );
+      if (r.rows[0]) await refreshRating(r.rows[0].trip_id).catch((e) => console.error('[tripStore] rating refresh failed', e));
+      return Boolean(r.rowCount);
+    }
+    const r = await (await pool()).query('UPDATE fj_trips SET hidden = $2 WHERE id = $1', [id, hidden]);
     return Boolean(r.rowCount);
   }
   const doc = await readDoc();

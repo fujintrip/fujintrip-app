@@ -19,16 +19,22 @@ import {
 import type { CommunityResult, FlightsResult, StaysResult, TipsResult } from '../../lib/plannerAgent';
 import type { VideosResult } from '../../lib/youtube';
 import type { LibraryCard } from '../../lib/tripLibrary';
-import { EMPTY_EVIDENCE, RatingChip, ReadyPlans, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type SaveInfo } from './TripExtras';
+import { EMPTY_EVIDENCE, LocalGuide, RatingChip, ReadyPlans, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type SaveInfo } from './TripExtras';
 import {
   bookLinkLabel,
   bookingSearchUrl,
   commissionDisclosure,
   discovercarsUrl,
+  expediaSearchUrl,
+  getyourguideUrl,
+  klookUrl,
+  travelpayoutsUrl,
   tripInvolvesDriving,
   viatorSearchUrl,
   type AffiliateConfig,
 } from '../../lib/bookLinks';
+import { tourRadarLinksFor } from '../../lib/tourRadarLinks';
+import { checkedLabel } from '../../lib/checkedLabel';
 import { FREE_PLAN_DAYS, isDayLocked } from '../../lib/plannerGate';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
 import { useAccount } from '../AccountGate';
@@ -834,6 +840,7 @@ function TripView({
               </div>
             )}
 
+            {lockedCount === 0 && <LocalGuide trip={trip} tips={evidence.tips} />}
             {lockedCount === 0 && <VideoStrip videos={evidence.videos} />}
 
             {focusDay === null && lockedCount === 0 && trip.days.length > 0 && (
@@ -888,6 +895,7 @@ function Bookings({
             {flights.offers.length ? (
               <>
                 <span className={flights.live ? s.liveTag : s.testTag}>{flights.source}</span>
+                {flights.checkedAt && <small className={s.checked}> {checkedLabel(flights.checkedAt)}</small>}
                 <ul className={s.offerList}>
                   {flights.offers.map((o, i) => (
                     <li key={i}>
@@ -902,6 +910,11 @@ function Bookings({
                       <div className={s.offerPrice}>
                         {o.currency === 'USD' ? formatUsd(o.price) : `${o.price.toLocaleString()} ${o.currency}`}
                         <small>total</small>
+                        {o.bookUrl && (
+                          <a className={s.offerLink} href={o.bookUrl} target="_blank" rel="noopener noreferrer sponsored">
+                            Book on LetsFG ↗
+                          </a>
+                        )}
                       </div>
                     </li>
                   ))}
@@ -910,8 +923,9 @@ function Bookings({
             ) : (
               <p className={s.muted}>No live fares for this search ({flights.reason ?? 'unavailable'}). Compare on Google Flights instead.</p>
             )}
-            <a className={s.bookBtn} href={flights.bookUrl} target="_blank" rel="noopener noreferrer">
-              Compare & book flights ↗
+            {flights.offers.some((o) => o.bookUrl) && <p className={s.fineprint}>{commissionDisclosure('letsfg')}</p>}
+            <a className={flights.offers.some((o) => o.bookUrl) ? s.linkBtn : s.bookBtn} href={flights.bookUrl} target="_blank" rel="noopener noreferrer">
+              Compare on Google Flights ↗
             </a>
           </>
         ) : (
@@ -924,6 +938,11 @@ function Bookings({
       {(legs.length ? legs : trip.stops.map((st) => ({ city: st.city, checkin: '', checkout: '' }))).map((leg) => {
         const r = stays[leg.city];
         const stop = trip.stops.find((st) => st.city === leg.city);
+        const expediaHref =
+          r?.expediaUrl ??
+          (leg.checkin
+            ? expediaSearchUrl({ city: leg.city, checkin: leg.checkin, checkout: leg.checkout }, affiliates)
+            : 'https://www.expedia.com/');
         const url =
           r?.bookUrl ??
           (leg.checkin
@@ -939,6 +958,7 @@ function Bookings({
             {r?.stays.length ? (
               <>
                 <span className={r.live ? s.liveTag : s.testTag}>{r.source}</span>
+                {r.checkedAt && <small className={s.checked}> {checkedLabel(r.checkedAt)} · cheapest first</small>}
                 <ul className={s.offerList}>
                   {r.stays.map((h, i) => (
                     <li key={i}>
@@ -965,13 +985,57 @@ function Bookings({
               <a className={s.bookBtn} href={url} target="_blank" rel="noopener noreferrer sponsored">
                 See stays on Booking.com ↗
               </a>
-              <a className={s.linkBtn} href={viatorSearchUrl(leg.city)} target="_blank" rel="noopener noreferrer sponsored">
-                🎟️ Tours & tickets in {leg.city} ↗
+              <a className={s.bookBtn} href={expediaHref} target="_blank" rel="noopener noreferrer sponsored">
+                See stays on Expedia ↗
               </a>
             </div>
+            <p className={s.fineprint}>
+              Compare the same dates on both — their prices are live on their own sites. {commissionDisclosure('booking', affiliates)}{' '}
+              {commissionDisclosure('expedia', affiliates)}
+            </p>
+            <h4 className={s.bookSub}>🎟️ Things to do in {leg.city}</h4>
+            <div className={s.unlockBtns}>
+              <a className={s.linkBtn} href={viatorSearchUrl(leg.city)} target="_blank" rel="noopener noreferrer sponsored">
+                Tours & tickets on Viator ↗
+              </a>
+              <a className={s.linkBtn} href={getyourguideUrl(leg.city, affiliates)} target="_blank" rel="noopener noreferrer sponsored">
+                {bookLinkLabel('getyourguide')}
+              </a>
+              <a className={s.linkBtn} href={klookUrl(affiliates)} target="_blank" rel="noopener noreferrer sponsored">
+                {bookLinkLabel('klook')}
+              </a>
+            </div>
+            <p className={s.fineprint}>{commissionDisclosure('viator', affiliates)}</p>
           </section>
         );
       })}
+      {(() => {
+        const tours = tourRadarLinksFor([...trip.stops.map((st) => st.city), ...trip.stops.map((st) => st.country)]);
+        return tours.length ? (
+          <section className={s.bookCard}>
+            <h3>🧭 Multi-day tours</h3>
+            <div className={s.unlockBtns}>
+              {tours.map((t) => (
+                <a key={t.url} className={s.linkBtn} href={t.url} target="_blank" rel="noopener noreferrer sponsored">
+                  {t.title}
+                  {t.days ? ` · ${t.days} days` : ''} on TourRadar ↗
+                </a>
+              ))}
+            </div>
+            <p className={s.fineprint}>{`You book and pay on TourRadar. FujinTrip may earn a commission if you book through this link — it costs you nothing extra.`}</p>
+          </section>
+        ) : null;
+      })()}
+      {trip.stops[0] ? (
+        <section className={s.bookCard}>
+          <h3>🚕 Airport transfer</h3>
+          <p className={s.bookMeta}>Pre-book a taxi from the airport in {trip.stops[0].city} — the driver waits with a name sign.</p>
+          <a className={s.linkBtn} href={travelpayoutsUrl('welcomepickups', affiliates)} target="_blank" rel="noopener noreferrer sponsored">
+            {bookLinkLabel('welcomepickups', trip.stops[0].city)}
+          </a>
+          <p className={s.fineprint}>{commissionDisclosure('welcomepickups', affiliates)}</p>
+        </section>
+      ) : null}
       {tripInvolvesDriving(trip) ? (
         <section className={s.bookCard}>
           <h3>🚗 Rental car</h3>

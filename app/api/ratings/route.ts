@@ -41,6 +41,8 @@ export async function POST(req: NextRequest) {
           rating: result.rating.rating,
           reviewCount: result.rating.reviewCount,
           mapsUrl: result.rating.mapsUrl,
+          // Fetched just now — shown as "checked …", never stored.
+          checkedAt: new Date().toISOString(),
         }
       : null;
   }

@@ -2,7 +2,7 @@
 // The public trip library + the traveler's own saved trips (Dec 12, 2026).
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import type { LibraryCard } from '../../lib/tripLibrary';
+import type { LibraryCard, LibrarySort } from '../../lib/tripLibrary';
 import { leadPhotoFor } from '../../lib/data';
 import { formatUsd } from '../../lib/tripPlan';
 import s from './Library.module.css';
@@ -23,6 +23,7 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
   const [tab, setTab] = useState(initialTab);
   const [q, setQ] = useState(initialQuery);
   const [cards, setCards] = useState<LibraryCard[] | null>(null);
+  const [sort, setSort] = useState<LibrarySort>('top');
   const [mine, setMine] = useState<MineRow[] | null>(null);
   const [signup, setSignup] = useState(false);
   const [error, setError] = useState('');
@@ -30,7 +31,7 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
   useEffect(() => {
     if (tab !== 'library') return;
     const t = setTimeout(() => {
-      fetch(`/api/library?q=${encodeURIComponent(q)}`)
+      fetch(`/api/library?q=${encodeURIComponent(q)}&sort=${sort}`)
         .then((r) => r.json())
         .then((j: { trips?: LibraryCard[]; error?: string }) => {
           setCards(j.trips ?? []);
@@ -39,7 +40,7 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
         .catch(() => setError('The library is unavailable right now.'));
     }, 250);
     return () => clearTimeout(t);
-  }, [q, tab]);
+  }, [q, tab, sort]);
 
   useEffect(() => {
     if (tab !== 'mine') return;
@@ -78,6 +79,19 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
         <>
           <div className={s.searchRow}>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a city or country — Lisbon, Japan, Bali…" aria-label="Search trips" />
+          </div>
+          <div className={s.sortRow} role="radiogroup" aria-label="Sort trips">
+            {(
+              [
+                ['top', '★ Top rated'],
+                ['popular', 'Most reused'],
+                ['new', 'Newest'],
+              ] as [LibrarySort, string][]
+            ).map(([key, label]) => (
+              <button key={key} type="button" role="radio" aria-checked={sort === key} className={sort === key ? s.sortOn : ''} onClick={() => setSort(key)}>
+                {label}
+              </button>
+            ))}
           </div>
           {error && <p className={s.err}>{error}</p>}
           {cards === null ? (
@@ -173,6 +187,9 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
                   </Link>
                 )}
                 {t.reviewed && <span className={s.tag}>✓ Reviewed</span>}
+                <a className={s.tag} href={`/api/trips/${t.id}/download`} download>
+                  ⬇ Download
+                </a>
                 <Link className={s.ghost} href={`/?reuse=${t.id}`}>
                   Open in planner
                 </Link>

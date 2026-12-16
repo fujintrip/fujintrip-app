@@ -87,7 +87,7 @@ test('surfaces render ranges via formatPriceForKind; total stays one number', ()
 
 // --- #1: ways to get there per leg, from real data only. ---
 
-test('ways: Italy legs show chosen train (range) + bus + drive, Omio plain link, earns nothing', () => {
+test('ways: Italy legs show chosen train (range) + bus + drive; no Omio link while Omio is pending', () => {
   const { card, totals } = italy();
   const legs = buildWaysToGetThere(card, totals);
   assert.equal(legs.length, card.stops.length - 1, 'one ways block per between-cities leg');
@@ -97,14 +97,14 @@ test('ways: Italy legs show chosen train (range) + bus + drive, Omio plain link,
     assert.ok(chosen, 'chosen way present');
     assert.equal(chosen.mode, 'train');
     assert.match(chosen.priceText, /^\$[\d,]+–[\d,]+ planning estimate$/, 'chosen price is a range');
-    assert.equal(chosen.action.url, 'https://www.omio.com/', 'plain Omio homepage, no invented deep link');
-    assert.match(chosen.action.disclosure, /earns nothing/);
+    assert.equal(chosen.action, null, 'Omio pending Impact approval — no link');
     const bus = leg.ways.find((w) => w.mode === 'bus');
     assert.ok(bus, 'bus counterpart shown, never hidden');
     assert.equal(bus.price, null, 'no invented bus price');
     assert.match(bus.priceText, /not quoted/);
     assert.match(bus.operator, /FlixBus/, 'operator named only from guidance data');
-    assert.equal(bus.action.url, omioUrl());
+    assert.equal(bus.action, null, 'no Omio link while pending');
+    assert.match(bus.priceText, /check with the bus operator/);
     const drive = leg.ways.find((w) => w.mode === 'drive');
     assert.ok(drive, 'drive shown when car estimate in plan');
     assert.equal(drive.price, null, 'drive adds no second price');

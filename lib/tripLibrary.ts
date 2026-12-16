@@ -32,6 +32,10 @@ export type StoredTrip = {
   hidden: boolean; // admin moderation
   createdAt: string;
   updatedAt: string;
+  // Stored rating (Postgres): average "overall" of published reviews of
+  // this trip and its reuses, and how many. Kept in step on every review.
+  ratingAvg?: number | null;
+  ratingCount?: number;
 };
 
 export type TripReview = {
@@ -228,10 +232,30 @@ export function matchesQuery(plan: TripPlan, q: string): boolean {
 
 // Ranking for the library and for the planner's evidence: reviewed
 // trips first (by rating, then how many reviewed), then by reuse.
+// Library sort orders (Dec 15, 2026). "top" = rated by travelers who
+// took the trip (needs reviews; a single 5★ can't beat five 4★s —
+// the weight caps at 5 reviews), then reuse, then newest.
+export const LIBRARY_SORTS = ['top', 'popular', 'new'] as const;
+export type LibrarySort = (typeof LIBRARY_SORTS)[number];
+
+export function parseLibrarySort(v: string | null | undefined): LibrarySort {
+  return (LIBRARY_SORTS as readonly string[]).includes(v ?? '') ? (v as LibrarySort) : 'top';
+}
+
+export function ratingScore(avg: number | null, count: number): number {
+  return (avg ?? 0) * Math.min(count, 5);
+}
+
+export function sortCards(cards: LibraryCard[], sort: LibrarySort): LibraryCard[] {
+  if (sort === 'top') return rankCards(cards);
+  if (sort === 'popular') return [...cards].sort((a, b) => b.reuseCount - a.reuseCount || b.createdAt.localeCompare(a.createdAt));
+  return [...cards].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 export function rankCards(cards: LibraryCard[]): LibraryCard[] {
   return [...cards].sort(
     (a, b) =>
-      (b.avgOverall ?? 0) * Math.min(b.reviewCount, 5) - (a.avgOverall ?? 0) * Math.min(a.reviewCount, 5) ||
+      ratingScore(b.avgOverall, b.reviewCount) - ratingScore(a.avgOverall, a.reviewCount) ||
       b.reuseCount - a.reuseCount ||
       b.createdAt.localeCompare(a.createdAt)
   );

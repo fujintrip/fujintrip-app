@@ -268,3 +268,21 @@
 .readyPlan small { color: var(--muted); font-size: 12px; }
 .readyOpen { flex-shrink: 0; background: var(--brand); color: #fff; font-weight: 700; font-size: 13px; padding: 6px 12px; border-radius: 999px; }
 .readyNote { color: var(--muted); font-size: 12px; }
+
+/* sources: checked times, per-offer links, sub-headings (Dec 15, 2026) */
+.checked { font-size: 11.5px; color: var(--muted); margin-left: 6px; }
+.offerLink { display: block; margin-top: 4px; font: 700 12px var(--font-body), system-ui; color: var(--brand); text-decoration: none; }
+.offerLink:hover { text-decoration: underline; }
+.bookSub { margin: 16px 0 8px; font: 700 14.5px var(--font-display), system-ui; }
+.bookCard .fineprint { text-align: left; }
+.guide { margin: 18px 0; border: 1px solid var(--line); border-radius: var(--r-lg, 14px); padding: 14px 16px; background: var(--card); }
+.guide summary { cursor: pointer; list-style: none; }
+.guide summary::-webkit-details-marker { display: none; }
+.guide summary h3 { display: inline; margin: 0; }
+.guide summary small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.guide h4 { margin: 14px 0 6px; font: 700 14px var(--font-display), system-ui; }
+.guideList { list-style: none; margin: 0; padding: 0; }
+.guideList li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.guideList b { display: block; font-size: 14px; }
+.guideList small { color: var(--muted); font-size: 12px; }
+.guideTips { margin: 0; padding-left: 18px; font-size: 13.5px; }

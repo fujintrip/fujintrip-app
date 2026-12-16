@@ -287,7 +287,7 @@ export const SUPPLIERS: SupplierConnector[] = [
     feeModel: 'Commercial — terms not published (unverified)',
     freeToStart: false, access: 'B2B contact / sales',
     leadTime: 'Unverified (no public lead time found)', state: 'not_applied', mode: 'onsite', quickWin: false,
-    notes: 'The multimodal alternative to Gopaxo — evaluate against it and pick one Europe ground backbone, not two. Proposed Rail Europe acquisition announced 2026, not completed.',
+    notes: 'Affiliate applied via Impact — PENDING approval (Dec 15, 2026); no Omio link shown until OMIO_AFFILIATE_LINK is set (lib/linkSources.ts). The multimodal alternative to Gopaxo — pick one Europe ground backbone, not two.',
   },
   {
     id: 'rail-europe', name: 'Rail Europe API', categories: ['trains'],
@@ -295,7 +295,7 @@ export const SUPPLIERS: SupplierConnector[] = [
     feeModel: 'Commission structures exist but tiers not disclosed (unverified)',
     freeToStart: false, access: 'Commercial agreement → partner onboarding (reportedly completed within days — reported, not verified)',
     leadTime: 'Days after agreement (reported)', state: 'not_applied', mode: 'onsite', quickWin: false,
-    notes: 'Best for passes + long-haul rail: the natural home for selling Eurail/Interrail passes and pass-holder seat reservations.',
+    notes: 'Affiliate via Travelpayouts PENDING (Dec 15, 2026); slot RAIL_EUROPE_AFFILIATE_LINK, no link until approved. Best for passes + long-haul rail.',
   },
   {
     id: 'eurail', name: 'Eurail / Interrail distribution', categories: ['trains'],
@@ -336,7 +336,7 @@ export const SUPPLIERS: SupplierConnector[] = [
     feeModel: 'Commission on completed journeys; no public pricing (custom quote)',
     freeToStart: false, access: 'Partner form', leadTime: 'Weeks',
     state: 'not_applied', mode: 'onsite', quickWin: false,
-    notes: 'Airport transfers — the taxi use-case travelers actually need on a trip.',
+    notes: 'Affiliate PENDING (Dec 15, 2026); slot MOZIO_AFFILIATE_LINK, no link until approved. Airport transfers — the taxi use-case travelers actually need on a trip.',
   },
   {
     id: 'karhoo', name: 'Karhoo', categories: ['taxis'],

@@ -13,9 +13,9 @@
 //    where that guidance or the route prose names them (FlixBus as
 //    the largest European coach network, Amtrak/Greyhound/Megabus
 //    in the US, ADO in Mexico). No price or duration is quoted for
-//    it — the repo holds none — so it links plainly to Omio
-//    (affiliate application pending; FujinTrip earns nothing) and
-//    says the price is checked there.
+//    it — the repo holds none. Omio is pending Impact approval
+//    (Dec 15, 2026), so there is no Omio link until its tracked link
+//    is configured; the way says to check with the operator.
 //  - Drive appears only when the tier carries a rental-car
 //    estimate: the car is already in the plan total, so the way is
 //    labeled "included in the car estimate" with fuel/tolls/parking
@@ -39,10 +39,11 @@ import {
   bookLinkLabel,
   commissionDisclosure,
   discovercarsUrl,
-  omioUrl,
   type BookSource,
 } from './bookLinks';
 import { knowHowForLeg } from './groundTransport';
+import { slotLink } from './linkSources';
+import { EMPTY_AFFILIATES, type AffiliateConfig } from './bookLinks';
 import { formatEstimateRange } from './priceRanges';
 import { cityCoords, type TripCard } from './tripCard';
 import type { DisplayTotals } from './displayTotals';
@@ -129,7 +130,19 @@ export function assignWayBadges(ways: LegWay[]): LegWay[] {
   }));
 }
 
-export function buildWaysToGetThere(tripCard: TripCard, totals: DisplayTotals): LegWays[] {
+// Omio is pending Impact approval (Dec 15, 2026): no Omio link at all
+// until the tracked link from Impact is in OMIO_AFFILIATE_LINK.
+function omioAction(label: string, affiliates: AffiliateConfig): LegWay['action'] {
+  const url = slotLink('omio', affiliates.slots ?? {});
+  if (!url) return null;
+  return { source: 'omio', label, url, disclosure: commissionDisclosure('omio', affiliates) };
+}
+
+export function buildWaysToGetThere(
+  tripCard: TripCard,
+  totals: DisplayTotals,
+  affiliates: AffiliateConfig = EMPTY_AFFILIATES
+): LegWays[] {
   const legs: LegWays[] = [];
   const routeKey = tripCard.routeKey;
   for (let i = 1; i < tripCard.stops.length; i++) {
@@ -163,20 +176,13 @@ export function buildWaysToGetThere(tripCard: TripCard, totals: DisplayTotals): 
         transportIn.knowHow?.lines[0] ??
         'Planning estimate — live times and fares arrive with live inventory.',
       action:
-        chosenMode === 'fly'
-          ? null
-          : {
-              source: 'omio',
-              label: `Check this ${chosenMode === 'bus' ? 'bus' : 'train'} on Omio ↗`,
-              url: omioUrl(),
-              disclosure: commissionDisclosure('omio'),
-            },
+        chosenMode === 'fly' ? null : omioAction(`Check this ${chosenMode === 'bus' ? 'bus' : 'train'} on Omio ↗`, affiliates),
     });
 
     // The ground counterpart: bus for train/flight legs. Guidance
     // and operator naming come from lib/groundTransport.ts; price
     // and duration are not quoted anywhere in the repo, so the way
-    // says so and links to Omio to check.
+    // says so (an Omio link only once Omio is approved).
     if (chosenMode !== 'bus') {
       const busKnowHow = knowHowForLeg(routeKey, 'transport', 'Bus');
       ways.push({
@@ -186,16 +192,11 @@ export function buildWaysToGetThere(tripCard: TripCard, totals: DisplayTotals): 
         operator: busOperator(routeKey),
         durationLabel: null,
         price: null,
-        priceText: 'Price not quoted — check on Omio',
+        priceText: slotLink('omio', affiliates.slots ?? {}) ? 'Price not quoted — check on Omio' : 'Price not quoted — check with the bus operator',
         inPlan: false,
         badges: [],
         note: busKnowHow?.lines[0] ?? 'Book intercity buses online ahead of time — the cheapest fares sell first.',
-        action: {
-          source: 'omio',
-          label: 'Check buses on Omio ↗',
-          url: omioUrl(),
-          disclosure: commissionDisclosure('omio'),
-        },
+        action: omioAction('Check buses on Omio ↗', affiliates),
       });
     }
 

@@ -28,7 +28,6 @@
 //  - Live fares are NOT fetched for these pages (no billable calls
 //    on render); the page sends the traveller into the chat, where
 //    Fujin AI re-checks live prices before booking.
-import { commissionDisclosure, omioUrl } from './bookLinks';
 import { leadPhotoFor } from './data';
 import { discoveryDestinations } from './discovery';
 import { displayTotals } from './displayTotals';
@@ -165,12 +164,8 @@ function legSeeds(): LegSeed[] {
             note:
               transportIn.knowHow?.lines[0] ??
               'Planning estimate — live times and fares arrive with live inventory.',
-            action: {
-              source: 'omio',
-              label: 'Check ferries on Omio ↗',
-              url: omioUrl(),
-              disclosure: commissionDisclosure('omio'),
-            },
+            // Omio is pending Impact approval (Dec 15, 2026): no link.
+            action: null,
           },
         ]);
       }

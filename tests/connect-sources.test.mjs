@@ -366,10 +366,9 @@ test('resources: new links present, totals untouched, disclosures honest by defa
   assert.match(stay.actions[1].disclosure, /earns nothing/);
   const activities = resources.find((r) => r.kind === 'activities');
   const secondary = activities.actions.filter((a) => a.secondary).map((a) => a.source);
-  assert.deepEqual(secondary, ['fareharbor', 'civitatis', 'klook', 'getyourguide', 'walksdevour']);
-  for (const a of activities.actions.filter((x) => x.secondary && x.source !== 'klook' && x.source !== 'getyourguide')) {
-    assert.match(a.disclosure, /earns nothing/, a.source);
-  }
+  // Pending sources (FareHarbor, Civitatis, Walks & Devour — Dec 15,
+  // 2026) are not shown at all until approved; only live ones remain.
+  assert.deepEqual(secondary, ['klook', 'getyourguide']);
   const klook = activities.actions.find((x) => x.source === 'klook');
   assert.equal(klook.url, 'https://www.klook.com/?aid=148236');
   assert.match(klook.disclosure, /may earn a commission/);
