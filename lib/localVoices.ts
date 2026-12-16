@@ -7,10 +7,10 @@
  *    the reliable backbone: the Eat / Drink / Do / See / Buy / Nightlife
  *    sections of the destination's guide page. Validated working from
  *    this server (Kyoto: Do=26, Eat=38, Drink=43).
- *  - Reddit search JSON (BEST-EFFORT ONLY): www.reddit.com returns 403
- *    and old.reddit.com redirects to a login page from this server, so
- *    it usually returns nothing and is skipped silently. Real Reddit
- *    threads would need Reddit API credentials (OAuth app) — a later step.
+ *  - Reddit search JSON: OFF by default (Dec 16, 2026). Commercial use
+ *    of Reddit data needs Reddit's Data API commercial approval, which
+ *    FujinTrip does not have yet. On only when REDDIT_TIPS_ENABLED=true
+ *    (set after approval); the source label then says Reddit honestly.
  *
  * Results are cached 24h per destination and the whole fetch is capped
  * at ~4s so a slow source never holds up the chat reply. On any failure
@@ -27,6 +27,11 @@ const FETCH_BUDGET_MS = 4000;
 export type LocalVoices = { text: string; source: string };
 
 const cache = new Map<string, { at: number; voices: LocalVoices }>();
+
+// Reddit is off unless the owner turns it on after commercial approval.
+export function redditTipsEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return (env.REDDIT_TIPS_ENABLED ?? '').trim().toLowerCase() === 'true';
+}
 
 // An empty result is never cached for long: a transient failure
 // (Wikivoyage throttling the shared IP, a slow network, the 4s budget
@@ -138,7 +143,7 @@ export async function fetchLocalVoices(destination: string): Promise<LocalVoices
   const work = (async (): Promise<LocalVoices> => {
     const [guide, threads] = await Promise.all([
       wikivoyage(destination).catch(() => [] as string[]),
-      reddit(destination).catch(() => [] as string[]),
+      redditTipsEnabled() ? reddit(destination).catch(() => [] as string[]) : Promise.resolve([] as string[]),
     ]);
     const parts = [...guide, ...threads].filter(Boolean);
     if (!parts.length) return { text: '', source: '' };

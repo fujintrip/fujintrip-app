@@ -12,7 +12,7 @@ export default function Privacy() {
       <main className="wrap">
         <section>
           <h1>Privacy Policy</h1>
-          <p className="sub">Last updated: December 12, 2026.</p>
+          <p className="sub">Last updated: December 16, 2026.</p>
           <p>FujinTrip is a travel planning and booking site at fujintrip.com. This policy explains, in plain words, what we collect and what we do with it. We do not sell your personal information.</p>
 
           <h2 style={{ marginTop: 28 }}>What we collect</h2>
@@ -33,6 +33,9 @@ export default function Privacy() {
 
           <h2 style={{ marginTop: 28 }}>Booking with suppliers</h2>
           <p>When you book through a supplier (an airline, hotel, car rental company or activity provider), only the details needed for that booking are shared with that supplier, so they can fulfil it. Each supplier has its own privacy policy for what it does with those details.</p>
+
+          <h2 style={{ marginTop: 28 }}>Place, weather and event information</h2>
+          <p>To show opening hours, ratings, photos, weather, events and nearby places in your plan, our server looks up the place names and map positions from your plan with these services: Google Maps Platform, Wikipedia and Wikimedia Commons, Open-Meteo, Ticketmaster, Foursquare and OpenStreetMap. We send them only place names, coordinates and dates — never your name, email or account details. Videos and posts from YouTube or TikTok load from those sites when you open them, under their own privacy policies.</p>
 
           <h2 style={{ marginTop: 28 }}>Your choices</h2>
           <p>You can make a shared plan private, or delete saved trips, at any time from My trips (fujintrip.com/trips?tab=mine). Clearing your browser&rsquo;s storage for fujintrip.com removes your local chat history. You can opt out of personalised ads using the links above. Browsing and reusing shared trips needs no account; continuing a Fujin AI conversation past the free messages needs a free account. To have anything removed, contact us.</p>

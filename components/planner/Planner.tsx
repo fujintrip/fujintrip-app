@@ -34,6 +34,7 @@ import {
   type AffiliateConfig,
 } from '../../lib/bookLinks';
 import { tourRadarLinksFor } from '../../lib/tourRadarLinks';
+import { DayGuide } from './DayGuide';
 import { checkedLabel } from '../../lib/checkedLabel';
 import { FREE_PLAN_DAYS, isDayLocked } from '../../lib/plannerGate';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
@@ -840,11 +841,12 @@ function TripView({
               </div>
             )}
 
+            {ratedDay && <DayGuide trip={trip} day={ratedDay} ratings={ratings} />}
             {lockedCount === 0 && <LocalGuide trip={trip} tips={evidence.tips} />}
             {lockedCount === 0 && <VideoStrip videos={evidence.videos} />}
 
             {focusDay === null && lockedCount === 0 && trip.days.length > 0 && (
-              <p className={s.fineprint}>Tap a day to see Google ratings for its places.</p>
+              <p className={s.fineprint}>Tap a day for its guide: morning, afternoon and evening, with hours, ratings, weather and events.</p>
             )}
 
             {trip.tips.length > 0 && lockedCount === 0 && (

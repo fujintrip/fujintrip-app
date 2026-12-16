@@ -286,3 +286,27 @@
 .guideList b { display: block; font-size: 14px; }
 .guideList small { color: var(--muted); font-size: 12px; }
 .guideTips { margin: 0; padding-left: 18px; font-size: 13.5px; }
+
+/* day guide (Dec 16, 2026) */
+.dayGuide { margin: 18px 0; border: 1px solid var(--line); border-radius: var(--r-lg, 14px); padding: 14px 16px; background: var(--card); }
+.dgTop { display: grid; gap: 8px; margin-bottom: 6px; font-size: 13.5px; }
+.dgPart { border-top: 1px solid var(--line-soft); padding-top: 10px; margin-top: 10px; }
+.dgPart h4 { margin: 0 0 8px; font: 700 14.5px var(--font-display), system-ui; }
+.dgBlock { margin: 0 0 10px; font-size: 13.5px; }
+.dgBlock .unlockBtns { margin-top: 6px; }
+.dgWiki { display: grid; grid-template-columns: auto 1fr; gap: 10px; margin-top: 6px; }
+.dgWiki figure, .gDetails figure { margin: 0; }
+.dgWiki img { width: 120px; height: 90px; object-fit: cover; border-radius: 8px; display: block; }
+.gDetails img { width: 100%; max-width: 320px; border-radius: 8px; display: block; }
+.dgWiki figcaption, .gDetails figcaption { font-size: 10.5px; color: var(--muted); max-width: 320px; }
+.dgWiki p { margin: 0; font-size: 13px; }
+.dgMeta { margin: 6px 0 0; font-size: 13px; }
+.dgLegs { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12.5px; color: var(--muted); }
+.gDetails { width: 100%; font-size: 13px; }
+.gDetails p { margin: 6px 0; }
+.reviewsList { list-style: none; padding: 0; margin: 6px 0; }
+.reviewsList li { border-top: 1px solid var(--line-soft); padding: 6px 0; font-size: 12.5px; }
+.reviewsList p { margin: 2px 0 0; }
+.dgSocial { margin-top: 12px; }
+.dgSocial iframe { width: 240px; height: 430px; border: 0; border-radius: 10px; }
+.dgSocial figure { margin: 0; }

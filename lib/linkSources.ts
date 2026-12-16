@@ -12,7 +12,16 @@
 //
 // Pure: env is passed in, so tests and the browser can call it.
 
-export type LinkCategory = 'flights' | 'hotels' | 'activities' | 'ground' | 'cruises' | 'experience';
+export type LinkCategory =
+  | 'flights'
+  | 'hotels'
+  | 'activities'
+  | 'food'
+  | 'ground'
+  | 'cruises'
+  | 'insurance'
+  | 'extras'
+  | 'experience';
 
 export type LinkStatus =
   | 'live' // approved; links shown
@@ -38,6 +47,9 @@ export type LinkSource = {
   /** Pending, but a plain (untracked) link is still useful to the
    * traveller and is disclosed as earning nothing. */
   plainLinkWhilePending?: boolean;
+  /** Data sources that work only once a key / endpoint is configured
+   * (Muse supplies it). Unset → the source is off, never faked. */
+  keyEnv?: string;
 };
 
 export const LINK_SOURCES: LinkSource[] = [
@@ -174,6 +186,137 @@ export const LINK_SOURCES: LinkSource[] = [
     role: 'Local tips (CC BY-SA)', env: [], via: 'No key',
     note: 'Free, no account.',
   },
+
+  // ---- sign-up checklist, Dec 16, 2026 (docs/supplier-signups-checklist-2026-12-16.md) ----
+  // All pending: no link and no claim until Muse pastes the approved
+  // tracked link / ID into the slot env var.
+  {
+    id: 'aviasales', name: 'Aviasales (Travelpayouts)', category: 'flights', status: 'pending',
+    role: 'Flight search with commission', env: [], slotEnv: 'AVIASALES_AFFILIATE_LINK', via: 'Travelpayouts (program join)',
+    note: 'Gap: flights may earn nothing today (LetsFG terms unconfirmed, Ignav none).',
+  },
+  {
+    id: 'kiwi', name: 'Kiwi.com (Travelpayouts)', category: 'flights', status: 'pending',
+    role: 'Flights incl. virtual interlining', env: [], slotEnv: 'KIWI_AFFILIATE_LINK', via: 'Travelpayouts (program join)',
+    note: 'No link until approved.',
+  },
+  {
+    id: 'tripcom', name: 'Trip.com', category: 'flights', status: 'pending',
+    role: 'Flights + hotels (Asia strength)', env: [], slotEnv: 'TRIPCOM_AFFILIATE_LINK', via: 'Trip.com affiliate / Travelpayouts',
+    note: 'No link until approved.',
+  },
+  {
+    id: 'agoda', name: 'Agoda', category: 'hotels', status: 'pending',
+    role: 'Hotels (Asia strength)', env: [], slotEnv: 'AGODA_AFFILIATE_LINK', via: 'Agoda Partners',
+    note: 'No link until approved.',
+  },
+  {
+    id: 'hostelworld', name: 'Hostelworld', category: 'hotels', status: 'pending',
+    role: 'Hostels (budget travellers)', env: [], slotEnv: 'HOSTELWORLD_AFFILIATE_LINK', via: 'Hostelworld affiliate',
+    note: 'No link until approved.',
+  },
+  {
+    id: 'vrbo', name: 'Vrbo', category: 'hotels', status: 'pending',
+    role: 'Holiday homes (families, groups)', env: [], slotEnv: 'VRBO_AFFILIATE_LINK', via: 'Expedia Group affiliate',
+    note: 'No link until approved; may come through the Expedia Travel Creator account.',
+  },
+  {
+    id: 'thefork', name: 'TheFork', category: 'food', status: 'pending',
+    role: 'Restaurant bookings (Europe)', env: [], slotEnv: 'THEFORK_AFFILIATE_LINK', via: 'TheFork affiliate',
+    note: 'No link until approved.',
+  },
+  {
+    id: 'opentable', name: 'OpenTable', category: 'food', status: 'pending',
+    role: 'Restaurant bookings (US/UK)', env: [], slotEnv: 'OPENTABLE_AFFILIATE_LINK', via: 'OpenTable affiliate',
+    note: 'No link until approved.',
+  },
+  {
+    id: 'eatwith', name: 'Eatwith', category: 'food', status: 'pending',
+    role: 'Dinners in locals’ homes, food experiences', env: [], slotEnv: 'EATWITH_AFFILIATE_LINK', via: 'Eatwith affiliate',
+    note: 'No link until approved.',
+  },
+  {
+    id: 'cookly', name: 'Cookly', category: 'food', status: 'pending',
+    role: 'Cooking classes', env: [], slotEnv: 'COOKLY_AFFILIATE_LINK', via: 'Cookly affiliate',
+    note: 'No link until approved.',
+  },
+  {
+    id: 'ferryhopper', name: 'Ferryhopper', category: 'ground', status: 'pending',
+    role: 'Ferries (Greek islands, Mediterranean)', env: [], slotEnv: 'FERRYHOPPER_AFFILIATE_LINK', via: 'Ferryhopper affiliate',
+    note: 'No link until approved.',
+  },
+  {
+    id: '12go', name: '12Go', category: 'ground', status: 'pending',
+    role: 'Trains, buses, ferries in Asia', env: [], slotEnv: 'TWELVEGO_AFFILIATE_LINK', via: '12Go affiliate / Travelpayouts',
+    note: 'No link until approved.',
+  },
+  {
+    id: 'safetywing', name: 'SafetyWing', category: 'insurance', status: 'pending',
+    role: 'Travel medical insurance', env: [], slotEnv: 'SAFETYWING_AFFILIATE_LINK', via: 'SafetyWing ambassador program',
+    note: 'No link until approved; insurance copy must never give advice.',
+  },
+  {
+    id: 'visitorscoverage', name: 'VisitorsCoverage', category: 'insurance', status: 'pending',
+    role: 'Travel insurance comparison', env: [], slotEnv: 'VISITORSCOVERAGE_AFFILIATE_LINK', via: 'VisitorsCoverage affiliate',
+    note: 'No link until approved.',
+  },
+  {
+    id: 'ekta', name: 'EKTA', category: 'insurance', status: 'pending',
+    role: 'Travel insurance', env: [], slotEnv: 'EKTA_AFFILIATE_LINK', via: 'Travelpayouts (program join)',
+    note: 'No link until approved.',
+  },
+  {
+    id: 'bounce', name: 'Bounce', category: 'extras', status: 'pending',
+    role: 'Luggage storage', env: [], slotEnv: 'BOUNCE_AFFILIATE_LINK', via: 'Bounce affiliate',
+    note: 'No link until approved.',
+  },
+  {
+    id: 'sherpa', name: 'Sherpa', category: 'extras', status: 'pending',
+    role: 'Visa / entry requirements', env: [], slotEnv: 'SHERPA_AFFILIATE_LINK', via: 'Sherpa affiliate / API',
+    note: 'No link until approved; entry rules always say "check official sources".',
+  },
+
+  // ---- local depth (Dec 16, 2026): data sources, no commission ----
+  {
+    id: 'wikipedia', name: 'Wikipedia / Wikimedia Commons', category: 'experience', status: 'live',
+    role: 'Landmark descriptions, nearby landmarks, CC photos with author + licence', env: [], via: 'No key (descriptive User-Agent)',
+    note: 'CC BY-SA text; photos shown only with author and licence from Commons.',
+  },
+  {
+    id: 'openmeteo', name: 'Open-Meteo', category: 'experience', status: 'live',
+    role: 'Weather forecast for trip dates (16 days ahead)', env: [], keyEnv: 'OPEN_METEO_API_KEY', via: 'open-meteo.com/en/pricing (commercial plan)',
+    note: 'Free API is non-commercial only (their terms) — FujinTrip earns commission, so a paid key is needed. CC BY 4.0, attribution "Weather data by Open-Meteo.com".',
+  },
+  {
+    id: 'ticketmaster', name: 'Ticketmaster Discovery', category: 'experience', status: 'live',
+    role: 'Events on the trip dates near each city', env: [], keyEnv: 'TICKETMASTER_API_KEY', via: 'developer.ticketmaster.com',
+    note: 'Muse: confirm commercial use is allowed (terms item 11) — the Ticketmaster affiliate program may be the route.',
+  },
+  {
+    id: 'foursquare', name: 'Foursquare Places', category: 'experience', status: 'live',
+    role: 'Nearby restaurants and cafés (name, category, distance)', env: [], keyEnv: 'FOURSQUARE_API_KEY', via: 'foursquare.com/developers (service key)',
+    note: 'Pro fields only; rating/price are Premium (not requested). Storage terms to confirm at sign-up — cached in memory only.',
+  },
+  {
+    id: 'overpass', name: 'OpenStreetMap (Overpass)', category: 'experience', status: 'live',
+    role: 'Opening hours, official websites, nearby restaurants & markets', env: [], keyEnv: 'OVERPASS_URL', via: 'Self-hosted or paid Overpass endpoint',
+    note: 'The public overpass-api.de server forbids commercial use — set OVERPASS_URL to an own/paid endpoint. © OpenStreetMap contributors (ODbL).',
+  },
+  {
+    id: 'tripadvisor', name: 'Tripadvisor Content API', category: 'experience', status: 'pending',
+    role: 'Ratings + review snippets (shown with Tripadvisor branding)', env: [], keyEnv: 'TRIPADVISOR_API_KEY', via: 'Tripadvisor Content API application',
+    note: 'Not wired yet — comes after the key.',
+  },
+  {
+    id: 'reddit', name: 'Reddit Data API', category: 'experience', status: 'pending',
+    role: 'Traveller threads in local tips', env: ['REDDIT_TIPS_ENABLED'], via: 'Reddit Data API commercial application',
+    note: 'OFF unless REDDIT_TIPS_ENABLED=true — set only after commercial approval.',
+  },
+  {
+    id: 'socialembeds', name: 'TikTok / Instagram (curated)', category: 'experience', status: 'live',
+    role: 'Hand-picked videos/posts per city, by URL only', env: [], via: 'lib/socialEmbeds.ts (no search, no scraping)',
+    note: 'TikTok via its official player embed; Instagram as a link card (its oEmbed needs a Meta token).',
+  },
 ];
 
 export function linkSource(id: string): LinkSource | undefined {
@@ -212,10 +355,19 @@ export type SourceStatusRow = {
 export function sourceStatusRows(env: Record<string, string | undefined>): SourceStatusRow[] {
   const has = (k: string) => Boolean((env[k] ?? '').trim());
   return LINK_SOURCES.map((s) => {
-    const envText = s.slotEnv && !s.env.includes(s.slotEnv) ? [...s.env, `${s.slotEnv} (slot)`].join(', ') : s.env.join(', ') || '— (in code)';
+    const envList = [...s.env, ...(s.keyEnv ? [s.keyEnv] : [])];
+    const envText = s.slotEnv && !s.env.includes(s.slotEnv) ? [...envList, `${s.slotEnv} (slot)`].join(', ') : envList.join(', ') || '— (in code)';
     let state: SourceStatusRow['state'];
     let detail: string;
-    if (s.status === 'pending' && s.plainLinkWhilePending) {
+    if (s.keyEnv) {
+      const set = has(s.keyEnv);
+      state = set ? 'ok' : s.status === 'pending' ? 'pending' : 'missing';
+      detail = set ? `${s.keyEnv} set` : `Off until ${s.keyEnv} is set (${s.via})`;
+    } else if (s.id === 'reddit') {
+      const on = (env.REDDIT_TIPS_ENABLED ?? '').trim().toLowerCase() === 'true';
+      state = on ? 'test' : 'pending';
+      detail = on ? 'ON — confirm the commercial approval exists' : 'Off (REDDIT_TIPS_ENABLED not true)';
+    } else if (s.status === 'pending' && s.plainLinkWhilePending) {
       const tracked = s.env.some(has);
       state = tracked ? 'test' : 'pending';
       detail = tracked ? `${s.env.find(has)} set — confirm approval. ${s.via}` : `Awaiting approval · ${s.via} · plain link shown, disclosed as earning nothing`;

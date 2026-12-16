@@ -300,7 +300,10 @@ test('googlePlaces: unconfigured fallback and rating-only field mask', async () 
   });
   const code = src('../lib/googlePlaces.ts');
   assert.match(code, /places\.rating,places\.userRatingCount/);
-  assert.doesNotMatch(code, /places\.reviews|'reviews'|"reviews"/, 'review text is never requested');
+  // The rating chip mask never asks for reviews; review text is only in
+  // the on-tap details call (Dec 16, 2026, owner-approved), fetched fresh.
+  const chipMask = code.match(/const FIELD_MASK = '([^']+)'/)[1];
+  assert.doesNotMatch(chipMask, /reviews/, 'rating chips never request review text');
 });
 
 test('googlePlaces: parse requires rating + count; quota guard stops at cap', async () => {

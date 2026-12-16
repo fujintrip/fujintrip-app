@@ -167,3 +167,147 @@ export async function fetchPlaceRating(
     return { configured: true, rating: null, reason: 'fetch_failed' };
   }
 }
+
+// ---- Place details (Dec 16, 2026) ----------------------------------------
+// Hours, price level, one photo and up to 5 reviews, fetched FRESH when a
+// traveller opens a place — never cached or stored (Google terms: photo
+// names can't be cached; reviews/business data not copied outside the
+// service). Field names per Places API (New) docs read Dec 16, 2026.
+// Reviews + hours make this the Enterprise + Atmosphere SKU, so it has
+// its own daily cap (GOOGLE_PLACES_DETAILS_DAILY_CAP, default 40) on top
+// of the shared monthly/daily guard. Attribution: author names on photos
+// and reviews, "Google Maps" + googleMapsUri link.
+
+const DETAILS_MASK = [
+  'places.id',
+  'places.displayName',
+  'places.rating',
+  'places.userRatingCount',
+  'places.googleMapsUri',
+  'places.regularOpeningHours',
+  'places.priceLevel',
+  'places.photos',
+  'places.reviews',
+].join(',');
+
+export type PlaceReview = { author: string; authorUrl: string | null; rating: number | null; text: string; when: string | null };
+export type PlacePhoto = { url: string; authors: { name: string; url: string | null }[] };
+export type PlaceDetails = {
+  name: string;
+  rating: number | null;
+  reviewCount: number | null;
+  mapsUrl: string | null;
+  hours: string[];
+  openNow: boolean | null;
+  priceLevel: string | null; // "$" … "$$$$" or "Free"
+  photo: PlacePhoto | null;
+  reviews: PlaceReview[];
+  checkedAt: string;
+};
+
+const PRICE: Record<string, string> = {
+  PRICE_LEVEL_FREE: 'Free',
+  PRICE_LEVEL_INEXPENSIVE: '$',
+  PRICE_LEVEL_MODERATE: '$$',
+  PRICE_LEVEL_EXPENSIVE: '$$$',
+  PRICE_LEVEL_VERY_EXPENSIVE: '$$$$',
+};
+
+export function priceLevelLabel(v: unknown): string | null {
+  return typeof v === 'string' ? PRICE[v] ?? null : null;
+}
+
+const detailsDay = { key: '', count: 0 };
+function reserveDetails(now = new Date()): boolean {
+  const key = now.toISOString().slice(0, 10);
+  if (detailsDay.key !== key) {
+    detailsDay.key = key;
+    detailsDay.count = 0;
+  }
+  if (detailsDay.count >= capFromEnv('GOOGLE_PLACES_DETAILS_DAILY_CAP', 40)) return false;
+  if (!reserveQuota(now)) return false;
+  detailsDay.count += 1;
+  return true;
+}
+
+// Parses one place from a searchText response. photoUri is resolved
+// separately (media endpoint); here the photo resource name is returned.
+export function parsePlaceDetails(payload: unknown): (Omit<PlaceDetails, 'photo' | 'checkedAt'> & { photoName: string | null; photoAuthors: PlacePhoto['authors'] }) | null {
+  const places = rec(payload).places;
+  const p = rec(Array.isArray(places) ? places[0] : null);
+  const name = typeof rec(p.displayName).text === 'string' ? (rec(p.displayName).text as string) : '';
+  if (!name) return null;
+  const hoursObj = rec(p.regularOpeningHours);
+  const hours = Array.isArray(hoursObj.weekdayDescriptions) ? (hoursObj.weekdayDescriptions as unknown[]).filter((x): x is string => typeof x === 'string').slice(0, 7) : [];
+  const photos = Array.isArray(p.photos) ? p.photos : [];
+  const firstPhoto = rec(photos[0]);
+  const photoName = typeof firstPhoto.name === 'string' && /^places\/[^/]+\/photos\/[^/]+$/.test(firstPhoto.name) ? firstPhoto.name : null;
+  const photoAuthors = (Array.isArray(firstPhoto.authorAttributions) ? firstPhoto.authorAttributions : [])
+    .map((a) => rec(a))
+    .map((a) => ({ name: typeof a.displayName === 'string' ? a.displayName : '', url: typeof a.uri === 'string' && /^https:\/\//.test(a.uri) ? a.uri : null }))
+    .filter((a) => a.name);
+  const reviews: PlaceReview[] = (Array.isArray(p.reviews) ? p.reviews : [])
+    .slice(0, 5)
+    .map((raw) => {
+      const r = rec(raw);
+      const author = rec(r.authorAttribution);
+      const text = rec(r.text).text;
+      return {
+        author: typeof author.displayName === 'string' ? author.displayName : '',
+        authorUrl: typeof author.uri === 'string' && /^https:\/\//.test(author.uri) ? author.uri : null,
+        rating: typeof r.rating === 'number' ? r.rating : null,
+        text: typeof text === 'string' ? text.slice(0, 600) : '',
+        when: typeof r.relativePublishTimeDescription === 'string' ? r.relativePublishTimeDescription : null,
+      };
+    })
+    .filter((r) => r.author && r.text); // a review is shown only with its author
+  return {
+    name,
+    rating: typeof p.rating === 'number' ? p.rating : null,
+    reviewCount: typeof p.userRatingCount === 'number' ? Math.floor(p.userRatingCount) : null,
+    mapsUrl: typeof p.googleMapsUri === 'string' ? p.googleMapsUri : null,
+    hours,
+    openNow: typeof hoursObj.openNow === 'boolean' ? hoursObj.openNow : null,
+    priceLevel: priceLevelLabel(p.priceLevel),
+    reviews,
+    photoName,
+    photoAuthors,
+  };
+}
+
+export async function fetchPlaceDetails(
+  input: { name: string; city?: string },
+  fetchImpl: FetchImpl = fetch
+): Promise<{ configured: boolean; details: PlaceDetails | null; reason?: string }> {
+  if (!googlePlacesConfigured()) return { configured: false, details: null, reason: 'not_configured' };
+  const name = input.name.trim().slice(0, 120);
+  if (!name) return { configured: true, details: null, reason: 'no_name' };
+  if (!reserveDetails()) return { configured: true, details: null, reason: 'quota' };
+  const key = (process.env.GOOGLE_PLACES_API_KEY ?? '').trim();
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetchImpl(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': DETAILS_MASK },
+      body: JSON.stringify({ textQuery: input.city ? `${name}, ${input.city}` : name, pageSize: 1 }),
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
+    if (!res.ok) return { configured: true, details: null, reason: `upstream_${res.status}` };
+    const parsed = parsePlaceDetails(await res.json().catch(() => null));
+    if (!parsed) return { configured: true, details: null, reason: 'no_match' };
+    let photo: PlacePhoto | null = null;
+    if (parsed.photoName && parsed.photoAuthors.length && reserveQuota()) {
+      // skipHttpRedirect=true → JSON { photoUri } without exposing the key.
+      const media = await fetchImpl(
+        `https://places.googleapis.com/v1/${parsed.photoName}/media?maxWidthPx=640&skipHttpRedirect=true&key=${encodeURIComponent(key)}`
+      ).catch(() => null);
+      const uri = media && media.ok ? rec(await media.json().catch(() => null)).photoUri : null;
+      if (typeof uri === 'string' && /^https:\/\//.test(uri)) photo = { url: uri, authors: parsed.photoAuthors };
+    }
+    const { photoName: _n, photoAuthors: _a, ...rest } = parsed;
+    return { configured: true, details: { ...rest, photo, checkedAt: new Date().toISOString() } };
+  } catch {
+    return { configured: true, details: null, reason: 'fetch_failed' };
+  }
+}
