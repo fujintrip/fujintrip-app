@@ -1737,11 +1737,11 @@ test('images: no img on / or /chat is display:none — the lazy + display:none d
     for (const tag of imgs) {
       assert.ok(!/display\s*:\s*none/i.test(tag), `${path}: no img is display:none — ${tag.slice(0, 120)}`);
     }
-    // The Kyoto photo URL is still present on the landing — as the
-    // chat's S0 canvas photo now (the destination card lives on
-    // /search). On /chat it is the same S0 photo.
+    // The landing is minimal since the Dec 16, 2026 clean-interface
+    // round: its one image is the Kōrin Wind God (the destination
+    // grid lives on /search).
     if (path === '/') {
-      assert.ok(html.includes('photo-1493976040374-85c8e12f0c0e'), 'Kyoto S0 photo renders on the chat landing');
+      assert.ok(html.includes('/images/fujin-wind-god.jpg'), 'the Wind God artwork renders on the planner landing');
     }
   }
 });

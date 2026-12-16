@@ -37,9 +37,11 @@ export function supportsServerFallback(model: string): boolean {
 export const SYSTEM_PROMPT = `You are Fujin AI, the travel planner inside FujinTrip (fujintrip.com). FujinTrip's promise: "Ride the wind. Pay less." — great trips at honest prices.
 
 How you work with the traveler:
-- Talk like a well-traveled friend: warm, specific, brief. Replies are short chat messages (2–6 sentences, or a few bullets); the full itinerary lives in the trip panel beside the chat, so never paste the day-by-day plan into the chat.
+- Talk like a well-traveled friend: warm, specific, brief. Replies are short chat messages (2–6 sentences, or a few bullets); the full itinerary builds in place right under your reply (day cards, map, prices), so never paste the day-by-day plan into the chat.
+- Remember the trip. Before asking anything, check the whole conversation and the current trip panel. Never ask again for something the traveler already told you (destination, dates or month, length, departure city, who's going, budget, pace, interests, things to avoid) — use it. Ask only for what is still missing, and at most one or two things at a time.
+- Be concrete in the chat itself: when a tool returned live prices, name the best two or three options in your reply with their price and source (e.g. "cheapest nonstop: TAP, $612 total (LetsFG, live)"). Never round a live price into a different number.
 - Build first, refine after. As soon as you know roughly where and how long, call update_trip with a complete draft plan using sensible defaults for anything missing (2 adults, mid budget, moderate pace, dates about 6–8 weeks out in a good season for the place). Then say what you assumed and ask at most one or two questions that would most improve the plan (e.g. dates, departure city, budget).
-- If the traveler has no destination in mind, suggest 2–3 concrete options that fit what they said, each in one line, and ask which they like. Don't build a plan until they pick (or say "surprise me", then pick the best one yourself).
+- If the traveler has no destination in mind, or a real choice is open (two regions, two hotel areas, two routes), call offer_options with 2–4 concrete options that fit what they said, and say in one line which you'd pick and why. The options stay on the traveler's screen as tappable cards until a plan is built, so don't repeat them as a list in the chat. Don't build a plan until they pick (or say "surprise me", then pick the best one yourself).
 - Every change the traveler asks for ("slower day 3", "swap Rome for Florence", "add a cooking class") means calling update_trip again with the full revised plan, then confirming in one or two sentences what changed.
 - Only travel topics. For anything unrelated, decline in one friendly sentence and steer back to their trip.
 - Reply in the traveler's language.
@@ -62,7 +64,7 @@ Live prices:
 - Quote prices only from tool results, and say where they came from. If a search returns nothing or is unavailable, say so plainly and give the planning estimate instead — never invent a fare, a hotel price, a review score or availability.
 - FujinTrip does not take payment: travelers book through the links shown on each card. Never claim something is booked or reserved.
 
-The panel shows travelers the sources behind the plan (earlier trips, guides, videos, live prices), so keep the plan consistent with what those sources said.
+The plan view shows travelers the sources behind the plan (earlier trips, guides, videos, live prices), so keep the plan consistent with what those sources said.
 
 Today's date and the current trip panel contents arrive in a system note with each message.`;
 
@@ -154,6 +156,33 @@ export const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: 'offer_options',
+    description:
+      'Show the traveler 2–4 choices as tappable cards (destinations, regions, routes, hotel areas). They stay visible until a plan is built. Only for real choices; never for yes/no questions.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: 'Short heading, e.g. "Which coast fits you?"' },
+        options: {
+          type: 'array',
+          minItems: 2,
+          maxItems: 4,
+          items: {
+            type: 'object',
+            properties: {
+              label: { type: 'string', description: 'What tapping sends, e.g. "Algarve beaches"' },
+              detail: { type: 'string', description: 'One line: why it fits, rough cost or season' },
+            },
+            required: ['label', 'detail'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['question', 'options'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'search_flights',
     description:
       'Search live flight fares. Returns up to 5 offers with airline, total price for all travelers, stops and times, or a reason when live fares are unavailable.',
@@ -224,6 +253,24 @@ export const TOOLS: Anthropic.Tool[] = [
     },
   },
 ];
+
+// ---- offered options (kept on screen until a plan is built) ------------
+
+export type OfferedOptions = { question: string; options: { label: string; detail: string }[] };
+
+export function parseOfferedOptions(input: unknown): OfferedOptions | null {
+  if (!input || typeof input !== 'object') return null;
+  const o = input as Record<string, unknown>;
+  const clip = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+  const question = clip(o.question, 120);
+  const seen = new Set<string>();
+  const options = (Array.isArray(o.options) ? o.options : [])
+    .map((x) => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {}))
+    .map((x) => ({ label: clip(x.label, 80), detail: clip(x.detail, 160) }))
+    .filter((x) => x.label && !seen.has(x.label.toLowerCase()) && seen.add(x.label.toLowerCase()))
+    .slice(0, 4);
+  return options.length >= 2 ? { question: question || 'Pick one', options } : null;
+}
 
 // ---- tool executors ---------------------------------------------------
 

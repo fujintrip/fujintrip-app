@@ -1,11 +1,15 @@
 'use client';
-// Fujin AI planner — chat on the left, the live trip on the right
-// (Dec 11, 2026 rebuild). The AI writes the trip through tools; this
-// page streams its reply, renders the plan, map and live prices, and
-// keeps the conversation in this browser (localStorage).
+// Fujin AI planner — one calm, chat-first column (Dec 16, 2026 clean
+// interface). It starts with almost nothing: the Wind God, one line and
+// the message box. Each reply reveals the next thing only when it is
+// ready: option cards to pick from, then the plan building in place
+// under the reply (trip card, ranked prices, map, day cards, booking),
+// with the deep material — local guide, traveler experience, reviews —
+// folded away until the traveler opens it. No split screen, no tabs.
+// The conversation is kept in this browser (localStorage).
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   sanitizeTrip,
   formatUsd,
@@ -14,12 +18,13 @@ import {
   travelerLabel,
   tripNights,
   type ActivityKind,
+  type TripDay,
   type TripPlan,
 } from '../../lib/tripPlan';
-import type { CommunityResult, FlightsResult, StaysResult, TipsResult } from '../../lib/plannerAgent';
+import type { CommunityResult, FlightsResult, OfferedOptions, StaysResult, TipsResult } from '../../lib/plannerAgent';
 import type { VideosResult } from '../../lib/youtube';
 import type { LibraryCard } from '../../lib/tripLibrary';
-import { EMPTY_EVIDENCE, LocalGuide, RatingChip, ReadyPlans, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type SaveInfo } from './TripExtras';
+import { EMPTY_EVIDENCE, LocalGuide, RatingChip, ReadyPlans, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type Rating, type SaveInfo } from './TripExtras';
 import {
   bookLinkLabel,
   bookingSearchUrl,
@@ -36,10 +41,11 @@ import {
 import { tourRadarLinksFor } from '../../lib/tourRadarLinks';
 import { DayGuide } from './DayGuide';
 import { checkedLabel } from '../../lib/checkedLabel';
+import { liveSoFar, priceLadder } from '../../lib/priceLadder';
 import { FREE_PLAN_DAYS, isDayLocked } from '../../lib/plannerGate';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
 import { useAccount } from '../AccountGate';
-import { GLOBAL_DESTINATIONS, leadPhotoFor } from '../../lib/data';
+import { leadPhotoFor } from '../../lib/data';
 import { dayColor } from './dayColors';
 import s from './Planner.module.css';
 
@@ -49,6 +55,7 @@ const PlannerMap = dynamic(() => import('./PlannerMap'), {
 });
 
 type Msg = { id: string; role: 'user' | 'assistant'; content: string; status?: string; error?: string; gate?: boolean; ready?: LibraryCard[] };
+type Offer = OfferedOptions & { at: string; picked?: string };
 type Saved = {
   v: 1;
   messages: Msg[];
@@ -57,6 +64,8 @@ type Saved = {
   stays: Record<string, StaysResult>;
   evidence?: Evidence;
   save?: SaveInfo;
+  offer?: Offer | null;
+  tripAt?: string | null;
 };
 type DueReview = { id: string; title: string };
 const NEW_SAVE: SaveInfo = { id: null, visibility: 'private', forkedFrom: null };
@@ -67,7 +76,11 @@ const FREE_MESSAGES = 2;
 const signUpHref = `${CLERK_SIGN_UP_URL}?redirect_url=${encodeURIComponent('/')}`;
 const signInHref = `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent('/')}`;
 
-// FujinTrip's strongest selling points, shown on the welcome screen.
+// Ogata Kōrin's Wind God (public domain) — served from our own origin.
+const FUJIN_ART = '/images/fujin-wind-god.jpg';
+
+// FujinTrip's strongest selling points — folded away on the welcome
+// screen ("Why FujinTrip?") so the first view stays minimal.
 const VALUE_PROPS = [
   { icon: '💰', title: 'One trip, three prices', text: 'Cheapest, Best value and Premium side by side — you see exactly what more money buys.' },
   { icon: '✈️', title: 'Real prices, clearly labeled', text: 'Live fares and hotel rates where we have them. Estimates are marked — never dressed up.' },
@@ -76,20 +89,8 @@ const VALUE_PROPS = [
 ];
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-const STARTERS = [
-  '5 days in Lisbon on a budget',
-  '10 days in Japan for cherry blossom season',
-  'Romantic long weekend in Paris',
-  'Inspire me: warm beach in February',
-  'Family trip to Costa Rica with 2 kids',
-];
-const REFINERS = [
-  'Make it more relaxed',
-  'Add a day trip',
-  'Find cheaper hotels',
-  'Check flights from New York',
-  'More local food spots',
-];
+const STARTERS = ['5 days in Lisbon on a budget', 'Japan for cherry blossom season', 'Romantic weekend in Paris', 'Inspire me: warm beach in February'];
+const REFINERS = ['Make it more relaxed', 'Add a day trip', 'Find cheaper hotels', 'Check flights from New York', 'More local food spots'];
 
 const KIND_ICON: Record<ActivityKind, string> = {
   sight: '🏛️',
@@ -150,54 +151,57 @@ export default function Planner() {
   const [stays, setStays] = useState<Record<string, StaysResult>>({});
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [mobileView, setMobileView] = useState<'chat' | 'trip'>('chat');
-  const [tab, setTab] = useState<'plan' | 'map' | 'book'>('plan');
-  const [focusDay, setFocusDay] = useState<number | null>(null);
-  const [tripPulse, setTripPulse] = useState(false);
+  const [openDay, setOpenDay] = useState<number | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [affiliates, setAffiliates] = useState<AffiliateConfig>({});
   const [evidence, setEvidence] = useState<Evidence>(EMPTY_EVIDENCE);
   const [save, setSave] = useState<SaveInfo>(NEW_SAVE);
   const [dueReview, setDueReview] = useState<DueReview | null>(null);
+  // Options Fujin AI offered: they stay on screen until a plan exists.
+  const [offer, setOffer] = useState<Offer | null>(null);
+  // The reply the plan is shown under — it moves to each reply that
+  // changes the plan, so the plan builds in place where the talk is.
+  const [tripAt, setTripAt] = useState<string | null>(null);
   const account = useAccount();
   // The gate only applies once sign-up exists (Clerk configured).
   const unlocked = !account.configured || account.signedIn;
   const loaded = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
-  const chatEnd = useRef<HTMLDivElement>(null);
+  const lastMsgRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // Open a trip from the library (or the traveler's own) in the planner —
-  // instant, no AI tokens spent.
+  // Open a trip from the library (or the traveler's own) — instant, no
+  // AI tokens spent.
   const openLibraryTrip = useCallback((id: string) => {
     abortRef.current?.abort();
-      fetch(`/api/trips/${id}/reuse`, { method: 'POST' })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((j: { plan?: unknown; rootId?: string | null; ownId?: string; visibility?: 'private' | 'public' } | null) => {
-          const plan = j?.plan ? sanitizeTrip(j.plan) : null;
-          if (!plan) return;
-          setTrip(plan);
-          setFlights(null);
-          setStays({});
-          setEvidence(EMPTY_EVIDENCE);
-          setFocusDay(null);
-          setTab('plan');
-          setMobileView('trip');
-          if (j?.ownId) {
-            setSave({ id: j.ownId, visibility: j.visibility ?? 'private', forkedFrom: j.rootId ?? null });
-            setMessages([{ id: uid(), role: 'assistant', content: `Your saved trip **${plan.title}** is open. What would you like to change?` }]);
-            return;
-          }
-          setSave({ id: null, visibility: 'private', forkedFrom: j?.rootId ?? id });
-          setMessages([
-            {
-              id: uid(),
-              role: 'assistant',
-              content: `Here's **${plan.title}** from the FujinTrip library — a plan another traveler used, now yours to change for free.\n\nTell me your dates, where you're flying from and anything you'd like different, and I'll tailor it and check live prices.`,
-            },
-          ]);
-        })
-        .catch(() => {});
+    fetch(`/api/trips/${id}/reuse`, { method: 'POST' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { plan?: unknown; rootId?: string | null; ownId?: string; visibility?: 'private' | 'public' } | null) => {
+        const plan = j?.plan ? sanitizeTrip(j.plan) : null;
+        if (!plan) return;
+        const msgId = uid();
+        setTrip(plan);
+        setFlights(null);
+        setStays({});
+        setEvidence(EMPTY_EVIDENCE);
+        setOpenDay(null);
+        setOffer(null);
+        setTripAt(msgId);
+        if (j?.ownId) {
+          setSave({ id: j.ownId, visibility: j.visibility ?? 'private', forkedFrom: j.rootId ?? null });
+          setMessages([{ id: msgId, role: 'assistant', content: `Your saved trip **${plan.title}** is open. What would you like to change?` }]);
+          return;
+        }
+        setSave({ id: null, visibility: 'private', forkedFrom: j?.rootId ?? id });
+        setMessages([
+          {
+            id: msgId,
+            role: 'assistant',
+            content: `Here's **${plan.title}** from the FujinTrip library — a plan another traveler used, now yours to change for free.\n\nTell me your dates, where you're flying from and anything you'd like different, and I'll tailor it and check live prices.`,
+          },
+        ]);
+      })
+      .catch(() => {});
   }, []);
 
   // Restore the last conversation and trip from this browser.
@@ -213,6 +217,8 @@ export default function Planner() {
           setStays(saved.stays ?? {});
           setEvidence(saved.evidence ?? EMPTY_EVIDENCE);
           setSave(saved.save ?? NEW_SAVE);
+          setOffer(saved.offer ?? null);
+          setTripAt(saved.tripAt ?? null);
         }
       }
     } catch {
@@ -238,21 +244,25 @@ export default function Planner() {
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => j?.affiliates && setAffiliates(j.affiliates as AffiliateConfig))
       .catch(() => {});
-  }, []);
+  }, [openLibraryTrip]);
 
   useEffect(() => {
     if (!loaded.current || busy) return;
-    const saved: Saved = { v: 1, messages, trip, flights, stays, evidence, save };
+    const saved: Saved = { v: 1, messages, trip, flights, stays, evidence, save, offer, tripAt };
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(saved));
     } catch {
       /* storage full or blocked: the session still works */
     }
-  }, [messages, trip, flights, stays, evidence, save, busy]);
+  }, [messages, trip, flights, stays, evidence, save, offer, tripAt, busy]);
 
+  // Follow the conversation: bring the newest message's top into view
+  // (not the page bottom), so a reply that carries a plan is read from
+  // its first line and the plan unfolds below it.
+  const msgCount = messages.length;
   useEffect(() => {
-    chatEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages]);
+    if (msgCount) lastMsgRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [msgCount]);
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -331,8 +341,12 @@ export default function Planner() {
                 break;
               case 'trip':
                 setTrip(ev.trip as TripPlan);
-                setTripPulse(true);
-                setTimeout(() => setTripPulse(false), 1400);
+                setTripAt(aiId);
+                // The plan was requested and built: offered options are done.
+                setOffer(null);
+                break;
+              case 'options':
+                setOffer({ ...(ev.result as OfferedOptions), at: aiId });
                 break;
               case 'flights':
                 setFlights(ev.result as FlightsResult);
@@ -390,15 +404,46 @@ export default function Planner() {
     setStays({});
     setEvidence(EMPTY_EVIDENCE);
     setSave(NEW_SAVE);
-    setFocusDay(null);
-    setTab('plan');
-    setMobileView('chat');
+    setOpenDay(null);
+    setOffer(null);
+    setTripAt(null);
+  };
+
+  const pick = (label: string) => {
+    if (busy || !offer) return;
+    setOffer({ ...offer, picked: label });
+    send(label);
   };
 
   const empty = messages.length === 0;
   const userTurns = messages.filter((m) => m.role === 'user').length;
   const freeLeft = Math.max(0, FREE_MESSAGES - userTurns);
   const gated = !unlocked && messages.some((m) => m.gate);
+  // Where the plan sits: under the reply that last changed it (or the
+  // last reply, for a plan restored from an older save).
+  const lastAi = [...messages].reverse().find((m) => m.role === 'assistant')?.id ?? null;
+  const planAnchor = trip ? (tripAt && messages.some((m) => m.id === tripAt) ? tripAt : lastAi) : null;
+  const offerAnchor = offer && messages.some((m) => m.id === offer.at) ? offer.at : offer ? lastAi : null;
+
+  const composer = (
+    <Composer
+      inputRef={inputRef}
+      value={input}
+      onChange={setInput}
+      onSend={() => send()}
+      onStop={stop}
+      busy={busy}
+      disabled={gated}
+      big={empty}
+      placeholder={
+        empty
+          ? 'Where to? A place, a vibe, a budget…'
+          : trip
+            ? 'Ask for any change…'
+            : 'Reply to Fujin…'
+      }
+    />
+  );
 
   return (
     <div className={s.app}>
@@ -410,104 +455,128 @@ export default function Planner() {
           </span>
         </Link>
         <nav className={s.nav}>
-          <Link href="/search">Explore</Link>
-          <Link href="/flights">Flights</Link>
-          <Link href="/hotels">Stays</Link>
           <Link href="/trips">Trip library</Link>
           <Link href="/trips?tab=mine">My trips</Link>
         </nav>
         <div className={s.headerActions}>
-          <button type="button" className={s.ghostBtn} onClick={reset}>
-            + New trip
-          </button>
+          {!empty && (
+            <button type="button" className={s.ghostBtn} onClick={reset}>
+              + New trip
+            </button>
+          )}
           <button type="button" className={s.iconBtn} onClick={toggleTheme} aria-label="Toggle dark mode">
             {theme === 'dark' ? '☀️' : '🌙'}
           </button>
         </div>
       </header>
 
-      <div className={s.mobileSwitch} role="tablist">
-        <button type="button" role="tab" aria-selected={mobileView === 'chat'} className={mobileView === 'chat' ? s.on : ''} onClick={() => setMobileView('chat')}>
-          Chat
-        </button>
-        <button type="button" role="tab" aria-selected={mobileView === 'trip'} className={mobileView === 'trip' ? s.on : ''} onClick={() => setMobileView('trip')}>
-          Your trip {trip && <span className={s.dot} />}
-        </button>
-      </div>
-
-      <main className={s.main}>
-        {/* ---------------- chat ---------------- */}
-        <section className={`${s.chat} ${mobileView === 'chat' ? s.showMobile : s.hideMobile}`} aria-label="Chat with Fujin AI">
-          <div className={s.chatScroll}>
-            {empty ? (
-              <div className={s.welcome}>
-                <div className={s.avatarLg}>風</div>
-                <h1 className={s.welcomeTitle}>Where to next?</h1>
-                <p className={s.kicker}>One trip. Three prices. You choose.</p>
-                <p className={s.welcomeSub}>
-                  Tell me where you dream of going — or just a vibe. I&apos;ll build a day-by-day plan with a map and live prices in seconds,
-                  then refine it with you.
-                </p>
-                <ul className={s.props}>
-                  {VALUE_PROPS.map((v) => (
-                    <li key={v.title}>
-                      <span aria-hidden>{v.icon}</span>
-                      <div>
-                        <b>{v.title}</b>
-                        <small>{v.text}</small>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                {dueReview && (
-                  <Link href={`/trips/${dueReview.id}#review`} className={s.reviewNudge}>
-                    <b>How was {dueReview.title}?</b>
-                    <small>Tell the next traveler what worked — takes a minute →</small>
-                  </Link>
-                )}
-                <div className={s.chips}>
-                  {STARTERS.map((t) => (
-                    <button key={t} type="button" className={s.chip} onClick={() => send(t)}>
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className={s.thread}>
-                {messages.map((m) =>
-                  m.role === 'user' ? (
-                    <div key={m.id} className={s.userMsg}>
-                      {m.content}
-                    </div>
-                  ) : (
-                    <div key={m.id} className={s.aiRow}>
-                      <div className={s.avatar}>風</div>
-                      <div className={s.aiMsg}>
-                        {m.content && <RichText text={m.content} />}
-                        {m.status && (
-                          <div className={s.status}>
-                            <span className={s.spinner} /> {m.status}
-                          </div>
-                        )}
-                        {m.error && <div className={s.errorBox}>{m.error}</div>}
-                        {m.gate && <SignUpCard />}
-                        {m.ready && !trip && <ReadyPlans cards={m.ready} onOpen={openLibraryTrip} />}
-                      </div>
-                    </div>
-                  )
-                )}
-                {trip && !busy && (
-                  <button type="button" className={`${s.viewTripBtn} ${s.onlyMobile}`} onClick={() => setMobileView('trip')}>
-                    View your trip →
-                  </button>
-                )}
-                <div ref={chatEnd} />
-              </div>
+      <main className={s.column} aria-label="Plan a trip with Fujin AI">
+        {empty ? (
+          <section className={s.welcome}>
+            <figure className={s.art}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={FUJIN_ART} alt="Fūjin, the Japanese wind god, carrying his bag of winds — painting by Ogata Kōrin" width={835} height={1036} />
+            </figure>
+            <h1 className={s.welcomeTitle}>Where to next?</h1>
+            <p className={s.welcomeSub}>Tell me a place, a vibe or a budget. I&apos;ll plan it day by day, with three honest price levels.</p>
+            {composer}
+            <div className={s.chips}>
+              {STARTERS.map((t) => (
+                <button key={t} type="button" className={s.chip} onClick={() => send(t)}>
+                  {t}
+                </button>
+              ))}
+            </div>
+            <p className={s.fineprint}>
+              Free to plan. New plans are shared anonymously in the <Link href="/trips">trip library</Link> — you can make yours private.
+            </p>
+            {dueReview && (
+              <Link href={`/trips/${dueReview.id}#review`} className={s.reviewNudge}>
+                <b>How was {dueReview.title}?</b>
+                <small>Tell the next traveler what worked — takes a minute →</small>
+              </Link>
             )}
+            <details className={s.why}>
+              <summary>Why FujinTrip?</summary>
+              <ul className={s.props}>
+                {VALUE_PROPS.map((v) => (
+                  <li key={v.title}>
+                    <span aria-hidden>{v.icon}</span>
+                    <div>
+                      <b>{v.title}</b>
+                      <small>{v.text}</small>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+            <nav className={s.quietLinks} aria-label="More from FujinTrip">
+              <Link href="/search">Explore</Link>
+              <Link href="/flights">Flights</Link>
+              <Link href="/hotels">Stays</Link>
+              <Link href="/trips">Trip library</Link>
+            </nav>
+            <p className={s.artCredit}>
+              Art: <i>Wind God (Fūjin)</i> by Ogata Kōrin, c.1700 · public domain · <Link href="/about">about</Link>
+            </p>
+          </section>
+        ) : (
+          <div className={s.thread}>
+            {messages.map((m, i) => (
+              <Fragment key={m.id}>
+                {m.role === 'user' ? (
+                  <div className={s.userMsg} ref={i === messages.length - 1 ? lastMsgRef : undefined}>
+                    {m.content}
+                  </div>
+                ) : (
+                  <div className={s.aiRow} ref={i === messages.length - 1 ? lastMsgRef : undefined}>
+                    <span className={s.avatar} aria-hidden>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={FUJIN_ART} alt="" />
+                    </span>
+                    <div className={s.aiMsg}>
+                      {m.content && <RichText text={m.content} />}
+                      {m.status && (
+                        <div className={s.status}>
+                          <span className={s.typing} aria-hidden>
+                            <i />
+                            <i />
+                            <i />
+                          </span>{' '}
+                          {m.status}
+                        </div>
+                      )}
+                      {m.error && <div className={s.errorBox}>{m.error}</div>}
+                      {m.gate && <SignUpCard />}
+                      {m.ready && !trip && <ReadyPlans cards={m.ready} onOpen={openLibraryTrip} />}
+                    </div>
+                  </div>
+                )}
+                {offer && m.id === offerAnchor && !trip && <OptionsCard offer={offer} onPick={pick} busy={busy} />}
+                {trip && m.id === planAnchor && (
+                  <TripView
+                    trip={trip}
+                    flights={flights}
+                    stays={stays}
+                    openDay={openDay}
+                    setOpenDay={setOpenDay}
+                    busy={busy}
+                    unlocked={unlocked}
+                    affiliates={affiliates}
+                    evidence={evidence}
+                    save={save}
+                    setSave={setSave}
+                  />
+                )}
+              </Fragment>
+            ))}
           </div>
+        )}
+      </main>
 
-          <div className={s.composerWrap}>
+      {!empty && (
+        <div className={s.dock}>
+          <div className={s.dockInner}>
             {trip && !busy && !gated && (
               <div className={s.refiners}>
                 {REFINERS.map((t) => (
@@ -517,105 +586,131 @@ export default function Planner() {
                 ))}
               </div>
             )}
-            <form
-              className={s.composer}
-              onSubmit={(e) => {
-                e.preventDefault();
-                send();
-              }}
-            >
-              <textarea
-                ref={inputRef}
-                disabled={gated}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    send();
-                  }
-                }}
-                rows={1}
-                placeholder={trip ? 'Ask for changes — "swap day 2 and 3", "cheaper hotels"…' : 'e.g. 7 days in Italy in May, food and history, from Chicago'}
-                aria-label="Message Fujin AI"
-                maxLength={2000}
-              />
-              {busy ? (
-                <button type="button" className={s.sendBtn} onClick={stop} aria-label="Stop">
-                  ■
-                </button>
-              ) : (
-                <button type="submit" className={s.sendBtn} disabled={!input.trim()} aria-label="Send">
-                  ↑
-                </button>
-              )}
-            </form>
-            {!unlocked && !gated && userTurns > 0 && (
+            {composer}
+            {!unlocked && !gated && userTurns > 0 ? (
               <p className={s.freeLeft}>
                 {freeLeft > 0 ? `${freeLeft} free message${freeLeft === 1 ? '' : 's'} left · ` : 'Free messages used · '}
                 <a href={signUpHref}>Sign up free for unlimited planning</a>
               </p>
+            ) : (
+              <p className={s.fineprint}>
+                Fujin AI can make mistakes; prices are estimates unless marked live.{' '}
+                <span className={s.wideOnly}>
+                  New plans are shared anonymously in the <Link href="/trips">trip library</Link> — you can make yours private.
+                </span>
+              </p>
             )}
-            <p className={s.fineprint}>
-              Fujin AI can make mistakes; prices are estimates unless marked live. New plans are shared anonymously in the{' '}
-              <Link href="/trips">trip library</Link> — you can make yours private.
-            </p>
           </div>
-        </section>
-
-        {/* ---------------- trip ---------------- */}
-        <section className={`${s.tripPane} ${mobileView === 'trip' ? s.showMobile : s.hideMobile} ${tripPulse ? s.pulse : ''}`} aria-label="Your trip">
-          {trip ? (
-            <TripView
-              trip={trip}
-              flights={flights}
-              stays={stays}
-              tab={tab}
-              setTab={setTab}
-              focusDay={focusDay}
-              setFocusDay={setFocusDay}
-              busy={busy}
-              unlocked={unlocked}
-              affiliates={affiliates}
-              evidence={evidence}
-              save={save}
-              setSave={setSave}
-            />
-          ) : (
-            <Inspiration onPick={(t) => send(t)} busy={busy} />
-          )}
-        </section>
-      </main>
+        </div>
+      )}
     </div>
   );
 }
 
-function Inspiration({ onPick, busy }: { onPick: (text: string) => void; busy: boolean }) {
+function Composer({
+  inputRef,
+  value,
+  onChange,
+  onSend,
+  onStop,
+  busy,
+  disabled,
+  big,
+  placeholder,
+}: {
+  inputRef: RefObject<HTMLTextAreaElement>;
+  value: string;
+  onChange: (v: string) => void;
+  onSend: () => void;
+  onStop: () => void;
+  busy: boolean;
+  disabled: boolean;
+  big: boolean;
+  placeholder: string;
+}) {
   return (
-    <div className={s.inspo}>
-      <div className={s.inspoHead}>
-        <h2>{busy ? 'Your trip is on its way…' : 'Need ideas?'}</h2>
-        <p>{busy ? 'The plan, map and prices will appear here.' : 'Tap a destination and Fujin AI will sketch a trip you can shape.'}</p>
-      </div>
-      <div className={s.inspoGrid}>
-        {GLOBAL_DESTINATIONS.slice(0, 8).map((d) => (
+    <form
+      className={`${s.composer} ${big ? s.composerBig : ''}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSend();
+      }}
+    >
+      <textarea
+        ref={inputRef}
+        disabled={disabled}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            onSend();
+          }
+        }}
+        rows={1}
+        placeholder={placeholder}
+        aria-label="Message Fujin AI"
+        maxLength={2000}
+      />
+      {busy ? (
+        <button type="button" className={s.sendBtn} onClick={onStop} aria-label="Stop">
+          ■
+        </button>
+      ) : (
+        <button type="submit" className={s.sendBtn} disabled={!value.trim() || disabled} aria-label="Send">
+          ↑
+        </button>
+      )}
+    </form>
+  );
+}
+
+// Choices Fujin AI offered (offer_options). Kept until a plan is built,
+// so the traveler can change their mind without scrolling back.
+function OptionsCard({ offer, onPick, busy }: { offer: Offer; onPick: (label: string) => void; busy: boolean }) {
+  return (
+    <section className={`${s.options} ${s.reveal}`} aria-label={offer.question}>
+      <h3>{offer.question}</h3>
+      <div className={s.optionGrid}>
+        {offer.options.map((o, i) => (
           <button
-            key={d.name}
+            key={o.label}
             type="button"
-            className={s.inspoCard}
+            className={`${s.option} ${offer.picked === o.label ? s.optionOn : ''}`}
             disabled={busy}
-            onClick={() => onPick(`Plan a trip to ${d.name}${d.country && d.country !== 'Multiple islands' ? `, ${d.country}` : ''}`)}
+            onClick={() => onPick(o.label)}
+            aria-pressed={offer.picked === o.label}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={d.image} alt="" loading="lazy" />
-            <span className={s.inspoText}>
-              <b>{d.name}</b>
-              <small>{d.blurb}</small>
+            <span className={s.optionNum}>{i + 1}</span>
+            <span>
+              <b>{o.label}</b>
+              <small>{o.detail}</small>
             </span>
           </button>
         ))}
       </div>
-    </div>
+    </section>
+  );
+}
+
+// A fold-out panel: closed until the traveler opens it.
+function Fold({ icon, title, sub, children, open }: { icon: string; title: string; sub?: string; children: ReactNode; open?: boolean }) {
+  return (
+    <details className={s.fold} open={open}>
+      <summary>
+        <span className={s.foldIcon} aria-hidden>
+          {icon}
+        </span>
+        <span className={s.foldText}>
+          <b>{title}</b>
+          {sub && <small>{sub}</small>}
+        </span>
+        <span className={s.foldChevron} aria-hidden>
+          ›
+        </span>
+      </summary>
+      <div className={s.foldBody}>{children}</div>
+    </details>
   );
 }
 
@@ -623,10 +718,8 @@ function TripView({
   trip,
   flights,
   stays,
-  tab,
-  setTab,
-  focusDay,
-  setFocusDay,
+  openDay,
+  setOpenDay,
   busy,
   unlocked,
   affiliates,
@@ -634,19 +727,17 @@ function TripView({
   save,
   setSave,
 }: {
+  trip: TripPlan;
+  flights: FlightsResult | null;
+  stays: Record<string, StaysResult>;
+  openDay: number | null;
+  setOpenDay: (d: number | null) => void;
+  busy: boolean;
   unlocked: boolean;
   affiliates: AffiliateConfig;
   evidence: Evidence;
   save: SaveInfo;
   setSave: (v: SaveInfo) => void;
-  trip: TripPlan;
-  flights: FlightsResult | null;
-  stays: Record<string, StaysResult>;
-  tab: 'plan' | 'map' | 'book';
-  setTab: (t: 'plan' | 'map' | 'book') => void;
-  focusDay: number | null;
-  setFocusDay: (d: number | null) => void;
-  busy: boolean;
 }) {
   const photo = useMemo(() => leadPhotoFor(trip.stops[0]?.city ?? trip.title, trip.stops.map((x) => x.city)), [trip]);
   const nights = tripNights(trip);
@@ -659,216 +750,257 @@ function TripView({
     () => (lockedCount ? { ...trip, days: trip.days.filter((d) => !isDayLocked(d.day, unlocked)) } : trip),
     [trip, lockedCount, unlocked]
   );
-  const liveCount = (flights?.offers.length ? 1 : 0) + Object.values(stays).filter((r) => r.stays.length).length;
+  const hasMap = trip.stops.length > 0 || trip.days.some((d) => d.activities.some((a) => a.lat !== null && a.lng !== null));
+  const ladder = priceLadder(trip);
+  const live = liveSoFar(flights, stays);
   // Google ratings only for the day being looked at (and only if unlocked).
-  const ratedDay = focusDay !== null && !isDayLocked(focusDay, unlocked) ? trip.days.find((d) => d.day === focusDay) ?? null : null;
+  const ratedDay = openDay !== null && !isDayLocked(openDay, unlocked) ? trip.days.find((d) => d.day === openDay) ?? null : null;
   const ratings = useDayRatings(ratedDay);
+  const community = evidence.community?.trips ?? [];
+  const reviewed = community.filter((t) => t.reviewCount > 0);
+  const hasExperience = community.length > 0 || evidence.tips.some((t) => t.found) || (evidence.videos?.videos.length ?? 0) > 0;
 
   return (
-    <div className={s.tripWrap}>
-      <div className={s.tripCol}>
-        <div className={s.hero} style={photo ? { backgroundImage: `linear-gradient(180deg,rgba(13,16,35,.05) 30%,rgba(13,16,35,.75)),url(${photo})` } : undefined}>
-          <div className={s.heroText}>
-            <h2>{trip.title}</h2>
-            <div className={s.meta}>
-              <span>📅 {dates}</span>
-              <span>🌙 {nights} night{nights === 1 ? '' : 's'}</span>
-              <span>👥 {travelerLabel(trip)}</span>
-              <span className={s.capital}>💰 {trip.budget === 'mid' ? 'Mid-range' : trip.budget}</span>
-              <span className={s.capital}>🚶 {trip.pace}</span>
-            </div>
+    <section className={`${s.plan} ${s.reveal}`} aria-label="Your trip">
+      {/* 1 — the trip at a glance */}
+      <div
+        className={s.hero}
+        style={photo ? { backgroundImage: `linear-gradient(180deg,rgba(13,16,35,0) 35%,rgba(13,16,35,.78)),url(${photo})` } : undefined}
+      >
+        {busy && <div className={s.updating}>Updating…</div>}
+        <div className={s.heroText}>
+          <h2>{trip.title}</h2>
+          <div className={s.meta}>
+            <span>{dates}</span>
+            <span>
+              {nights} night{nights === 1 ? '' : 's'}
+            </span>
+            <span>{travelerLabel(trip)}</span>
+            <span className={s.capital}>{trip.pace}</span>
           </div>
-          {busy && <div className={s.updating}>Updating…</div>}
         </div>
+      </div>
+      {trip.summary && <p className={s.summary}>{trip.summary}</p>}
 
-        {!busy && <SaveBar trip={trip} save={save} onSaved={setSave} showPageLink={unlocked} />}
-
-        <div className={s.tabs} role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'plan'} className={tab === 'plan' ? s.tabOn : ''} onClick={() => setTab('plan')}>
-            Itinerary
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'map'} className={`${tab === 'map' ? s.tabOn : ''} ${s.mapTab}`} onClick={() => setTab('map')}>
-            Map
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'book'} className={tab === 'book' ? s.tabOn : ''} onClick={() => setTab('book')}>
-            Prices & booking {liveCount > 0 && <span className={s.badge}>{liveCount}</span>}
-          </button>
-        </div>
-
-        {tab === 'map' && (
-          <div className={s.mapInline}>
-            <PlannerMap trip={mapTrip} focusDay={focusDay} />
-          </div>
-        )}
-
-        {tab === 'plan' && (
-          <div className={s.planBody}>
-            {trip.summary && <p className={s.summary}>{trip.summary}</p>}
-
-            <SourcesPanel evidence={evidence} flights={flights} stays={stays} />
-
-            <h3 className={s.sectionTitle}>Same trip, three ways to pay</h3>
-            <div className={s.tiers}>
-              {trip.tiers.map((t) => (
-                <div key={t.name} className={`${s.tier} ${t.name === 'Best value' ? s.tierBest : ''}`}>
-                  <div className={s.tierName}>
-                    {t.name}
-                    {t.name === 'Best value' && <span className={s.pick}>Our pick</span>}
+      {/* 2 — prices, ranked */}
+      {ladder.some((t) => t.totalUsd !== null) && (
+        <div className={`${s.block} ${s.reveal}`}>
+          <h3 className={s.blockTitle}>Same trip, three prices</h3>
+          <ol className={s.ladder}>
+            {ladder.map((t) => (
+              <li key={t.name} className={`${s.rung} ${t.pick ? s.rungPick : ''}`}>
+                <span className={s.rank}>{t.rank}</span>
+                <div className={s.rungMain}>
+                  <div className={s.rungHead}>
+                    <b>{t.name}</b>
+                    {t.pick && <span className={s.pick}>Our pick</span>}
                   </div>
-                  <div className={s.tierPrice}>{formatUsd(t.totalUsd)}</div>
-                  <div className={s.tierSub}>
-                    {t.totalUsd !== null && trip.adults + trip.children > 1
-                      ? `≈ ${formatUsd(Math.round(t.totalUsd / (trip.adults + trip.children)))} per person · `
-                      : ''}
-                    estimate
-                  </div>
-                  {t.note && <div className={s.tierNote}>{t.note}</div>}
+                  {t.note && <small>{t.note}</small>}
                 </div>
-              ))}
-            </div>
-
-            {trip.stops.length > 0 && (
-              <div className={s.route}>
-                {trip.origin && (
-                  <div className={s.routeStop}>
-                    <span className={s.routeDot} />
-                    <div>
-                      <b>{trip.origin}</b>
-                      <small>Departure</small>
-                    </div>
-                  </div>
-                )}
-                {trip.stops.map((st) => (
-                  <div key={st.city} className={s.routeStop}>
-                    <span className={`${s.routeDot} ${s.routeDotFill}`} />
-                    <div>
-                      <b>
-                        {st.city}
-                        {st.country ? `, ${st.country}` : ''}
-                      </b>
-                      <small>
-                        {st.nights} night{st.nights === 1 ? '' : 's'}
-                        {st.stayArea ? ` · Stay: ${st.stayArea}` : ''}
-                      </small>
-                    </div>
-                  </div>
+                <div className={s.rungPrice}>
+                  {t.totalUsd === null ? <span className={s.unpriced}>Not priced yet</span> : formatUsd(t.totalUsd)}
+                  <small>
+                    {t.overCheapestUsd !== null && t.overCheapestUsd > 0
+                      ? `+${formatUsd(t.overCheapestUsd)} vs cheapest`
+                      : t.perPersonUsd !== null
+                        ? `≈ ${formatUsd(t.perPersonUsd)} pp`
+                        : 'whole trip'}
+                  </small>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className={s.note}>
+            Estimates for the whole party and whole trip.
+            {live.length > 0 && (
+              <>
+                {' '}
+                <b>Live so far:</b>{' '}
+                {live.map((p, i) => (
+                  <Fragment key={p.label}>
+                    {i > 0 && ' · '}
+                    {p.label} from {formatUsd(p.usd)} <span className={s.src}>({p.source}{p.checkedAt ? `, ${checkedLabel(p.checkedAt)}` : ''})</span>
+                  </Fragment>
                 ))}
-              </div>
+              </>
             )}
+          </p>
+        </div>
+      )}
 
-            <div className={s.dayFilter}>
-              <button type="button" className={focusDay === null ? s.dayOn : ''} onClick={() => setFocusDay(null)}>
-                All days
-              </button>
-              {trip.days.map((d) => (
-                <button
-                  key={d.day}
-                  type="button"
-                  className={focusDay === d.day ? s.dayOn : ''}
-                  onClick={() => setFocusDay(focusDay === d.day ? null : d.day)}
-                  style={{ ['--day' as string]: dayColor(d.day) }}
-                >
-                  Day {d.day}
-                </button>
-              ))}
-            </div>
+      {/* 3 — the map */}
+      {hasMap && (
+        <div className={`${s.mapBox} ${s.reveal}`}>
+          <PlannerMap trip={mapTrip} focusDay={openDay} />
+        </div>
+      )}
 
-            {trip.days
-              .filter((d) => focusDay === null || d.day === focusDay)
-              .map((d) => (
-                <article
-                  key={d.day}
-                  className={`${s.day} ${isDayLocked(d.day, unlocked) ? s.locked : ''}`}
-                  style={{ ['--day' as string]: dayColor(d.day) }}
-                  aria-hidden={isDayLocked(d.day, unlocked) || undefined}
-                >
-                  <header className={s.dayHead}>
-                    <span className={s.dayNum}>{d.day}</span>
-                    <div>
-                      <div className={s.dayKicker}>
-                        Day {d.day}
-                        {d.date ? ` · ${fmtDate(d.date)}` : ''}
-                        {d.city ? ` · ${d.city}` : ''}
-                      </div>
-                      <h3>{d.title || d.city}</h3>
-                    </div>
-                  </header>
-                  {d.summary && <p className={s.daySummary}>{d.summary}</p>}
-                  <ol className={s.timeline}>
-                    {d.activities.map((a, i) => (
-                      <li key={i} className={s.act}>
-                        <div className={s.actTime}>{a.time}</div>
-                        <div className={s.actIcon} aria-hidden>
-                          {KIND_ICON[a.kind]}
-                        </div>
-                        <div className={s.actBody}>
-                          <div className={s.actTitle}>{a.title}</div>
-                          {a.place && (
-                            <a className={s.actPlace} href={googleMapsUrl(a.place, d.city)} target="_blank" rel="noopener noreferrer">
-                              📍 {a.place}
-                            </a>
-                          )}
-                          {a.description && <p>{a.description}</p>}
-                          <div className={s.actChips}>
-                            {a.durationMin !== null && (
-                              <span>⏱ {a.durationMin >= 60 ? `${Math.round((a.durationMin / 60) * 10) / 10} h` : `${a.durationMin} min`}</span>
-                            )}
-                            {a.estCostUsd !== null && <span>{a.estCostUsd === 0 ? 'Free' : `~${formatUsd(a.estCostUsd)} pp`}</span>}
-                            {ratedDay?.day === d.day && <RatingChip rating={ratings[`${d.city}|${a.place || a.title}`]} />}
-                          </div>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                </article>
-              ))}
-
-            {lockedCount > 0 && (
-              <div className={s.unlockCard}>
-                <b>
-                  Unlock day{lockedCount === 1 ? '' : 's'} {FREE_PLAN_DAYS + 1}
-                  {lockedCount > 1 ? `–${FREE_PLAN_DAYS + lockedCount}` : ''}, the full map and local tips
-                </b>
-                <p>Create a free account — no password, just a magic link to your email. Keep chatting with Fujin AI as long as you like.</p>
-                <div className={s.unlockBtns}>
-                  <a className={s.bookBtn} href={signUpHref}>
-                    Sign up free
-                  </a>
-                  <a className={s.linkBtn} href={signInHref}>
-                    I have an account
-                  </a>
-                </div>
-              </div>
-            )}
-
-            {ratedDay && <DayGuide trip={trip} day={ratedDay} ratings={ratings} />}
-            {lockedCount === 0 && <LocalGuide trip={trip} tips={evidence.tips} />}
-            {lockedCount === 0 && <VideoStrip videos={evidence.videos} />}
-
-            {focusDay === null && lockedCount === 0 && trip.days.length > 0 && (
-              <p className={s.fineprint}>Tap a day for its guide: morning, afternoon and evening, with hours, ratings, weather and events.</p>
-            )}
-
-            {trip.tips.length > 0 && lockedCount === 0 && (
-              <div className={s.tips}>
-                <h3>Good to know</h3>
-                <ul>
-                  {trip.tips.map((t, i) => (
-                    <li key={i}>{t}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
+      {/* 4 — day by day */}
+      {trip.days.length > 0 && (
+        <div className={`${s.block} ${s.reveal}`}>
+          <h3 className={s.blockTitle}>Day by day</h3>
+          <div className={s.days}>
+            {trip.days.map((d) => (
+              <DayCard
+                key={d.day}
+                day={d}
+                locked={isDayLocked(d.day, unlocked)}
+                open={openDay === d.day}
+                onToggle={() => setOpenDay(openDay === d.day ? null : d.day)}
+                ratings={openDay === d.day ? ratings : {}}
+              />
+            ))}
           </div>
-        )}
+          {lockedCount > 0 && (
+            <div className={s.unlockCard}>
+              <b>
+                Unlock day{lockedCount === 1 ? '' : 's'} {FREE_PLAN_DAYS + 1}
+                {lockedCount > 1 ? `–${FREE_PLAN_DAYS + lockedCount}` : ''}, the full map and local tips
+              </b>
+              <p>Create a free account — no password, just a magic link to your email. Keep chatting with Fujin AI as long as you like.</p>
+              <div className={s.unlockBtns}>
+                <a className={s.bookBtn} href={signUpHref}>
+                  Sign up free
+                </a>
+                <a className={s.linkBtn} href={signInHref}>
+                  I have an account
+                </a>
+              </div>
+            </div>
+          )}
+          {ratedDay && <DayGuide trip={trip} day={ratedDay} ratings={ratings} />}
+        </div>
+      )}
 
-        {tab === 'book' && <Bookings trip={trip} flights={flights} stays={stays} affiliates={affiliates} />}
+      {/* 5 — book it */}
+      <div className={`${s.block} ${s.reveal}`}>
+        <h3 className={s.blockTitle}>Book it</h3>
+        <Bookings trip={trip} flights={flights} stays={stays} affiliates={affiliates} />
       </div>
 
-      <aside className={s.mapSide} aria-label="Trip map">
-        <PlannerMap trip={mapTrip} focusDay={focusDay} />
-      </aside>
-    </div>
+      {/* 6 — depth, folded away until opened */}
+      {lockedCount === 0 && (
+        <div className={s.folds}>
+          <LocalGuide trip={trip} tips={evidence.tips} />
+          {hasExperience && (
+            <Fold icon="🧳" title="Traveler experience" sub="Where this plan comes from: past trips, guides, videos">
+              <SourcesPanel evidence={evidence} flights={flights} stays={stays} />
+              <VideoStrip videos={evidence.videos} />
+            </Fold>
+          )}
+          <Fold
+            icon="★"
+            title="Reviews"
+            sub={reviewed.length ? `${reviewed.reduce((n, t) => n + t.reviewCount, 0)} post-trip reviews of similar trips` : 'Post-trip reviews from FujinTrip travelers'}
+          >
+            {reviewed.length ? (
+              <ul className={s.reviewTrips}>
+                {reviewed.map((t) => (
+                  <li key={t.id}>
+                    <Link href={`/trips/${t.id}#reviews`}>
+                      <b>{t.title}</b>
+                      <small>
+                        ★ {t.avgOverall} from {t.reviewCount} review{t.reviewCount === 1 ? '' : 's'}
+                        {t.avgAsPlanned !== null ? ` · went as planned ${t.avgAsPlanned}/5` : ''} →
+                      </small>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={s.muted}>
+                No FujinTrip traveler has reviewed a trip like this yet. After you travel, you can review yours — it helps the next person. Google ratings
+                for each place appear when you open a day.
+              </p>
+            )}
+          </Fold>
+          {trip.tips.length > 0 && (
+            <Fold icon="💡" title="Good to know" sub={`${trip.tips.length} practical tip${trip.tips.length === 1 ? '' : 's'}`}>
+              <ul className={s.tipList}>
+                {trip.tips.map((t, i) => (
+                  <li key={i}>{t}</li>
+                ))}
+              </ul>
+            </Fold>
+          )}
+        </div>
+      )}
+
+      {!busy && <SaveBar trip={trip} save={save} onSaved={setSave} showPageLink={unlocked} />}
+    </section>
+  );
+}
+
+function DayCard({
+  day: d,
+  locked,
+  open,
+  onToggle,
+  ratings,
+}: {
+  day: TripDay;
+  locked: boolean;
+  open: boolean;
+  onToggle: () => void;
+  ratings: Record<string, Rating>;
+}) {
+  const preview = d.activities
+    .filter((a) => a.kind !== 'transport' && a.kind !== 'stay')
+    .slice(0, 3)
+    .map((a) => a.title)
+    .join(' · ');
+  return (
+    <article
+      className={`${s.day} ${open ? s.dayOpen : ''} ${locked ? s.locked : ''}`}
+      style={{ ['--day' as string]: dayColor(d.day) }}
+      aria-hidden={locked || undefined}
+    >
+      <button type="button" className={s.dayHead} onClick={onToggle} aria-expanded={open} disabled={locked}>
+        <span className={s.dayNum}>{d.day}</span>
+        <span className={s.dayHeadText}>
+          <span className={s.dayKicker}>
+            {d.date ? fmtDate(d.date) : `Day ${d.day}`}
+            {d.city ? ` · ${d.city}` : ''}
+          </span>
+          <b>{d.title || d.city}</b>
+          {!open && preview && <small>{preview}</small>}
+        </span>
+        <span className={s.foldChevron} aria-hidden>
+          ›
+        </span>
+      </button>
+      {open && (
+        <div className={s.dayBody}>
+          {d.summary && <p className={s.daySummary}>{d.summary}</p>}
+          <ol className={s.timeline}>
+            {d.activities.map((a, i) => (
+              <li key={i} className={s.act}>
+                <div className={s.actTime}>{a.time}</div>
+                <div className={s.actIcon} aria-hidden>
+                  {KIND_ICON[a.kind]}
+                </div>
+                <div className={s.actBody}>
+                  <div className={s.actTitle}>{a.title}</div>
+                  {a.place && (
+                    <a className={s.actPlace} href={googleMapsUrl(a.place, d.city)} target="_blank" rel="noopener noreferrer">
+                      📍 {a.place}
+                    </a>
+                  )}
+                  {a.description && <p>{a.description}</p>}
+                  <div className={s.actChips}>
+                    {a.durationMin !== null && (
+                      <span>⏱ {a.durationMin >= 60 ? `${Math.round((a.durationMin / 60) * 10) / 10} h` : `${a.durationMin} min`}</span>
+                    )}
+                    {a.estCostUsd !== null && <span>{a.estCostUsd === 0 ? 'Free' : `~${formatUsd(a.estCostUsd)} pp`}</span>}
+                    <RatingChip rating={ratings[`${d.city}|${a.place || a.title}`]} />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -884,10 +1016,22 @@ function Bookings({
   affiliates: AffiliateConfig;
 }) {
   const legs = stopDates(trip);
+  const cheapestFlight = flights?.offers.length ? flights.offers.reduce((a, b) => (b.price < a.price ? b : a)) : null;
+  const tours = tourRadarLinksFor([...trip.stops.map((st) => st.city), ...trip.stops.map((st) => st.country)]);
   return (
-    <div className={s.planBody}>
-      <section className={s.bookCard}>
-        <h3>✈️ Flights</h3>
+    <div className={s.bookList}>
+      <Fold
+        icon="✈️"
+        title="Flights"
+        sub={
+          cheapestFlight
+            ? `from ${cheapestFlight.currency === 'USD' ? formatUsd(cheapestFlight.price) : `${cheapestFlight.price.toLocaleString()} ${cheapestFlight.currency}`} · ${flights!.live ? 'live' : 'test data'}`
+            : flights
+              ? 'No live fares — compare on Google Flights'
+              : 'Tell Fujin where you fly from'
+        }
+        open={!!cheapestFlight}
+      >
         {flights ? (
           <>
             <p className={s.bookMeta}>
@@ -897,29 +1041,33 @@ function Bookings({
             {flights.offers.length ? (
               <>
                 <span className={flights.live ? s.liveTag : s.testTag}>{flights.source}</span>
-                {flights.checkedAt && <small className={s.checked}> {checkedLabel(flights.checkedAt)}</small>}
+                {flights.checkedAt && <small className={s.checked}> {checkedLabel(flights.checkedAt)} · cheapest first</small>}
                 <ul className={s.offerList}>
-                  {flights.offers.map((o, i) => (
-                    <li key={i}>
-                      <div>
-                        <b>{o.airline}</b>
-                        <small>
-                          {o.departTime && o.arriveTime ? `${o.departTime} → ${o.arriveTime} · ` : ''}
-                          {o.duration ? `${o.duration} · ` : ''}
-                          {o.stops === 0 ? 'Nonstop' : `${o.stops} stop${o.stops > 1 ? 's' : ''}`}
-                        </small>
-                      </div>
-                      <div className={s.offerPrice}>
-                        {o.currency === 'USD' ? formatUsd(o.price) : `${o.price.toLocaleString()} ${o.currency}`}
-                        <small>total</small>
-                        {o.bookUrl && (
-                          <a className={s.offerLink} href={o.bookUrl} target="_blank" rel="noopener noreferrer sponsored">
-                            Book on LetsFG ↗
-                          </a>
-                        )}
-                      </div>
-                    </li>
-                  ))}
+                  {[...flights.offers]
+                    .sort((a, b) => a.price - b.price)
+                    .map((o, i) => (
+                      <li key={i}>
+                        <div>
+                          <b>{o.airline}</b>
+                          <small>
+                            {o.departTime && o.arriveTime ? `${o.departTime} → ${o.arriveTime} · ` : ''}
+                            {o.duration ? `${o.duration} · ` : ''}
+                            {o.stops === 0 ? 'Nonstop' : `${o.stops} stop${o.stops > 1 ? 's' : ''}`}
+                          </small>
+                        </div>
+                        <div className={s.offerPrice}>
+                          {o.currency === 'USD' ? formatUsd(o.price) : `${o.price.toLocaleString()} ${o.currency}`}
+                          <small>total</small>
+                          {o.bookUrl ? (
+                            <a className={s.offerLink} href={o.bookUrl} target="_blank" rel="noopener noreferrer sponsored">
+                              Book on LetsFG ↗
+                            </a>
+                          ) : (
+                            <span className={s.offerNone}>No direct link — compare below</span>
+                          )}
+                        </div>
+                      </li>
+                    ))}
                 </ul>
               </>
             ) : (
@@ -932,27 +1080,36 @@ function Bookings({
           </>
         ) : (
           <p className={s.muted}>
-            Tell Fujin AI where you&apos;re flying from{trip.startDate ? '' : ' and your dates'} — e.g. &ldquo;check flights from Chicago&rdquo; — to see live fares.
+            Booking unavailable until I know where you&apos;re flying from{trip.startDate ? '' : ' and your dates'} — say e.g. &ldquo;check flights from
+            Chicago&rdquo; and I&apos;ll fetch live fares.
           </p>
         )}
-      </section>
+      </Fold>
 
       {(legs.length ? legs : trip.stops.map((st) => ({ city: st.city, checkin: '', checkout: '' }))).map((leg) => {
         const r = stays[leg.city];
         const stop = trip.stops.find((st) => st.city === leg.city);
         const expediaHref =
           r?.expediaUrl ??
-          (leg.checkin
-            ? expediaSearchUrl({ city: leg.city, checkin: leg.checkin, checkout: leg.checkout }, affiliates)
-            : 'https://www.expedia.com/');
+          (leg.checkin ? expediaSearchUrl({ city: leg.city, checkin: leg.checkin, checkout: leg.checkout }, affiliates) : 'https://www.expedia.com/');
         const url =
           r?.bookUrl ??
           (leg.checkin
             ? bookingSearchUrl({ city: leg.city, checkin: leg.checkin, checkout: leg.checkout, adults: trip.adults }, affiliates)
             : `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(leg.city)}${affiliates.bookingAid ? `&aid=${encodeURIComponent(affiliates.bookingAid)}` : ''}`);
+        const cheapest = r?.stays.length ? r.stays.reduce((a, b) => (b.total < a.total ? b : a)) : null;
         return (
-          <section key={leg.city} className={s.bookCard}>
-            <h3>🛏️ Stay in {leg.city}</h3>
+          <Fold
+            key={leg.city}
+            icon="🛏️"
+            title={`Stay in ${leg.city}`}
+            sub={
+              cheapest
+                ? `from ${formatUsd(cheapest.total)} total · ${r!.live ? 'live' : 'test rates'}`
+                : `${leg.checkin ? `${fmtDate(leg.checkin)} – ${fmtDate(leg.checkout)}` : 'Dates to be decided'}${stop?.stayArea ? ` · ${stop.stayArea}` : ''}`
+            }
+            open={!!cheapest}
+          >
             <p className={s.bookMeta}>
               {leg.checkin ? `${fmtDate(leg.checkin)} – ${fmtDate(leg.checkout)}` : 'Dates to be decided'}
               {stop?.stayArea ? ` · Best area: ${stop.stayArea}` : ''}
@@ -1008,47 +1165,41 @@ function Bookings({
               </a>
             </div>
             <p className={s.fineprint}>{commissionDisclosure('viator', affiliates)}</p>
-          </section>
+          </Fold>
         );
       })}
-      {(() => {
-        const tours = tourRadarLinksFor([...trip.stops.map((st) => st.city), ...trip.stops.map((st) => st.country)]);
-        return tours.length ? (
-          <section className={s.bookCard}>
-            <h3>🧭 Multi-day tours</h3>
-            <div className={s.unlockBtns}>
-              {tours.map((t) => (
-                <a key={t.url} className={s.linkBtn} href={t.url} target="_blank" rel="noopener noreferrer sponsored">
-                  {t.title}
-                  {t.days ? ` · ${t.days} days` : ''} on TourRadar ↗
-                </a>
-              ))}
-            </div>
-            <p className={s.fineprint}>{`You book and pay on TourRadar. FujinTrip may earn a commission if you book through this link — it costs you nothing extra.`}</p>
-          </section>
-        ) : null;
-      })()}
+      {tours.length ? (
+        <Fold icon="🧭" title="Multi-day tours" sub={`${tours.length} on TourRadar`}>
+          <div className={s.unlockBtns}>
+            {tours.map((t) => (
+              <a key={t.url} className={s.linkBtn} href={t.url} target="_blank" rel="noopener noreferrer sponsored">
+                {t.title}
+                {t.days ? ` · ${t.days} days` : ''} on TourRadar ↗
+              </a>
+            ))}
+          </div>
+          <p className={s.fineprint}>{`You book and pay on TourRadar. FujinTrip may earn a commission if you book through this link — it costs you nothing extra.`}</p>
+        </Fold>
+      ) : null}
       {trip.stops[0] ? (
-        <section className={s.bookCard}>
-          <h3>🚕 Airport transfer</h3>
-          <p className={s.bookMeta}>Pre-book a taxi from the airport in {trip.stops[0].city} — the driver waits with a name sign.</p>
+        <Fold icon="🚕" title="Airport transfer" sub={`Pre-book a ride from the airport in ${trip.stops[0].city}`}>
+          <p className={s.bookMeta}>The driver waits with a name sign.</p>
           <a className={s.linkBtn} href={travelpayoutsUrl('welcomepickups', affiliates)} target="_blank" rel="noopener noreferrer sponsored">
             {bookLinkLabel('welcomepickups', trip.stops[0].city)}
           </a>
           <p className={s.fineprint}>{commissionDisclosure('welcomepickups', affiliates)}</p>
-        </section>
+        </Fold>
       ) : null}
       {tripInvolvesDriving(trip) ? (
-        <section className={s.bookCard}>
-          <h3>🚗 Rental car</h3>
-          <p className={s.bookMeta}>Your plan includes driving. Enter pickup in {trip.stops[0]?.city ?? 'your first stop'} and your dates on DiscoverCars.</p>
+        <Fold icon="🚗" title="Rental car" sub="Your plan includes driving">
+          <p className={s.bookMeta}>Enter pickup in {trip.stops[0]?.city ?? 'your first stop'} and your dates on DiscoverCars.</p>
           <a className={s.linkBtn} href={discovercarsUrl(affiliates)} target="_blank" rel="noopener noreferrer sponsored">
             {bookLinkLabel('discovercars')}
           </a>
           <p className={s.fineprint}>{commissionDisclosure('discovercars', affiliates)}</p>
-        </section>
+        </Fold>
       ) : null}
-      <p className={s.fineprint}>FujinTrip doesn&apos;t take payment — you book directly with the airline, hotel or booking site. We may earn a commission on some links.</p>
+      <p className={s.note}>FujinTrip doesn&apos;t take payment — you book directly with the airline, hotel or booking site. We may earn a commission on some links.</p>
     </div>
   );
 }

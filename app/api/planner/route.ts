@@ -5,6 +5,7 @@ import {
   supportsServerFallback,
   SYSTEM_PROMPT,
   TOOLS,
+  parseOfferedOptions,
   runFindCommunityTrips,
   runFindTravelVideos,
   runGetLocalTips,
@@ -63,7 +64,7 @@ function contextNote(trip: TripPlan | null): string {
   return [
     `Today is ${today}.`,
     trip
-      ? `Current trip panel (JSON, edit it with update_trip):\n${JSON.stringify(trip)}`
+      ? `Current trip (JSON, edit it with update_trip). Treat origin, dates, travelers, budget and pace here as already settled unless the conversation shows they were only your defaults:\n${JSON.stringify(trip)}`
       : 'The trip panel is empty — no plan yet.',
   ].join('\n');
 }
@@ -155,6 +156,7 @@ export async function POST(req: NextRequest) {
               const name = event.content_block.name;
               const labels: Record<string, string> = {
                 update_trip: 'Building your itinerary…',
+                offer_options: 'Lining up options…',
                 search_flights: 'Checking live flight prices…',
                 search_hotels: 'Checking hotel rates…',
                 find_community_trips: 'Reading trips past travelers took…',
@@ -187,6 +189,12 @@ export async function POST(req: NextRequest) {
                   send({ type: 'trip', trip });
                   latestTrip = trip;
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Trip panel updated.' };
+                }
+                if (tu.name === 'offer_options') {
+                  const offered = parseOfferedOptions(input);
+                  if (!offered) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Give 2–4 options, each with a label and a one-line detail.' };
+                  send({ type: 'options', result: offered });
+                  return { type: 'tool_result', tool_use_id: tu.id, content: 'Options shown to the traveler as cards. Wait for their pick.' };
                 }
                 if (tu.name === 'search_flights') {
                   const r = await runSearchFlights(input);

@@ -298,8 +298,16 @@ export function LocalGuide({ trip, tips }: { trip: TripPlan; tips: TipsResult[] 
   return (
     <details className={s.guide} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary>
-        <h3 className={s.sectionTitle}>Local guide</h3>
-        <small>Landmarks, food, neighbourhoods and tips — with where each comes from</small>
+        <span className={s.foldIcon} aria-hidden>
+          🧭
+        </span>
+        <span className={s.foldText}>
+          <b>Local guide</b>
+          <small>Landmarks, food, neighbourhoods and tips — with where each comes from</small>
+        </span>
+        <span className={s.foldChevron} aria-hidden>
+          ›
+        </span>
       </summary>
       {guide.landmarks.length > 0 && (
         <>
