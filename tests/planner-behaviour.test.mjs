@@ -44,6 +44,15 @@ test('options check: cards required, no plan in the same turn', () => {
   assert.match(optionsProblem({ events: ['options', 'trip'], options: opts }), /before the traveler picked/);
 });
 
+test('planner errors carry a safe diagnostic code (status, type, API message) — never the key', () => {
+  const route = readFileSync(new URL('../app/api/planner/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /send\(\{ type: 'error', message, detail, model: PLANNER_MODEL \}\)/);
+  assert.match(route, /\.replace\(\/sk-ant-\[\\w-\]\+\/g, '\[key\]'\)/);
+  assert.match(route, /Anthropic\.NotFoundError\) message = `Fujin AI is not configured correctly \(model/);
+  const run = readFileSync(new URL('../scripts/planner-eval/run.mjs', import.meta.url), 'utf8');
+  assert.match(run, /if \(save && !problems\.length\)/, 'only passing conversations become fixtures');
+});
+
 // ---- regression: saved real-model transcripts --------------------------
 
 const dir = new URL('./fixtures/real-model/', import.meta.url);

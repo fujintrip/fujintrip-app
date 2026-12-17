@@ -233,11 +233,22 @@ export async function POST(req: NextRequest) {
       } catch (e) {
         if (req.signal.aborted) return controller.close();
         let message = 'Fujin AI hit a problem — please try again.';
+        // A short, safe diagnostic code for the owner's checks (status,
+        // error type, the API's own message — never the key or the
+        // traveler's text). The page doesn't show it; the eval script does.
+        let detail = '';
         if (e instanceof Anthropic.RateLimitError) message = 'Fujin AI is busy right now — please try again in a minute.';
         else if (e instanceof Anthropic.AuthenticationError) message = 'Fujin AI is not configured correctly (API key rejected).';
-        else if (e instanceof Anthropic.APIError) console.error('[planner] API error', e.status, e.message);
-        else console.error('[planner] error', e);
-        send({ type: 'error', message });
+        else if (e instanceof Anthropic.NotFoundError) message = `Fujin AI is not configured correctly (model ${PLANNER_MODEL} not available).`;
+        if (e instanceof Anthropic.APIError) {
+          const body = (e.error ?? {}) as { error?: { type?: string; message?: string } };
+          detail = `api ${e.status ?? '?'} ${body.error?.type ?? ''}: ${(body.error?.message ?? e.message ?? '').slice(0, 300)}`.replace(/sk-ant-[\w-]+/g, '[key]');
+          console.error('[planner] API error', detail);
+        } else {
+          detail = `${e instanceof Error ? e.name : 'error'}: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`.replace(/sk-ant-[\w-]+/g, '[key]');
+          console.error('[planner] error', e);
+        }
+        send({ type: 'error', message, detail, model: PLANNER_MODEL });
       }
       if (latestTrip && owner.ownerId) {
         const input = { ownerId: owner.ownerId, plan: latestTrip, visibility: save.visibility, authorName: '', forkedFrom: save.forkedFrom };

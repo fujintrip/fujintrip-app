@@ -51,7 +51,7 @@ async function turn(history, trip, userText) {
       if (ev.type === 'trip') out.trip = ev.trip;
       if (ev.type === 'flights') out.flights = ev.result;
       if (ev.type === 'stays') out.stays[ev.result.city] = ev.result;
-      if (ev.type === 'error') out.errors.push(ev.message);
+      if (ev.type === 'error') out.errors.push(ev.detail ? `${ev.message} [${ev.detail}${ev.model ? ` · model ${ev.model}` : ''}]` : ev.message);
       if (ev.type === 'gate') out.errors.push('sign-up gate hit');
     }
   }
@@ -142,7 +142,8 @@ for (const sc of SCENARIOS.filter((s) => !only || s.id === only)) {
     failed++;
     for (const p of problems) console.log(`  ✖ ${p}`);
   } else console.log('  ✔ pass');
-  if (save) {
+  // Only passing conversations become regression fixtures.
+  if (save && !problems.length) {
     mkdirSync(new URL('../../tests/fixtures/real-model/', import.meta.url), { recursive: true });
     // Transcripts are anonymous test conversations; the plan is kept small.
     const slim = turns.map((t) => ({ ...t, trip: t.trip ? { title: t.trip.title, stops: t.trip.stops?.map((s) => s.city) } : null }));
