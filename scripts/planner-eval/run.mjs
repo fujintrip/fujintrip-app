@@ -51,7 +51,7 @@ async function turn(history, trip, userText) {
       if (ev.type === 'trip') out.trip = ev.trip;
       if (ev.type === 'flights') out.flights = ev.result;
       if (ev.type === 'stays') out.stays[ev.result.city] = ev.result;
-      if (ev.type === 'error') out.errors.push(ev.detail ? `${ev.message} [${ev.detail}${ev.model ? ` · model ${ev.model}` : ''}]` : ev.message);
+      if (ev.type === 'error') out.errors.push(`${ev.category ? `(${ev.category}) ` : ''}${ev.message}${ev.detail ? ` [${ev.detail}${ev.model ? ` · model ${ev.model}` : ''}]` : ''}`);
       if (ev.type === 'gate') out.errors.push('sign-up gate hit');
     }
   }
@@ -73,6 +73,19 @@ async function conversation(userTurns) {
 }
 
 const SCENARIOS = [
+  {
+    id: 'saudi',
+    about: "The owner's exact message (Dec 16, 2026), which failed on the preview: a real reply, no error.",
+    user: ['five days in saudi arabia in january from nyc'],
+    check(turns) {
+      const t = turns[0];
+      const problems = [];
+      if (!t.text.trim()) problems.push('no reply text');
+      const again = reaskedSlots(t.text, ['origin', 'length']);
+      if (again.length) problems.push(`re-asked: ${again.join(', ')}`);
+      return problems;
+    },
+  },
   {
     id: 'no-reask',
     about: 'Every slot given up front, then a change request: nothing answered is asked again.',

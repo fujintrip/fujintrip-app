@@ -55,7 +55,16 @@ const PlannerMap = dynamic(() => import('./PlannerMap'), {
   loading: () => <div className={s.mapLoading}>Loading map…</div>,
 });
 
-type Msg = { id: string; role: 'user' | 'assistant'; content: string; status?: string; error?: string; gate?: boolean; ready?: LibraryCard[] };
+type Msg = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  status?: string;
+  error?: string;
+  errorKind?: string; // busy | timeout | network | service | setup | request | reply | unknown | limit
+  gate?: boolean;
+  ready?: LibraryCard[];
+};
 type Offer = OfferedOptions & { at: string; picked?: string };
 type Saved = {
   v: 1;
@@ -69,6 +78,27 @@ type Saved = {
   tripAt?: string | null;
 };
 type DueReview = { id: string; title: string };
+
+/** A failed reply: the honest reason, Retry, and never a dead end. */
+function ErrorBox({ message, kind, busy, onRetry }: { message: string; kind?: string; busy: boolean; onRetry?: () => void }) {
+  return (
+    <div className={s.errorBox} role="alert" data-kind={kind ?? 'unknown'}>
+      <div>{message}</div>
+      <div className={s.errorActions}>
+        {onRetry && (
+          <button type="button" className={s.retryBtn} onClick={onRetry} disabled={busy}>
+            Retry
+          </button>
+        )}
+        {(kind === 'setup' || kind === 'request' || kind === 'unknown') && (
+          <span className={s.errorAlt}>
+            Meanwhile: <a href="/flights">search flights</a> · <a href="/hotels">search hotels</a>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 const NEW_SAVE: SaveInfo = { id: null, visibility: 'private', forkedFrom: null };
 
 const STORE_KEY = 'fujin-planner-v1';
@@ -286,14 +316,18 @@ export default function Planner() {
   }, []);
 
   const send = useCallback(
-    async (textIn?: string) => {
+    async (textIn?: string, retryOf?: string) => {
       const text = (textIn ?? input).trim();
       if (!text || busy) return;
-      setInput('');
+      if (!retryOf) setInput('');
+      // Retry: the failed reply and the message it answered are replaced
+      // by a fresh attempt, so a retry is never counted as a new message.
+      const failedAt = retryOf ? messages.findIndex((m) => m.id === retryOf) : -1;
+      const base = failedAt > 0 && messages[failedAt - 1].role === 'user' ? messages.slice(0, failedAt - 1) : messages;
       const userMsg: Msg = { id: uid(), role: 'user', content: text };
-      const history = [...messages.filter((m) => m.content && !m.error), userMsg].map((m) => ({ role: m.role, content: m.content }));
+      const history = [...base.filter((m) => m.content && !m.error), userMsg].map((m) => ({ role: m.role, content: m.content }));
       const aiId = uid();
-      setMessages((list) => [...list, userMsg, { id: aiId, role: 'assistant', content: '', status: 'Thinking…' }]);
+      setMessages([...base, userMsg, { id: aiId, role: 'assistant', content: '', status: 'Thinking…' }]);
       // Before a plan exists, look for ready-made plans for the same place.
       if (!trip) {
         fetch(`/api/library/suggest?text=${encodeURIComponent(text)}`)
@@ -372,7 +406,12 @@ export default function Planner() {
                 setSave((prev) => ({ ...prev, id: String(ev.id), visibility: ev.visibility === 'private' ? 'private' : 'public' }));
                 break;
               case 'error':
-                patchLast((m) => ({ ...m, error: String(ev.message ?? 'Something went wrong.'), status: undefined }));
+                patchLast((m) => ({
+                  ...m,
+                  error: String(ev.message ?? 'Something went wrong on our side. Tap Retry.'),
+                  errorKind: typeof ev.category === 'string' ? ev.category : 'unknown',
+                  status: undefined,
+                }));
                 break;
               case 'gate':
                 patchLast((m) => ({ ...m, gate: true, status: undefined }));
@@ -382,7 +421,7 @@ export default function Planner() {
         }
       } catch (e) {
         if (!(e instanceof DOMException && e.name === 'AbortError')) {
-          patchLast((m) => ({ ...m, error: 'Could not reach Fujin AI. Check your connection and try again.', status: undefined }));
+          patchLast((m) => ({ ...m, error: "Couldn't reach FujinTrip. Check your connection, then tap Retry.", errorKind: 'network', status: undefined }));
         }
       } finally {
         patchLast((m) => ({ ...m, content: m.content.trim(), status: undefined }));
@@ -547,7 +586,18 @@ export default function Planner() {
                           {m.status}
                         </div>
                       )}
-                      {m.error && <div className={s.errorBox}>{m.error}</div>}
+                      {m.error && (
+                        <ErrorBox
+                          message={m.error}
+                          kind={m.errorKind}
+                          busy={busy}
+                          onRetry={m.id !== messages[messages.length - 1]?.id ? undefined : () => {
+                            const i = messages.findIndex((x) => x.id === m.id);
+                            const asked = i > 0 && messages[i - 1].role === 'user' ? messages[i - 1].content : '';
+                            if (asked) send(asked, m.id);
+                          }}
+                        />
+                      )}
                       {m.gate && <SignUpCard />}
                       {m.ready && !trip && <ReadyPlans cards={m.ready} onOpen={openLibraryTrip} />}
                     </div>

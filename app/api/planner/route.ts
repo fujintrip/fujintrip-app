@@ -14,7 +14,8 @@ import {
   toolResultText,
 } from '../../../lib/plannerAgent';
 import { sanitizeTrip, type TripPlan } from '../../../lib/tripPlan';
-import { clientIp, rateLimitOk } from '../../../lib/serverStore';
+import { clientIp, rateLimitOk, refundRateLimit } from '../../../lib/serverStore';
+import { classifyPlannerError } from '../../../lib/plannerErrors';
 import { IP_ALLOWANCE_MULTIPLIER, freeMessageLimit, plannerGate } from '../../../lib/plannerGate';
 import { authConfigured as clerkReady, currentOwner, signedInUserId } from '../../../lib/owner';
 import { NotOwnerError, saveTrip } from '../../../lib/tripStore';
@@ -35,7 +36,9 @@ import { isTripId } from '../../../lib/tripLibrary';
  *   { type: 'videos', result }         YouTube travel videos
  *   { type: 'saved', id, visibility } the plan was auto-saved (public by default)
  *   { type: 'gate', free }            free replies used up: sign up to continue
- *   { type: 'error', message }
+ *   { type: 'error', message, category, retry, detail, model }
+ *                                    an honest reason category; the page
+ *                                    offers Retry (detail: safe diagnostic)
  *   { type: 'done' }
  * ANTHROPIC_API_KEY never leaves the server.
  */
@@ -45,6 +48,24 @@ export const maxDuration = 300;
 
 const MAX_TURNS = 6;
 const MAX_HISTORY = 24;
+// A search tool (LetsFG polls up to ~45 s, then Ignav) must not hold the
+// reply hostage: past this the model is told to carry on without it.
+const TOOL_DEADLINE_MS = Number(process.env.PLANNER_TOOL_DEADLINE_MS) || 55_000;
+// SSE comment every few seconds so proxies don't drop a quiet stream
+// while a search runs.
+const HEARTBEAT_MS = 15_000;
+
+class ToolDeadline extends Error {}
+
+function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) => {
+      t = setTimeout(() => reject(new ToolDeadline(`tool took longer than ${ms} ms`)), ms);
+    }),
+  ]).finally(() => clearTimeout(t));
+}
 
 type ChatTurn = { role: 'user' | 'assistant'; content: string };
 
@@ -56,7 +77,16 @@ function parseHistory(v: unknown): ChatTurn[] {
     .map((m) => ({ role: m.role as ChatTurn['role'], content: (m.content as string).slice(0, 4000) }))
     .slice(-MAX_HISTORY);
   while (turns.length && turns[0].role !== 'user') turns.shift();
-  return turns;
+  // A message whose reply failed stays in the chat; the next one follows
+  // it directly. Consecutive user messages are one turn: one request, one
+  // free message, and the model reads both.
+  const merged: ChatTurn[] = [];
+  for (const t of turns) {
+    const last = merged[merged.length - 1];
+    if (last && last.role === t.role) last.content = `${last.content}\n\n${t.content}`.slice(-8000);
+    else merged.push({ ...t });
+  }
+  return merged;
 }
 
 function contextNote(trip: TripPlan | null): string {
@@ -88,12 +118,24 @@ export async function POST(req: NextRequest) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (event: Record<string, unknown>) => {
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+      let closed = false;
+      const write = (chunk: string) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(chunk));
+        } catch {
+          closed = true; // the browser went away
+        }
       };
+      const send = (event: Record<string, unknown>) => write(`data: ${JSON.stringify(event)}\n\n`);
+      const heartbeat = setInterval(() => write(': ping\n\n'), HEARTBEAT_MS);
       const finish = () => {
+        clearInterval(heartbeat);
         send({ type: 'done' });
-        controller.close();
+        if (!closed) {
+          closed = true;
+          controller.close();
+        }
       };
 
       if (!history.length || history[history.length - 1].role !== 'user') {
@@ -110,18 +152,22 @@ export async function POST(req: NextRequest) {
       const free = freeMessageLimit();
       const userTurns = history.filter((m) => m.role === 'user').length;
       // Only anonymous requests that would otherwise pass spend the IP allowance.
-      const ipAllowed =
-        !authConfigured || userId !== null || userTurns > free
-          ? true
-          : rateLimitOk(`planner-anon:${ip}`, free * IP_ALLOWANCE_MULTIPLIER, 24 * 60 * 60 * 1000);
+      const spendsIp = !(!authConfigured || userId !== null || userTurns > free);
+      const ipAllowed = spendsIp ? rateLimitOk(`planner-anon:${ip}`, free * IP_ALLOWANCE_MULTIPLIER, 24 * 60 * 60 * 1000) : true;
       if (plannerGate({ authConfigured, signedIn: userId !== null, userTurns, ipAllowed, free }) === 'signup') {
         send({ type: 'gate', free });
         return finish();
       }
       if (!rateLimitOk(`planner:${userId ?? ip}`, 60, 60 * 60 * 1000)) {
-        send({ type: 'error', message: 'You have sent a lot of messages this hour — please try again in a little while.' });
+        if (spendsIp) refundRateLimit(`planner-anon:${ip}`);
+        send({ type: 'error', category: 'limit', retry: true, message: 'You have sent a lot of messages this hour. Please try again in a little while.' });
         return finish();
       }
+      // A failed reply costs the traveler nothing.
+      const refund = () => {
+        refundRateLimit(`planner:${userId ?? ip}`);
+        if (spendsIp) refundRateLimit(`planner-anon:${ip}`);
+      };
 
       const client = new Anthropic();
       const messages: Anthropic.Beta.BetaMessageParam[] = history.map((m) => ({ role: m.role, content: m.content }));
@@ -131,43 +177,62 @@ export async function POST(req: NextRequest) {
 
       let latestTrip: TripPlan | null = null;
       try {
+        let retried = false;
         for (let turn = 0; turn < MAX_TURNS; turn++) {
           if (turn > 0) send({ type: 'text', delta: '\n\n' });
-          const s = client.beta.messages.stream(
-            {
-              model: PLANNER_MODEL,
-              max_tokens: 32000,
-              ...(supportsServerFallback(PLANNER_MODEL)
-                ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }
-                : {}),
-              output_config: { effort: (process.env.PLANNER_EFFORT as 'low' | 'medium' | 'high') || 'low' },
-              cache_control: { type: 'ephemeral' },
-              system: SYSTEM_PROMPT,
-              tools: TOOLS as Anthropic.Beta.BetaTool[],
-              messages,
-            } as Anthropic.Beta.MessageCreateParamsStreaming,
-            { signal: req.signal }
-          );
+          let emitted = false; // anything of this turn already shown?
+          const runTurn = async () => {
+            const s = client.beta.messages.stream(
+              {
+                model: PLANNER_MODEL,
+                max_tokens: 32000,
+                ...(supportsServerFallback(PLANNER_MODEL)
+                  ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }
+                  : {}),
+                output_config: { effort: (process.env.PLANNER_EFFORT as 'low' | 'medium' | 'high') || 'low' },
+                cache_control: { type: 'ephemeral' },
+                system: SYSTEM_PROMPT,
+                tools: TOOLS as Anthropic.Beta.BetaTool[],
+                messages,
+              } as Anthropic.Beta.MessageCreateParamsStreaming,
+              { signal: req.signal }
+            );
 
-          for await (const event of s) {
-            if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-              send({ type: 'text', delta: event.delta.text });
-            } else if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
-              const name = event.content_block.name;
-              const labels: Record<string, string> = {
-                update_trip: 'Building your itinerary…',
-                offer_options: 'Lining up options…',
-                search_flights: 'Checking live flight prices…',
-                search_hotels: 'Checking hotel rates…',
-                find_community_trips: 'Reading trips past travelers took…',
-                get_local_tips: 'Reading traveler guides…',
-                find_travel_videos: 'Finding recent travel videos…',
-              };
-              send({ type: 'status', label: labels[name] ?? 'Working…' });
+            for await (const event of s) {
+              if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+                emitted = true;
+                send({ type: 'text', delta: event.delta.text });
+              } else if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
+                const name = event.content_block.name;
+                const labels: Record<string, string> = {
+                  update_trip: 'Building your itinerary…',
+                  offer_options: 'Lining up options…',
+                  search_flights: 'Checking live flight prices…',
+                  search_hotels: 'Checking hotel rates…',
+                  find_community_trips: 'Reading trips past travelers took…',
+                  get_local_tips: 'Reading traveler guides…',
+                  find_travel_videos: 'Finding recent travel videos…',
+                };
+                send({ type: 'status', label: labels[name] ?? 'Working…' });
+              }
             }
-          }
 
-          const message = await s.finalMessage();
+            return s.finalMessage();
+          };
+          let message: Anthropic.Beta.BetaMessage;
+          try {
+            message = await runTurn();
+          } catch (e) {
+            // One automatic second try for a transient failure (busy,
+            // timeout, network, 5xx, a garbled tool call), only if nothing
+            // of this turn reached the page, so no text is shown twice.
+            const f = classifyPlannerError(e, PLANNER_MODEL);
+            if (retried || emitted || req.signal.aborted || !f.transient) throw e;
+            retried = true;
+            console.warn('[planner] retrying turn after', f.category, f.detail);
+            await new Promise((r) => setTimeout(r, 1500));
+            message = await runTurn();
+          }
           if (message.stop_reason === 'refusal') {
             send({ type: 'text', delta: "Sorry — I can't help with that one. Where would you like to travel?" });
             break;
@@ -197,33 +262,36 @@ export async function POST(req: NextRequest) {
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Options shown to the traveler as cards. Wait for their pick.' };
                 }
                 if (tu.name === 'search_flights') {
-                  const r = await runSearchFlights(input);
+                  const r = await withDeadline(runSearchFlights(input), TOOL_DEADLINE_MS);
                   send({ type: 'flights', result: r });
                   return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
                 }
                 if (tu.name === 'search_hotels') {
-                  const r = await runSearchHotels(input);
+                  const r = await withDeadline(runSearchHotels(input), TOOL_DEADLINE_MS);
                   send({ type: 'stays', result: r });
                   return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
                 }
                 if (tu.name === 'find_community_trips') {
-                  const { result, text } = await runFindCommunityTrips(input);
+                  const { result, text } = await withDeadline(runFindCommunityTrips(input), TOOL_DEADLINE_MS);
                   send({ type: 'community', result });
                   return { type: 'tool_result', tool_use_id: tu.id, content: text };
                 }
                 if (tu.name === 'get_local_tips') {
-                  const { result, text } = await runGetLocalTips(input);
+                  const { result, text } = await withDeadline(runGetLocalTips(input), TOOL_DEADLINE_MS);
                   send({ type: 'tips', result });
                   return { type: 'tool_result', tool_use_id: tu.id, content: text };
                 }
                 if (tu.name === 'find_travel_videos') {
-                  const { result, text } = await runFindTravelVideos(input);
+                  const { result, text } = await withDeadline(runFindTravelVideos(input), TOOL_DEADLINE_MS);
                   send({ type: 'videos', result });
                   return { type: 'tool_result', tool_use_id: tu.id, content: text };
                 }
                 return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: `Unknown tool ${tu.name}` };
               } catch (e) {
                 console.error('[planner] tool failed', tu.name, e);
+                if (e instanceof ToolDeadline) {
+                  return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'This search took too long and was stopped. Continue without it, and tell the traveler live results were not available this time (never guess prices).' };
+                }
                 return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'The tool failed; continue without it.' };
               }
             })
@@ -231,24 +299,18 @@ export async function POST(req: NextRequest) {
           messages.push({ role: 'user', content: results });
         }
       } catch (e) {
-        if (req.signal.aborted) return controller.close();
-        let message = 'Fujin AI hit a problem — please try again.';
-        // A short, safe diagnostic code for the owner's checks (status,
-        // error type, the API's own message — never the key or the
-        // traveler's text). The page doesn't show it; the eval script does.
-        let detail = '';
-        if (e instanceof Anthropic.RateLimitError) message = 'Fujin AI is busy right now — please try again in a minute.';
-        else if (e instanceof Anthropic.AuthenticationError) message = 'Fujin AI is not configured correctly (API key rejected).';
-        else if (e instanceof Anthropic.NotFoundError) message = `Fujin AI is not configured correctly (model ${PLANNER_MODEL} not available).`;
-        if (e instanceof Anthropic.APIError) {
-          const body = (e.error ?? {}) as { error?: { type?: string; message?: string } };
-          detail = `api ${e.status ?? '?'} ${body.error?.type ?? ''}: ${(body.error?.message ?? e.message ?? '').slice(0, 300)}`.replace(/sk-ant-[\w-]+/g, '[key]');
-          console.error('[planner] API error', detail);
-        } else {
-          detail = `${e instanceof Error ? e.name : 'error'}: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`.replace(/sk-ant-[\w-]+/g, '[key]');
-          console.error('[planner] error', e);
+        if (req.signal.aborted) {
+          clearInterval(heartbeat);
+          closed = true;
+          return controller.close();
         }
-        send({ type: 'error', message, detail, model: PLANNER_MODEL });
+        // An honest reason category, Retry offered, and the safe
+        // diagnostic code (status, error type, the API's own words —
+        // never the key or the traveler's text) for the logs and the eval.
+        const f = classifyPlannerError(e, PLANNER_MODEL);
+        console.error('[planner] failed', f.category, f.detail, `model=${PLANNER_MODEL}`);
+        if (!latestTrip) refund();
+        send({ type: 'error', message: f.message, category: f.category, retry: f.retry, detail: f.detail, model: PLANNER_MODEL });
       }
       if (latestTrip && owner.ownerId) {
         const input = { ownerId: owner.ownerId, plan: latestTrip, visibility: save.visibility, authorName: '', forkedFrom: save.forkedFrom };

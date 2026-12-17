@@ -87,6 +87,12 @@ export function rateLimitOk(key: string, limit: number, windowMs: number): boole
   return true;
 }
 
+/** Give back the latest hit on `key` (a request that failed on our side). */
+export function refundRateLimit(key: string): void {
+  const list = hits.get(key);
+  if (list?.length) list.pop();
+}
+
 export function clientIp(req: Request): string {
   const forwarded = req.headers.get('x-forwarded-for');
   if (forwarded) return forwarded.split(',')[0].trim();

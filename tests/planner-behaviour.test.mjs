@@ -46,9 +46,10 @@ test('options check: cards required, no plan in the same turn', () => {
 
 test('planner errors carry a safe diagnostic code (status, type, API message) — never the key', () => {
   const route = readFileSync(new URL('../app/api/planner/route.ts', import.meta.url), 'utf8');
-  assert.match(route, /send\(\{ type: 'error', message, detail, model: PLANNER_MODEL \}\)/);
-  assert.match(route, /\.replace\(\/sk-ant-\[\\w-\]\+\/g, '\[key\]'\)/);
-  assert.match(route, /Anthropic\.NotFoundError\) message = `Fujin AI is not configured correctly \(model/);
+  assert.match(route, /send\(\{ type: 'error', message: f\.message, category: f\.category, retry: f\.retry, detail: f\.detail, model: PLANNER_MODEL \}\)/);
+  const errs = readFileSync(new URL('../lib/plannerErrors.ts', import.meta.url), 'utf8');
+  assert.match(errs, /const KEY = \/sk-ant-\[\\w-\]\+\/g;/);
+  assert.match(errs, /model \$\{model\} isn't available/);
   const run = readFileSync(new URL('../scripts/planner-eval/run.mjs', import.meta.url), 'utf8');
   assert.match(run, /if \(save && !problems\.length\)/, 'only passing conversations become fixtures');
 });
