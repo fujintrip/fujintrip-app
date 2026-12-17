@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { clientIp, rateLimitOk } from '../../../lib/serverStore';
 import { tripWeather, OPEN_METEO_ATTRIBUTION, type WeatherResult } from '../../../lib/weather';
-import { GEOAPIFY_ATTRIBUTION, GEOAPIFY_OSM_ATTRIBUTION, geoapifyPlacesNear, geoapifyRoute, type RoutedLeg } from '../../../lib/geoapify';
+import { GEOAPIFY_ATTRIBUTION, GEOAPIFY_OSM_ATTRIBUTION, geoapifyPlacesNear, geoapifyRoute, type RoutedLeg, lastGeoapifyRouteIssue } from '../../../lib/geoapify';
 import { eventsNear, type EventsResult } from '../../../lib/ticketmaster';
 import { foursquareFoodNear, type NearbyResult } from '../../../lib/foursquare';
 import { matchOsm, osmAround, OSM_ATTRIBUTION } from '../../../lib/overpass';
@@ -112,6 +112,8 @@ export async function POST(req: NextRequest) {
     events: events && events.state === 'ok' ? { ...events, events: events.events.filter((e) => e.date === date).slice(0, 5) } : events,
     parts: partResults,
     legs: routed,
+    // Why some legs have no routed time (key, allowance, timeout): said, not hidden.
+    ...(routed.some((l) => l === null) && lastGeoapifyRouteIssue() ? { routing: lastGeoapifyRouteIssue() } : {}),
     attributions: {
       weather: weather && weather.state === 'ok' ? weather.attribution : OPEN_METEO_ATTRIBUTION,
       osm: OSM_ATTRIBUTION,

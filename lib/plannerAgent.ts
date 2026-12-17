@@ -26,7 +26,26 @@ import { searchTravelVideos, type VideosResult } from './youtube';
 // Default: Claude Haiku 5.5 while testing (user direction, Dec 12, 2026
 // — cheapest). For launch set PLANNER_MODEL in DigitalOcean, e.g.
 // claude-sonnet-5-5 or claude-opus-5-5; no code change needed.
-export const PLANNER_MODEL = process.env.PLANNER_MODEL || 'claude-haiku-5-5';
+export const DEFAULT_PLANNER_MODEL = 'claude-haiku-5-5';
+
+/**
+ * The model id from PLANNER_MODEL, trimmed. Root cause of the Dec 16, 2026
+ * preview failure: the variable was saved with a trailing line break, the
+ * API answered 404 "model: claude-haiku-5-5\n" and every reply failed. A
+ * value that isn't a plain model id falls back to the default.
+ */
+export function plannerModelFrom(raw: string | undefined): string {
+  const v = (raw ?? '').trim();
+  return /^[a-z0-9][a-z0-9.-]{2,80}$/i.test(v) ? v : DEFAULT_PLANNER_MODEL;
+}
+
+export const PLANNER_MODEL = plannerModelFrom(process.env.PLANNER_MODEL);
+
+/** PLANNER_EFFORT, trimmed and checked; anything else is 'low'. */
+export function plannerEffortFrom(raw: string | undefined): 'low' | 'medium' | 'high' {
+  const v = (raw ?? '').trim().toLowerCase();
+  return v === 'medium' || v === 'high' ? v : 'low';
+}
 
 // Server-side refusal fallbacks exist only for some models (not Haiku);
 // sending the parameter to others would fail the request.

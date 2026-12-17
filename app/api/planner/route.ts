@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { NextRequest } from 'next/server';
 import {
   PLANNER_MODEL,
+  plannerEffortFrom,
   supportsServerFallback,
   SYSTEM_PROMPT,
   TOOLS,
@@ -189,7 +190,7 @@ export async function POST(req: NextRequest) {
                 ...(supportsServerFallback(PLANNER_MODEL)
                   ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }
                   : {}),
-                output_config: { effort: (process.env.PLANNER_EFFORT as 'low' | 'medium' | 'high') || 'low' },
+                output_config: { effort: plannerEffortFrom(process.env.PLANNER_EFFORT) },
                 cache_control: { type: 'ephemeral' },
                 system: SYSTEM_PROMPT,
                 tools: TOOLS as Anthropic.Beta.BetaTool[],

@@ -8,6 +8,7 @@ import {
   categoryLabel,
   geoapifyPlacesNear,
   geoapifyRoute,
+  lastGeoapifyRouteIssue,
   parsePlaces,
   parseRoute,
   placesUrl,
@@ -209,4 +210,20 @@ test('Omio: live only through the tracked slot link — shows in Between cities,
     assert.equal(linkAllowed(id, {}), false, id);
   }
   for (const s of ['mozioUrl', 'raileuropeUrl', 'civitatisUrl', 'tiqetsUrl']) assert.ok(!ui.includes(s), `no ${s}`);
+});
+
+test('Geoapify routing: an empty leg says why (key rejected, no route), and the day guide passes it on', async () => {
+  __resetGeoapifyQuota();
+  await withEnv({ GEOAPIFY_API_KEY: 'k', GEOAPIFY_DAILY_CAP: '50' }, async () => {
+    assert.equal(await geoapifyRoute({ lat: 10, lng: 10 }, { lat: 10.01, lng: 10 }, 'walk', async () => json({ error: 'Unauthorized' }, 401)), null);
+    assert.deepEqual(lastGeoapifyRouteIssue(), { state: 'unavailable', reason: 'Geoapify answered 401' });
+    assert.equal(await geoapifyRoute({ lat: 11, lng: 10 }, { lat: 11.01, lng: 10 }, 'walk', async () => json({ features: [] })), null);
+    assert.equal(lastGeoapifyRouteIssue().reason, 'Geoapify returned no route for these points');
+    const ok = await geoapifyRoute({ lat: 12, lng: 10 }, { lat: 12.01, lng: 10 }, 'walk', async () => json({ features: [{ properties: { distance: 900, time: 660 } }] }));
+    assert.equal(ok.minutes, 11);
+    assert.equal(lastGeoapifyRouteIssue(), null);
+  });
+  __resetGeoapifyQuota();
+  const route = src('../app/api/day-guide/route.ts');
+  assert.match(route, /routed\.some\(\(l\) => l === null\) && lastGeoapifyRouteIssue\(\) \? \{ routing: lastGeoapifyRouteIssue\(\) \}/);
 });

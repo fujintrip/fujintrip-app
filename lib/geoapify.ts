@@ -184,26 +184,39 @@ export async function geoapifyRoute(
   mode: RouteMode,
   fetchImpl: typeof fetch = fetch
 ): Promise<RoutedLeg | null> {
-  if (!geoapifyConfigured()) return null;
+  if (!geoapifyConfigured()) return routeMiss('not_configured', 'Geoapify is not connected yet.');
   if (![a.lat, a.lng, b.lat, b.lng].every(Number.isFinite)) return null;
   const key = `${mode}|${a.lat.toFixed(4)},${a.lng.toFixed(4)}|${b.lat.toFixed(4)},${b.lng.toFixed(4)}`;
   const hit = routeCache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
-  if (!takeCredit()) return null;
+  if (!takeCredit()) return routeMiss('unavailable', "Today's Geoapify allowance is used up.");
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 6000);
     const res = await fetchImpl(routingUrl(a, b, mode, (process.env.GEOAPIFY_API_KEY ?? '').trim()), { signal: controller.signal }).finally(() =>
       clearTimeout(timer)
     );
-    if (!res.ok) return null;
+    if (!res.ok) return routeMiss('unavailable', `Geoapify answered ${res.status}`);
     const r = parseRoute(await res.json().catch(() => null));
+    if (!r) return routeMiss('unavailable', 'Geoapify returned no route for these points');
+    lastRouteIssue = null;
     const value: RoutedLeg | null = r
       ? { minutes: Math.max(1, Math.round(r.seconds / 60)), km: Math.round(r.meters / 100) / 10, mode, source: 'Geoapify', checkedAt: new Date().toISOString() }
       : null;
     routeCache.set(key, { at: Date.now(), value });
     return value;
-  } catch {
-    return null;
+  } catch (e) {
+    return routeMiss('unavailable', e instanceof Error && e.name === 'AbortError' ? 'Geoapify timed out' : 'Geoapify could not be reached');
   }
+}
+
+/** Why the latest route came back empty (null after a success), so the
+ * day guide can say so honestly instead of silently dropping times. */
+let lastRouteIssue: { state: 'not_configured' | 'unavailable'; reason: string } | null = null;
+function routeMiss(state: 'not_configured' | 'unavailable', reason: string): null {
+  lastRouteIssue = { state, reason };
+  return null;
+}
+export function lastGeoapifyRouteIssue() {
+  return lastRouteIssue;
 }

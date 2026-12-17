@@ -73,7 +73,12 @@ before(async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   process.env.ANTHROPIC_API_KEY = 'sk-ant-test-not-a-real-key';
   process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${server.address().port}`;
-  delete process.env.PLANNER_MODEL;
+  // ROOT CAUSE (preview, Dec 16, 2026, from the route's own diagnostic):
+  //   "api 404 not_found_error: model: claude-haiku-5-5\n"
+  // PLANNER_MODEL was saved in DigitalOcean with a trailing line break.
+  // The route is loaded here with exactly that value.
+  process.env.PLANNER_MODEL = 'claude-haiku-5-5\n';
+  process.env.PLANNER_EFFORT = 'low\n';
   ({ POST } = await import('../app/api/planner/route.ts'));
 });
 after(() => server.close());
@@ -107,7 +112,8 @@ test('saudi transcript: the reply streams, no error, one request with the messag
   assert.equal(r.text, REPLY);
   assert.equal(r.events.at(-1).type, 'done');
   assert.equal(bodies.length, 1);
-  assert.equal(bodies[0].model, 'claude-haiku-5-5');
+  assert.equal(bodies[0].model, 'claude-haiku-5-5', 'PLANNER_MODEL with a trailing line break is trimmed (the root cause)');
+  assert.deepEqual(bodies[0].output_config, { effort: 'low' });
   assert.deepEqual(bodies[0].messages[0], { role: 'user', content: SAUDI });
   assert.equal(bodies[0].messages[1].role, 'system', 'context note follows the user turn');
   for (const k of ['temperature', 'top_p', 'top_k', 'thinking', 'fallbacks']) assert.ok(!(k in bodies[0]), `${k} not sent to Haiku 5.5`);
@@ -177,6 +183,19 @@ test('a failed message followed by a new one is one turn: merged, one request', 
 });
 
 // ---- the pieces ----------------------------------------------------------
+test('plannerModelFrom / plannerEffortFrom: pasted whitespace never reaches the API', async () => {
+  const { plannerModelFrom, plannerEffortFrom, DEFAULT_PLANNER_MODEL } = await import('../lib/plannerAgent.ts');
+  assert.equal(plannerModelFrom('claude-haiku-5-5\n'), 'claude-haiku-5-5');
+  assert.equal(plannerModelFrom('  claude-sonnet-5-5\r\n'), 'claude-sonnet-5-5');
+  assert.equal(plannerModelFrom(undefined), DEFAULT_PLANNER_MODEL);
+  assert.equal(plannerModelFrom(''), DEFAULT_PLANNER_MODEL);
+  assert.equal(plannerModelFrom('"claude-haiku-5-5"'), DEFAULT_PLANNER_MODEL, 'quotes are not a model id');
+  assert.equal(plannerEffortFrom('medium\n'), 'medium');
+  assert.equal(plannerEffortFrom('HIGH'), 'high');
+  assert.equal(plannerEffortFrom('max'), 'low');
+  assert.equal(plannerEffortFrom(undefined), 'low');
+});
+
 test('classifyPlannerError: categories, retry flags, transient only where a second try can help', async () => {
   const { classifyPlannerError: c } = await import('../lib/plannerErrors.ts');
   const m = 'claude-haiku-5-5';
