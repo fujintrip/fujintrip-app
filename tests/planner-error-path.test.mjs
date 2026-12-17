@@ -225,6 +225,15 @@ test('classifyPlannerError: categories, retry flags, transient only where a seco
   }
 });
 
+test('apiKeyShape: says what is wrong with a pasted key without showing it', async () => {
+  const { apiKeyShape } = await import('../lib/plannerErrors.ts');
+  assert.equal(apiKeyShape(undefined), 'key: not set');
+  assert.equal(apiKeyShape('sk-ant-api03-SECRETxyz'), 'key: prefix sk-ant- ok, no quotes, no whitespace');
+  assert.equal(apiKeyShape('"sk-ant-api03-SECRETxyz"\n'), 'key: prefix sk-ant- ok, has quotes, whitespace at ends');
+  assert.equal(apiKeyShape('ANTHROPIC_API_KEY=sk-ant-x'), 'key: prefix not sk-ant-, no quotes, no whitespace');
+  for (const k of ['sk-ant-api03-SECRETxyz', '"sk-ant-api03-SECRETxyz"']) assert.doesNotMatch(apiKeyShape(k), /SECRET/);
+});
+
 test('refundRateLimit gives back the last hit', async () => {
   const { rateLimitOk, refundRateLimit } = await import('../lib/serverStore.ts');
   const k = `t-${Date.now()}`;

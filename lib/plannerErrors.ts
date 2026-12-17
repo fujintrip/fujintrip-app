@@ -41,6 +41,21 @@ function safe(s: string, max: number): string {
     .replace(KEY, '[key]').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+/**
+ * The key's shape, never the key: whether it has the Anthropic prefix and
+ * whether pasted quotes or whitespace are in it. For a 401 diagnostic.
+ */
+export function apiKeyShape(raw: string | undefined): string {
+  const k = raw ?? '';
+  if (!k) return 'key: not set';
+  const bits = [
+    `prefix ${/^\s*["']?sk-ant-/.test(k) ? 'sk-ant- ok' : 'not sk-ant-'}`,
+    /["']/.test(k) ? 'has quotes' : 'no quotes',
+    /\s/.test(k.trim()) ? 'whitespace inside' : /^\s|\s$/.test(k) ? 'whitespace at ends' : 'no whitespace',
+  ];
+  return `key: ${bits.join(', ')}`;
+}
+
 export function classifyPlannerError(e: unknown, model: string): PlannerFailure {
   const err = (e && typeof e === 'object' ? e : {}) as {
     status?: number;
@@ -83,7 +98,8 @@ export function classifyPlannerError(e: unknown, model: string): PlannerFailure 
     return out('busy', 'The AI service is overloaded right now. Your message is kept. Tap Retry in a minute.', true, true);
   }
   if (status === 401 || apiType === 'authentication_error') {
-    return out('setup', "Fujin AI isn't set up correctly on our side (the AI service rejected our key). We've logged it.", true, false);
+    const f = out('setup', "Fujin AI isn't set up correctly on our side (the AI service rejected our key). We've logged it.", true, false);
+    return { ...f, detail: `${f.detail} (${apiKeyShape(process.env.ANTHROPIC_API_KEY)})` };
   }
   if (status === 403 || apiType === 'permission_error') {
     return out('setup', `Fujin AI isn't set up correctly on our side (our account can't use ${model}). We've logged it.`, true, false);
