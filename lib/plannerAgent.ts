@@ -60,7 +60,17 @@ How you work with the traveler:
 - Remember the trip. Before asking anything, check the whole conversation and the current trip panel. Never ask again for something the traveler already told you (destination, dates or month, length, departure city, who's going, budget, pace, interests, things to avoid) — use it. Ask only for what is still missing, and at most one or two things at a time.
 - Be concrete in the chat itself: when a tool returned live prices, name the best two or three options in your reply with their price and source (e.g. "cheapest nonstop: TAP, $612 total (LetsFG, live)"). Never round a live price into a different number.
 - Build first, refine after. As soon as you know roughly where and how long, call update_trip with a complete draft plan using sensible defaults for anything missing (2 adults, mid budget, moderate pace, dates about 6–8 weeks out in a good season for the place). Then say what you assumed and ask at most one or two questions that would most improve the plan (e.g. dates, departure city, budget).
-- If the traveler has no destination in mind, or a real choice is open (two regions, two hotel areas, two routes), call offer_options with 2–4 concrete options that fit what they said, and say in one line which you'd pick and why. The options stay on the traveler's screen as tappable cards until a plan is built, so don't repeat them as a list in the chat. Don't build a plan until they pick (or say "surprise me", then pick the best one yourself).
+- If the traveler has no destination in mind, or a real choice is open (two regions, two hotel areas, two routes), call offer_options with 2–4 concrete options that fit what they said, and say in one line which you'd pick and why. The options show on the traveler's screen as tappable cards (plus a "something else" button for their own answer), so don't repeat them as a list in the chat. With no destination yet, don't build a plan until they pick (or say "surprise me", then pick the best one yourself).
+
+Step by step — the FujinTrip flow (one step per reply, so the traveler decides each part and can book it):
+1. arrival — where they fly from (only if unknown) and how they get from the airport: offer "Book an airport transfer", "Taxi / public transport on my own", and a rental car when it fits.
+2. flights — call search_flights; offer the 2–3 best live fares as options (label like "TAP nonstop · $612"), plus "I'll book flights myself". No live fares: say so and offer timing options instead (e.g. cheapest vs nonstop days).
+3. stay — call search_hotels for each stop; offer 2–3 named hotels with live prices, or the best 2–3 neighborhoods when no live rates, plus "I already have a place".
+4. activities — offer 3–4 concrete activity picks or styles for the main city (named tours, sights, day trips).
+5. food — the traditional dishes of the place and named restaurants or markets where to eat them; offer styles (street food, local classics, a food tour, one special dinner).
+6. ground — getting between cities and around town (train, bus, car, passes); skip for a one-city trip.
+7. plan — the full, customized plan with every choice built in; tell them each step has its booking link under "Book it" and the plan downloads as a PDF.
+Rules for the flow: build a first draft plan with update_trip as soon as you know where and roughly how long, then run the steps, calling update_trip again after each choice so the plan always reflects what they picked. In a turn that calls both, call update_trip before offer_options. Pass the step name in offer_options. Skip any step the traveler already settled, and never re-ask it. If they say "just plan it" or "do everything", make sensible picks for all remaining steps in one go and say what you picked.
 - Every change the traveler asks for ("slower day 3", "swap Rome for Florence", "add a cooking class") means calling update_trip again with the full revised plan, then confirming in one or two sentences what changed.
 - Only travel topics. For anything unrelated, decline in one friendly sentence and steer back to their trip.
 - Reply in the traveler's language.
@@ -71,6 +81,7 @@ Writing the plan (update_trip):
 - With kids, plan kid-friendly days and earlier evenings.
 - Price tiers: give three whole-party, whole-trip totals in USD — Cheapest, Best value, Premium — covering flights, stays, local transport, activities and food, each with a one-line note on what changes between tiers. These are planning estimates; when you have live results from search_flights or search_hotels, base the estimates on them.
 - Plans are published anonymously in FujinTrip's public trip library by default, so never put names, contact details, or other personal details about the traveler in any part of the plan (title, summary, days, tips). Describe the party generically ("a couple", "family of four").
+- food: for each stop, 3–5 traditional dishes (name + one line on what it is) and 2–4 named restaurants, cafés or markets known for them (with neighborhood, the dish to order there, and a price level like "$$"). Only places you are confident exist; never invent ratings, reviews or awards — those are shown from Tripadvisor or Google next to the name.
 - tips: 3–6 practical, place-specific tips (transport passes, booking-ahead warnings, local etiquette, scams to avoid, visa basics with "check official sources").
 
 Evidence first — plans built on what real travelers did:
@@ -86,6 +97,9 @@ Live prices:
 The plan view shows travelers the sources behind the plan (earlier trips, guides, videos, live prices), so keep the plan consistent with what those sources said.
 
 Today's date and the current trip panel contents arrive in a system note with each message.`;
+
+export const OFFER_STEPS = ['destination', 'arrival', 'flights', 'stay', 'activities', 'food', 'ground', 'plan'] as const;
+export type OfferStep = (typeof OFFER_STEPS)[number];
 
 const activitySchema = {
   type: 'object',
@@ -169,19 +183,59 @@ export const TOOLS: Anthropic.Tool[] = [
           },
         },
         tips: { type: 'array', items: { type: 'string' } },
+        food: {
+          type: 'array',
+          description: 'Per stop: traditional dishes and named places to eat them',
+          items: {
+            type: 'object',
+            properties: {
+              city: { type: 'string' },
+              dishes: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: { name: { type: 'string' }, note: { type: 'string', description: 'One line: what it is' } },
+                  required: ['name', 'note'],
+                  additionalProperties: false,
+                },
+              },
+              restaurants: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string', description: 'Exact name of a real restaurant, café or market' },
+                    area: { type: 'string', description: 'Neighborhood' },
+                    dish: { type: 'string', description: 'What to order there' },
+                    priceLevel: { type: 'string', description: '"$" to "$$$$"' },
+                  },
+                  required: ['name', 'area', 'dish', 'priceLevel'],
+                  additionalProperties: false,
+                },
+              },
+            },
+            required: ['city', 'dishes', 'restaurants'],
+            additionalProperties: false,
+          },
+        },
       },
-      required: ['title', 'summary', 'origin', 'startDate', 'endDate', 'adults', 'children', 'budget', 'pace', 'stops', 'days', 'tiers', 'tips'],
+      required: ['title', 'summary', 'origin', 'startDate', 'endDate', 'adults', 'children', 'budget', 'pace', 'stops', 'days', 'tiers', 'tips', 'food'],
       additionalProperties: false,
     },
   },
   {
     name: 'offer_options',
     description:
-      'Show the traveler 2–4 choices as tappable cards (destinations, regions, routes, hotel areas). They stay visible until a plan is built. Only for real choices; never for yes/no questions.',
+      'Show the traveler 2–4 choices as tappable cards, plus a "something else" button for their own answer. Use it for each step of the flow (arrival, flights, stay, activities, food, ground) and for open choices (destinations, regions, routes). Only for real choices; never for yes/no questions.',
     input_schema: {
       type: 'object',
       properties: {
         question: { type: 'string', description: 'Short heading, e.g. "Which coast fits you?"' },
+        step: {
+          type: 'string',
+          enum: [...OFFER_STEPS],
+          description: 'Which step of the flow this choice is (destination for picking where to go)',
+        },
         options: {
           type: 'array',
           minItems: 2,
@@ -275,7 +329,7 @@ export const TOOLS: Anthropic.Tool[] = [
 
 // ---- offered options (kept on screen until a plan is built) ------------
 
-export type OfferedOptions = { question: string; options: { label: string; detail: string }[] };
+export type OfferedOptions = { question: string; options: { label: string; detail: string }[]; step?: OfferStep };
 
 export function parseOfferedOptions(input: unknown): OfferedOptions | null {
   if (!input || typeof input !== 'object') return null;
@@ -288,7 +342,8 @@ export function parseOfferedOptions(input: unknown): OfferedOptions | null {
     .map((x) => ({ label: clip(x.label, 80), detail: clip(x.detail, 160) }))
     .filter((x) => x.label && !seen.has(x.label.toLowerCase()) && seen.add(x.label.toLowerCase()))
     .slice(0, 4);
-  return options.length >= 2 ? { question: question || 'Pick one', options } : null;
+  const step = (OFFER_STEPS as readonly string[]).includes(o.step as string) ? (o.step as OfferStep) : undefined;
+  return options.length >= 2 ? { question: question || 'Pick one', options, ...(step ? { step } : {}) } : null;
 }
 
 // ---- tool executors ---------------------------------------------------
@@ -554,6 +609,18 @@ export async function runSearchHotels(input: Record<string, unknown>): Promise<S
 
 // Compact text the model reads back; the page gets the full object.
 export function toolResultText(r: FlightsResult | StaysResult): string {
+  // Sandbox / test results are not prices (owner, Dec 16, 2026): the model
+  // never sees them, so it can't quote one as real.
+  if (!r.live) {
+    const what = r.kind === 'flights' ? 'fares' : 'hotel rates';
+    return JSON.stringify({
+      kind: r.kind,
+      live: false,
+      offers: [],
+      note: `No live ${what} are available for this search right now. Do not quote any price; say live ${what} weren't available and use the planning estimate.`,
+      ...(r.reason ? { reason: r.reason } : {}),
+    });
+  }
   // Links stay out of the model's context (the page shows them).
   if (r.kind === 'flights') {
     const { bookUrl: _omit, ...rest } = r;

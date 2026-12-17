@@ -14,7 +14,6 @@ import {
   sanitizeTrip,
   formatUsd,
   googleMapsUrl,
-  stopDates,
   travelerLabel,
   tripNights,
   type ActivityKind,
@@ -25,22 +24,9 @@ import type { CommunityResult, FlightsResult, OfferedOptions, StaysResult, TipsR
 import type { VideosResult } from '../../lib/youtube';
 import type { LibraryCard } from '../../lib/tripLibrary';
 import { EMPTY_EVIDENCE, LocalGuide, RatingChip, ReadyPlans, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type Rating, type SaveInfo } from './TripExtras';
-import {
-  bookLinkLabel,
-  bookingSearchUrl,
-  commissionDisclosure,
-  discovercarsUrl,
-  expediaSearchUrl,
-  getyourguideUrl,
-  klookUrl,
-  travelpayoutsUrl,
-  tripInvolvesDriving,
-  viatorSearchUrl,
-  type AffiliateConfig,
-} from '../../lib/bookLinks';
-import { tourRadarLinksFor } from '../../lib/tourRadarLinks';
-import { slotLink } from '../../lib/linkSources';
+import type { AffiliateConfig } from '../../lib/bookLinks';
 import { DayGuide } from './DayGuide';
+import { BookIt, EatLikeALocal } from './BookAndEat';
 import { checkedLabel } from '../../lib/checkedLabel';
 import { liveSoFar, priceLadder } from '../../lib/priceLadder';
 import { FREE_PLAN_DAYS, isDayLocked } from '../../lib/plannerGate';
@@ -320,6 +306,8 @@ export default function Planner() {
       const text = (textIn ?? input).trim();
       if (!text || busy) return;
       if (!retryOf) setInput('');
+      // Typed instead of tapping: the open option cards are answered.
+      if (!retryOf) setOffer((o) => (o && !o.picked && !o.options.some((x) => x.label === text) ? null : o));
       // Retry: the failed reply and the message it answered are replaced
       // by a fresh attempt, so a retry is never counted as a new message.
       const failedAt = retryOf ? messages.findIndex((m) => m.id === retryOf) : -1;
@@ -340,6 +328,18 @@ export default function Planner() {
       setBusy(true);
       const ctrl = new AbortController();
       abortRef.current = ctrl;
+      // Spinner timeout: the server sends a heartbeat every 15 s, so a
+      // silent stream for 90 s (or a reply past 5 min) is stuck — stop it
+      // and offer Retry instead of spinning forever.
+      let lastData = Date.now();
+      const startedAt = Date.now();
+      let timedOut = false;
+      const watchdog = setInterval(() => {
+        if (Date.now() - lastData > 90_000 || Date.now() - startedAt > 300_000) {
+          timedOut = true;
+          ctrl.abort();
+        }
+      }, 5_000);
 
       try {
         const res = await fetch('/api/planner', {
@@ -355,6 +355,7 @@ export default function Planner() {
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
+          lastData = Date.now();
           buf += decoder.decode(value, { stream: true });
           const parts = buf.split('\n\n');
           buf = parts.pop() ?? '';
@@ -377,8 +378,6 @@ export default function Planner() {
               case 'trip':
                 setTrip(ev.trip as TripPlan);
                 setTripAt(aiId);
-                // The plan was requested and built: offered options are done.
-                setOffer(null);
                 break;
               case 'options':
                 setOffer({ ...(ev.result as OfferedOptions), at: aiId });
@@ -420,10 +419,13 @@ export default function Planner() {
           }
         }
       } catch (e) {
-        if (!(e instanceof DOMException && e.name === 'AbortError')) {
+        if (timedOut) {
+          patchLast((m) => ({ ...m, error: 'Fujin AI stopped answering. Your message is kept. Tap Retry.', errorKind: 'timeout', status: undefined }));
+        } else if (!(e instanceof DOMException && e.name === 'AbortError')) {
           patchLast((m) => ({ ...m, error: "Couldn't reach FujinTrip. Check your connection, then tap Retry.", errorKind: 'network', status: undefined }));
         }
       } finally {
+        clearInterval(watchdog);
         patchLast((m) => ({ ...m, content: m.content.trim(), status: undefined }));
         setBusy(false);
         abortRef.current = null;
@@ -603,7 +605,9 @@ export default function Planner() {
                     </div>
                   </div>
                 )}
-                {offer && m.id === offerAnchor && !trip && <OptionsCard offer={offer} onPick={pick} busy={busy} />}
+                {offer && m.id === offerAnchor && (
+                  <OptionsCard offer={offer} onPick={pick} onOwn={() => inputRef.current?.focus()} busy={busy} />
+                )}
                 {trip && m.id === planAnchor && (
                   <TripView
                     trip={trip}
@@ -718,9 +722,31 @@ function Composer({
 
 // Choices Fujin AI offered (offer_options). Kept until a plan is built,
 // so the traveler can change their mind without scrolling back.
-function OptionsCard({ offer, onPick, busy }: { offer: Offer; onPick: (label: string) => void; busy: boolean }) {
+// The step-by-step flow (owner, Dec 16, 2026): arrival → flights → stay
+// → activities → food → getting around → the full plan.
+const FLOW_STEPS: { key: string; label: string }[] = [
+  { key: 'arrival', label: 'Arrival' },
+  { key: 'flights', label: 'Flights' },
+  { key: 'stay', label: 'Stay' },
+  { key: 'activities', label: 'Activities' },
+  { key: 'food', label: 'Food' },
+  { key: 'ground', label: 'Getting around' },
+  { key: 'plan', label: 'Your plan' },
+];
+
+function OptionsCard({ offer, onPick, onOwn, busy }: { offer: Offer; onPick: (label: string) => void; onOwn: () => void; busy: boolean }) {
+  const at = FLOW_STEPS.findIndex((x) => x.key === offer.step);
   return (
     <section className={`${s.options} ${s.reveal}`} aria-label={offer.question}>
+      {at >= 0 && (
+        <ol className={s.flowSteps} aria-label="Planning steps">
+          {FLOW_STEPS.map((x, i) => (
+            <li key={x.key} className={i < at ? s.flowDone : i === at ? s.flowNow : ''} aria-current={i === at ? 'step' : undefined}>
+              {x.label}
+            </li>
+          ))}
+        </ol>
+      )}
       <h3>{offer.question}</h3>
       <div className={s.optionGrid}>
         {offer.options.map((o, i) => (
@@ -739,6 +765,13 @@ function OptionsCard({ offer, onPick, busy }: { offer: Offer; onPick: (label: st
             </span>
           </button>
         ))}
+        <button type="button" className={`${s.option} ${s.optionOwn}`} disabled={busy} onClick={onOwn}>
+          <span className={s.optionNum}>✎</span>
+          <span>
+            <b>Something else</b>
+            <small>Type your own choice</small>
+          </span>
+        </button>
       </div>
     </section>
   );
@@ -923,10 +956,18 @@ function TripView({
         </div>
       )}
 
+      {/* 4b — food: traditional dishes + named restaurants, rated */}
+      {(trip.food ?? []).length > 0 && lockedCount === 0 && (
+        <div className={`${s.block} ${s.reveal}`}>
+          <h3 className={s.blockTitle}>Eat like a local</h3>
+          <EatLikeALocal trip={trip} affiliates={affiliates} />
+        </div>
+      )}
+
       {/* 5 — book it */}
       <div className={`${s.block} ${s.reveal}`}>
         <h3 className={s.blockTitle}>Book it</h3>
-        <Bookings trip={trip} flights={flights} stays={stays} affiliates={affiliates} />
+        <BookIt trip={trip} flights={flights} stays={stays} affiliates={affiliates} />
       </div>
 
       {/* 6 — depth, folded away until opened */}
@@ -1052,247 +1093,6 @@ function DayCard({
         </div>
       )}
     </article>
-  );
-}
-
-function Bookings({
-  trip,
-  flights,
-  stays,
-  affiliates,
-}: {
-  trip: TripPlan;
-  flights: FlightsResult | null;
-  stays: Record<string, StaysResult>;
-  affiliates: AffiliateConfig;
-}) {
-  const legs = stopDates(trip);
-  const cheapestFlight = flights?.offers.length ? flights.offers.reduce((a, b) => (b.price < a.price ? b : a)) : null;
-  const tours = tourRadarLinksFor([...trip.stops.map((st) => st.city), ...trip.stops.map((st) => st.country)]);
-  // Ground legs between consecutive stops; the plan's own transport
-  // activity for that day, if any, says how the AI planned the hop.
-  const hops = trip.stops.slice(1).map((st, i) => {
-    const from = trip.stops[i].city;
-    const move = trip.days
-      .filter((d) => d.city === st.city || d.city === from)
-      .flatMap((d) => d.activities)
-      .find((a) => a.kind === 'transport' && `${a.title} ${a.description}`.toLowerCase().includes(st.city.toLowerCase()));
-    return { from, to: st.city, how: move ? move.title : '' };
-  });
-  const omioLink = slotLink('omio', affiliates.slots ?? {});
-  return (
-    <div className={s.bookList}>
-      <Fold
-        icon="✈️"
-        title="Flights"
-        sub={
-          cheapestFlight
-            ? `from ${cheapestFlight.currency === 'USD' ? formatUsd(cheapestFlight.price) : `${cheapestFlight.price.toLocaleString()} ${cheapestFlight.currency}`} · ${flights!.live ? 'live' : 'test data'}`
-            : flights
-              ? 'No live fares — compare on Google Flights'
-              : 'Tell Fujin where you fly from'
-        }
-        open={!!cheapestFlight}
-      >
-        {flights ? (
-          <>
-            <p className={s.bookMeta}>
-              {flights.from} → {flights.to} · {fmtDate(flights.departDate)}
-              {flights.returnDate ? ` – ${fmtDate(flights.returnDate)}` : ' · one way'} · {flights.adults} traveler{flights.adults === 1 ? '' : 's'}
-            </p>
-            {flights.offers.length ? (
-              <>
-                <span className={flights.live ? s.liveTag : s.testTag}>{flights.source}</span>
-                {flights.checkedAt && <small className={s.checked}> {checkedLabel(flights.checkedAt)} · cheapest first</small>}
-                <ul className={s.offerList}>
-                  {[...flights.offers]
-                    .sort((a, b) => a.price - b.price)
-                    .map((o, i) => (
-                      <li key={i}>
-                        <div>
-                          <b>{o.airline}</b>
-                          <small>
-                            {o.departTime && o.arriveTime ? `${o.departTime} → ${o.arriveTime} · ` : ''}
-                            {o.duration ? `${o.duration} · ` : ''}
-                            {o.stops === 0 ? 'Nonstop' : `${o.stops} stop${o.stops > 1 ? 's' : ''}`}
-                          </small>
-                        </div>
-                        <div className={s.offerPrice}>
-                          {o.currency === 'USD' ? formatUsd(o.price) : `${o.price.toLocaleString()} ${o.currency}`}
-                          <small>total</small>
-                          {o.bookUrl ? (
-                            <a className={s.offerLink} href={o.bookUrl} target="_blank" rel="noopener noreferrer sponsored">
-                              Book on LetsFG ↗
-                            </a>
-                          ) : (
-                            <span className={s.offerNone}>No direct link — compare below</span>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                </ul>
-              </>
-            ) : (
-              <p className={s.muted}>No live fares for this search ({flights.reason ?? 'unavailable'}). Compare on Google Flights instead.</p>
-            )}
-            {flights.offers.some((o) => o.bookUrl) && <p className={s.fineprint}>{commissionDisclosure('letsfg')}</p>}
-            <a className={flights.offers.some((o) => o.bookUrl) ? s.linkBtn : s.bookBtn} href={flights.bookUrl} target="_blank" rel="noopener noreferrer">
-              Compare on Google Flights ↗
-            </a>
-          </>
-        ) : (
-          <p className={s.muted}>
-            Booking unavailable until I know where you&apos;re flying from{trip.startDate ? '' : ' and your dates'} — say e.g. &ldquo;check flights from
-            Chicago&rdquo; and I&apos;ll fetch live fares.
-          </p>
-        )}
-      </Fold>
-
-      {(legs.length ? legs : trip.stops.map((st) => ({ city: st.city, checkin: '', checkout: '' }))).map((leg) => {
-        const r = stays[leg.city];
-        const stop = trip.stops.find((st) => st.city === leg.city);
-        const expediaHref =
-          r?.expediaUrl ??
-          (leg.checkin ? expediaSearchUrl({ city: leg.city, checkin: leg.checkin, checkout: leg.checkout }, affiliates) : 'https://www.expedia.com/');
-        const url =
-          r?.bookUrl ??
-          (leg.checkin
-            ? bookingSearchUrl({ city: leg.city, checkin: leg.checkin, checkout: leg.checkout, adults: trip.adults }, affiliates)
-            : `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(leg.city)}${affiliates.bookingAid ? `&aid=${encodeURIComponent(affiliates.bookingAid)}` : ''}`);
-        const cheapest = r?.stays.length ? r.stays.reduce((a, b) => (b.total < a.total ? b : a)) : null;
-        return (
-          <Fold
-            key={leg.city}
-            icon="🛏️"
-            title={`Stay in ${leg.city}`}
-            sub={
-              cheapest
-                ? `from ${formatUsd(cheapest.total)} total · ${r!.live ? 'live' : 'test rates'}`
-                : `${leg.checkin ? `${fmtDate(leg.checkin)} – ${fmtDate(leg.checkout)}` : 'Dates to be decided'}${stop?.stayArea ? ` · ${stop.stayArea}` : ''}`
-            }
-            open={!!cheapest}
-          >
-            <p className={s.bookMeta}>
-              {leg.checkin ? `${fmtDate(leg.checkin)} – ${fmtDate(leg.checkout)}` : 'Dates to be decided'}
-              {stop?.stayArea ? ` · Best area: ${stop.stayArea}` : ''}
-            </p>
-            {r?.stays.length ? (
-              <>
-                <span className={r.live ? s.liveTag : s.testTag}>{r.source}</span>
-                {r.checkedAt && <small className={s.checked}> {checkedLabel(r.checkedAt)} · cheapest first</small>}
-                <ul className={s.offerList}>
-                  {r.stays.map((h, i) => (
-                    <li key={i}>
-                      <div>
-                        <b>{h.name}</b>
-                        <small>
-                          {h.stars ? `${'★'.repeat(Math.round(h.stars))} · ` : ''}
-                          {h.rating ? `${h.rating.toFixed(1)}/10${h.reviewCount ? ` (${h.reviewCount.toLocaleString()})` : ''} · ` : ''}
-                          {h.refundable === true ? 'Free cancellation' : h.refundable === false ? 'Non-refundable' : ''}
-                        </small>
-                      </div>
-                      <div className={s.offerPrice}>
-                        {formatUsd(h.total)}
-                        <small>{formatUsd(h.nightly)}/night</small>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : r ? (
-              <p className={s.muted}>No live rates ({r.reason ?? 'unavailable'}).</p>
-            ) : null}
-            <div className={s.unlockBtns}>
-              <a className={s.bookBtn} href={url} target="_blank" rel="noopener noreferrer sponsored">
-                See stays on Booking.com ↗
-              </a>
-              <a className={s.bookBtn} href={expediaHref} target="_blank" rel="noopener noreferrer sponsored">
-                See stays on Expedia ↗
-              </a>
-            </div>
-            <p className={s.fineprint}>
-              Compare the same dates on both — their prices are live on their own sites. {commissionDisclosure('booking', affiliates)}{' '}
-              {commissionDisclosure('expedia', affiliates)}
-            </p>
-            <h4 className={s.bookSub}>🎟️ Things to do in {leg.city}</h4>
-            <div className={s.unlockBtns}>
-              <a className={s.linkBtn} href={viatorSearchUrl(leg.city)} target="_blank" rel="noopener noreferrer sponsored">
-                Tours & tickets on Viator ↗
-              </a>
-              <a className={s.linkBtn} href={getyourguideUrl(leg.city, affiliates)} target="_blank" rel="noopener noreferrer sponsored">
-                {bookLinkLabel('getyourguide')}
-              </a>
-              <a className={s.linkBtn} href={klookUrl(affiliates)} target="_blank" rel="noopener noreferrer sponsored">
-                {bookLinkLabel('klook')}
-              </a>
-            </div>
-            <p className={s.fineprint}>{commissionDisclosure('viator', affiliates)}</p>
-          </Fold>
-        );
-      })}
-      {hops.length > 0 && (
-        <Fold
-          icon="🚆"
-          title="Between cities"
-          sub={`${hops.map((h) => `${h.from} → ${h.to}`).join(' · ')}${omioLink ? ' · trains & buses on Omio' : ''}`}
-        >
-          <ul className={s.offerList}>
-            {hops.map((h) => (
-              <li key={`${h.from}-${h.to}`}>
-                <div>
-                  <b>
-                    {h.from} → {h.to}
-                  </b>
-                  <small>{h.how ? `In your plan: ${h.how}` : 'Train or bus — times and fares are on the operator’s site'}</small>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {omioLink ? (
-            <>
-              <a className={s.linkBtn} href={omioLink} target="_blank" rel="noopener noreferrer sponsored">
-                Trains & buses on Omio ↗
-              </a>
-              <p className={s.fineprint}>Enter your route and date on Omio — prices are live there. {commissionDisclosure('omio', affiliates)}</p>
-            </>
-          ) : (
-            <p className={s.muted}>Booking between cities isn&apos;t connected yet — check the national railway or bus operator for times and fares.</p>
-          )}
-        </Fold>
-      )}
-      {tours.length ? (
-        <Fold icon="🧭" title="Multi-day tours" sub={`${tours.length} on TourRadar`}>
-          <div className={s.unlockBtns}>
-            {tours.map((t) => (
-              <a key={t.url} className={s.linkBtn} href={t.url} target="_blank" rel="noopener noreferrer sponsored">
-                {t.title}
-                {t.days ? ` · ${t.days} days` : ''} on TourRadar ↗
-              </a>
-            ))}
-          </div>
-          <p className={s.fineprint}>{`You book and pay on TourRadar. FujinTrip may earn a commission if you book through this link — it costs you nothing extra.`}</p>
-        </Fold>
-      ) : null}
-      {trip.stops[0] ? (
-        <Fold icon="🚕" title="Airport transfer" sub={`Pre-book a ride from the airport in ${trip.stops[0].city}`}>
-          <p className={s.bookMeta}>The driver waits with a name sign.</p>
-          <a className={s.linkBtn} href={travelpayoutsUrl('welcomepickups', affiliates)} target="_blank" rel="noopener noreferrer sponsored">
-            {bookLinkLabel('welcomepickups', trip.stops[0].city)}
-          </a>
-          <p className={s.fineprint}>{commissionDisclosure('welcomepickups', affiliates)}</p>
-        </Fold>
-      ) : null}
-      {tripInvolvesDriving(trip) ? (
-        <Fold icon="🚗" title="Rental car" sub="Your plan includes driving">
-          <p className={s.bookMeta}>Enter pickup in {trip.stops[0]?.city ?? 'your first stop'} and your dates on DiscoverCars.</p>
-          <a className={s.linkBtn} href={discovercarsUrl(affiliates)} target="_blank" rel="noopener noreferrer sponsored">
-            {bookLinkLabel('discovercars')}
-          </a>
-          <p className={s.fineprint}>{commissionDisclosure('discovercars', affiliates)}</p>
-        </Fold>
-      ) : null}
-      <p className={s.note}>FujinTrip doesn&apos;t take payment — you book directly with the airline, hotel or booking site. We may earn a commission on some links.</p>
-    </div>
   );
 }
 

@@ -144,11 +144,13 @@ export async function POST(req: NextRequest) {
         return finish();
       }
       if (!process.env.ANTHROPIC_API_KEY) {
-        send({ type: 'error', message: 'Fujin AI is not connected yet (ANTHROPIC_API_KEY is not set on the server).' });
+        console.error('[planner] ANTHROPIC_API_KEY is not set');
+        send({ type: 'error', category: 'setup', retry: true, message: "Fujin AI isn't switched on yet on our side. We've logged it.", detail: 'ANTHROPIC_API_KEY not set' });
         return finish();
       }
       const ip = clientIp(req);
-      const authConfigured = clerkReady();
+      // Free-message limit only where sign-up actually works on this host.
+      const authConfigured = clerkReady((req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? '').split(',')[0].trim() || null);
       const userId = authConfigured ? await signedInUserId() : null;
       const free = freeMessageLimit();
       const userTurns = history.filter((m) => m.role === 'user').length;

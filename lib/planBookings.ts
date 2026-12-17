@@ -1,0 +1,159 @@
+// "Book it" for a whole plan — one list of TRACKED links (Dec 16, 2026).
+//
+// Owner rule: every plan shows Book it by default, each step of the trip
+// has a link that can earn FujinTrip a commission, every link carries its
+// disclosure, and no plain / no-income link is ever labelled "book".
+// The planner page, the chat and the PDF all read this one list, so the
+// three never disagree.
+//
+// Steps, in trip order: airport transfer → flights → stays → activities
+// → food → between cities / car → extras. A step whose partner isn't
+// tracked under the current config is LEFT OUT (with a reason the page
+// can show), never filled with an untracked link.
+//
+// Deep links are built only from verified patterns (lib/bookLinks.ts).
+// Where only the partner's tracked homepage is verified, the label says
+// what to search there — a destination URL is never guessed.
+import {
+  BOOK_SOURCE_NAMES,
+  type AffiliateConfig,
+  type BookSource,
+  bookingSearchUrl,
+  commissionDisclosure,
+  discovercarsUrl,
+  expediaSearchUrl,
+  getyourguideUrl,
+  klookSearchUrl,
+  linkCarriesTracking,
+  travelpayoutsUrl,
+  aviasalesUrl,
+  tripInvolvesDriving,
+  viatorSearchUrl,
+} from './bookLinks';
+import { slotLink } from './linkSources';
+import type { TripPlan } from './tripPlan';
+import { stopDates } from './tripPlan';
+
+export type BookStep = 'transfer' | 'flights' | 'stays' | 'activities' | 'food' | 'ground' | 'extras';
+
+export const BOOK_STEP_TITLES: Record<BookStep, string> = {
+  transfer: 'Airport transfer',
+  flights: 'Flights',
+  stays: 'Stays',
+  activities: 'Things to do',
+  food: 'Food',
+  ground: 'Getting around',
+  extras: 'Travel extras',
+};
+
+export type BookItem = {
+  step: BookStep;
+  source: BookSource;
+  provider: string;
+  city?: string;
+  label: string; // button text, ends with ↗
+  url: string;
+  hint?: string; // what to do on the partner's site, when it's a homepage
+  disclosure: string;
+};
+
+export type FlightOfferLink = { airline: string; price: number; currency: string; bookUrl?: string };
+
+export type PlanBookings = {
+  items: BookItem[];
+  missing: { step: BookStep; reason: string }[];
+};
+
+function item(step: BookStep, source: BookSource, url: string, label: string, config: AffiliateConfig, extra: Partial<BookItem> = {}): BookItem {
+  return { step, source, provider: BOOK_SOURCE_NAMES[source], url, label, disclosure: commissionDisclosure(source, config), ...extra };
+}
+
+export function planBookings(
+  trip: TripPlan,
+  config: AffiliateConfig,
+  opts: { flightOffers?: FlightOfferLink[]; originIata?: string | null; destinationIata?: string | null } = {}
+): PlanBookings {
+  const items: BookItem[] = [];
+  const missing: PlanBookings['missing'] = [];
+  const first = trip.stops[0]?.city ?? trip.days[0]?.city ?? '';
+  const cities = trip.stops.length ? trip.stops.map((s) => s.city) : [...new Set(trip.days.map((d) => d.city).filter(Boolean))];
+
+  // 1 — airport transfer (Welcome Pickups via Travelpayouts).
+  if (first && linkCarriesTracking('welcomepickups', config)) {
+    items.push(
+      item('transfer', 'welcomepickups', travelpayoutsUrl('welcomepickups', config), `Airport transfer in ${first} on Welcome Pickups ↗`, config, {
+        city: first,
+        hint: `Enter your arrival airport in ${first}, your flight and your hotel.`,
+      })
+    );
+  } else if (first) missing.push({ step: 'transfer', reason: 'Airport transfers aren’t connected yet.' });
+
+  // 2 — flights: the live offers' own links (LetsFG), then a tracked search.
+  const offers = (opts.flightOffers ?? []).filter((o) => typeof o.bookUrl === 'string' && /^https:\/\//.test(o.bookUrl));
+  for (const o of offers.slice(0, 3)) {
+    items.push(
+      item('flights', 'letsfg', o.bookUrl as string, `${o.airline} · ${o.currency === 'USD' ? `$${o.price.toLocaleString('en-US')}` : `${o.price.toLocaleString()} ${o.currency}`} on LetsFG ↗`, config)
+    );
+  }
+  if (linkCarriesTracking('aviasales', config)) {
+    const deep = aviasalesUrl(
+      {
+        origin: opts.originIata ?? null,
+        destination: opts.destinationIata ?? null,
+        depart: trip.startDate,
+        ret: trip.endDate,
+        adults: trip.adults,
+      },
+      config
+    );
+    items.push(
+      item('flights', 'aviasales', deep.url, `Compare flights on Aviasales ↗`, config, {
+        hint: deep.deep ? undefined : `Search ${trip.origin ? `${trip.origin} → ` : ''}${first}${trip.startDate ? ` for ${trip.startDate}` : ''} there.`,
+      })
+    );
+  } else if (!offers.length) missing.push({ step: 'flights', reason: 'Flight booking isn’t connected yet.' });
+
+  // 3 — stays per stop: Expedia (camref) and Booking.com (aid) only when tracked.
+  const legs = stopDates(trip);
+  for (const city of cities) {
+    const leg = legs.find((l) => l.city === city);
+    const before = items.length;
+    if (linkCarriesTracking('expedia', config)) {
+      const url = leg ? expediaSearchUrl({ city, checkin: leg.checkin, checkout: leg.checkout }, config) : expediaSearchUrl({ city, checkin: '', checkout: '' }, config);
+      items.push(item('stays', 'expedia', url, `Hotels in ${city} on Expedia ↗`, config, { city }));
+    }
+    if (linkCarriesTracking('booking', config) && leg) {
+      items.push(item('stays', 'booking', bookingSearchUrl({ city, checkin: leg.checkin, checkout: leg.checkout, adults: trip.adults }, config), `Hotels in ${city} on Booking.com ↗`, config, { city }));
+    }
+    if (items.length === before) missing.push({ step: 'stays', reason: `Hotel booking for ${city} isn’t connected yet.` });
+  }
+
+  // 4 — activities per city: Viator (search), Klook (search), GetYourGuide (home).
+  for (const city of cities) {
+    items.push(item('activities', 'viator', viatorSearchUrl(city), `Tours & tickets in ${city} on Viator ↗`, config, { city }));
+    items.push(item('activities', 'klook', klookSearchUrl(city, config), `Activities in ${city} on Klook ↗`, config, { city }));
+    items.push(item('activities', 'getyourguide', getyourguideUrl(city, config), `Activities on GetYourGuide ↗`, config, { city, hint: `Search “${city}” there.` }));
+  }
+
+  // 5 — food: tours with a tracked partner (Viator food tours search).
+  for (const city of cities) {
+    items.push(item('food', 'viator', viatorSearchUrl(`${city} food tour`), `Food tours in ${city} on Viator ↗`, config, { city }));
+  }
+
+  // 6 — getting around: Omio between cities, a car when the plan drives.
+  const omio = slotLink('omio', config.slots ?? {});
+  if (cities.length > 1 && omio && linkCarriesTracking('omio', config)) {
+    items.push(item('ground', 'omio', omio, 'Trains & buses on Omio ↗', config, { hint: `Enter ${cities.slice(0, 2).join(' → ')} and your date there.` }));
+  } else if (cities.length > 1) missing.push({ step: 'ground', reason: 'Train and bus booking isn’t connected yet.' });
+  if (tripInvolvesDriving(trip)) {
+    items.push(item('ground', 'discovercars', discovercarsUrl(config), 'Rental cars on DiscoverCars ↗', config, { hint: `Enter pickup in ${first} and your dates there.` }));
+  }
+
+  // 7 — extras: travel eSIM.
+  if (linkCarriesTracking('airalo', config)) {
+    items.push(item('extras', 'airalo', travelpayoutsUrl('airalo', config), 'Travel eSIM on Airalo ↗', config));
+  }
+
+  // Never a link that earns nothing labelled "book": drop any that slipped in.
+  return { items: items.filter((i) => i.source === 'letsfg' || linkCarriesTracking(i.source, config)), missing };
+}

@@ -1,0 +1,223 @@
+// A small, dependency-free PDF writer for the trip plan (Dec 16, 2026).
+//
+// PDF 1.4, A4, the built-in Helvetica / Helvetica-Bold fonts with
+// WinAnsiEncoding (no font files to embed), word-wrapped text, page
+// breaks, and clickable links (/Link annotations with /URI actions) so
+// every "Book it" partner link works straight from the PDF.
+//
+// Text outside WinAnsi (cp1252) is transliterated: accents are kept
+// where cp1252 has them (São, Café), other marks are stripped, common
+// symbols are mapped (→ to ->, ≈ to ~), and anything left (emoji, non-
+// Latin scripts) is dropped rather than printed as garbage.
+
+const PAGE_W = 595.28; // A4 in points
+const PAGE_H = 841.89;
+const MARGIN = 50;
+const CONTENT_W = PAGE_W - MARGIN * 2;
+
+// Helvetica advance widths (1/1000 em) for ASCII 32–126, from the
+// standard Adobe AFM metrics. Bold is wrapped with a 7 % allowance.
+const HELV: number[] = [
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278,
+  584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944,
+  667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500,
+  278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+];
+
+const CP1252: Record<string, number> = {
+  '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, 'Š': 0x8a, '‹': 0x8b, 'Œ': 0x8c,
+  'Ž': 0x8e, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, 'š': 0x9a, '›': 0x9b,
+  'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f,
+};
+const SYMBOLS: Record<string, string> = { '→': '->', '←': '<-', '↗': '', '≈': '~', '★': '*', '✓': 'v', '·': '·', '×': 'x', '−': '-', ' ': ' ' };
+
+/** Text → WinAnsi code points (numbers 32–255); unmappable chars dropped. */
+export function toWinAnsi(text: string): number[] {
+  const out: number[] = [];
+  for (const raw of text.replace(/\s+/g, ' ')) {
+    const ch = SYMBOLS[raw] ?? raw;
+    for (const c of ch) {
+      const code = c.codePointAt(0) as number;
+      if (code >= 32 && code <= 126) out.push(code);
+      else if (code >= 160 && code <= 255) out.push(code);
+      else if (CP1252[c] !== undefined) out.push(CP1252[c]);
+      else {
+        const base = c.normalize('NFD').replace(/[̀-ͯ]/g, '');
+        const b = base.codePointAt(0) ?? 0;
+        if (base.length === 1 && b >= 32 && b <= 126) out.push(b);
+      }
+    }
+  }
+  return out;
+}
+
+function width(codes: number[], size: number, bold: boolean): number {
+  let w = 0;
+  for (const c of codes) w += c >= 32 && c <= 126 ? HELV[c - 32] : 556;
+  return (w / 1000) * size * (bold ? 1.07 : 1);
+}
+
+function pdfString(codes: number[]): string {
+  let s = '(';
+  for (const c of codes) {
+    if (c === 0x28 || c === 0x29 || c === 0x5c) s += '\\' + String.fromCharCode(c);
+    else if (c < 32 || c > 126) s += '\\' + c.toString(8).padStart(3, '0');
+    else s += String.fromCharCode(c);
+  }
+  return s + ')';
+}
+
+type Style = { size?: number; bold?: boolean; color?: [number, number, number]; indent?: number; gapAfter?: number };
+type LinkAnnot = { x1: number; y1: number; x2: number; y2: number; url: string };
+type Page = { ops: string[]; links: LinkAnnot[] };
+
+export class PdfDoc {
+  private pages: Page[] = [];
+  private y = 0;
+  private footer: string;
+
+  constructor(footer = '') {
+    this.footer = footer;
+    this.newPage();
+  }
+
+  private get page(): Page {
+    return this.pages[this.pages.length - 1];
+  }
+
+  private newPage() {
+    this.pages.push({ ops: [], links: [] });
+    this.y = PAGE_H - MARGIN;
+  }
+
+  private ensure(h: number) {
+    if (this.y - h < MARGIN + 18) this.newPage();
+  }
+
+  private wrap(codes: number[], size: number, bold: boolean, maxW: number): number[][] {
+    const lines: number[][] = [];
+    let line: number[] = [];
+    let word: number[] = [];
+    const flush = () => {
+      const candidate = line.length ? [...line, 32, ...word] : word;
+      if (width(candidate, size, bold) <= maxW || !line.length) line = candidate;
+      else {
+        lines.push(line);
+        line = word;
+      }
+      word = [];
+    };
+    for (const c of codes) {
+      if (c === 32) flush();
+      else word.push(c);
+    }
+    if (word.length) flush();
+    if (line.length) lines.push(line);
+    return lines;
+  }
+
+  /** A paragraph; returns nothing. Empty text is skipped. */
+  text(text: string, style: Style = {}) {
+    const size = style.size ?? 10.5;
+    const bold = style.bold ?? false;
+    const indent = style.indent ?? 0;
+    const [r, g, b] = style.color ?? [0.11, 0.14, 0.17];
+    const codes = toWinAnsi(text.trim());
+    if (!codes.length) return;
+    const lead = size * 1.32;
+    for (const line of this.wrap(codes, size, bold, CONTENT_W - indent)) {
+      this.ensure(lead);
+      this.y -= lead;
+      this.page.ops.push(`${r} ${g} ${b} rg BT /${bold ? 'F2' : 'F1'} ${size} Tf ${(MARGIN + indent).toFixed(2)} ${this.y.toFixed(2)} Td ${pdfString(line)} Tj ET`);
+    }
+    this.y -= style.gapAfter ?? 2;
+  }
+
+  /** A clickable link line (blue, underlined). */
+  link(label: string, url: string, style: Style = {}) {
+    if (!/^https:\/\//.test(url)) return this.text(label, style);
+    const size = style.size ?? 10.5;
+    const indent = style.indent ?? 0;
+    const codes = toWinAnsi(label.trim());
+    const lead = size * 1.4;
+    for (const line of this.wrap(codes, size, true, CONTENT_W - indent)) {
+      this.ensure(lead);
+      this.y -= lead;
+      const x = MARGIN + indent;
+      const w = width(line, size, true);
+      this.page.ops.push(`0.05 0.36 0.8 rg BT /F2 ${size} Tf ${x.toFixed(2)} ${this.y.toFixed(2)} Td ${pdfString(line)} Tj ET`);
+      this.page.ops.push(`0.05 0.36 0.8 RG 0.6 w ${x.toFixed(2)} ${(this.y - 1.6).toFixed(2)} m ${(x + w).toFixed(2)} ${(this.y - 1.6).toFixed(2)} l S`);
+      this.page.links.push({ x1: x, y1: this.y - 3, x2: x + w, y2: this.y + size, url });
+    }
+    this.y -= style.gapAfter ?? 2;
+  }
+
+  gap(h: number) {
+    this.y -= h;
+  }
+
+  rule() {
+    this.ensure(10);
+    this.y -= 6;
+    this.page.ops.push(`0.85 0.87 0.9 RG 0.8 w ${MARGIN} ${this.y.toFixed(2)} m ${PAGE_W - MARGIN} ${this.y.toFixed(2)} l S`);
+    this.y -= 6;
+  }
+
+  /** Keep a heading with at least the next couple of lines. */
+  heading(text: string, size = 14) {
+    this.ensure(size * 1.4 + 40);
+    this.gap(6);
+    this.text(text, { size, bold: true, gapAfter: 4 });
+  }
+
+  /** The finished file. */
+  bytes(): Uint8Array {
+    const objs: string[] = [];
+    const add = (body: string) => {
+      objs.push(body);
+      return objs.length; // object number
+    };
+    add('<< /Type /Catalog /Pages 2 0 R >>');
+    add('PAGES'); // placeholder, filled below
+    const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    const kids: number[] = [];
+    this.pages.forEach((p, i) => {
+      const ops = [...p.ops];
+      const foot = toWinAnsi(`${this.footer}${this.footer ? ' · ' : ''}page ${i + 1} of ${this.pages.length}`);
+      ops.push(`0.42 0.46 0.52 rg BT /F1 8 Tf ${MARGIN} 28 Td ${pdfString(foot)} Tj ET`);
+      const stream = ops.join('\n');
+      const content = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+      const annots = p.links.map((l) =>
+        add(
+          `<< /Type /Annot /Subtype /Link /Rect [${l.x1.toFixed(2)} ${l.y1.toFixed(2)} ${l.x2.toFixed(2)} ${l.y2.toFixed(2)}] /Border [0 0 0] /A << /S /URI /URI ${pdfString(
+            [...l.url].map((c) => c.charCodeAt(0)).filter((c) => c >= 32 && c <= 126)
+          )} >> >>`
+        )
+      );
+      kids.push(
+        add(
+          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${content} 0 R${
+            annots.length ? ` /Annots [${annots.map((n) => `${n} 0 R`).join(' ')}]` : ''
+          } >>`
+        )
+      );
+    });
+    objs[1] = `<< /Type /Pages /Kids [${kids.map((n) => `${n} 0 R`).join(' ')}] /Count ${kids.length} >>`;
+    let out = '%PDF-1.4\n%âãÏÓ\n';
+    const offsets: number[] = [];
+    objs.forEach((body, i) => {
+      offsets.push(out.length);
+      out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    });
+    const xref = out.length;
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+    for (const o of offsets) out += `${String(o).padStart(10, '0')} 00000 n \n`;
+    out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+    // Every character above is a single byte (content is ASCII; the
+    // header's binary marker is Latin-1), so byte offsets = string offsets.
+    const bytes = new Uint8Array(out.length);
+    for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
+    return bytes;
+  }
+}

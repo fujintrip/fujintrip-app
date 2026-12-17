@@ -107,7 +107,7 @@ export async function putObject(
   mime: string
 ): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
   if (!spacesConfigured()) {
-    return { ok: false, message: 'Spaces is not configured — SPACES_KEY / SPACES_SECRET are not set.' };
+    return { ok: false, message: 'Uploads aren’t available right now.' };
   }
   const bucket = process.env.SPACES_BUCKET as string;
   const region = process.env.SPACES_REGION || 'nyc3';

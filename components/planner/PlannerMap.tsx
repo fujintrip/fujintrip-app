@@ -6,7 +6,7 @@ import { useEffect, useMemo } from 'react';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, ZoomControl, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import type { TripPlan } from '../../lib/tripPlan';
+import { plausiblePin, type TripPlan } from '../../lib/tripPlan';
 import { dayColor } from './dayColors';
 
 
@@ -41,6 +41,7 @@ export default function PlannerMap({ trip, focusDay }: { trip: TripPlan; focusDa
       let n = 0;
       for (const a of d.activities) {
         if (a.lat === null || a.lng === null) continue;
+        if (!plausiblePin(trip, { lat: a.lat, lng: a.lng })) continue; // a coordinate slip, not a place
         n += 1;
         out.push({ key: `${d.day}-${n}`, lat: a.lat, lng: a.lng, n, day: d.day, title: a.title, place: a.place });
       }

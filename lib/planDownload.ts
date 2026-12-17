@@ -9,7 +9,10 @@
 // until checkout is built and the owner approves; nothing in the app
 // charges or shows a price for it today.
 import type { TripPlan } from './tripPlan';
-import { formatUsd } from './tripPlan';
+import { formatUsd, tripNights } from './tripPlan';
+import type { AffiliateConfig } from './bookLinks';
+import { BOOK_STEP_TITLES, planBookings, type BookStep } from './planBookings';
+import { PdfDoc } from './pdf';
 
 export const PAID_PLAN_DOWNLOAD = {
   priceUsd: 2.99,
@@ -44,7 +47,91 @@ export function downloadFileName(plan: TripPlan): string {
     .trim()
     .replace(/[\s_]+/g, '-')
     .slice(0, 60);
-  return `fujintrip-${slug || 'trip'}.html`;
+  return `fujintrip-${slug || 'trip'}.pdf`;
+}
+
+/**
+ * The plan as a PDF (Dec 16, 2026): route, day by day, food, every
+ * "Book it" partner link clickable (the same tracked list the page
+ * shows, with disclosures), price estimates and tips.
+ */
+export function planToPdf(plan: TripPlan, affiliates: AffiliateConfig, opts: { pageUrl?: string; generatedAt?: Date } = {}): Uint8Array {
+  const when = (opts.generatedAt ?? new Date()).toISOString().slice(0, 10);
+  const doc = new PdfDoc(`Planned with FujinTrip · ${when}`);
+  const nights = tripNights(plan);
+  const party = `${plan.adults} adult${plan.adults === 1 ? '' : 's'}${plan.children ? `, ${plan.children} child${plan.children === 1 ? '' : 'ren'}` : ''}`;
+  const dates = plan.startDate ? `${plan.startDate}${plan.endDate ? ` to ${plan.endDate}` : ''}` : 'Dates to be decided';
+  doc.text(plan.title, { size: 20, bold: true, gapAfter: 4 });
+  doc.text(`${dates} · ${nights} night${nights === 1 ? '' : 's'} · ${party} · ${plan.pace} pace`, { size: 10.5, color: [0.36, 0.4, 0.45], gapAfter: 8 });
+  if (plan.summary) doc.text(plan.summary, { gapAfter: 6 });
+
+  if (plan.stops.length) {
+    doc.heading('Route');
+    for (const st of plan.stops) {
+      doc.text(`${st.city}, ${st.country} · ${st.nights} night${st.nights === 1 ? '' : 's'}${st.stayArea ? ` · stay in ${st.stayArea}` : ''}`, { indent: 10 });
+    }
+  }
+
+  if (plan.days.length) {
+    doc.heading('Day by day');
+    for (const d of plan.days) {
+      doc.text(`Day ${d.day}${d.date ? ` · ${d.date}` : ''} · ${d.city}: ${d.title}`, { bold: true, size: 11.5, gapAfter: 2 });
+      if (d.summary) doc.text(d.summary, { size: 10, color: [0.36, 0.4, 0.45], gapAfter: 2 });
+      for (const a of d.activities) {
+        const cost = a.estCostUsd === null ? '' : a.estCostUsd === 0 ? ' · free' : ` · ~${formatUsd(a.estCostUsd)} pp`;
+        doc.text(`${a.time}  ${a.title}${a.place && a.place !== a.title ? ` · ${a.place}` : ''}${cost}`, { indent: 10, gapAfter: 0 });
+        if (a.description) doc.text(a.description, { indent: 22, size: 9.5, color: [0.36, 0.4, 0.45] });
+      }
+      doc.gap(4);
+    }
+  }
+
+  const food = plan.food ?? [];
+  if (food.length) {
+    doc.heading('Eat like a local');
+    for (const f of food) {
+      doc.text(f.city, { bold: true, size: 11.5 });
+      if (f.dishes.length) doc.text(`Try: ${f.dishes.map((d) => (d.note ? `${d.name} (${d.note})` : d.name)).join('; ')}`, { indent: 10 });
+      for (const r of f.restaurants) {
+        doc.text(`${r.name}${r.area ? ` · ${r.area}` : ''}${r.dish ? ` · order ${r.dish}` : ''}${r.priceLevel ? ` · ${r.priceLevel}` : ''}`, { indent: 10, gapAfter: 0 });
+      }
+      doc.gap(4);
+    }
+  }
+
+  const { items } = planBookings(plan, affiliates);
+  if (items.length) {
+    doc.heading('Book it');
+    doc.text('Tap a link to book. You pay on the partner’s site; FujinTrip never takes payment.', { size: 9.5, color: [0.36, 0.4, 0.45], gapAfter: 4 });
+    const steps = [...new Set(items.map((i) => i.step))] as BookStep[];
+    for (const st of steps) {
+      const here = items.filter((i) => i.step === st);
+      doc.text(BOOK_STEP_TITLES[st], { bold: true, size: 11.5, gapAfter: 1 });
+      for (const i of here) {
+        doc.link(i.label.replace(/\s*↗$/, ''), i.url, { indent: 10, gapAfter: 0 });
+        if (i.hint) doc.text(i.hint, { indent: 22, size: 9, color: [0.36, 0.4, 0.45], gapAfter: 0 });
+      }
+      for (const disc of new Set(here.map((i) => i.disclosure))) doc.text(disc, { indent: 10, size: 8.5, color: [0.42, 0.46, 0.52] });
+      doc.gap(4);
+    }
+  }
+
+  const tiers = plan.tiers.filter((t) => t.totalUsd !== null);
+  if (tiers.length) {
+    doc.heading('Price estimates (whole trip, whole party)');
+    for (const t of tiers) doc.text(`${t.name}: ${formatUsd(t.totalUsd)}${t.note ? ` · ${t.note}` : ''}`, { indent: 10 });
+    doc.text('Planning estimates, not quotes. Live prices are on the partner sites.', { size: 9, color: [0.42, 0.46, 0.52] });
+  }
+
+  if (plan.tips.length) {
+    doc.heading('Good to know');
+    for (const t of plan.tips) doc.text(`• ${t}`, { indent: 10 });
+  }
+
+  doc.rule();
+  doc.text('Check opening times, prices and entry rules before you go.', { size: 9, color: [0.42, 0.46, 0.52] });
+  if (opts.pageUrl) doc.link(`Open this plan online: ${opts.pageUrl}`, opts.pageUrl, { size: 9 });
+  return doc.bytes();
 }
 
 export function planToHtml(plan: TripPlan, opts: { pageUrl?: string; generatedAt?: Date } = {}): string {

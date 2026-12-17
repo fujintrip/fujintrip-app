@@ -34,6 +34,42 @@ export function isClerkConfigured(publishableKey?: string | null): boolean {
   return k.startsWith('pk_test_') || k.startsWith('pk_live_');
 }
 
+// Where a Clerk key works (Dec 16, 2026). A production key (pk_live_)
+// is bound to one domain: Clerk answers 400 "Production Keys are only
+// allowed for domain fujintrip.com" anywhere else, and the prebuilt
+// <SignIn />/<SignUp /> render nothing — the blank beige page seen on the
+// DigitalOcean preview. The key itself says its domain: the part after
+// pk_live_ is base64 of the Frontend API host ("clerk.fujintrip.com$").
+// Development keys (pk_test_, *.accounts.dev) work on any host.
+export function clerkKeyDomain(publishableKey?: string | null): string | null {
+  if (!isClerkConfigured(publishableKey)) return null;
+  const k = (publishableKey as string).trim();
+  if (!k.startsWith('pk_live_')) return null; // dev instance: any host
+  let host = '';
+  try {
+    const b64 = k.slice('pk_live_'.length);
+    host = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('utf8');
+  } catch {
+    return null;
+  }
+  host = host.replace(/\$$/, '').trim().toLowerCase();
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) return null;
+  // The Frontend API lives on clerk.<domain> (or a custom subdomain).
+  const parts = host.split('.');
+  return parts.length > 2 ? parts.slice(1).join('.') : host;
+}
+
+// True when sign-in can work on this host: a key is set and, for a
+// production key, the host is its domain or a subdomain of it.
+export function clerkUsableOnHost(publishableKey: string | null | undefined, host: string | null | undefined): boolean {
+  if (!isClerkConfigured(publishableKey)) return false;
+  const domain = clerkKeyDomain(publishableKey);
+  if (!domain) return true;
+  const h = (host ?? '').toLowerCase().replace(/:\d+$/, '').trim();
+  if (!h) return true; // unknown host: assume the production site
+  return h === domain || h.endsWith(`.${domain}`);
+}
+
 // The gate decision for a Save/Download action. One rule, three states:
 // allowed (signed in), needs-signin (Clerk is wired but the traveler
 // is signed out), not-configured (no Clerk keys yet — the site owner

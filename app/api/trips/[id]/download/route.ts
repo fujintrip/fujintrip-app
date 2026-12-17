@@ -2,14 +2,15 @@ import { NextResponse } from 'next/server';
 import { authConfigured, currentOwner, signedInUserId } from '../../../../../lib/owner';
 import { getTrip } from '../../../../../lib/tripStore';
 import { isTripId } from '../../../../../lib/tripLibrary';
-import { downloadAccess, downloadFileName, planToHtml } from '../../../../../lib/planDownload';
+import { downloadAccess, downloadFileName, planToPdf } from '../../../../../lib/planDownload';
+import { affiliatesFromEnv } from '../../../../../lib/affiliateEnv';
 import { SITE_URL } from '../../../../../lib/routePages';
 
 /**
- * GET /api/trips/:id/download — the traveller's OWN saved plan as one
- * self-contained HTML file (free; prints to PDF). Signed-in only when
- * sign-in is set up; other people's plans are not downloadable here
- * (the paid $2.99 download is a later design hook — lib/planDownload).
+ * GET /api/trips/:id/download — the traveller's OWN saved plan as a PDF
+ * (Dec 16, 2026: PDF, not HTML/JSON), with every "Book it" partner link
+ * clickable. Sign-in required wherever sign-in works on this host;
+ * other people's plans are not downloadable here.
  */
 export const dynamic = 'force-dynamic';
 
@@ -28,10 +29,10 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     if (trip.visibility !== 'public' || trip.hidden) return NextResponse.json({ error: 'not found' }, { status: 404 });
     return NextResponse.json({ error: 'Only your own plans can be downloaded. Open this one on its trip page.' }, { status: 403 });
   }
-  const html = planToHtml(trip.plan, { pageUrl: trip.visibility === 'public' ? `${SITE_URL}/trips/${trip.id}` : undefined });
-  return new NextResponse(html, {
+  const pdf = planToPdf(trip.plan, affiliatesFromEnv(), { pageUrl: trip.visibility === 'public' ? `${SITE_URL}/trips/${trip.id}` : undefined });
+  return new NextResponse(Buffer.from(pdf), {
     headers: {
-      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${downloadFileName(trip.plan)}"`,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',

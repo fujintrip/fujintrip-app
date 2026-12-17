@@ -53,6 +53,14 @@ export type TripStop = {
   stayArea: string; // neighborhood recommendation
 };
 
+// Food for one city (Dec 16, 2026): the traditional dishes to try and
+// named restaurants where they're served. Written by the AI from its own
+// knowledge; ratings and reviews are NEVER invented here — they come
+// from a source (Tripadvisor / Google) at display time, with attribution.
+export type FoodDish = { name: string; note: string };
+export type FoodPlace = { name: string; area: string; dish: string; priceLevel: string };
+export type CityFood = { city: string; dishes: FoodDish[]; restaurants: FoodPlace[] };
+
 export type TripTier = {
   name: 'Cheapest' | 'Best value' | 'Premium';
   totalUsd: number | null; // whole party, whole trip, estimate
@@ -73,6 +81,7 @@ export type TripPlan = {
   days: TripDay[];
   tiers: TripTier[];
   tips: string[];
+  food: CityFood[];
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -188,7 +197,25 @@ export function sanitizeTrip(v: unknown): TripPlan | null {
   let endDate = date(t.endDate);
   if (startDate && endDate && endDate < startDate) endDate = null;
 
-  return {
+  const food: CityFood[] = (Array.isArray(t.food) ? t.food : [])
+    .map(obj)
+    .map((f) => ({
+      city: str(f.city, 80),
+      dishes: (Array.isArray(f.dishes) ? f.dishes : [])
+        .map(obj)
+        .map((d) => ({ name: str(d.name, 80), note: str(d.note, 200) }))
+        .filter((d) => d.name)
+        .slice(0, 6),
+      restaurants: (Array.isArray(f.restaurants) ? f.restaurants : [])
+        .map(obj)
+        .map((r) => ({ name: str(r.name, 100), area: str(r.area, 80), dish: str(r.dish, 80), priceLevel: str(r.priceLevel, 8) }))
+        .filter((r) => r.name)
+        .slice(0, 6),
+    }))
+    .filter((f) => f.city && (f.dishes.length || f.restaurants.length))
+    .slice(0, 12);
+
+  return reconcileDates({
     title,
     summary: str(t.summary, 800),
     origin: str(t.origin, 80) || null,
@@ -202,12 +229,52 @@ export function sanitizeTrip(v: unknown): TripPlan | null {
     days,
     tiers,
     tips: (Array.isArray(t.tips) ? t.tips : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 8),
+    food,
+  });
+}
+
+const DAY_MS = 86_400_000;
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * One truth for dates, nights and days (Dec 16, 2026): the model could
+ * say "5 days" with stops adding up to 3 nights and an end date a week
+ * later. The day-by-day plan is what the traveler reads, so it wins:
+ *  - nights = days − 1 (or the stops' sum for a 0–1 day draft);
+ *  - each day's date = start + (day − 1);
+ *  - endDate = start + nights;
+ *  - stop nights are trimmed / topped up at the end to add up to nights.
+ */
+export function reconcileDates(trip: TripPlan): TripPlan {
+  const stopsSum = trip.stops.reduce((n, s) => n + s.nights, 0);
+  // A one-day draft doesn't define the trip's length; two or more days do.
+  const nights = trip.days.length >= 2 ? trip.days.length - 1 : stopsSum;
+  let stops = trip.stops;
+  if (stops.length && trip.days.length >= 2 && stopsSum !== nights) {
+    stops = stops.map((s) => ({ ...s }));
+    let diff = nights - stopsSum;
+    if (diff > 0) stops[stops.length - 1].nights += diff;
+    for (let i = stops.length - 1; diff < 0 && i >= 0; i--) {
+      const take = Math.min(stops[i].nights, -diff);
+      stops[i].nights -= take;
+      diff += take;
+    }
+  }
+  if (!trip.startDate) {
+    return { ...trip, stops, endDate: null, days: trip.days.map((d) => ({ ...d, date: null })) };
+  }
+  return {
+    ...trip,
+    stops,
+    endDate: addDays(trip.startDate, nights),
+    days: trip.days.map((d) => ({ ...d, date: addDays(trip.startDate as string, d.day - 1) })),
   };
 }
 
 export function tripNights(trip: TripPlan): number {
-  const fromStops = trip.stops.reduce((n, s) => n + s.nights, 0);
-  return fromStops || Math.max(0, trip.days.length - 1);
+  // The day-by-day plan is the truth once it has 2+ days (reconcileDates).
+  if (trip.days.length >= 2) return trip.days.length - 1;
+  return trip.stops.reduce((n, s) => n + s.nights, 0);
 }
 
 export function travelerLabel(trip: Pick<TripPlan, 'adults' | 'children'>): string {
@@ -236,6 +303,26 @@ export function stopDates(trip: TripPlan): { city: string; checkin: string; chec
     cursor = next;
   }
   return out;
+}
+
+/** Great-circle distance in km. */
+export function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r;
+  const dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * An activity pin is plausible when it lies within 150 km of one of the
+ * trip's stops (day trips included). A model slip (swapped lat/lng, a
+ * wrong sign) would otherwise drop a pin on another continent and zoom
+ * the whole map out to the world. With no stops, every pin is kept.
+ */
+export function plausiblePin(trip: Pick<TripPlan, 'stops'>, p: { lat: number; lng: number }): boolean {
+  if (!trip.stops.length) return true;
+  return trip.stops.some((s) => kmBetween(s, p) <= 150);
 }
 
 // Every mappable point of the trip, in order: activities with

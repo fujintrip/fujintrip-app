@@ -65,7 +65,7 @@ test('agent prompt: remembers the trip, never re-asks answered slots, names real
   assert.match(src('../app/api/planner/route.ts'), /already settled unless the conversation shows they were only your defaults/);
 });
 
-test('offer_options: a real tool; parsed safely; the UI keeps the options until a plan is built', () => {
+test('offer_options: a real tool; parsed safely; the step cards stay with the plan (Dec 16 step flow)', () => {
   const tool = TOOLS.find((t) => t.name === 'offer_options');
   assert.ok(tool, 'offer_options tool exists');
   assert.deepEqual(tool.input_schema.required, ['question', 'options']);
@@ -77,7 +77,8 @@ test('offer_options: a real tool; parsed safely; the UI keeps the options until 
   const route = src('../app/api/planner/route.ts');
   assert.match(route, /send\(\{ type: 'options', result: offered \}\)/);
   assert.match(planner, /case 'options':/);
-  assert.match(planner, /case 'trip':[\s\S]{0,200}setOffer\(null\)/, 'options cleared once the plan is built');
+  assert.doesNotMatch(planner, /case 'trip':[\s\S]{0,120}setOffer\(null\)/, 'a plan no longer hides the next step\'s options');
+  assert.match(planner, /setOffer\(\(o\) => \(o && !o\.picked && !o\.options\.some\(\(x\) => x\.label === text\) \? null : o\)\)/, 'typing instead of tapping answers the cards');
   assert.match(planner, /offer\?: Offer \| null/, 'options survive a reload (saved with the chat)');
 });
 
@@ -122,8 +123,9 @@ test('Fujin artwork: local public-domain Kōrin Wind God, credited on the page',
 // ---- honesty kept -------------------------------------------------------------
 
 test('book buttons: real links or an honest unavailable line', () => {
-  assert.match(planner, /No direct link — compare below/, 'offer without its own link says so');
-  assert.match(planner, /Booking unavailable until I know where you&apos;re flying from/);
-  assert.match(planner, /\{o\.bookUrl \? \(/);
+  const book = src('../components/planner/BookAndEat.tsx');
+  assert.match(book, /No direct link — compare below/, 'offer without its own link says so');
+  assert.match(book, /\{o\.bookUrl \? \(/);
+  assert.match(book, /missing\.map\(\(m\) => m\.reason\)/, 'a step with no tracked partner says so');
   assert.ok(!planner.includes('href="#"'), 'no dead links');
 });

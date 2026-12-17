@@ -7,6 +7,7 @@ import { foursquareFoodNear, type NearbyResult } from '../../../lib/foursquare';
 import { matchOsm, osmAround, OSM_ATTRIBUTION } from '../../../lib/overpass';
 import { landmarkInfo, type WikiLandmark } from '../../../lib/wikipedia';
 import { viatorSearchUrl } from '../../../lib/bookLinks';
+import { publicReason } from '../../../lib/publicReason';
 
 /**
  * POST /api/day-guide — live extras for one plan day (Dec 16, 2026).
@@ -108,12 +109,15 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     city,
     date,
-    weather,
+    weather: weather && 'reason' in weather && weather.reason ? { ...weather, reason: publicReason(weather.reason), detail: weather.reason } : weather,
     events: events && events.state === 'ok' ? { ...events, events: events.events.filter((e) => e.date === date).slice(0, 5) } : events,
     parts: partResults,
     legs: routed,
-    // Why some legs have no routed time (key, allowance, timeout): said, not hidden.
-    ...(routed.some((l) => l === null) && lastGeoapifyRouteIssue() ? { routing: lastGeoapifyRouteIssue() } : {}),
+    // Why some legs have no routed time (key, allowance, timeout): said, not
+    // hidden — in traveler words; the raw reason goes in `detail`.
+    ...(routed.some((l) => l === null) && lastGeoapifyRouteIssue()
+      ? { routing: { state: lastGeoapifyRouteIssue()!.state, reason: publicReason(lastGeoapifyRouteIssue()!.reason), detail: lastGeoapifyRouteIssue()!.reason } }
+      : {}),
     attributions: {
       weather: weather && weather.state === 'ok' ? weather.attribution : OPEN_METEO_ATTRIBUTION,
       osm: OSM_ATTRIBUTION,

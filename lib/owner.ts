@@ -5,14 +5,30 @@
 // the route answers "sign up"). When Clerk is not set up at all (local
 // development, or before the keys are added), a random private cookie
 // stands in so saving still works on that one browser.
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { randomBytes } from 'crypto';
-import { isClerkConfigured } from './auth';
+import { clerkUsableOnHost, isClerkConfigured } from './auth';
 
 const COOKIE = 'fj_owner';
 
-export function authConfigured(): boolean {
-  return isClerkConfigured(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) && Boolean(process.env.CLERK_SECRET_KEY);
+/** The host the request came in on (behind DigitalOcean's proxy too). */
+export function requestHost(): string | null {
+  try {
+    const h = headers();
+    return (h.get('x-forwarded-host') ?? h.get('host') ?? '').split(',')[0].trim() || null;
+  } catch {
+    return null; // outside a request
+  }
+}
+
+// Sign-in is "configured" only where it can actually work: keys set AND
+// this host is the production key's domain. On the DigitalOcean preview
+// (production keys, other domain) Clerk can't sign anyone in, so the
+// site behaves as if sign-in isn't set up: no sign-up wall, no gate that
+// leads to a blank page, trips saved on this browser.
+export function authConfigured(host: string | null = requestHost()): boolean {
+  const pk = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+  return isClerkConfigured(pk) && Boolean(process.env.CLERK_SECRET_KEY) && clerkUsableOnHost(pk, host);
 }
 
 export async function signedInUserId(): Promise<string | null> {

@@ -201,11 +201,9 @@ test('Omio: live only through the tracked slot link — shows in Between cities,
   assert.match(commissionDisclosure('omio', { slots }), /may earn a commission/);
   assert.equal(earnsCommission('omio', {}), false);
   assert.match(commissionDisclosure('omio'), /earns nothing/);
-  const ui = src('../components/planner/Planner.tsx');
-  assert.match(ui, /const omioLink = slotLink\('omio', affiliates\.slots \?\? \{\}\)/);
-  assert.match(ui, /title="Between cities"/);
-  assert.match(ui, /commissionDisclosure\('omio', affiliates\)/);
-  assert.match(ui, /Booking between cities isn&apos;t connected yet/);
+  const ui = src('../lib/planBookings.ts') + src('../components/planner/BookAndEat.tsx');
+  assert.match(ui, /const omio = slotLink\('omio', config\.slots \?\? \{\}\)/);
+  assert.match(ui, /Train and bus booking isn’t connected yet/);
   for (const id of ['mozio', 'raileurope', 'cruisebound', 'civitatis', 'tiqets', 'etraveli', 'ferryhopper', 'thefork']) {
     assert.equal(linkAllowed(id, {}), false, id);
   }
@@ -225,5 +223,6 @@ test('Geoapify routing: an empty leg says why (key rejected, no route), and the 
   });
   __resetGeoapifyQuota();
   const route = src('../app/api/day-guide/route.ts');
-  assert.match(route, /routed\.some\(\(l\) => l === null\) && lastGeoapifyRouteIssue\(\) \? \{ routing: lastGeoapifyRouteIssue\(\) \}/);
+  assert.match(route, /routed\.some\(\(l\) => l === null\) && lastGeoapifyRouteIssue\(\)/);
+  assert.match(route, /reason: publicReason\(lastGeoapifyRouteIssue\(\)!\.reason\), detail: lastGeoapifyRouteIssue\(\)!\.reason/, 'traveler words on the page, raw reason in detail');
 });

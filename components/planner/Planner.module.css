@@ -97,6 +97,11 @@
 .option:hover:not(:disabled) { border-color: var(--brand); transform: translateY(-2px); box-shadow: var(--sh-lift); }
 .option:disabled { cursor: default; opacity: .75; }
 .option b { display: block; font-size: 14.5px; }
+.optionOwn { border-style: dashed; }
+.flowSteps { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0 0 10px; padding: 0; font-size: 12px; color: var(--muted); }
+.flowSteps li { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); }
+.flowSteps li.flowDone { color: var(--ink); background: var(--card); }
+.flowSteps li.flowNow { color: #fff; background: var(--brand); border-color: var(--brand); font-weight: 600; }
 .option small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; margin-top: 2px; }
 .optionNum { flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--line-soft); font: 700 12px var(--font-display), system-ui; }
 .optionOn { border-color: var(--brand); background: var(--accent-soft); }
@@ -349,3 +354,22 @@
 .quietLinks { display: flex; gap: 16px; justify-content: center; margin-top: 22px; }
 .quietLinks a { color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
 .quietLinks a:hover { color: var(--ink); }
+
+/* Book it + Eat like a local (Dec 16, 2026) */
+.bookIntro { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+.bookStep { border-top: 1px solid var(--line); padding: 12px 0 4px; }
+.bookStep:first-of-type { border-top: 0; }
+.bookCity + .bookCity { margin-top: 12px; }
+.bookHints { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+.bookMissing { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+.eatList { display: grid; gap: 14px; }
+.eatCity { border-top: 1px solid var(--line); padding-top: 10px; }
+.eatCity:first-child { border-top: 0; padding-top: 0; }
+.eatLabel { margin: 8px 0 4px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.dishList { margin: 0; padding-left: 18px; font-size: 14px; }
+.dishList li { margin: 3px 0; }
+.eatPlace small { display: block; }
+.taRating { display: block; font-size: 13px; margin-top: 4px; }
+.taRating img { vertical-align: middle; }
+.taQuote { display: block; margin-top: 4px; font-style: italic; color: var(--ink); }
+.taQuote small { font-style: normal; color: var(--muted); }

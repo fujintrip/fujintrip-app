@@ -177,8 +177,8 @@ test('planner hotels + activities + ground: sandbox labelled, Expedia + Booking,
   const agent = src('../lib/plannerAgent.ts');
   assert.match(agent, /LiteAPI SANDBOX \(test rates, not real\)/);
   assert.match(agent, /\.sort\(\(a, b\) => a\.price - b\.price\)\.slice\(0, 6\)/, 'stays cheapest first');
-  const ui = src('../components/planner/Planner.tsx');
-  for (const s of ['See stays on Booking.com', 'See stays on Expedia', "commissionDisclosure('booking', affiliates)", "commissionDisclosure('expedia', affiliates)", 'getyourguideUrl(', 'klookUrl(', "travelpayoutsUrl('welcomepickups'", 'tourRadarLinksFor(', 'Book on LetsFG', 'checkedLabel(']) {
+  const ui = src('../components/planner/Planner.tsx') + src('../components/planner/BookAndEat.tsx') + src('../lib/planBookings.ts');
+  for (const s of ['on Booking.com ↗', 'on Expedia ↗', 'commissionDisclosure(source, config)', 'getyourguideUrl(', 'klookSearchUrl(', "travelpayoutsUrl('welcomepickups'", 'tourRadarLinksFor(', 'Book on LetsFG', 'checkedLabel(', 'flights?.live ?', 'r?.live ?']) {
     assert.ok(ui.includes(s), s);
   }
   for (const s of ['civitatisUrl', 'fareHarborUrl', 'walksDevourUrl', 'omioUrl', 'duffel']) assert.ok(!ui.includes(s), `no ${s} in the planner`);
@@ -266,6 +266,6 @@ test('download file: escaped, complete, named from the title', () => {
   for (const s of ['São Jorge Castle', 'Time Out Market', 'Alfama', 'Buy a Viva Viagem card', 'Best value', '2026-12-15', 'https://fujintrip.com/trips/abc']) {
     assert.ok(html.includes(s), s);
   }
-  assert.equal(downloadFileName(plan()), 'fujintrip-lisbon-porto-scriptalert1script.html');
-  assert.equal(downloadFileName(plan({ title: '!!!' })), 'fujintrip-trip.html');
+  assert.equal(downloadFileName(plan()), 'fujintrip-lisbon-porto-scriptalert1script.pdf');
+  assert.equal(downloadFileName(plan({ title: '!!!' })), 'fujintrip-trip.pdf');
 });

@@ -288,6 +288,11 @@ export const LINK_SOURCES: LinkSource[] = [
     note: 'Free plan allows commercial use; credit "Powered by WeatherAPI.com" (required) and its disclaimer line are shown; forecasts cached ≤ 24 h (we keep 3 h). Dates past the returned range say when the forecast opens.',
   },
   {
+    id: 'tripadvisor', name: 'Tripadvisor', category: 'experience', status: 'live',
+    role: 'Restaurant ratings, review counts and one quotable review for the plan’s named restaurants', env: [], keyEnv: 'TRIPADVISOR_API_KEY', via: 'Tripadvisor Content API (legacy; successor Terra)',
+    note: 'Server-side only. Metered at TRIPADVISOR_COST_PER_CALL (default $0.015) against TRIPADVISOR_DAILY_BUDGET_USD (default $0.50); cached 24 h in memory. Rating bubbles + attribution from the API; Google ratings are the fallback.',
+  },
+  {
     id: 'geoapify', name: 'Geoapify', category: 'experience', status: 'live',
     role: 'Nearby restaurants & cafés, real walking / transit times between stops', env: [], keyEnv: 'GEOAPIFY_API_KEY', via: 'geoapify.com (free plan, 3,000 credits/day)',
     note: 'Attribution "Powered by Geoapify" + © OpenStreetMap contributors shown. Capped at GEOAPIFY_DAILY_CAP (default 2500) calls/day; places cached 24 h.',
@@ -311,11 +316,6 @@ export const LINK_SOURCES: LinkSource[] = [
     id: 'overpass', name: 'OpenStreetMap (Overpass)', category: 'experience', status: 'live',
     role: 'Opening hours, official websites, nearby restaurants & markets', env: [], keyEnv: 'OVERPASS_URL', via: 'Self-hosted or paid Overpass endpoint',
     note: 'The public overpass-api.de server forbids commercial use — set OVERPASS_URL to an own/paid endpoint. © OpenStreetMap contributors (ODbL).',
-  },
-  {
-    id: 'tripadvisor', name: 'Tripadvisor Content API', category: 'experience', status: 'pending',
-    role: 'Ratings + review snippets (shown with Tripadvisor branding)', env: [], keyEnv: 'TRIPADVISOR_API_KEY', via: 'Tripadvisor Content API application',
-    note: 'Not wired yet — comes after the key.',
   },
   {
     id: 'reddit', name: 'Reddit Data API', category: 'experience', status: 'pending',

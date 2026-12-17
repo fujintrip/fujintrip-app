@@ -79,14 +79,15 @@ test('registry + /status + sources-config list DiscoverCars as live', () => {
   assert.ok(listSuppliers('cars').some((x) => x.id === 'rentalcars'), 'existing car providers kept');
   assert.match(src('../app/status/page.tsx'), /sourceStatusRows\(process\.env\)/);
   assert.match(src('../lib/linkSources.ts'), /id: 'discovercars'[^}]*status: 'live'[^}]*DISCOVERCARS_AFFILIATE_ID/s);
-  assert.match(src('../app/api/sources-config/route.ts'), /discovercarsId: clean\('DISCOVERCARS_AFFILIATE_ID'\)/);
+  assert.match(src('../lib/affiliateEnv.ts'), /discovercarsId: clean\('DISCOVERCARS_AFFILIATE_ID'\)/);
+  assert.match(src('../app/api/sources-config/route.ts'), /affiliatesFromEnv\(\)/);
 });
 
 test('resources car card and planner use the tracked link, never a guessed slug', () => {
   assert.match(src('../lib/resources.ts'), /discovercarsUrl\(affiliates\)/);
   assert.match(src('../lib/waysToGetThere.ts'), /discovercarsUrl\(\)/);
-  const planner = src('../components/planner/Planner.tsx');
-  assert.match(planner, /tripInvolvesDriving\(trip\)/);
-  assert.match(planner, /discovercarsUrl\(affiliates\)/);
-  assert.match(planner, /rel="noopener noreferrer sponsored"/);
+  const plan = src('../lib/planBookings.ts');
+  assert.match(plan, /tripInvolvesDriving\(trip\)/);
+  assert.match(plan, /discovercarsUrl\(config\)/);
+  assert.match(src('../components/planner/BookAndEat.tsx'), /rel="noopener noreferrer sponsored"/);
 });

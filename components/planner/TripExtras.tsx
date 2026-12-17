@@ -11,6 +11,7 @@ import type { LibraryCard } from '../../lib/tripLibrary';
 import { buildLocalGuide, guideIsEmpty, type GuidePlace } from '../../lib/localGuide';
 import { checkedLabel } from '../../lib/checkedLabel';
 import s from './Planner.module.css';
+import { useAccount } from '../AccountGate';
 
 export type Evidence = {
   community: CommunityResult | null;
@@ -39,6 +40,8 @@ export function SaveBar({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // The PDF needs an account wherever sign-in works (owner, Dec 16, 2026).
+  const account = useAccount();
 
   async function setVisibility(visibility: 'private' | 'public') {
     setBusy(true);
@@ -81,9 +84,15 @@ export function SaveBar({
             </button>
           </>
         )}
-        <a className={s.saveLink} href={`/api/trips/${save.id}/download`} download>
-          ⬇ Download plan (free)
-        </a>
+        {account.configured && !account.signedIn ? (
+          <a className={s.saveLink} href={`/sign-in?redirect_url=${encodeURIComponent('/')}`}>
+            🔒 Sign in to download the PDF (free)
+          </a>
+        ) : (
+          <a className={s.saveLink} href={`/api/trips/${save.id}/download`} download>
+            ⬇ Download PDF (free)
+          </a>
+        )}
         {showPageLink && (
           <Link className={s.saveLink} href={`/trips/${save.id}`}>
             Trip page →

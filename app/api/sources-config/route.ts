@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { AffiliateConfig } from '../../../lib/bookLinks';
 import { liteApiConfigured, liteApiEnv } from '../../../lib/liteapi';
 import { googlePlacesConfigured } from '../../../lib/googlePlaces';
-import { LINK_SOURCES } from '../../../lib/linkSources';
+import { affiliatesFromEnv } from '../../../lib/affiliateEnv';
 
 /**
  * GET /api/sources-config — which planning sources are connected
@@ -36,30 +36,7 @@ import { LINK_SOURCES } from '../../../lib/linkSources';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const clean = (name: string) => {
-    const v = (process.env[name] ?? '').trim();
-    return v ? v : undefined;
-  };
-  const affiliates: AffiliateConfig = {
-    bookingAid: clean('BOOKING_AFFILIATE_ID'),
-    expediaId: clean('EXPEDIA_AFFILIATE_ID'),
-    expediaCreativeRef: clean('EXPEDIA_CREATIVE_REF'),
-    fareHarborLink: clean('FAREHARBOR_AFFILIATE_LINK'),
-    civitatisId: clean('CIVITATIS_AFFILIATE_ID'),
-    klookId: clean('KLOOK_AFFILIATE_ID'),
-    getyourguideId: clean('GETYOURGUIDE_PARTNER_ID'),
-    discovercarsId: clean('DISCOVERCARS_AFFILIATE_ID'),
-    walksDevourLink: clean('WALKS_DEVOUR_AFFILIATE_LINK'),
-    travelpayoutsMarker: clean('TRAVELPAYOUTS_MARKER'),
-    travelpayoutsPrograms: {
-      airalo: clean('TRAVELPAYOUTS_PROGRAM_AIRALO'),
-      welcomepickups: clean('TRAVELPAYOUTS_PROGRAM_WELCOMEPICKUPS'),
-      prioritypass: clean('TRAVELPAYOUTS_PROGRAM_PRIORITYPASS'),
-    },
-    slots: Object.fromEntries(
-      LINK_SOURCES.filter((s) => s.slotEnv).map((s) => [s.slotEnv as string, clean(s.slotEnv as string)])
-    ),
-  };
+  const affiliates: AffiliateConfig = affiliatesFromEnv();
   return NextResponse.json({
     affiliates,
     stays: { configured: liteApiConfigured(), env: liteApiEnv() },

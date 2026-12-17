@@ -91,7 +91,8 @@ export type BookSource =
   | 'walksdevour'
   | 'airalo'
   | 'welcomepickups'
-  | 'prioritypass';
+  | 'prioritypass'
+  | 'aviasales';
 
 export const VIATOR_AFFILIATE_PID = 'P00333805';
 
@@ -117,6 +118,7 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   airalo: 'Airalo',
   welcomepickups: 'Welcome Pickups',
   prioritypass: 'Priority Pass',
+  aviasales: 'Aviasales',
 };
 
 // Public affiliate configuration. Every field is optional; unset
@@ -134,7 +136,12 @@ export type AffiliateConfig = {
   discovercarsId?: string; // overrides built-in DISCOVERCARS_AFFILIATE_ID
   walksDevourLink?: string; // dashboard link template, may contain {city}
   travelpayoutsMarker?: string;
-  travelpayoutsPrograms?: Partial<Record<'airalo' | 'welcomepickups' | 'prioritypass', string>>;
+  travelpayoutsPrograms?: Partial<Record<'airalo' | 'welcomepickups' | 'prioritypass' | 'aviasales', string>>;
+  // Optional: a tracked Aviasales search link copied from the
+  // Travelpayouts dashboard, with {origin} {destination} {depart_ddmm}
+  // {return_ddmm} {adults} where those go. Without it, the tracked
+  // Aviasales homepage (no search parameters are guessed).
+  aviasalesTemplate?: string;
   // Pending-source slots (lib/linkSources.ts): env var → tracked link
   // pasted from the partner dashboard after approval. Empty until then,
   // and a pending source shows no link while its slot is empty.
@@ -157,6 +164,8 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
       return true; // program active; disclosed with "may" (MCID pending)
     case 'expedia':
       return Boolean(clean(config.expediaId));
+    case 'booking':
+      return Boolean(clean(config.bookingAid));
     case 'civitatis':
       return Boolean(clean(config.civitatisId));
     case 'klook':
@@ -175,7 +184,8 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
     case 'airalo':
     case 'welcomepickups':
     case 'prioritypass':
-      return Boolean(clean(config.travelpayoutsMarker));
+    case 'aviasales':
+      return Boolean(clean(config.travelpayoutsMarker)) || (source === 'aviasales' && isLinkTemplate(config.aviasalesTemplate));
     default:
       return false;
   }
@@ -368,14 +378,15 @@ export function getyourguideUrl(city?: string, config: AffiliateConfig = EMPTY_A
 // Without a marker the link goes straight to the brand and earns
 // nothing. A per-brand program id (p=) from the dashboard, when
 // configured, completes attribution.
-const TRAVELPAYOUTS_TARGETS: Record<'airalo' | 'welcomepickups' | 'prioritypass', string> = {
+const TRAVELPAYOUTS_TARGETS: Record<'airalo' | 'welcomepickups' | 'prioritypass' | 'aviasales', string> = {
   airalo: 'https://www.airalo.com/',
   welcomepickups: 'https://www.welcomepickups.com/',
   prioritypass: 'https://www.prioritypass.com/',
+  aviasales: 'https://www.aviasales.com/',
 };
 
 export function travelpayoutsUrl(
-  brand: 'airalo' | 'welcomepickups' | 'prioritypass',
+  brand: 'airalo' | 'welcomepickups' | 'prioritypass' | 'aviasales',
   config: AffiliateConfig = EMPTY_AFFILIATES
 ): string {
   const target = TRAVELPAYOUTS_TARGETS[brand];
@@ -444,4 +455,39 @@ export function tripInvolvesDriving(plan: {
 // dates there. Never guess parameters.
 export function omioUrl(): string {
   return 'https://www.omio.com/';
+}
+
+// Aviasales flights (Travelpayouts, Dec 16, 2026). The tracked link is
+// the Travelpayouts redirect around aviasales.com (same verified tp.media
+// pattern as the rest of the bundle). A search deep link is built ONLY
+// from a template the owner copies from the Travelpayouts dashboard
+// (AVIASALES_LINK_TEMPLATE) — the search URL format was not verifiable
+// from public docs, so it is never assembled from a guessed pattern.
+export function aviasalesUrl(
+  input: { origin: string | null; destination: string | null; depart: string | null; ret: string | null; adults: number },
+  config: AffiliateConfig = EMPTY_AFFILIATES
+): { url: string; deep: boolean } {
+  const tpl = clean(config.aviasalesTemplate);
+  const ddmm = (iso: string | null) => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}${iso.slice(5, 7)}` : '');
+  if (tpl && isLinkTemplate(tpl) && input.origin && input.destination && ddmm(input.depart)) {
+    const fill = (t: string) =>
+      t
+        .split('{origin}').join(encodeURIComponent(input.origin as string))
+        .split('{destination}').join(encodeURIComponent(input.destination as string))
+        .split('{depart_ddmm}').join(ddmm(input.depart))
+        .split('{return_ddmm}').join(ddmm(input.ret))
+        .split('{adults}').join(String(Math.max(1, input.adults)));
+    return { url: fill(tpl), deep: true };
+  }
+  return { url: travelpayoutsUrl('aviasales', config), deep: false };
+}
+
+// Klook search for a city, tracked. Verified Dec 16, 2026: the page
+// https://www.klook.com/search/result/?query=<city> exists ("Results for
+// <city>"), and aid=<id> on any www.klook.com link tracks (dashboard
+// Link Converter, Dec 14, 2026).
+export function klookSearchUrl(city: string, config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  const id = clean(config.klookId) ?? KLOOK_AFFILIATE_ID;
+  const params = new URLSearchParams({ query: city, aid: id });
+  return `https://www.klook.com/search/result/?${params.toString()}`;
 }

@@ -17,9 +17,10 @@
 //
 // Sign-in must never gate the chat: these components only appear on
 // the Save/Download path (the plan panel) and in My Trips.
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
+  ClerkFailed,
   ClerkProvider,
   SignInButton,
   SignUpButton,
@@ -29,6 +30,7 @@ import {
 import {
   CLERK_SIGN_IN_URL,
   CLERK_SIGN_UP_URL,
+  clerkUsableOnHost,
   isClerkConfigured,
 } from '../lib/auth';
 
@@ -54,13 +56,28 @@ export function useAccount(): AccountState {
 // ever run under a ClerkProvider, so it lives in this branch alone.
 function ClerkAccount({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn, user } = useUser();
+  // If Clerk can't load (blocked, outage), sign-up can't work: lift the
+  // free limits instead of locking days behind a form that won't draw.
+  const [failed, setFailed] = useState(false);
   const state: AccountState = {
-    configured: true,
+    configured: !failed,
     signedIn: isLoaded && !!isSignedIn,
     userId: user?.id ?? null,
     email: user?.primaryEmailAddress?.emailAddress ?? null,
   };
-  return <AccountContext.Provider value={state}>{children}</AccountContext.Provider>;
+  return (
+    <AccountContext.Provider value={state}>
+      <ClerkFailed>
+        <MarkFailed onFail={() => setFailed(true)} />
+      </ClerkFailed>
+      {children}
+    </AccountContext.Provider>
+  );
+}
+
+function MarkFailed({ onFail }: { onFail: () => void }) {
+  useEffect(onFail, [onFail]);
+  return null;
 }
 
 function NoClerkAccount({ children }: { children: ReactNode }) {
@@ -74,7 +91,12 @@ function NoClerkAccount({ children }: { children: ReactNode }) {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  if (!isClerkConfigured(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY)) {
+  const pk = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+  // A production key only works on its own domain; elsewhere (the
+  // DigitalOcean preview) Clerk refuses every call, so behave as if
+  // sign-in isn't set up rather than show buttons that lead nowhere.
+  const hostOk = typeof window === 'undefined' || clerkUsableOnHost(pk, window.location.hostname);
+  if (!isClerkConfigured(pk) || !hostOk) {
     return <NoClerkAccount>{children}</NoClerkAccount>;
   }
   return (

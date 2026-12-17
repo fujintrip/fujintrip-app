@@ -215,7 +215,7 @@ export async function retrievePaymentIntent(paymentIntentId: string): Promise<Re
     return {
       ok: false,
       error: 'stripe_not_configured',
-      message: 'Stripe is not connected — set STRIPE_SECRET_KEY in DigitalOcean. Nothing was charged.',
+      message: 'Payments aren’t connected yet. Nothing was charged.',
     };
   }
   try {

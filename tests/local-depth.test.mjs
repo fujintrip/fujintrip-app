@@ -54,7 +54,7 @@ test('sign-up checklist suppliers: all pending with a slot, no link until a real
     assert.equal(linkAllowed(id, {}), false, id);
     assert.equal(linkAllowed(id, { [env]: 'ABC123' }), false, `${id}: bare ID is not a link`);
   }
-  assert.equal(linkSource('tripadvisor').status, 'pending');
+  assert.equal(linkSource('tripadvisor').status, 'live', 'wired Dec 16, 2026: on when its key is set');
   assert.equal(linkSource('tripadvisor').keyEnv, 'TRIPADVISOR_API_KEY');
   const doc = src('../docs/supplier-signups-checklist-2026-12-16.md');
   for (const env of [...Object.values(SIGNUPS), 'TRIPADVISOR_API_KEY', 'REDDIT_TIPS_ENABLED', 'FOURSQUARE_API_KEY', 'TICKETMASTER_API_KEY', 'OPEN_METEO_API_KEY', 'OVERPASS_URL']) {
@@ -70,7 +70,7 @@ test('status rows: keyed data sources off until their key / endpoint, Reddit off
   assert.equal(none['Open-Meteo'].state, 'missing');
   assert.equal(none['OpenStreetMap (Overpass)'].state, 'missing');
   assert.match(none['OpenStreetMap (Overpass)'].detail, /forbids commercial use/);
-  assert.equal(none['Tripadvisor Content API'].state, 'pending');
+  assert.equal(none['Tripadvisor'].state, 'missing', 'off until TRIPADVISOR_API_KEY');
   assert.equal(none['Reddit Data API'].state, 'pending');
   assert.equal(none['Wikipedia / Wikimedia Commons'].state, 'ok');
   const on = rows({ TICKETMASTER_API_KEY: 'k', FOURSQUARE_API_KEY: 'k', OPEN_METEO_API_KEY: 'k', OVERPASS_URL: 'https://x', REDDIT_TIPS_ENABLED: 'true' });
