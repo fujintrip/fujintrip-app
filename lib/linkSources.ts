@@ -150,9 +150,9 @@ export const LINK_SOURCES: LinkSource[] = [
     note: 'Tracked only when TRAVELPAYOUTS_MARKER is set; otherwise disclosed as earning nothing.',
   },
   {
-    id: 'omio', name: 'Omio', category: 'ground', status: 'pending',
-    role: 'Trains & buses', env: [], slotEnv: 'OMIO_AFFILIATE_LINK', via: 'Impact (pending approval)',
-    note: 'No link until Impact approval — the tracked link from Impact goes in OMIO_AFFILIATE_LINK.',
+    id: 'omio', name: 'Omio', category: 'ground', status: 'live',
+    role: 'Trains & buses between cities', env: [], slotEnv: 'OMIO_AFFILIATE_LINK', via: 'Impact',
+    note: 'Approved (Dec 16, 2026): the tracked Impact link in OMIO_AFFILIATE_LINK is the only Omio link shown — no route parameters are added to it. Empty slot → no Omio link.',
   },
   {
     id: 'mozio', name: 'Mozio', category: 'ground', status: 'pending',
@@ -283,6 +283,16 @@ export const LINK_SOURCES: LinkSource[] = [
     note: 'CC BY-SA text; photos shown only with author and licence from Commons.',
   },
   {
+    id: 'weatherapi', name: 'WeatherAPI.com', category: 'experience', status: 'live',
+    role: 'Weather forecast for trip dates (free plan: next 3 days; used before Open-Meteo)', env: [], keyEnv: 'WEATHERAPI_API_KEY', via: 'weatherapi.com',
+    note: 'Free plan allows commercial use; credit "Powered by WeatherAPI.com" (required) and its disclaimer line are shown; forecasts cached ≤ 24 h (we keep 3 h). Dates past the returned range say when the forecast opens.',
+  },
+  {
+    id: 'geoapify', name: 'Geoapify', category: 'experience', status: 'live',
+    role: 'Nearby restaurants & cafés, real walking / transit times between stops', env: [], keyEnv: 'GEOAPIFY_API_KEY', via: 'geoapify.com (free plan, 3,000 credits/day)',
+    note: 'Attribution "Powered by Geoapify" + © OpenStreetMap contributors shown. Capped at GEOAPIFY_DAILY_CAP (default 2500) calls/day; places cached 24 h.',
+  },
+  {
     id: 'openmeteo', name: 'Open-Meteo', category: 'experience', status: 'live',
     role: 'Weather forecast for trip dates (16 days ahead)', env: [], keyEnv: 'OPEN_METEO_API_KEY', via: 'open-meteo.com/en/pricing (commercial plan)',
     note: 'Free API is non-commercial only (their terms) — FujinTrip earns commission, so a paid key is needed. CC BY 4.0, attribution "Weather data by Open-Meteo.com".',
@@ -337,7 +347,8 @@ export function slotLink(id: string, env: Record<string, string | undefined>): s
 export function linkAllowed(id: string, env: Record<string, string | undefined> = {}): boolean {
   const src = linkSource(id);
   if (!src) return false;
-  if (src.status === 'live') return true;
+  // A live source whose link comes only from a slot (Omio): no slot, no link.
+  if (src.status === 'live') return src.slotEnv && !src.keyEnv ? slotLink(id, env) !== null : true;
   if (src.status === 'pending') return Boolean(src.plainLinkWhilePending) || slotLink(id, env) !== null;
   return false; // fare_source / not_approved: never a booking link
 }
@@ -363,6 +374,10 @@ export function sourceStatusRows(env: Record<string, string | undefined>): Sourc
       const set = has(s.keyEnv);
       state = set ? 'ok' : s.status === 'pending' ? 'pending' : 'missing';
       detail = set ? `${s.keyEnv} set` : `Off until ${s.keyEnv} is set (${s.via})`;
+    } else if (s.status === 'live' && s.slotEnv) {
+      const link = slotLink(s.id, env);
+      state = link ? 'ok' : 'missing';
+      detail = link ? `${s.slotEnv} set — tracked link shown` : `Off until ${s.slotEnv} holds the tracked https link (${s.via})`;
     } else if (s.id === 'reddit') {
       const on = (env.REDDIT_TIPS_ENABLED ?? '').trim().toLowerCase() === 'true';
       state = on ? 'test' : 'pending';

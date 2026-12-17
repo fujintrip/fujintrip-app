@@ -10,12 +10,28 @@
 // Forecast only: up to 16 days ahead. Further out, the guide says the
 // forecast opens 16 days before — no "typical weather" is invented.
 // Licence CC BY 4.0: show "Weather data by Open-Meteo.com" with a link.
+//
+// WeatherAPI.com (Dec 16, 2026 — key WEATHERAPI_API_KEY in DigitalOcean)
+// is used first when set. Facts from its docs/terms (read Dec 16, 2026):
+// GET https://api.weatherapi.com/v1/forecast.json?key=…&q=LAT,LON&days=1–14
+// → forecast.forecastday[].date, .day.maxtemp_c, .day.mintemp_c,
+// .day.daily_chance_of_rain, .day.condition.text/.code. The FREE plan
+// returns 3 days, Starter 7, so the honest range is whatever the API
+// actually returned — dates past it say when the forecast opens, never
+// a guessed or "typical" value. Free users must credit WeatherAPI.com;
+// forecasts may be cached at most 24 h (we keep 3 h); end users see
+// their disclaimer line.
 
 const FORECAST = 'https://customer-api.open-meteo.com/v1/forecast';
 const MAX_DAYS_AHEAD = 16;
 const CACHE_MS = 3 * 60 * 60 * 1000;
 
 export const OPEN_METEO_ATTRIBUTION = { text: 'Weather data by Open-Meteo.com', url: 'https://open-meteo.com/' };
+export const WEATHERAPI_ATTRIBUTION = { text: 'Powered by WeatherAPI.com', url: 'https://www.weatherapi.com/' };
+// WeatherAPI's terms require a disclaimer when data is passed to end users.
+export const WEATHERAPI_DISCLAIMER = 'Weather information displayed here is provided for general informational purposes only.';
+const WEATHERAPI_FORECAST = 'https://api.weatherapi.com/v1/forecast.json';
+const WEATHERAPI_MAX_DAYS = 14;
 
 export type DayWeather = {
   date: string;
@@ -27,11 +43,107 @@ export type DayWeather = {
 };
 
 export type WeatherResult =
-  | { state: 'ok'; source: 'Open-Meteo forecast'; days: DayWeather[]; checkedAt: string }
+  | {
+      state: 'ok';
+      source: 'Open-Meteo forecast' | 'WeatherAPI.com forecast';
+      days: DayWeather[];
+      checkedAt: string;
+      // Last date the forecast covers — dates after it are not shown.
+      coversUntil: string;
+      attribution: { text: string; url: string };
+      disclaimer: string | null;
+    }
   | { state: 'not_configured' | 'too_far' | 'past' | 'unavailable'; reason: string };
 
+export function weatherApiConfigured(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean((env.WEATHERAPI_API_KEY ?? '').trim());
+}
+
 export function weatherConfigured(env: Record<string, string | undefined> = process.env): boolean {
-  return Boolean((env.OPEN_METEO_API_KEY ?? '').trim());
+  return weatherApiConfigured(env) || Boolean((env.OPEN_METEO_API_KEY ?? '').trim());
+}
+
+export function parseWeatherApi(payload: unknown): DayWeather[] {
+  const days = (payload as { forecast?: { forecastday?: unknown[] } })?.forecast?.forecastday;
+  if (!Array.isArray(days)) return [];
+  const out: DayWeather[] = [];
+  for (const raw of days) {
+    const d = (raw ?? {}) as { date?: unknown; day?: Record<string, unknown> };
+    const day = d.day ?? {};
+    const max = Number(day.maxtemp_c);
+    const min = Number(day.mintemp_c);
+    const cond = (day.condition ?? {}) as { text?: unknown; code?: unknown };
+    const rain = day.daily_chance_of_rain;
+    if (typeof d.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d.date) || !Number.isFinite(max) || !Number.isFinite(min)) continue;
+    const text = typeof cond.text === 'string' ? cond.text.trim().slice(0, 40) : '';
+    out.push({
+      date: d.date,
+      tempMaxC: Math.round(max),
+      tempMinC: Math.round(min),
+      rainChancePct: typeof rain === 'number' && Number.isFinite(rain) ? Math.round(rain) : null,
+      code: Number.isFinite(Number(cond.code)) ? Number(cond.code) : -1,
+      summary: text || 'Mixed',
+    });
+  }
+  return out;
+}
+
+// Only the trip's dates inside what the API returned; if none of the
+// trip falls inside it, say when the forecast will cover it.
+export function clipToTrip(days: DayWeather[], startDate: string, endDate: string): { days: DayWeather[]; coversUntil: string | null } {
+  const coversUntil = days.length ? days[days.length - 1].date : null;
+  return { days: days.filter((d) => d.date >= startDate && d.date <= endDate), coversUntil };
+}
+
+async function weatherApiForecast(
+  input: { lat: number; lng: number; startDate: string; endDate: string },
+  fetchImpl: typeof fetch,
+  now: Date
+): Promise<WeatherResult> {
+  const startAhead = daysAhead(input.startDate, now);
+  const endAhead = daysAhead(input.endDate, now);
+  if (endAhead < 0) return { state: 'past', reason: 'These dates have passed.' };
+  if (startAhead > WEATHERAPI_MAX_DAYS - 1) {
+    return { state: 'too_far', reason: `The forecast opens closer to your trip — at most ${WEATHERAPI_MAX_DAYS} days before (fewer on our current plan).` };
+  }
+  const days = Math.min(WEATHERAPI_MAX_DAYS, Math.max(1, endAhead + 1));
+  const key = `wa|${input.lat.toFixed(2)}|${input.lng.toFixed(2)}|${days}|${now.toISOString().slice(0, 10)}`;
+  let all = cache.get(key)?.value;
+  if (!all || Date.now() - (cache.get(key)?.at ?? 0) >= CACHE_MS) {
+    const params = new URLSearchParams({
+      key: (process.env.WEATHERAPI_API_KEY ?? '').trim(),
+      q: `${input.lat},${input.lng}`,
+      days: String(days),
+      aqi: 'no',
+      alerts: 'no',
+    });
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      const res = await fetchImpl(`${WEATHERAPI_FORECAST}?${params}`, { signal: controller.signal }).finally(() => clearTimeout(timer));
+      if (!res.ok) return { state: 'unavailable', reason: `WeatherAPI.com answered ${res.status}` };
+      const parsed = parseWeatherApi(await res.json().catch(() => null));
+      if (!parsed.length) return { state: 'unavailable', reason: 'No forecast returned.' };
+      all = {
+        state: 'ok',
+        source: 'WeatherAPI.com forecast',
+        days: parsed,
+        checkedAt: new Date().toISOString(),
+        coversUntil: parsed[parsed.length - 1].date,
+        attribution: WEATHERAPI_ATTRIBUTION,
+        disclaimer: WEATHERAPI_DISCLAIMER,
+      };
+      cache.set(key, { at: Date.now(), value: all });
+    } catch {
+      return { state: 'unavailable', reason: 'Weather lookup failed.' };
+    }
+  }
+  if (all.state !== 'ok') return all;
+  const clipped = clipToTrip(all.days, input.startDate, input.endDate);
+  if (!clipped.days.length) {
+    return { state: 'too_far', reason: `The forecast currently runs to ${clipped.coversUntil}; your dates come into range closer to the trip.` };
+  }
+  return { ...all, days: clipped.days };
 }
 
 // WMO weather codes (Open-Meteo docs) → short words.
@@ -86,6 +198,7 @@ export async function tripWeather(
 ): Promise<WeatherResult> {
   if (!weatherConfigured()) return { state: 'not_configured', reason: 'Weather is not connected yet.' };
   if (!Number.isFinite(input.lat) || !Number.isFinite(input.lng)) return { state: 'unavailable', reason: 'No coordinates.' };
+  if (weatherApiConfigured()) return weatherApiForecast(input, fetchImpl, now);
   const startAhead = daysAhead(input.startDate, now);
   const endAhead = daysAhead(input.endDate, now);
   if (endAhead < 0) return { state: 'past', reason: 'These dates have passed.' };
@@ -113,7 +226,15 @@ export async function tripWeather(
     if (!res.ok) return { state: 'unavailable', reason: `Open-Meteo answered ${res.status}` };
     const days = parseForecast(await res.json().catch(() => null));
     if (!days.length) return { state: 'unavailable', reason: 'No forecast returned.' };
-    const value: WeatherResult = { state: 'ok', source: 'Open-Meteo forecast', days, checkedAt: new Date().toISOString() };
+    const value: WeatherResult = {
+      state: 'ok',
+      source: 'Open-Meteo forecast',
+      days,
+      checkedAt: new Date().toISOString(),
+      coversUntil: days[days.length - 1].date,
+      attribution: OPEN_METEO_ATTRIBUTION,
+      disclaimer: null,
+    };
     cache.set(key, { at: Date.now(), value });
     return value;
   } catch {

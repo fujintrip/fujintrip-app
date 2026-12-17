@@ -19,7 +19,16 @@ export type TravelLeg = {
   minutes: number | null;
   mode: 'walk' | 'transit' | 'unknown';
   label: string; // always says "estimate"
+  // Map positions, so the server can replace the estimate with a real
+  // routed time (Geoapify) — null when either end has no position.
+  fromPt: { lat: number; lng: number } | null;
+  toPt: { lat: number; lng: number } | null;
 };
+
+// A routed time replaces the estimate's label; the source is named.
+export function routedLabel(r: { minutes: number; mode: 'walk' | 'approximated_transit' }): string {
+  return r.mode === 'walk' ? `${r.minutes} min walk` : `≈ ${r.minutes} min by public transport (approximate)`;
+}
 
 export type DayPart = {
   part: DayPartName;
@@ -62,15 +71,17 @@ export function travelEstimate(a: TripActivity, b: TripActivity): TravelLeg {
   const from = a.place || a.title;
   const to = b.place || b.title;
   if (a.lat === null || a.lng === null || b.lat === null || b.lng === null) {
-    return { from, to, km: null, minutes: null, mode: 'unknown', label: 'Travel time not estimated (no map position)' };
+    return { from, to, km: null, minutes: null, mode: 'unknown', label: 'Travel time not estimated (no map position)', fromPt: null, toPt: null };
   }
-  const km = haversineKm({ lat: a.lat, lng: a.lng }, { lat: b.lat, lng: b.lng });
+  const fromPt = { lat: a.lat, lng: a.lng };
+  const toPt = { lat: b.lat, lng: b.lng };
+  const km = haversineKm(fromPt, toPt);
   const walkMin = Math.round(((km * 1.3) / 4.8) * 60);
   if (walkMin <= 25) {
-    return { from, to, km: Math.round(km * 10) / 10, minutes: Math.max(1, walkMin), mode: 'walk', label: `≈ ${Math.max(1, walkMin)} min walk (estimate)` };
+    return { from, to, km: Math.round(km * 10) / 10, minutes: Math.max(1, walkMin), mode: 'walk', label: `≈ ${Math.max(1, walkMin)} min walk (estimate)`, fromPt, toPt };
   }
   const transitMin = Math.round(((km * 1.3) / 18) * 60 + 8);
-  return { from, to, km: Math.round(km * 10) / 10, minutes: transitMin, mode: 'transit', label: `≈ ${transitMin} min by transit or taxi (estimate)` };
+  return { from, to, km: Math.round(km * 10) / 10, minutes: transitMin, mode: 'transit', label: `≈ ${transitMin} min by transit or taxi (estimate)`, fromPt, toPt };
 }
 
 export function dayParts(day: TripDay): DayPart[] {

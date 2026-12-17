@@ -7,7 +7,8 @@
 // that isn't connected shows nothing rather than a guess.
 import { useEffect, useState } from 'react';
 import type { TripDay, TripPlan } from '../../lib/tripPlan';
-import { dayParts, partAnchor, type DayPartName } from '../../lib/dayGuide';
+import { dayParts, partAnchor, routedLabel, type DayPartName } from '../../lib/dayGuide';
+import type { RoutedLeg } from '../../lib/geoapify';
 import { checkedLabel } from '../../lib/checkedLabel';
 import { embedsForCities } from '../../lib/socialEmbeds';
 import type { WeatherResult } from '../../lib/weather';
@@ -28,7 +29,13 @@ type GuideResponse = {
   weather: WeatherResult | null;
   events: EventsResult | null;
   parts: GuidePart[];
-  attributions: { weather: { text: string; url: string }; osm: { text: string; url: string } };
+  legs?: (RoutedLeg | null)[];
+  attributions: {
+    weather: { text: string; url: string };
+    osm: { text: string; url: string };
+    geoapify?: { text: string; url: string };
+    geoapifyOsm?: { text: string; url: string };
+  };
 };
 
 const PART_LABEL: Record<DayPartName, string> = { morning: '🌅 Morning', afternoon: '☀️ Afternoon', evening: '🌙 Evening' };
@@ -131,6 +138,9 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
   const stop = trip.stops.find((st) => st.city === day.city) ?? trip.stops[0];
   const sig = `${day.city}|${day.date ?? ''}|${day.activities.map((a) => a.place || a.title).join('|')}`;
   const [guide, setGuide] = useState<GuideResponse | null>(guideCache.get(sig) ?? null);
+  // Every leg of the day in order — sent for routing; answers come back
+  // in the same order.
+  const allLegs = parts.flatMap((p) => p.legs);
 
   useEffect(() => {
     if (guideCache.has(sig)) {
@@ -152,6 +162,7 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
           landmark: p.landmark ? { name: p.landmark.place || p.landmark.title, lat: p.landmark.lat, lng: p.landmark.lng } : null,
           anchor: partAnchor(p),
         })),
+        legs: allLegs.slice(0, 8).map((l) => ({ from: l.fromPt, to: l.toPt, mode: l.mode === 'walk' ? 'walk' : 'transit' })),
       }),
     })
       .then((r) => (r.ok ? r.json() : null))
@@ -185,8 +196,11 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
                 {guide.attributions.weather.text}
               </a>{' '}
               · {checkedLabel(guide.weather.checkedAt)}
+              {guide.weather.disclaimer ? ` · ${guide.weather.disclaimer}` : ''}
             </small>
           </span>
+        ) : guide?.weather?.state === 'ok' && day.date ? (
+          <small className={s.checked}>🌤️ The forecast runs to {guide.weather.coversUntil}; this day comes into range closer to the trip.</small>
         ) : guide?.weather && guide.weather.state === 'too_far' ? (
           <small className={s.checked}>🌤️ {guide.weather.reason}</small>
         ) : null}
@@ -299,18 +313,48 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
                   ))}
                 </ul>
                 <small className={s.checked}>
-                  {live.nearbyFood.source === 'OpenStreetMap' ? '© OpenStreetMap contributors' : 'Foursquare'} · not rated here ·{' '}
+                  {live.nearbyFood.source === 'Geoapify' ? (
+                    <>
+                      <a href={guide?.attributions.geoapify?.url ?? 'https://www.geoapify.com/'} target="_blank" rel="noopener noreferrer">
+                        Powered by Geoapify
+                      </a>{' '}
+                      · © OpenStreetMap contributors
+                    </>
+                  ) : live.nearbyFood.source === 'OpenStreetMap' ? (
+                    '© OpenStreetMap contributors'
+                  ) : (
+                    'Foursquare'
+                  )}{' '}
+                  · not rated here ·{' '}
                   {checkedLabel(live.nearbyFood.checkedAt)}
                 </small>
               </div>
             )}
             {p.legs.length > 0 && (
               <ul className={s.dgLegs}>
-                {p.legs.map((l, i) => (
-                  <li key={i}>
-                    {l.mode === 'walk' ? '🚶' : l.mode === 'transit' ? '🚇' : '↔️'} {l.from} → {l.to}: {l.label}
-                  </li>
-                ))}
+                {p.legs.map((l, i) => {
+                  const routed = guide?.legs?.[allLegs.indexOf(l)] ?? null;
+                  return (
+                    <li key={i}>
+                      {(routed ? routed.mode === 'walk' : l.mode === 'walk') ? '🚶' : l.mode === 'unknown' ? '↔️' : '🚇'} {l.from} → {l.to}:{' '}
+                      {routed ? (
+                        <>
+                          {routedLabel(routed)}{' '}
+                          <small className={s.checked}>
+                            {guide?.attributions.geoapify && (
+                              <a href={guide.attributions.geoapify.url} target="_blank" rel="noopener noreferrer">
+                                {guide.attributions.geoapify.text}
+                              </a>
+                            )}{' '}
+                            · {guide?.attributions.geoapifyOsm?.text}
+                          </small>
+                        </>
+                      ) : (
+                        l.label
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

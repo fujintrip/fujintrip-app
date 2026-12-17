@@ -167,6 +167,9 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
       return true; // affiliate approved, a_aid built in (env may override)
     case 'fareharbor':
       return isLinkTemplate(config.fareHarborLink);
+    case 'omio':
+      // Approved via Impact: tracked only when the Impact link is in the slot.
+      return isLinkTemplate(config.slots?.OMIO_AFFILIATE_LINK);
     case 'walksdevour':
       return isLinkTemplate(config.walksDevourLink);
     case 'airalo':

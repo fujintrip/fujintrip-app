@@ -17,7 +17,7 @@ const CACHE_MS = 24 * 60 * 60 * 1000;
 
 export type NearbyPlace = { id: string; name: string; category: string | null; address: string | null; distanceM: number | null; lat: number | null; lng: number | null };
 export type NearbyResult =
-  | { state: 'ok'; source: 'Foursquare' | 'OpenStreetMap'; places: NearbyPlace[]; checkedAt: string }
+  | { state: 'ok'; source: 'Foursquare' | 'OpenStreetMap' | 'Geoapify'; places: NearbyPlace[]; checkedAt: string }
   | { state: 'not_configured' | 'unavailable'; reason: string };
 
 export function foursquareConfigured(env: Record<string, string | undefined> = process.env): boolean {

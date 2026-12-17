@@ -62,7 +62,9 @@ test('link sources: owner-reported statuses', () => {
   assert.equal(st('duffel'), 'not_approved');
   assert.equal(st('etraveli'), 'pending');
   for (const id of ['viator', 'getyourguide', 'klook', 'tourradar', 'discovercars', 'welcomepickups', 'liteapi', 'expedia']) assert.equal(st(id), 'live', id);
-  for (const id of ['booking', 'civitatis', 'walksdevour', 'tiqets', 'fareharbor', 'omio', 'mozio', 'raileurope', 'cruisebound']) assert.equal(st(id), 'pending', id);
+  for (const id of ['booking', 'civitatis', 'walksdevour', 'tiqets', 'fareharbor', 'mozio', 'raileurope', 'cruisebound']) assert.equal(st(id), 'pending', id);
+  // Omio approved via Impact (Dec 16, 2026): live, but its only link is the tracked slot link.
+  assert.equal(st('omio'), 'live');
   assert.equal(new Set(LINK_SOURCES.map((s) => s.id)).size, LINK_SOURCES.length, 'ids unique');
 });
 
@@ -86,7 +88,7 @@ test('status rows: one per link source, with the env vars each needs', () => {
   assert.equal(rows.length, LINK_SOURCES.length);
   for (const r of rows) assert.ok(r.env.length > 0, `${r.name} lists its env`);
   const by = (n) => rows.find((r) => r.name === n);
-  for (const n of ['Omio', 'Cruisebound', 'Rail Europe', 'Mozio']) {
+  for (const n of ['Cruisebound', 'Rail Europe', 'Mozio']) {
     assert.equal(by(n).state, 'pending', n);
     assert.match(by(n).detail, /no link shown/, n);
     assert.match(by(n).env, /_AFFILIATE_LINK \(slot\)/, n);
@@ -98,7 +100,9 @@ test('status rows: one per link source, with the env vars each needs', () => {
   assert.equal(by('DiscoverCars').state, 'ok', 'built-in ID');
   assert.equal(by('Booking.com').state, 'pending');
   assert.equal(sourceStatusRows({ BOOKING_AFFILIATE_ID: '1' }).find((r) => r.name === 'Booking.com').state, 'test');
-  assert.equal(sourceStatusRows({ OMIO_AFFILIATE_LINK: 'https://x.example/y' }).find((r) => r.name === 'Omio').state, 'test');
+  assert.equal(by('Omio').state, 'missing', 'live but no link until the tracked link is set');
+  assert.match(by('Omio').detail, /Off until OMIO_AFFILIATE_LINK/);
+  assert.equal(sourceStatusRows({ OMIO_AFFILIATE_LINK: 'https://x.example/y' }).find((r) => r.name === 'Omio').state, 'ok');
   assert.equal(JSON.stringify(sourceStatusRows({ LETSFG_API_KEY: 'secret-key-value' })).includes('secret-key-value'), false, 'never prints a key');
 });
 

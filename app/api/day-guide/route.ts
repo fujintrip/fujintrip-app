@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { clientIp, rateLimitOk } from '../../../lib/serverStore';
 import { tripWeather, OPEN_METEO_ATTRIBUTION, type WeatherResult } from '../../../lib/weather';
+import { GEOAPIFY_ATTRIBUTION, GEOAPIFY_OSM_ATTRIBUTION, geoapifyPlacesNear, geoapifyRoute, type RoutedLeg } from '../../../lib/geoapify';
 import { eventsNear, type EventsResult } from '../../../lib/ticketmaster';
 import { foursquareFoodNear, type NearbyResult } from '../../../lib/foursquare';
 import { matchOsm, osmAround, OSM_ATTRIBUTION } from '../../../lib/overpass';
@@ -16,6 +17,10 @@ import { viatorSearchUrl } from '../../../lib/bookLinks';
  * website, a Viator tickets search link, and restaurants near it —
  * every block with its source and checked time, or an honest
  * not_configured / unavailable state. Nothing is invented.
+ * Optional legs: [{ from: {lat,lng}, to: {lat,lng}, mode: 'walk'|'transit' }]
+ * (max 8) → real walking / approximate transit times from Geoapify
+ * routing; a leg it can't route stays the client's labelled estimate.
+ * Nearby food: Geoapify first, then Foursquare, then own-endpoint OSM.
  */
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +49,18 @@ export async function POST(req: NextRequest) {
     };
   });
 
+  const pt = (v: unknown) => {
+    const o = (v ?? {}) as Record<string, unknown>;
+    return num(o.lat) !== null && num(o.lng) !== null ? { lat: num(o.lat)!, lng: num(o.lng)! } : null;
+  };
+  const legsIn = (Array.isArray(body.legs) ? body.legs : []).slice(0, 8).map((raw) => {
+    const l = (raw ?? {}) as Record<string, unknown>;
+    return { from: pt(l.from), to: pt(l.to), mode: l.mode === 'walk' ? ('walk' as const) : ('approximated_transit' as const) };
+  });
+  const legsP: Promise<(RoutedLeg | null)[]> = Promise.all(
+    legsIn.map((l) => (l.from && l.to ? geoapifyRoute(l.from, l.to, l.mode).catch(() => null) : Promise.resolve(null)))
+  );
+
   const weatherP: Promise<WeatherResult | null> =
     date && lat !== null && lng !== null ? tripWeather({ lat, lng, startDate: date, endDate: date }) : Promise.resolve(null);
   const eventsP: Promise<EventsResult | null> =
@@ -52,11 +69,17 @@ export async function POST(req: NextRequest) {
   const partResults = await Promise.all(
     parts.map(async (p) => {
       const anchor = p.anchor;
-      const [wiki, osm, fsq] = await Promise.all([
+      const [wiki, osm, geo] = await Promise.all([
         p.landmark ? landmarkInfo(p.landmark.name).catch(() => null) : Promise.resolve(null as WikiLandmark | null),
         anchor ? osmAround(anchor.lat, anchor.lng, 600) : Promise.resolve({ configured: false, places: [], checkedAt: null }),
-        anchor ? foursquareFoodNear(anchor.lat, anchor.lng) : Promise.resolve({ state: 'unavailable', reason: 'No map position.' } as NearbyResult),
+        anchor ? geoapifyPlacesNear(anchor.lat, anchor.lng) : Promise.resolve({ state: 'unavailable', reason: 'No map position.' } as NearbyResult),
       ]);
+      const fsq: NearbyResult =
+        geo.state === 'ok' && geo.places.length
+          ? geo
+          : anchor
+            ? await foursquareFoodNear(anchor.lat, anchor.lng)
+            : { state: 'unavailable', reason: 'No map position.' };
       const osmMatch = p.landmark ? matchOsm(p.landmark.name, osm.places) : null;
       let nearbyFood: NearbyResult = fsq;
       if (fsq.state !== 'ok' && osm.configured && osm.checkedAt) {
@@ -81,13 +104,19 @@ export async function POST(req: NextRequest) {
     })
   );
 
-  const [weather, events] = await Promise.all([weatherP, eventsP]);
+  const [weather, events, routed] = await Promise.all([weatherP, eventsP, legsP]);
   return NextResponse.json({
     city,
     date,
     weather,
     events: events && events.state === 'ok' ? { ...events, events: events.events.filter((e) => e.date === date).slice(0, 5) } : events,
     parts: partResults,
-    attributions: { weather: OPEN_METEO_ATTRIBUTION, osm: OSM_ATTRIBUTION },
+    legs: routed,
+    attributions: {
+      weather: weather && weather.state === 'ok' ? weather.attribution : OPEN_METEO_ATTRIBUTION,
+      osm: OSM_ATTRIBUTION,
+      geoapify: GEOAPIFY_ATTRIBUTION,
+      geoapifyOsm: GEOAPIFY_OSM_ATTRIBUTION,
+    },
   });
 }

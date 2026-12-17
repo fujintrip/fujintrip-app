@@ -39,6 +39,7 @@ import {
   type AffiliateConfig,
 } from '../../lib/bookLinks';
 import { tourRadarLinksFor } from '../../lib/tourRadarLinks';
+import { slotLink } from '../../lib/linkSources';
 import { DayGuide } from './DayGuide';
 import { checkedLabel } from '../../lib/checkedLabel';
 import { liveSoFar, priceLadder } from '../../lib/priceLadder';
@@ -1018,6 +1019,17 @@ function Bookings({
   const legs = stopDates(trip);
   const cheapestFlight = flights?.offers.length ? flights.offers.reduce((a, b) => (b.price < a.price ? b : a)) : null;
   const tours = tourRadarLinksFor([...trip.stops.map((st) => st.city), ...trip.stops.map((st) => st.country)]);
+  // Ground legs between consecutive stops; the plan's own transport
+  // activity for that day, if any, says how the AI planned the hop.
+  const hops = trip.stops.slice(1).map((st, i) => {
+    const from = trip.stops[i].city;
+    const move = trip.days
+      .filter((d) => d.city === st.city || d.city === from)
+      .flatMap((d) => d.activities)
+      .find((a) => a.kind === 'transport' && `${a.title} ${a.description}`.toLowerCase().includes(st.city.toLowerCase()));
+    return { from, to: st.city, how: move ? move.title : '' };
+  });
+  const omioLink = slotLink('omio', affiliates.slots ?? {});
   return (
     <div className={s.bookList}>
       <Fold
@@ -1168,6 +1180,36 @@ function Bookings({
           </Fold>
         );
       })}
+      {hops.length > 0 && (
+        <Fold
+          icon="🚆"
+          title="Between cities"
+          sub={`${hops.map((h) => `${h.from} → ${h.to}`).join(' · ')}${omioLink ? ' · trains & buses on Omio' : ''}`}
+        >
+          <ul className={s.offerList}>
+            {hops.map((h) => (
+              <li key={`${h.from}-${h.to}`}>
+                <div>
+                  <b>
+                    {h.from} → {h.to}
+                  </b>
+                  <small>{h.how ? `In your plan: ${h.how}` : 'Train or bus — times and fares are on the operator’s site'}</small>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {omioLink ? (
+            <>
+              <a className={s.linkBtn} href={omioLink} target="_blank" rel="noopener noreferrer sponsored">
+                Trains & buses on Omio ↗
+              </a>
+              <p className={s.fineprint}>Enter your route and date on Omio — prices are live there. {commissionDisclosure('omio', affiliates)}</p>
+            </>
+          ) : (
+            <p className={s.muted}>Booking between cities isn&apos;t connected yet — check the national railway or bus operator for times and fares.</p>
+          )}
+        </Fold>
+      )}
       {tours.length ? (
         <Fold icon="🧭" title="Multi-day tours" sub={`${tours.length} on TourRadar`}>
           <div className={s.unlockBtns}>

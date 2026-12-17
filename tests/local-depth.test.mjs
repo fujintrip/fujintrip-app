@@ -133,7 +133,7 @@ test('landmarkInfo: summary → page image → Commons, with a descriptive User-
 // ---- Open-Meteo ---------------------------------------------------------
 
 test('weather: commercial key required; forecast window 16 days; nothing invented', async () => {
-  await withEnv({ OPEN_METEO_API_KEY: undefined }, async () => {
+  await withEnv({ OPEN_METEO_API_KEY: undefined, WEATHERAPI_API_KEY: undefined }, async () => {
     assert.equal(weatherConfigured(), false);
     assert.equal((await tripWeather({ lat: 1, lng: 1, startDate: '2026-12-20', endDate: '2026-12-21' })).state, 'not_configured');
   });
@@ -144,7 +144,7 @@ test('weather: commercial key required; forecast window 16 days; nothing invente
     seen = url;
     return json({ daily: { time: ['2026-12-20'], temperature_2m_max: [18.4], temperature_2m_min: [11.2], precipitation_probability_max: [40], weather_code: [61] } });
   };
-  await withEnv({ OPEN_METEO_API_KEY: 'om-key' }, async () => {
+  await withEnv({ OPEN_METEO_API_KEY: 'om-key', WEATHERAPI_API_KEY: undefined }, async () => {
     const far = await tripWeather({ lat: 38.7, lng: -9.1, startDate: '2027-02-01', endDate: '2027-02-03' }, fake, now);
     assert.equal(far.state, 'too_far');
     assert.match(far.reason, /16 days/);
