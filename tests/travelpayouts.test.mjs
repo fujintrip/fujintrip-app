@@ -133,7 +133,7 @@ test('no token: not configured, available false, fetch never called', async () =
     assert.equal(r.reason, 'not-configured');
     assert.equal(r.farePerTraveler, null);
     assert.equal(r.total, null);
-    assert.ok(r.label.includes('not connected'), 'label says the token is missing');
+    assert.ok(r.label.includes('aren’t shown here yet') && !/TRAVELPAYOUTS|token/.test(r.label), 'honest empty label, no setup text');
     assert.equal(called, 0);
   } finally {
     restore();

@@ -146,6 +146,8 @@ export type AffiliateConfig = {
   // pasted from the partner dashboard after approval. Empty until then,
   // and a pending source shows no link while its slot is empty.
   slots?: Record<string, string | undefined>;
+  // Omio FIRSTTRIP10 promo switch (lib/omioPromo.ts); off unless set.
+  omioPromo?: boolean;
 };
 
 export const EMPTY_AFFILIATES: AffiliateConfig = {};

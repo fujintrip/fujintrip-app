@@ -1014,7 +1014,7 @@ test('reels: upload, post, feed, OG page, wrong-token edit, report-hide', async 
   const media = uploadJson.media;
   assert.equal(media.kind, 'photo');
   assert.equal(media.storage, 'local-dev', 'Spaces is not configured here, so the store says so');
-  assert.ok(uploadJson.note.includes('not configured') || uploadJson.note.includes('this server'), 'the storage note is honest');
+  assert.ok(uploadJson.note.includes('saved and visible') && !/Spaces|keys/.test(uploadJson.note), 'the storage note is plain, no setup text');
 
   const created = await fetch(`${BASE}/api/reels`, {
     method: 'POST',

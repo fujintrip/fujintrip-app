@@ -68,7 +68,7 @@ export function cachedLabel(checkedAt: string): string {
 }
 
 const EMPTY_LABEL =
-  'Competitor fares are not connected yet — add the free Travelpayouts token (TRAVELPAYOUTS_TOKEN) and cached fares will appear here, labeled cached. Nothing invented in the meantime.';
+  'Cached fares from other sites aren’t shown here yet. Nothing is invented in the meantime.';
 
 // Origin city → IATA, destination (route display name or city) → the
 // IATA of the route's FIRST city (the fare destination — the trip's

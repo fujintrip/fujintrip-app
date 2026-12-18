@@ -349,7 +349,7 @@ function planTrip(args: Json): ToolResult {
 // --- search_flights ----------------------------------------------------
 
 const PUBLIC_REASON: Record<string, string> = {
-  no_key: 'Live fares are not connected on FujinTrip right now, so no fare was checked.',
+  no_key: 'Live fares aren’t available on FujinTrip right now, so no fare was checked.',
   no_airport_code: 'FujinTrip has no airport code for one of those places, so no live fare was checked. Try a nearby city or its IATA code.',
   no_offers: 'Ignav found no live fares for these dates.',
   rate_limited: 'The fare source is busy right now — try again shortly.',

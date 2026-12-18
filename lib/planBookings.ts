@@ -14,6 +14,8 @@
 // Deep links are built only from verified patterns (lib/bookLinks.ts).
 // Where only the partner's tracked homepage is verified, the label says
 // what to search there — a destination URL is never guessed.
+import { OMIO_PROMO, omioPromoActive } from './omioPromo';
+import { trackedProductUrl } from './viator';
 import {
   BOOK_SOURCE_NAMES,
   type AffiliateConfig,
@@ -54,6 +56,7 @@ export type BookItem = {
   label: string; // button text, ends with ↗
   url: string;
   hint?: string; // what to do on the partner's site, when it's a homepage
+  offer?: string; // a partner promo, shown only inside its valid window
   disclosure: string;
 };
 
@@ -143,7 +146,12 @@ export function planBookings(
   // 6 — getting around: Omio between cities, a car when the plan drives.
   const omio = slotLink('omio', config.slots ?? {});
   if (cities.length > 1 && omio && linkCarriesTracking('omio', config)) {
-    items.push(item('ground', 'omio', omio, 'Trains & buses on Omio ↗', config, { hint: `Enter ${cities.slice(0, 2).join(' → ')} and your date there.` }));
+    items.push(
+      item('ground', 'omio', omio, 'Trains & buses on Omio ↗', config, {
+        hint: `Enter ${cities.slice(0, 2).join(' → ')} and your date there.`,
+        ...(omioPromoActive(Boolean(config.omioPromo)) ? { offer: OMIO_PROMO.text } : {}),
+      })
+    );
   } else if (cities.length > 1) missing.push({ step: 'ground', reason: 'Train and bus booking isn’t available yet.' });
   if (tripInvolvesDriving(trip)) {
     items.push(item('ground', 'discovercars', discovercarsUrl(config), 'Rental cars on DiscoverCars ↗', config, { hint: `Enter pickup in ${first} and your dates there.` }));
@@ -184,6 +192,11 @@ export function chosenBookLink(
   if (!step) return null;
   if (choice.liveUrl && /^https:\/\//.test(choice.liveUrl) && step === 'flights') {
     return item('flights', 'letsfg', choice.liveUrl, 'Book this fare on LetsFG ↗', config);
+  }
+  // A live Viator product: its own productUrl, which carries our PID.
+  if (choice.liveUrl && step === 'activities') {
+    const tracked = trackedProductUrl(choice.liveUrl);
+    if (tracked) return item('activities', 'viator', tracked, 'Book this on Viator ↗', config, { city: choice.city ?? undefined });
   }
   const city = choice.city || trip?.stops[0]?.city || '';
   const place = (choice.place ?? '').trim();

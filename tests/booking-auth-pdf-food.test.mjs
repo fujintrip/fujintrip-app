@@ -13,7 +13,7 @@ import { PdfDoc, toWinAnsi } from '../lib/pdf.ts';
 import { planToPdf, downloadAccess } from '../lib/planDownload.ts';
 import { sanitizeTrip, reconcileDates, tripNights, plausiblePin } from '../lib/tripPlan.ts';
 import { parseOfferedOptions, toolResultText, SYSTEM_PROMPT, TOOLS } from '../lib/plannerAgent.ts';
-import { __resetTripadvisor, parseLocation, tripadvisorRestaurant } from '../lib/tripadvisor.ts';
+import { __resetTripadvisor, parseLocation, tripadvisorPlace } from '../lib/tripadvisor.ts';
 import { publicReason } from '../lib/publicReason.ts';
 import { sourceStatusRows } from '../lib/linkSources.ts';
 
@@ -197,7 +197,7 @@ test('food: dishes + named restaurants sanitized; prompt and schema ask for them
   assert.ok(tool.input_schema.required.includes('food'));
   assert.match(SYSTEM_PROMPT, /never invent ratings, reviews or awards/);
   const eat = src('../components/planner/BookAndEat.tsx');
-  assert.match(eat, /on Tripadvisor/);
+  assert.match(eat, /<TripadvisorFoldout name=\{r\.name\}/, 'Tripadvisor only in the fold-out');
   assert.match(eat, /No rating from a connected source yet/);
 });
 
@@ -214,10 +214,11 @@ test('Tripadvisor (Terra): one name-matched search, then the cached ID only; att
   const loc = { id: '123', names: { primary: 'Najd Village Restaurant' }, urls: { tripadvisor: { main: 'https://www.tripadvisor.com/Restaurant_Review-g293995-d123' } }, traveler_ratings: { overall: { rating: 4.5, count: 1234, icon_url: 'https://static.tacdn.com/img2/ratings/traveler/4.5.svg' } }, rankings: [{ display_text: '#12 of 4,000 restaurants in Riyadh' }], price_level: 'Mid Range' };
   const fake = async (url, init) => {
     calls.push({ url: String(url), key: init?.headers?.['X-API-Key'] });
-    return { ok: true, status: 200, json: async () => (String(url).includes('/search') ? { data: [loc] } : loc) };
+    const u = String(url);
+    return { ok: true, status: 200, json: async () => (u.includes('/search') ? { data: [loc] } : u.includes('/reviews') || u.includes('/photos') ? { data: [] } : loc) };
   };
   try {
-    const r = await tripadvisorRestaurant({ name: 'Najd Village', city: 'Riyadh' }, { fetch: fake, usage });
+    const r = await tripadvisorPlace({ name: 'Najd Village', city: 'Riyadh', category: 'RESTAURANT' }, { fetch: fake, usage });
     assert.equal(r.state, 'ok');
     assert.equal(r.place.reviewCount, 1234);
     assert.equal(r.place.ranking, '#12 of 4,000 restaurants in Riyadh');
@@ -225,10 +226,10 @@ test('Tripadvisor (Terra): one name-matched search, then the cached ID only; att
     assert.match(calls[0].url, /^https:\/\/terra\.tripadvisor\.com\/api\/locations\/search\?query=Najd\+Village&category=RESTAURANT&search_type=NAME&size=1&geo_name=Riyadh&version=1$/);
     assert.equal(calls[0].key, 'k', 'key in the X-API-Key header, never the URL');
     assert.ok(!calls[0].url.includes('key='));
-    const again = await tripadvisorRestaurant({ name: 'Najd Village', city: 'Riyadh' }, { fetch: fake, usage });
+    const again = await tripadvisorPlace({ name: 'Najd Village', city: 'Riyadh', category: 'RESTAURANT' }, { fetch: fake, usage });
     assert.equal(again.state, 'ok');
-    assert.match(calls[1].url, /\/locations\/123\?version=1$/, 'only the location ID is cached; the rating is fetched fresh');
-    assert.equal(used.all, 2, 'one billable entity per lookup');
+    assert.match(calls[3].url, /\/locations\/123\?version=1$/, 'only the location ID is cached; the rating is fetched fresh');
+    assert.equal(Object.values(used)[0], 6, 'search/details + reviews + photos: 3 entities per fold-out');
     assert.equal(parseLocation({ id: 1, names: 'x', urls: { tripadvisor: { main: 'https://evil.example/' } } }), null, 'links only to tripadvisor');
   } finally {
     process.env = prev;

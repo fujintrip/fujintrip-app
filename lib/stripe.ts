@@ -170,7 +170,7 @@ export async function createPaymentIntent(opts: {
       ok: false,
       error: 'stripe_not_configured',
       message:
-        'Stripe is not connected — set STRIPE_SECRET_KEY (a real sk_test_… test key) in DigitalOcean and Deploy. Nothing was charged.',
+        'Payments aren’t available right now. Nothing was charged.',
     };
   }
   if (!Number.isInteger(opts.amountCents) || opts.amountCents <= 0) {

@@ -4,6 +4,7 @@
 // secret is ever included: these IDs ride in the links themselves.
 import type { AffiliateConfig } from './bookLinks';
 import { LINK_SOURCES } from './linkSources';
+import { omioPromoEnabledFromEnv } from './omioPromo';
 
 export function affiliatesFromEnv(env: Record<string, string | undefined> = process.env): AffiliateConfig {
   const clean = (name: string) => {
@@ -28,6 +29,7 @@ export function affiliatesFromEnv(env: Record<string, string | undefined> = proc
       aviasales: clean('TRAVELPAYOUTS_PROGRAM_AVIASALES'),
     },
     aviasalesTemplate: clean('AVIASALES_LINK_TEMPLATE'),
+    omioPromo: omioPromoEnabledFromEnv(env),
     slots: Object.fromEntries(LINK_SOURCES.filter((s) => s.slotEnv).map((s) => [s.slotEnv as string, clean(s.slotEnv as string)])),
   };
 }

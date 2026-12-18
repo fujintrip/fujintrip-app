@@ -2,20 +2,21 @@
 // Fujin AI offers, ONLY from sources we may display, each with its credit:
 //  - Wikimedia Commons photos (author + licence; openly licensed, cached
 //    7 days in lib/wikipedia.ts) for sights, tours and cities;
-//  - Tripadvisor (Terra) rating + photo for restaurants, hotels and
-//    sights — fetched fresh, never cached (Terra policy), linked back;
-//  - Google Places rating/photo as the fallback — fetched fresh on the
-//    traveler's view, never stored (Google terms).
+//  - Google Places rating/photo — fetched fresh on the traveler's view,
+//    never stored (Google terms);
+//  - live Viator activities carry their own photo and rating (lib/viator.ts).
+// Tripadvisor is never looked up here: its Terra content loads only when the
+// traveler opens a card's "Tripadvisor reviews" fold-out.
 // Nothing found → no photo and no rating; the card shows its designed
 // fallback. A rating is never invented and nothing is scraped.
 import { fetchPlaceDetails, fetchPlaceRating } from './googlePlaces';
 import { landmarkInfo } from './wikipedia';
-import { sameName, tripadvisorPlace, type TaCategory, type TaDeps } from './tripadvisor';
+import { sameName } from './tripadvisor';
 
 export type CardKind = 'flight' | 'stay' | 'activity' | 'restaurant' | 'transfer' | 'ground' | 'place' | 'idea';
 export type CardPhoto = {
   url: string;
-  source: 'Wikimedia Commons' | 'Tripadvisor' | 'Google';
+  source: 'Wikimedia Commons' | 'Viator' | 'Google';
   credit: string | null; // author, when the source names one
   creditUrl: string | null; // where the photo / its licence lives
   license: string | null;
@@ -23,20 +24,17 @@ export type CardPhoto = {
 export type CardRating = {
   value: number;
   count: number | null;
-  source: 'Tripadvisor' | 'Google';
+  source: 'Viator' | 'Google';
   url: string | null;
-  imageUrl: string | null; // Tripadvisor's own bubble image
+  imageUrl: string | null;
 };
 export type PlaceCard = { photo: CardPhoto | null; rating: CardRating | null; priceLevel: string | null; checkedAt: string };
 export type CardInput = { name: string; city: string; kind: CardKind };
 
 export type CardDeps = {
   fetch?: typeof fetch;
-  ta?: TaDeps;
   wiki?: typeof landmarkInfo;
 };
-
-const TA_CATEGORY: Partial<Record<CardKind, TaCategory>> = { restaurant: 'RESTAURANT', stay: 'HOTEL', activity: 'ATTRACTION' };
 
 async function wikiPhoto(name: string, deps: CardDeps): Promise<CardPhoto | null> {
   const info = await (deps.wiki ?? landmarkInfo)(name, deps.fetch ?? fetch).catch(() => null);
@@ -64,17 +62,6 @@ export async function placeCard(input: CardInput, deps: CardDeps = {}): Promise<
   // Sights and tours: the Commons photo first (free, licensed).
   const wiki = input.kind === 'activity' ? await wikiPhoto(name, deps) : null;
   const card: PlaceCard = { ...empty, photo: wiki };
-
-  const category = TA_CATEGORY[input.kind];
-  if (category) {
-    const ta = await tripadvisorPlace({ name, city, category, photo: !wiki }, { fetch: deps.fetch, ...deps.ta });
-    if (ta.state === 'ok') {
-      const p = ta.place;
-      if (p.rating !== null) card.rating = { value: p.rating, count: p.reviewCount, source: 'Tripadvisor', url: p.url, imageUrl: p.ratingImageUrl };
-      if (!card.photo && p.photo) card.photo = { url: p.photo.url, source: 'Tripadvisor', credit: p.photo.by, creditUrl: p.photo.link, license: null };
-      card.priceLevel = p.priceLevel;
-    }
-  }
 
   // Google fallback: details (photo + rating) when we still need a photo,
   // the cheaper rating lookup when only the rating is missing.

@@ -167,7 +167,8 @@ test('createPaymentIntent without a key returns stripe_not_configured, never cha
   assert.equal(res.ok, false);
   if (!res.ok) {
     assert.equal(res.error, 'stripe_not_configured');
-    assert.match(res.message, /STRIPE_SECRET_KEY/);
+    assert.match(res.message, /Payments aren’t available right now\. Nothing was charged\./);
+    assert.doesNotMatch(res.message, /STRIPE_SECRET_KEY/, 'no env names for travelers');
   }
 });
 

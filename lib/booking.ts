@@ -598,7 +598,7 @@ export async function searchFlightOffers(opts: {
       mode: mode === 'none' ? 'not_configured' : mode,
       label:
         res.status === 401
-          ? 'Duffel rejected the API key — check DUFFEL_API_KEY in DigitalOcean (test keys start with test_).'
+          ? 'Live fares aren’t available right now.'
           : `Duffel lookup failed (${res.status || 'network'})${detail?.title ? `: ${detail.title}` : ''} — no live fares right now.`,
     };
   }

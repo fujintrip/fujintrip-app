@@ -10,14 +10,15 @@
 // as prices.
 //
 // Eat like a local: the plan's traditional dishes and named restaurants,
-// with ratings from Tripadvisor (bubbles, review count, ranking,
-// attribution, link back) or Google, fetched from /api/food-ratings. A
+// with Google ratings fetched fresh from /api/food-ratings, and a
+// "Tripadvisor reviews" fold-out that loads only when opened. A
 // restaurant with no rating says so — none is invented.
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { AffiliateConfig } from '../../lib/bookLinks';
 import { BOOK_STEP_TITLES, planBookings, type BookItem, type BookStep } from '../../lib/planBookings';
 import type { FlightsResult, StaysResult } from '../../lib/plannerAgent';
 import { formatUsd, googleMapsUrl, type CityFood, type TripPlan } from '../../lib/tripPlan';
+import { TripadvisorFoldout } from './TripadvisorFoldout';
 import type { FoodRating } from '../../lib/foodRatings';
 import { checkedLabel } from '../../lib/checkedLabel';
 import { tourRadarLinksFor } from '../../lib/tourRadarLinks';
@@ -61,6 +62,13 @@ function LinkButtons({ items }: { items: BookItem[] }) {
             ))}
         </ul>
       )}
+      {items
+        .filter((i) => i.offer)
+        .map((i) => (
+          <p key={`offer-${i.label}`} className={s.bookHints}>
+            {i.offer}
+          </p>
+        ))}
       <p className={s.fineprint}>{disclosures.join(' ')}</p>
     </>
   );
@@ -223,27 +231,6 @@ function useFoodRatings(city: string, names: string[]): Ratings {
 function RatingLine({ r }: { r: FoodRating | undefined }) {
   if (!r) return <small className={s.muted}>Checking ratings…</small>;
   if (r.source === null) return <small className={s.muted}>No rating from a connected source yet.</small>;
-  if (r.source === 'Tripadvisor') {
-    return (
-      <span className={s.taRating}>
-        {r.ratingImageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={r.ratingImageUrl} alt={`${r.rating} of 5 bubbles`} width={88} height={16} />
-        ) : (
-          <b>{r.rating}/5</b>
-        )}{' '}
-        <a href={r.url ?? '#'} target="_blank" rel="noopener noreferrer">
-          {r.reviewCount ? `${r.reviewCount.toLocaleString()} reviews` : 'reviews'} on Tripadvisor
-        </a>
-        {r.ranking && r.rankingAsOf && (
-          <small>
-            {' '}
-            · {r.ranking} ({r.rankingAsOf})
-          </small>
-        )}
-      </span>
-    );
-  }
   return (
     <span className={s.taRating}>
       ★ {r.rating.toFixed(1)}
@@ -264,7 +251,6 @@ function CityEats({ food, tourItem }: { food: CityFood; tourItem?: BookItem }) {
     food.city,
     food.restaurants.map((r) => r.name)
   );
-  const anyTa = Object.values(ratings).some((r) => r.source === 'Tripadvisor');
   return (
     <div className={s.eatCity}>
       <h4 className={s.bookSub}>{food.city}</h4>
@@ -293,6 +279,7 @@ function CityEats({ food, tourItem }: { food: CityFood; tourItem?: BookItem }) {
                     {[r.area, r.dish ? `order: ${r.dish}` : '', r.priceLevel].filter(Boolean).join(' · ')}
                   </small>
                   <RatingLine r={ratings[r.name]} />
+                  <TripadvisorFoldout name={r.name} city={food.city} category="RESTAURANT" />
                 </div>
                 <div className={s.offerPrice}>
                   <a className={s.offerLink} href={googleMapsUrl(r.name, food.city)} target="_blank" rel="noopener noreferrer">
@@ -302,7 +289,6 @@ function CityEats({ food, tourItem }: { food: CityFood; tourItem?: BookItem }) {
               </li>
             ))}
           </ul>
-          {anyTa && <p className={s.fineprint}>Ratings from Tripadvisor.</p>}
         </>
       )}
       {tourItem && (

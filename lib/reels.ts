@@ -291,7 +291,7 @@ export function ogForPost(post: ReelPost, tripTotal: number | null): { title: st
 // connected: the photo is stored, it is just stored on this server for
 // now — never claimed to be in FujinTrip media storage.
 export function spacesConfiguredMessage(): string {
-  return 'Media storage (Spaces) is not connected yet — this upload is kept on this server for now. It is stored and visible; it moves to FujinTrip media storage when the keys are set.';
+  return 'Your upload is saved and visible.';
 }
 
 // The public view of a post: everything the feed, the strip and the

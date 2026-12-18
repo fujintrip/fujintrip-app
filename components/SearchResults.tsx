@@ -130,6 +130,7 @@ import { countFlightCards, mergeFlightOptions, type FlightOption } from '../lib/
 import { SafeImg } from './FujinChat';
 import HotelGallery from './HotelGallery';
 import { AirlineLogo } from './AirlineLogo';
+import { NoFaresBookLink } from './NoFaresBookLink';
 import { Icon } from './icons';
 
 // Discovery map (design #15) — same client-only pattern as the trip
@@ -1942,6 +1943,9 @@ function FlightResults({
             <p>{letsfgEmptyMessage(letsfg.data.reason)}</p>
           )}
           {letsfg.status === 'done' && !letsfg.data && <p>Could not check live fares from LetsFG right now.</p>}
+          {liveSettled && !fares.data?.live && !ignav.data?.live && !letsfg.data?.live && (
+            <NoFaresBookLink from={ctx.origin} to={ctx.destination} depart={ctx.depart || null} ret={ctx.return || null} adults={query.travelers} />
+          )}
           {letsfg.status === 'done' && letsfg.data?.live && (
             <p className="plan-muted">
               Live fares from LetsFG — prices are live and can change; booking opens on letsfg.co.

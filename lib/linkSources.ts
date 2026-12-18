@@ -289,8 +289,8 @@ export const LINK_SOURCES: LinkSource[] = [
   },
   {
     id: 'tripadvisor', name: 'Tripadvisor', category: 'experience', status: 'live',
-    role: 'Ratings, review counts and photos for restaurants, sights and hotels in the plan and its choice cards', env: [], keyEnv: 'TRIPADVISOR_API_KEY', via: 'Tripadvisor Terra Discover (terra.tripadvisor.com; a Terra key — legacy Content API keys stopped Aug 31, 2026)',
-    note: 'Server-side only. Billed per entity: the first 1,000 are free once per account, then $0.015 each. Hard stop at the free 1,000 (durable count) unless the owner sets TRIPADVISOR_PAID_MONTHLY_ENTITIES. Only location IDs are cached (Terra policy); ratings are fetched fresh, link back to Tripadvisor, with attribution. Google ratings are the fallback.',
+    role: 'Rating, review count, up to 5 reviews and photos for a restaurant, sight or hotel — only when the traveler opens its "Tripadvisor reviews" fold-out', env: [], keyEnv: 'TRIPADVISOR_API_KEY', via: 'Tripadvisor Terra Discover (terra.tripadvisor.com; a Terra key — legacy Content API keys stopped Aug 31, 2026)',
+    note: 'Server-side only. Billed per entity (every entity treated as paid, list $0.015). A fold-out costs at most 3 entities and is refused before any call past TRIPADVISOR_MONTHLY_ENTITY_CAP (default 2,000, hard ceiling 4,000) or TRIPADVISOR_PLAN_ENTITY_CAP (default 30). Never on chat messages, never in the PDF. Only location IDs are cached (Terra policy); content shown as returned, marked and linked back to Tripadvisor.',
   },
   {
     id: 'geoapify', name: 'Geoapify', category: 'experience', status: 'live',

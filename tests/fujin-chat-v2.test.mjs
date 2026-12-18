@@ -235,10 +235,10 @@ test('honest slots: Q&A and complaints empty states carry the exact copy, no inv
   assert.ok(QA_CANONICAL_QUESTIONS.includes('Is this suitable for kids?'));
   assert.ok(QA_CANONICAL_QUESTIONS.includes('What happens if I need to cancel?'));
   assert.match(QA_COMING_LINE, /Answers from reviews coming/);
-  assert.match(STAY_QA_EMPTY, /no live hotel supplier is connected/);
+  assert.match(STAY_QA_EMPTY, /pre-booking answers for this stay/);
   assert.match(STAY_COMPLAINTS_EMPTY, /No guest reviews for this stay yet/);
-  assert.match(ACTIVITY_QA_EMPTY, /Viator isn’t connected/);
-  assert.match(ACTIVITY_COMPLAINTS_EMPTY, /isn’t connected/);
+  assert.match(ACTIVITY_QA_EMPTY, /pre-booking answers/);
+  assert.doesNotMatch(ACTIVITY_COMPLAINTS_EMPTY, /connected|API/);
   assert.match(ACTIVITY_COMPLAINTS_EMPTY, /We won’t invent a review/);
   for (const text of [QA_COMING_LINE, STAY_QA_EMPTY, STAY_COMPLAINTS_EMPTY, ACTIVITY_QA_EMPTY, ACTIVITY_COMPLAINTS_EMPTY]) {
     for (const re of DENYLIST) assert.doesNotMatch(text, re);

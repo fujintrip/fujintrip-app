@@ -6,7 +6,8 @@ import { freeMessageLimit } from '../../lib/plannerGate';
 import { liteApiEnv } from '../../lib/liteapi';
 import { duffelMode } from '../../lib/duffel';
 import { LINK_SOURCES, sourceStatusRows } from '../../lib/linkSources';
-import { tripadvisorUsage } from '../../lib/tripadvisor';
+import { tripadvisorConfigured } from '../../lib/tripadvisor';
+import { viatorProbe } from '../../lib/viator';
 import { TOURRADAR_SHARE_LINKS } from '../../lib/tourRadarLinks';
 import { storeHealth } from '../../lib/tripStore';
 import { checkClerk, checkLiteApi, checkPlaces, checkYouTube } from '../../lib/statusChecks';
@@ -54,7 +55,7 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
     checkYouTube(),
   ]);
   const placesQuota = googlePlacesQuotaState();
-  const taUsage = await tripadvisorUsage();
+  const viator = await viatorProbe();
   const db = await storeHealth().catch((e) => ({ mode: 'postgres' as const, ok: false, trips: null, error: String(e).slice(0, 120) }));
 
   const rows: Row[] = [
@@ -82,6 +83,22 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
       detail: `token ${has('TRAVELPAYOUTS_TOKEN') ? '✓' : '✗'} · marker ${has('TRAVELPAYOUTS_MARKER') ? '✓' : '✗'}`,
       env: 'TRAVELPAYOUTS_TOKEN, TRAVELPAYOUTS_MARKER',
       signup: 'https://www.travelpayouts.com',
+      priority: 'Revenue',
+    },
+    {
+      name: 'Viator API',
+      role: 'Live tours & tickets in the activities step (photo, rating, from-price, tracked PID P00333805)',
+      state: viator === 'ok' ? 'ok' : viator === 'not_configured' ? 'missing' : 'error',
+      detail:
+        viator === 'ok'
+          ? 'Key works · live activities on'
+          : viator === 'not_configured'
+            ? 'Absent · activities use tracked Viator search links'
+            : viator === 'unauthorized'
+              ? 'Key refused (not active yet?) · activities use tracked Viator search links'
+              : 'Unreachable just now · activities use tracked Viator search links',
+      env: 'VIATOR_API_KEY',
+      signup: 'Viator Partner Platform',
       priority: 'Revenue',
     },
     {
@@ -136,7 +153,9 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
           src.id === 'tourradar'
             ? ` · ${TOURRADAR_SHARE_LINKS.length} curated Share link${TOURRADAR_SHARE_LINKS.length === 1 ? '' : 's'} configured`
             : src.id === 'tripadvisor'
-              ? ` · ${taUsage.entities.toLocaleString()} of ${taUsage.free.toLocaleString()} free entities used${taUsage.paidCap ? ` · paid this month ${taUsage.paidThisMonth}/${taUsage.paidCap} ($${taUsage.paidUsdThisMonth})` : ' · paid use off'}${taUsage.blocked ? ' · STOPPED at the cap' : ''}`
+              ? tripadvisorConfigured()
+                ? ' · present'
+                : ' · absent'
               : '';
         return {
           name: r.name,

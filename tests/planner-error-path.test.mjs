@@ -147,7 +147,7 @@ test('saudi transcript: each setup failure names its reason; Retry then works', 
     [status(400, 'invalid_request_error', 'Your credit balance is too low to access the Anthropic API.'), /credit or spend limit/],
     [status(404, 'not_found_error', 'model: claude-haiku-5-5'), /model claude-haiku-5-5 isn't available/],
     [status(403, 'permission_error', 'Your API key does not have permission to use the specified resource.'), /can't use claude-haiku-5-5/],
-    [status(401, 'authentication_error', 'invalid x-api-key'), /rejected our key/],
+    [status(401, 'authentication_error', 'invalid x-api-key'), /problem on our side/],
   ];
   for (const [h, re] of cases) {
     const r = await run([h]);

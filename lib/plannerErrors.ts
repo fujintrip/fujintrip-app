@@ -98,7 +98,7 @@ export function classifyPlannerError(e: unknown, model: string): PlannerFailure 
     return out('busy', 'The AI service is overloaded right now. Your message is kept. Tap Retry in a minute.', true, true);
   }
   if (status === 401 || apiType === 'authentication_error') {
-    const f = out('setup', "Fujin AI isn't set up correctly on our side (the AI service rejected our key). We've logged it.", true, false);
+    const f = out('setup', "Fujin AI can't answer right now — it's a problem on our side, not yours, and we've logged it. Please try again in a little while.", true, false);
     return { ...f, detail: `${f.detail} (${apiKeyShape(process.env.ANTHROPIC_API_KEY)})` };
   }
   if (status === 403 || apiType === 'permission_error') {

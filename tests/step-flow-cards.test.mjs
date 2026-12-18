@@ -14,7 +14,7 @@ import { chosenBookLink, planBookings } from '../lib/planBookings.ts';
 import { linkCarriesTracking } from '../lib/bookLinks.ts';
 import { priceLadder } from '../lib/priceLadder.ts';
 import { placeCard } from '../lib/placeCards.ts';
-import { __resetTripadvisor, tripadvisorPlace, tripadvisorUsage } from '../lib/tripadvisor.ts';
+import { __resetTripadvisor, tripadvisorMonthlyCap, tripadvisorPlace, tripadvisorUsage } from '../lib/tripadvisor.ts';
 import { jpegInfo, PdfDoc } from '../lib/pdf.ts';
 import { downloadAccess, planToPdf } from '../lib/planDownload.ts';
 import { fetchJpeg, pdfPhotos } from '../lib/pdfPhotos.ts';
@@ -203,11 +203,11 @@ test('card media: Commons photo with credit for a sight; a namesake article is r
   assert.match(route, /\.slice\(0, 4\)/);
 });
 
-test('Tripadvisor Terra: hard stop at the free 1,000 entities unless paid use is approved; usage on /status', async () => {
+test('Tripadvisor Terra fold-out: monthly + per-plan caps stop before any call; every entity counted', async () => {
   const prev = { ...process.env };
   process.env.TRIPADVISOR_API_KEY = 'k';
   __resetTripadvisor();
-  const used = { all: 999 };
+  const used = { '2026-12': 1995 };
   const usage = {
     get: async (_s, periods) => Object.fromEntries(periods.map((p) => [p, used[p] ?? 0])),
     add: async (_s, periods, n) => periods.forEach((p) => (used[p] = (used[p] ?? 0) + n)),
@@ -216,29 +216,35 @@ test('Tripadvisor Terra: hard stop at the free 1,000 entities unless paid use is
   const loc = { id: '9', names: 'Pastéis de Belém', urls: { tripadvisor: { main: 'https://www.tripadvisor.com/Restaurant_Review-d9' } }, traveler_ratings: { overall: { rating: 4.5, count: 50000 } } };
   const fake = async (url) => {
     calls++;
-    return { ok: true, status: 200, json: async () => (String(url).includes('/search') ? { data: [loc] } : String(url).includes('/photos') ? { data: [] } : loc) };
+    const u = String(url);
+    return { ok: true, status: 200, json: async () => (u.includes('/search') ? { data: [loc] } : u.includes('/photos') || u.includes('/reviews') ? { data: [] } : loc) };
   };
   const now = new Date('2026-12-18T00:00:00Z');
   try {
-    const ok = await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT' }, { fetch: fake, usage, now });
-    assert.equal(ok.state, 'ok', 'entity 1,000 is still free');
-    assert.equal(used.all, 1000);
-    const stop = await tripadvisorPlace({ name: 'Time Out Market', city: 'Lisbon', category: 'RESTAURANT' }, { fetch: fake, usage, now });
-    assert.equal(stop.state, 'cap', 'entity 1,001 would be paid: stopped');
-    assert.equal(calls, 1, 'no request past the cap');
-    process.env.TRIPADVISOR_PAID_MONTHLY_ENTITIES = '10';
-    const paid = await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', photo: true }, { fetch: fake, usage, now });
-    assert.equal(paid.state, 'ok', 'owner-approved paid allowance');
-    assert.equal(used['paid-2026-12'], 2, 'details + photos call: Terra bills a photo call per location, so it counts even with no photo (the cap errs on the safe side)');
+    const ok = await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p1' }, { fetch: fake, usage, now });
+    assert.equal(ok.state, 'ok');
+    assert.equal(used['2026-12'], 1998, 'search + reviews + photos = 3 entities, all counted');
+    const stop = await tripadvisorPlace({ name: 'Time Out Market', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p2' }, { fetch: fake, usage, now });
+    assert.equal(stop.state, 'cap', '1998 + 3 > the 2,000 monthly cap: stopped');
+    assert.equal(calls, 3, 'no request past the cap');
+    used['2026-12'] = 0;
+    process.env.TRIPADVISOR_PLAN_ENTITY_CAP = '6';
+    const a = await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p3' }, { fetch: fake, usage, now });
+    const b = await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p3' }, { fetch: fake, usage, now });
+    const c = await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p3' }, { fetch: fake, usage, now });
+    assert.deepEqual([a.state, b.state, c.state], ['ok', 'ok', 'cap'], 'per-plan cap');
+    process.env.TRIPADVISOR_MONTHLY_ENTITY_CAP = '99999';
+    assert.equal(tripadvisorMonthlyCap(), 4000, 'an env value can never lift the cap past 4,000');
     const meter = await tripadvisorUsage({ usage, now });
-    assert.equal(meter.free, 1000);
-    assert.equal(meter.paidCap, 10);
-    assert.equal(meter.paidUsdThisMonth, 0.03);
+    assert.equal(meter.entities, 6);
   } finally {
     process.env = prev;
     __resetTripadvisor();
   }
-  assert.match(src('../app/status/page.tsx'), /free entities used/);
+  const status = src('../app/status/page.tsx');
+  assert.match(status, /' · present'/);
+  assert.match(status, /' · absent'/);
+  assert.doesNotMatch(status, /free entities used/, '/status shows present/absent only');
   assert.match(src('../lib/tripStore.ts'), /CREATE TABLE IF NOT EXISTS fj_api_usage/);
   assert.match(src('../lib/tripadvisor.ts'), /'X-API-Key': key/);
 });

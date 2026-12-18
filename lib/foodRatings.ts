@@ -1,42 +1,28 @@
-// Ratings for the plan's named restaurants (Dec 18, 2026): Tripadvisor
-// (Terra) first — rating bubbles, review count, ranking, link back — then
-// Google Places (rating + count, Maps link), then an honest "not rated".
-// A rating is never invented.
+// Ratings for the plan's named restaurants (Dec 18, 2026): Google Places
+// (rating + count, Maps link), fetched fresh for the traveler's view and
+// never stored, then an honest "not rated". A rating is never invented.
+// Tripadvisor is NOT used here: its Terra content is fetched only when the
+// traveler opens a restaurant's "Tripadvisor reviews" fold-out
+// (lib/tripadvisor.ts), so a plan view never spends Tripadvisor entities.
 import { fetchPlaceRating } from './googlePlaces';
-import { tripadvisorRestaurant, type TaDeps } from './tripadvisor';
 
 export type FoodRating =
   | {
-      source: 'Tripadvisor' | 'Google';
+      source: 'Google';
       rating: number;
       reviewCount: number | null;
       url: string | null;
-      ratingImageUrl: string | null;
-      ranking: string | null;
-      rankingAsOf: string | null;
+      ratingImageUrl: null;
+      ranking: null;
+      rankingAsOf: null;
       checkedAt: string;
     }
   | { source: null; reason: string };
 
 export async function rateRestaurant(
   input: { name: string; city: string; lat?: number | null; lng?: number | null },
-  fetchImpl: typeof fetch = fetch,
-  deps: TaDeps = {}
+  fetchImpl: typeof fetch = fetch
 ): Promise<FoodRating> {
-  const ta = await tripadvisorRestaurant({ name: input.name, city: input.city }, { fetch: fetchImpl, ...deps });
-  if (ta.state === 'ok' && ta.place.rating !== null) {
-    const p = ta.place;
-    return {
-      source: 'Tripadvisor',
-      rating: p.rating as number,
-      reviewCount: p.reviewCount,
-      url: p.url,
-      ratingImageUrl: p.ratingImageUrl,
-      ranking: p.ranking,
-      rankingAsOf: p.rankingAsOf,
-      checkedAt: p.checkedAt,
-    };
-  }
   const g = await fetchPlaceRating({ name: input.name, city: input.city }, fetchImpl);
   if (g.rating) {
     return {

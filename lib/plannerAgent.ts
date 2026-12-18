@@ -4,6 +4,7 @@
 //   update_trip     — writes the whole itinerary (rendered live in the page)
 //   search_flights  — live fares (LetsFG, else Ignav, else Duffel), never invented
 //   search_hotels   — live stays (LiteAPI), never invented
+//   search_activities — live tours & tickets (Viator API), never invented
 //   find_community_trips — earlier FujinTrip travelers' published trips
 //                     and their post-trip reviews (our own data)
 //   get_local_tips  — traveler-written Wikivoyage guide, fetched live
@@ -16,7 +17,8 @@ import { ignavConfigured, searchIgnavFares } from './ignav';
 import { letsfgConfigured, searchLetsfgFares, type LetsfgItinerary } from './letsfg';
 import { fetchLiveFares, duffelMode } from './duffel';
 import { liteApiConfigured, liteApiEnv, searchLiteApiStays } from './liteapi';
-import { bookingSearchUrl, expediaSearchUrl } from './bookLinks';
+import { bookingSearchUrl, expediaSearchUrl, viatorSearchUrl } from './bookLinks';
+import { viatorActivities, type ViatorActivity } from './viator';
 import { ACTIVITY_KINDS, BUDGET_LEVELS, PACE_LEVELS, googleFlightsUrl, type ChosenItem } from './tripPlan';
 import { fetchLocalVoices } from './localVoices';
 import { listPublicTrips, reviewsForRoots } from './tripStore';
@@ -66,14 +68,14 @@ Step by step — the FujinTrip flow (one step per reply, so the traveler decides
 1. arrival — where they fly from (only if unknown) and how they get from the airport: offer "Book an airport transfer", "Taxi / public transport on my own", and a rental car when it fits.
 2. flights — call search_flights; offer the 2–3 best live fares as options (label like "TAP nonstop · $612"), plus "I'll book flights myself". No live fares: say so and offer timing options instead (e.g. cheapest vs nonstop days).
 3. stay — call search_hotels for each stop; offer 2–3 named hotels with live prices, or the best 2–3 neighborhoods when no live rates, plus "I already have a place".
-4. activities — offer 3–4 concrete activity picks or styles for the main city (named tours, sights, day trips).
-5. food — the traditional dishes of the place and named restaurants or markets where to eat them; offer styles (street food, local classics, a food tour, one special dinner).
+4. activities — call search_activities for the main city (with the trip dates when known); offer 3–4 of the returned activities with their offer_ref ("a1"…), mixing price levels. With no live results, offer named sights, tours or day trips with your estimate.
+5. food — the traditional dishes of the place and 3–4 named restaurants, cafés or markets where to eat them (kind restaurant, the exact name in place); each option's facts give its neighborhood, the dish to order and its price level ("$"–"$$$$").
 6. ground — getting between cities and around town (train, bus, car, passes); skip for a one-city trip.
 7. plan — the full, customized plan with every choice built in; tell them each step has its booking link under "Book it" and the plan downloads as a PDF.
 Choice cards (offer_options) — each option is shown as a card with a photo, rating and price that FujinTrip looks up itself, so fill the card fields well:
 - kind: flight, stay, activity, restaurant, transfer, ground, place (a city, region or neighborhood) or idea (a style or anything else).
 - place: the exact real name to look up (hotel, sight, tour, restaurant, city), and city: where it is. Leave place empty for ideas.
-- offer_ref: for a live fare from search_flights, its id (e.g. "f2"); for a live hotel rate from search_hotels, its id (e.g. "h1"). The card then shows the live price, source and checked time. Never put a live price only in the label.
+- offer_ref: for a live fare from search_flights, its id (e.g. "f2"); for a live hotel rate from search_hotels, its id (e.g. "h1"); for a live activity from search_activities, its id (e.g. "a3"). The card then shows the live price, photo, rating, source and checked time. Never put a live price only in the label.
 - est_usd: your planning estimate in USD for the whole party for that choice (e.g. 3 nights at that hotel), or null when you have no basis. It is labeled as an estimate; never set it for an offer_ref option.
 - tier: cheapest, best or premium when the options span price levels (one of each where you can).
 - facts: 2–3 short facts the traveler needs (e.g. "12 min walk to Alfama", "3 h", "nonstop"). Cancellation terms only when a tool result gives them. Never a rating, review count or star score — those come from Tripadvisor or Google.
@@ -99,7 +101,7 @@ Evidence first — plans built on what real travelers did:
 - Only repeat what tools returned. Never invent a traveler quote, review, rating, video or source. If the tools return nothing, plan from your own knowledge and don't claim traveler evidence.
 
 Live prices:
-- When the traveler has a departure city and dates, call search_flights; when the plan has dates, call search_hotels for each stop (at most 3 cities per turn). Run independent searches in parallel.
+- When the traveler has a departure city and dates, call search_flights; when the plan has dates, call search_hotels for each stop (at most 3 cities per turn); at the activities step call search_activities. Run independent searches in parallel.
 - Quote prices only from tool results, and say where they came from. If a search returns nothing or is unavailable, say so plainly and give the planning estimate instead — never invent a fare, a hotel price, a review score or availability.
 - FujinTrip does not take payment: travelers book through the links shown on each card. Never claim something is booked or reserved.
 
@@ -262,7 +264,7 @@ export const TOOLS: Anthropic.Tool[] = [
               kind: { type: 'string', enum: [...OPTION_KINDS] },
               place: { type: 'string', description: 'Exact real name to look up (hotel, sight, tour, restaurant, city); empty for an idea' },
               city: { type: 'string', description: 'City the place is in' },
-              offer_ref: { type: 'string', description: 'Id of a live offer from search_flights ("f1"…) or search_hotels ("h1"…)' },
+              offer_ref: { type: 'string', description: 'Id of a live offer from search_flights ("f1"…), search_hotels ("h1"…) or search_activities ("a1"…)' },
               est_usd: { type: ['number', 'null'], description: 'Planning estimate, USD, whole party, for this choice; null if unknown or offer_ref is set' },
               tier: { type: 'string', enum: ['cheapest', 'best', 'premium'] },
               facts: { type: 'array', maxItems: 3, items: { type: 'string' }, description: '2–3 short facts; never ratings' },
@@ -314,6 +316,22 @@ export const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: 'search_activities',
+    description:
+      'Search live tours, tickets and activities in one city (Viator). Returns up to 8 with id, title, from-price per person, rating, review count, duration and free cancellation, or a reason when live activities are unavailable.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        city: { type: 'string' },
+        start_date: { type: ['string', 'null'], description: 'YYYY-MM-DD, null when the trip has no dates' },
+        end_date: { type: ['string', 'null'], description: 'YYYY-MM-DD, null when the trip has no dates' },
+        travelers: { type: 'integer', description: 'People in the party' },
+      },
+      required: ['city', 'start_date', 'end_date', 'travelers'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'find_community_trips',
     description:
       "Find trips earlier FujinTrip travelers took and published for a destination, with their post-trip reviews: rating, whether it went as planned, budget outcome, what they loved and what they would change. Returns up to 3 trips, best reviewed first, or none.",
@@ -356,7 +374,7 @@ export type OfferedOption = {
   kind?: OptionKind;
   place?: string;
   city?: string;
-  ref?: string; // a live offer id: "f2" (flights) or "h1" (stays)
+  ref?: string; // a live offer id: "f2" (flights), "h1" (stays) or "a3" (activities)
   estUsd?: number; // planning estimate, whole party (never with ref)
   tier?: OptionTier;
   facts?: string[];
@@ -379,7 +397,7 @@ export function parseOfferedOptions(input: unknown): OfferedOptions | null {
       const city = clip(x.city, 80);
       if (city) opt.city = city;
       const ref = clip(x.offer_ref ?? x.ref, 8);
-      if (/^[fh]\d{1,2}$/.test(ref)) opt.ref = ref;
+      if (/^[fha]\d{1,2}$/.test(ref)) opt.ref = ref;
       const est = typeof x.est_usd === 'number' ? x.est_usd : typeof x.estUsd === 'number' ? x.estUsd : NaN;
       if (!opt.ref && Number.isFinite(est) && est > 0 && est < 1_000_000) opt.estUsd = Math.round(est);
       if (x.tier === 'cheapest' || x.tier === 'best' || x.tier === 'premium') opt.tier = x.tier;
@@ -463,6 +481,21 @@ export type StaysResult = {
   bookUrl: string;
   // Expedia search for the same city and dates (second hotel link).
   expediaUrl?: string;
+  checkedAt?: string;
+  reason?: string;
+};
+
+export type ActivityCard = ViatorActivity & { id: string }; // "a1"…
+
+export type ActivitiesResult = {
+  kind: 'activities';
+  city: string;
+  travelers: number;
+  source: string; // "Viator API"
+  live: boolean;
+  activities: ActivityCard[];
+  // Tracked Viator search for the city — the honest fallback.
+  bookUrl: string;
   checkedAt?: string;
   reason?: string;
 };
@@ -677,6 +710,22 @@ export async function runSearchHotels(input: Record<string, unknown>): Promise<S
   }
 }
 
+export async function runSearchActivities(input: Record<string, unknown>): Promise<ActivitiesResult> {
+  const city = s(input.city);
+  const travelers = Math.min(Math.max(typeof input.travelers === 'number' && Number.isFinite(input.travelers) ? Math.round(input.travelers) : 2, 1), 12);
+  const base: ActivitiesResult = { kind: 'activities', city, travelers, source: 'none', live: false, activities: [], bookUrl: viatorSearchUrl(city || 'things to do') };
+  if (!city) return { ...base, reason: 'missing city' };
+  const r = await viatorActivities({ city, startDate: s(input.start_date) || null, endDate: s(input.end_date) || null, count: 8 });
+  if (r.state !== 'ok') return { ...base, reason: r.reason ?? 'no live activities' };
+  return {
+    ...base,
+    source: 'Viator API',
+    live: true,
+    checkedAt: r.checkedAt,
+    activities: r.activities.map((a, i) => ({ ...a, id: `a${i + 1}` })),
+  };
+}
+
 /** Nights between two ISO dates (at least 1). */
 export function nightsBetween(checkin: string, checkout: string): number {
   const n = Math.round((Date.parse(`${checkout}T00:00:00Z`) - Date.parse(`${checkin}T00:00:00Z`)) / 86_400_000);
@@ -684,7 +733,34 @@ export function nightsBetween(checkin: string, checkout: string): number {
 }
 
 // Compact text the model reads back; the page gets the full object.
-export function toolResultText(r: FlightsResult | StaysResult): string {
+export function toolResultText(r: FlightsResult | StaysResult | ActivitiesResult): string {
+  if (r.kind === 'activities') {
+    if (!r.live) {
+      return JSON.stringify({
+        kind: 'activities',
+        live: false,
+        offers: [],
+        note: 'No live activities are available right now. Do not quote any activity price or rating; offer named sights or tours with your planning estimate.',
+      });
+    }
+    // Links and photos stay out of the model's context (the page shows them).
+    return JSON.stringify({
+      kind: 'activities',
+      live: true,
+      source: r.source,
+      city: r.city,
+      note: 'from_price_usd is per person; the card shows rating and price itself.',
+      offers: r.activities.map((a) => ({
+        id: a.id,
+        title: a.title,
+        from_price_usd: a.fromPriceUsd,
+        rating: a.rating,
+        reviews: a.reviewCount,
+        duration: a.durationText,
+        free_cancellation: a.freeCancellation,
+      })),
+    });
+  }
   // Sandbox / test results are not prices (owner, Dec 16, 2026): the model
   // never sees them, so it can't quote one as real.
   if (!r.live) {

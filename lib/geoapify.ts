@@ -133,7 +133,7 @@ export async function geoapifyPlacesNear(
   fetchImpl: typeof fetch = fetch,
   radiusM = 700
 ): Promise<GeoPlacesResult> {
-  if (!geoapifyConfigured()) return { state: 'not_configured', reason: 'Geoapify is not connected yet.' };
+  if (!geoapifyConfigured()) return { state: 'not_configured', reason: 'Walking and transit times aren’t available right now.' };
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { state: 'unavailable', reason: 'No coordinates.' };
   const key = `${categories}|${lat.toFixed(3)}|${lng.toFixed(3)}|${radiusM}`;
   const hit = placeCache.get(key);
@@ -184,7 +184,7 @@ export async function geoapifyRoute(
   mode: RouteMode,
   fetchImpl: typeof fetch = fetch
 ): Promise<RoutedLeg | null> {
-  if (!geoapifyConfigured()) return routeMiss('not_configured', 'Geoapify is not connected yet.');
+  if (!geoapifyConfigured()) return routeMiss('not_configured', 'Walking and transit times aren’t available right now.');
   if (![a.lat, a.lng, b.lat, b.lng].every(Number.isFinite)) return null;
   const key = `${mode}|${a.lat.toFixed(4)},${a.lng.toFixed(4)}|${b.lat.toFixed(4)},${b.lng.toFixed(4)}`;
   const hit = routeCache.get(key);

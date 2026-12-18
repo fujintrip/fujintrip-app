@@ -12,6 +12,7 @@ import {
   runGetLocalTips,
   runSearchFlights,
   runSearchHotels,
+  runSearchActivities,
   toolResultText,
 } from '../../../lib/plannerAgent';
 import { sanitizeChosen, sanitizeTrip, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
@@ -217,6 +218,7 @@ export async function POST(req: NextRequest) {
                   offer_options: 'Lining up options…',
                   search_flights: 'Checking live flight prices…',
                   search_hotels: 'Checking hotel rates…',
+                  search_activities: 'Finding tours and tickets…',
                   find_community_trips: 'Reading trips past travelers took…',
                   get_local_tips: 'Reading traveler guides…',
                   find_travel_videos: 'Finding recent travel videos…',
@@ -280,6 +282,11 @@ export async function POST(req: NextRequest) {
                 if (tu.name === 'search_hotels') {
                   const r = await withDeadline(runSearchHotels(input), TOOL_DEADLINE_MS);
                   send({ type: 'stays', result: r });
+                  return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
+                }
+                if (tu.name === 'search_activities') {
+                  const r = await withDeadline(runSearchActivities(input), TOOL_DEADLINE_MS);
+                  send({ type: 'activities', result: r });
                   return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
                 }
                 if (tu.name === 'find_community_trips') {

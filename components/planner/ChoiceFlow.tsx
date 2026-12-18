@@ -8,12 +8,14 @@
 // restarting, and a running total adds up the picks.
 //
 // Media comes from /api/place-cards (Wikimedia Commons with author and
-// licence, Tripadvisor, Google — never scraped, never stored). The image
+// licence, Google — never scraped, never stored) and live Viator activities
+// (their own photo and rating); Tripadvisor only in the card's fold-out. The image
 // box has a fixed ratio and a skeleton, so nothing shifts while cards
 // load, and a designed fallback when there is no licensed photo.
 import { useEffect, useMemo, useState } from 'react';
-import type { FlightCard, FlightsResult, OfferedOption, OfferedOptions, StayCard, StaysResult } from '../../lib/plannerAgent';
+import type { ActivitiesResult, ActivityCard, FlightCard, FlightsResult, OfferedOption, OfferedOptions, StayCard, StaysResult } from '../../lib/plannerAgent';
 import { resolveOption, type ResolvedOption } from '../../lib/choices';
+import { TripadvisorFoldout } from './TripadvisorFoldout';
 export type { ResolvedOption };
 import type { CardPhoto, CardRating, PlaceCard } from '../../lib/placeCards';
 import { chosenTotal, formatUsd, type ChosenItem } from '../../lib/tripPlan';
@@ -139,12 +141,7 @@ function RatingLine({ rating }: { rating: CardRating | null }) {
   if (!rating) return null;
   return (
     <div className={s.cardRating}>
-      {rating.source === 'Tripadvisor' && rating.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={rating.imageUrl} alt={`${rating.value} of 5 bubbles`} width={80} height={14} />
-      ) : (
-        <b>★ {rating.value.toFixed(1)}</b>
-      )}{' '}
+      <b>★ {rating.value.toFixed(1)}</b>{' '}
       {rating.url ? (
         <a href={rating.url} target="_blank" rel="noopener noreferrer">
           {rating.count ? `${rating.count.toLocaleString('en-US')} reviews` : 'reviews'} · {rating.source}
@@ -159,7 +156,13 @@ function RatingLine({ rating }: { rating: CardRating | null }) {
   );
 }
 
+const usdCents = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+
 function priceLine(r: ResolvedOption): string {
+  if (r.priceKind === 'live' && r.activity && r.activitiesSource) {
+    const n = r.activitiesSource.travelers;
+    return `Live · Viator from ${usdCents(r.activity.fromPriceUsd ?? 0)} pp${n > 1 ? ` × ${n}` : ''}${r.checkedAt ? ` · ${checkedLabel(r.checkedAt)}` : ''}`;
+  }
   if (r.priceKind === 'live') return `Live · ${r.source?.replace(/ live (fares|rates)$/i, '') ?? ''}${r.checkedAt ? ` · ${checkedLabel(r.checkedAt)}` : ''}`;
   if (r.priceKind === 'estimate') return 'Estimate · whole party';
   return '';
@@ -182,11 +185,22 @@ function stayFacts(h: StayCard, r: StaysResult): string[] {
   return out;
 }
 
+function activityFacts(a: ActivityCard): string[] {
+  const out: string[] = [];
+  if (a.durationText) out.push(a.durationText);
+  if (a.freeCancellation) out.push('Free cancellation');
+  return out;
+}
+
+const TA_CATEGORY: Record<string, 'RESTAURANT' | 'ATTRACTION' | 'HOTEL'> = { restaurant: 'RESTAURANT', activity: 'ATTRACTION', place: 'ATTRACTION', stay: 'HOTEL' };
+
 /** The choice cards for one step. */
 export function ChoiceCards({
   offer,
   flights,
   stays,
+  activities = {},
+  planKey,
   history,
   busy,
   onPick,
@@ -199,6 +213,8 @@ export function ChoiceCards({
   offer: Offer;
   flights: FlightsResult | null;
   stays: Record<string, StaysResult>;
+  activities?: Record<string, ActivitiesResult>;
+  planKey?: string;
   history: Record<string, Offer>;
   busy: boolean;
   onPick: (r: ResolvedOption) => void;
@@ -209,7 +225,7 @@ export function ChoiceCards({
   onReopen: (step: string) => void;
 }) {
   const at = FLOW_STEPS.findIndex((x) => x.key === offer.step);
-  const resolved = useMemo(() => offer.options.map((o) => resolveOption(o, flights, stays)), [offer, flights, stays]);
+  const resolved = useMemo(() => offer.options.map((o) => resolveOption(o, flights, stays, activities)), [offer, flights, stays, activities]);
   const { cards, loading } = useCardMedia(offer.options);
   const priced = resolved.filter((r) => r.usd !== null).map((r) => r.usd as number);
   const cheapest = priced.length > 1 ? Math.min(...priced) : null;
@@ -225,18 +241,36 @@ export function ChoiceCards({
       <div className={s.cardRow}>
         {resolved.map((r) => {
           const o = r.option;
-          const media = o.place ? cards[o.place] ?? null : null;
-          const kind = o.kind ?? (r.flight ? 'flight' : r.stay ? 'stay' : 'idea');
-          const facts = r.flight ? flightFacts(r.flight) : r.stay && r.staysSource ? stayFacts(r.stay, r.staysSource) : o.facts ?? [];
+          const a = r.activity;
+          // A live Viator activity brings its own photo and rating.
+          const media: PlaceCard | null = a
+            ? {
+                photo: a.imageUrl ? { url: a.imageUrl, source: 'Viator', credit: null, creditUrl: a.bookUrl, license: null } : null,
+                rating: a.rating !== null ? { value: a.rating, count: a.reviewCount, source: 'Viator', url: a.bookUrl, imageUrl: null } : null,
+                priceLevel: null,
+                checkedAt: r.checkedAt ?? '',
+              }
+            : o.place
+              ? cards[o.place] ?? null
+              : null;
+          const kind = o.kind ?? (r.flight ? 'flight' : r.stay ? 'stay' : a ? 'activity' : 'idea');
+          const facts = r.flight
+            ? flightFacts(r.flight)
+            : r.stay && r.staysSource
+              ? stayFacts(r.stay, r.staysSource)
+              : a
+                ? [...activityFacts(a), ...(o.facts ?? [])]
+                : o.facts ?? [];
+          const taName = o.place || a?.title || '';
           const picked = offer.picked === o.label;
           const over = cheapest !== null && r.usd !== null && r.usd > cheapest ? r.usd - cheapest : 0;
           return (
             <article key={o.label} className={`${s.choiceCard} ${picked ? s.choiceOn : ''}`}>
               <Photo
                 photo={media?.photo ?? null}
-                loading={loading && Boolean(o.place) && media === null && !(o.place && o.place in cards)}
+                loading={!a && loading && Boolean(o.place) && media === null && !(o.place && o.place in cards)}
                 kind={kind}
-                name={o.place || o.label}
+                name={o.place || a?.title || o.label}
                 airline={r.flight?.airline}
               />
               {o.tier && <span className={s.tierBadge}>{TIER_LABEL[o.tier]}</span>}
@@ -250,6 +284,9 @@ export function ChoiceCards({
                       <li key={f}>{f}</li>
                     ))}
                   </ul>
+                )}
+                {taName && TA_CATEGORY[kind] && (
+                  <TripadvisorFoldout name={taName} city={o.city ?? r.activitiesSource?.city ?? ''} category={TA_CATEGORY[kind]} planKey={planKey} />
                 )}
                 <div className={s.cardFoot}>
                   <div className={s.cardPrice}>

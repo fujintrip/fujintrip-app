@@ -21,7 +21,7 @@ import {
   type TripDay,
   type TripPlan,
 } from '../../lib/tripPlan';
-import type { CommunityResult, FlightsResult, OfferedOptions, StaysResult, TipsResult } from '../../lib/plannerAgent';
+import type { ActivitiesResult, CommunityResult, FlightsResult, OfferedOptions, StaysResult, TipsResult } from '../../lib/plannerAgent';
 import type { VideosResult } from '../../lib/youtube';
 import type { LibraryCard } from '../../lib/tripLibrary';
 import { EMPTY_EVIDENCE, LocalGuide, RatingChip, ReadyPlans, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type Rating, type SaveInfo } from './TripExtras';
@@ -59,6 +59,7 @@ type Saved = {
   trip: TripPlan | null;
   flights: FlightsResult | null;
   stays: Record<string, StaysResult>;
+  activities?: Record<string, ActivitiesResult>;
   evidence?: Evidence;
   save?: SaveInfo;
   offer?: Offer | null;
@@ -169,6 +170,9 @@ export default function Planner() {
   const [trip, setTrip] = useState<TripPlan | null>(null);
   const [flights, setFlights] = useState<FlightsResult | null>(null);
   const [stays, setStays] = useState<Record<string, StaysResult>>({});
+  const [activities, setActivities] = useState<Record<string, ActivitiesResult>>({});
+  // Groups Tripadvisor fold-out spend per plan before the trip is saved.
+  const [sessionKey] = useState(() => `s-${uid()}`);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [openDay, setOpenDay] = useState<number | null>(null);
@@ -209,6 +213,7 @@ export default function Planner() {
         setTrip(plan);
         setFlights(null);
         setStays({});
+        setActivities({});
         setEvidence(EMPTY_EVIDENCE);
         setOpenDay(null);
         setOffer(null);
@@ -243,6 +248,7 @@ export default function Planner() {
           setTrip(saved.trip ? sanitizeTrip(saved.trip) : null);
           setFlights(saved.flights ?? null);
           setStays(saved.stays ?? {});
+          setActivities(saved.activities && typeof saved.activities === 'object' ? saved.activities : {});
           setEvidence(saved.evidence ?? EMPTY_EVIDENCE);
           setSave(saved.save ?? NEW_SAVE);
           setOffer(saved.offer ?? null);
@@ -278,13 +284,13 @@ export default function Planner() {
 
   useEffect(() => {
     if (!loaded.current || busy) return;
-    const saved: Saved = { v: 1, messages, trip, flights, stays, evidence, save, offer, tripAt, choices, history };
+    const saved: Saved = { v: 1, messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history };
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(saved));
     } catch {
       /* storage full or blocked: the session still works */
     }
-  }, [messages, trip, flights, stays, evidence, save, offer, tripAt, choices, history, busy]);
+  }, [messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, busy]);
 
   // Follow the conversation: bring the newest message's top into view
   // (not the page bottom), so a reply that carries a plan is read from
@@ -420,6 +426,11 @@ export default function Planner() {
                 setStays((prev) => ({ ...prev, [r.city]: r }));
                 break;
               }
+              case 'activities': {
+                const r = ev.result as ActivitiesResult;
+                setActivities((prev) => ({ ...prev, [r.city]: r }));
+                break;
+              }
               case 'community':
                 setEvidence((prev) => ({ ...prev, community: ev.result as CommunityResult }));
                 break;
@@ -474,6 +485,7 @@ export default function Planner() {
     setTrip(null);
     setFlights(null);
     setStays({});
+    setActivities({});
     setEvidence(EMPTY_EVIDENCE);
     setSave(NEW_SAVE);
     setOpenDay(null);
@@ -498,7 +510,7 @@ export default function Planner() {
     const step = offer.step;
     setOffer({ ...offer, picked: o.label, reopened: false });
     if (step && step !== 'plan' && step !== 'destination') {
-      const link = chosenBookLink({ step, place: o.place ?? null, city: o.city ?? null, liveUrl: r.flight?.bookUrl ?? null }, trip, affiliates);
+      const link = chosenBookLink({ step, place: o.place ?? null, city: o.city ?? null, liveUrl: r.flight?.bookUrl ?? r.activity?.bookUrl ?? null }, trip, affiliates);
       record({
         step,
         label: o.label,
@@ -693,6 +705,8 @@ export default function Planner() {
                     offer={offer}
                     flights={flights}
                     stays={stays}
+                    activities={activities}
+                    planKey={save.id ?? sessionKey}
                     history={history}
                     busy={busy}
                     onPick={pick}
@@ -853,6 +867,7 @@ function TripView({
   trip: TripPlan;
   flights: FlightsResult | null;
   stays: Record<string, StaysResult>;
+  activities?: Record<string, ActivitiesResult>;
   openDay: number | null;
   setOpenDay: (d: number | null) => void;
   busy: boolean;
