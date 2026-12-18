@@ -31,18 +31,21 @@ import {
   aviasalesUrl,
   tripInvolvesDriving,
   viatorSearchUrl,
+  tiqetsSearchUrl,
+  cruiseboundUrl,
 } from './bookLinks';
 import { slotLink } from './linkSources';
 import type { TripPlan } from './tripPlan';
 import { stopDates } from './tripPlan';
 
-export type BookStep = 'transfer' | 'flights' | 'stays' | 'activities' | 'food' | 'ground' | 'extras';
+export type BookStep = 'transfer' | 'flights' | 'stays' | 'activities' | 'cruise' | 'food' | 'ground' | 'extras';
 
 export const BOOK_STEP_TITLES: Record<BookStep, string> = {
   transfer: 'Airport transfer',
   flights: 'Flights',
   stays: 'Stays',
   activities: 'Things to do',
+  cruise: 'Cruise',
   food: 'Food',
   ground: 'Getting around',
   extras: 'Travel extras',
@@ -126,7 +129,7 @@ export function planBookings(
       items.push(item('stays', 'expedia', url, `Hotels in ${city} on Expedia ↗`, config, { city }));
     }
     if (linkCarriesTracking('booking', config) && leg) {
-      items.push(item('stays', 'booking', bookingSearchUrl({ city, checkin: leg.checkin, checkout: leg.checkout, adults: trip.adults }, config), `Hotels in ${city} on Booking.com ↗`, config, { city }));
+      items.push(item('stays', 'booking', bookingSearchUrl({ city, checkin: leg.checkin, checkout: leg.checkout, adults: trip.adults, childrenAges: trip.childAges }, config), `Hotels in ${city} on Booking.com ↗`, config, { city }));
     }
     if (items.length === before) missing.push({ step: 'stays', reason: `Hotel booking for ${city} isn’t available yet.` });
   }
@@ -136,6 +139,14 @@ export function planBookings(
     items.push(item('activities', 'viator', viatorSearchUrl(city), `Tours & tickets in ${city} on Viator ↗`, config, { city }));
     items.push(item('activities', 'klook', klookSearchUrl(city, config), `Activities in ${city} on Klook ↗`, config, { city }));
     items.push(item('activities', 'getyourguide', getyourguideUrl(city, config), `Activities on GetYourGuide ↗`, config, { city, hint: `Search “${city}” there.` }));
+    items.push(item('activities', 'tiqets', tiqetsSearchUrl(city, config), `Museum & attraction tickets in ${city} on Tiqets ↗`, config, { city }));
+  }
+
+  // 4b — a cruise the traveler chose: Cruisebound's tracked link, as given.
+  const cruise = cruiseboundUrl(config);
+  if ((trip.chosen ?? []).some((c) => c.step === 'cruise' && !c.own)) {
+    if (cruise) items.push(item('cruise', 'cruisebound', cruise, 'Cruises on Cruisebound ↗', config, { hint: 'Search your cruise line, dates and departure port there.' }));
+    else missing.push({ step: 'cruise', reason: 'Cruise booking isn’t available yet.' });
   }
 
   // 5 — food: tours with a tracked partner (Viator food tours search).
@@ -174,7 +185,16 @@ const STEP_TO_BOOK: Record<string, BookStep> = {
   activities: 'activities',
   food: 'food',
   ground: 'ground',
+  cruise: 'cruise',
 };
+
+// A ticketed sight (museum, palace, tower…) books best on Tiqets; tours,
+// walks and experiences on Viator.
+const TICKETED = /\b(museum|museu|musée|museo|gallery|galleria|palace|palácio|palacio|castle|castelo|tower|torre|cathedral|basilica|church|monastery|mosteiro|abbey|zoo|aquarium|oceanário|oceanarium|gardens?|park|tombs?|temple|shrine|observatory|observation deck|monument|fortress|ruins|archaeological|ticket|tickets|entry|admission|pass)\b/i;
+const TOURISH = /\b(tour|walk|walking|class|cooking|tasting|cruise|boat|sail|hike|trek|day trip|excursion|safari|kayak|dinner|experience|guided)\b/i;
+export function prefersTiqets(place: string): boolean {
+  return TICKETED.test(place) && !TOURISH.test(place);
+}
 
 /**
  * The tracked link to book ONE choice from the chat (Dec 18, 2026): the
@@ -200,6 +220,13 @@ export function chosenBookLink(
   }
   const city = choice.city || trip?.stops[0]?.city || '';
   const place = (choice.place ?? '').trim();
+  if (step === 'cruise') {
+    const url = cruiseboundUrl(config);
+    return url ? item('cruise', 'cruisebound', url, place ? `Book ${place} on Cruisebound ↗` : 'Cruises on Cruisebound ↗', config, { hint: place ? `Search “${place}” there.` : undefined }) : null;
+  }
+  if (place && step === 'activities' && prefersTiqets(place)) {
+    return item('activities', 'tiqets', tiqetsSearchUrl(city && !place.includes(city) ? `${place} ${city}` : place, config), `Tickets for ${place} on Tiqets ↗`, config, { city });
+  }
   if (place && (step === 'activities' || step === 'food')) {
     return item(step, 'viator', viatorSearchUrl(city && !place.includes(city) ? `${place} ${city}` : place), `Find ${place} on Viator ↗`, config, { city });
   }

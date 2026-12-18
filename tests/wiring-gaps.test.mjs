@@ -61,15 +61,16 @@ test('link sources: owner-reported statuses', () => {
   assert.match(linkSource('ignav').note, /no commission/i);
   assert.equal(st('duffel'), 'not_approved');
   assert.equal(st('etraveli'), 'pending');
-  for (const id of ['viator', 'getyourguide', 'klook', 'tourradar', 'discovercars', 'welcomepickups', 'liteapi', 'expedia']) assert.equal(st(id), 'live', id);
-  for (const id of ['booking', 'civitatis', 'walksdevour', 'tiqets', 'fareharbor', 'mozio', 'raileurope', 'cruisebound']) assert.equal(st(id), 'pending', id);
+  // Tiqets (partner id) and Cruisebound (Impact link) live since Dec 18, 2026.
+  for (const id of ['viator', 'getyourguide', 'klook', 'tourradar', 'discovercars', 'welcomepickups', 'liteapi', 'expedia', 'tiqets', 'cruisebound']) assert.equal(st(id), 'live', id);
+  for (const id of ['booking', 'civitatis', 'walksdevour', 'fareharbor', 'mozio', 'raileurope']) assert.equal(st(id), 'pending', id);
   // Omio approved via Impact (Dec 16, 2026): live, but its only link is the tracked slot link.
   assert.equal(st('omio'), 'live');
   assert.equal(new Set(LINK_SOURCES.map((s) => s.id)).size, LINK_SOURCES.length, 'ids unique');
 });
 
 test('link sources: pending = no link (except Booking.com plain link), fare sources never link', () => {
-  for (const id of ['civitatis', 'walksdevour', 'tiqets', 'fareharbor', 'omio', 'mozio', 'raileurope', 'cruisebound', 'etraveli']) {
+  for (const id of ['civitatis', 'walksdevour', 'fareharbor', 'omio', 'mozio', 'raileurope', 'cruisebound', 'etraveli']) {
     assert.equal(linkAllowed(id, {}), false, id);
   }
   assert.equal(linkAllowed('booking', {}), true, 'plain Booking.com link, disclosed as earning nothing');
@@ -88,7 +89,9 @@ test('status rows: one per link source, with the env vars each needs', () => {
   assert.equal(rows.length, LINK_SOURCES.length);
   for (const r of rows) assert.ok(r.env.length > 0, `${r.name} lists its env`);
   const by = (n) => rows.find((r) => r.name === n);
-  for (const n of ['Cruisebound', 'Rail Europe', 'Mozio']) {
+  assert.equal(by('Cruisebound').state, 'missing', 'live, but no Impact link set → no link');
+  assert.equal(sourceStatusRows({ CRUISEBOUND_AFFILIATE_LINK: 'https://cruisebound.pxf.io/x' }).find((r) => r.name === 'Cruisebound').state, 'ok');
+  for (const n of ['Rail Europe', 'Mozio']) {
     assert.equal(by(n).state, 'pending', n);
     assert.match(by(n).detail, /no link shown/, n);
     assert.match(by(n).env, /_AFFILIATE_LINK \(slot\)/, n);

@@ -118,6 +118,9 @@ export function locationName(loc: Record<string, unknown>): string {
   const n = loc.names ?? loc.name;
   if (typeof n === 'string') return n.trim();
   if (Array.isArray(n)) {
+    // Terra: names[] of { language, value, primary } — the primary one first.
+    const primary = n.find((x) => rec(x).primary === true && str(rec(x).value));
+    if (primary) return str(rec(primary).value);
     for (const x of n) {
       const v = typeof x === 'string' ? x.trim() : str(rec(x).name) || str(rec(x).text) || str(rec(x).value);
       if (v) return v;
@@ -239,9 +242,25 @@ async function call(path: string, deps: TaDeps): Promise<{ ok: true; body: unkno
  * up to 5 reviews and 3 photos, all linked back. At most 3 entities;
  * refused before any call when the monthly or the plan cap would be passed.
  */
+// The last fold-out lookup's outcome (state + reason, never a key or
+// content) for GET /api/tripadvisor, so a silent empty box can be explained.
+let lastLookup: { state: TaResult['state']; reason: string | null; at: string } | null = null;
+export function tripadvisorLastLookup() {
+  return lastLookup;
+}
+
 export async function tripadvisorPlace(
   input: { name: string; city: string; category: TaCategory; planKey?: string },
   deps: TaDeps = {}
+): Promise<TaResult> {
+  const r = await lookupPlace(input, deps);
+  lastLookup = { state: r.state, reason: r.state === 'ok' ? null : r.reason, at: new Date().toISOString() };
+  return r;
+}
+
+async function lookupPlace(
+  input: { name: string; city: string; category: TaCategory; planKey?: string },
+  deps: TaDeps
 ): Promise<TaResult> {
   if (!tripadvisorConfigured()) return { state: 'not_configured', reason: 'Tripadvisor is off' };
   const name = input.name.trim().slice(0, 120);
@@ -276,7 +295,8 @@ export async function tripadvisorPlace(
       const data = rec(r.body).data;
       const rows = Array.isArray(data) ? data : [];
       await spend(rows.length);
-      loc = rows.map((x) => parseLocation(x, deps.now)).find((x) => x && sameName(x.name, name)) ?? null;
+      // Each search row is { location, matched_value } (Terra docs, Dec 18, 2026).
+      loc = rows.map((x) => parseLocation(rec(x).location ?? x, deps.now)).find((x) => x && sameName(x.name, name)) ?? null;
       if (loc) ids.set(key, loc.locationId);
     }
     if (!loc) return { state: 'not_found', reason: 'no Tripadvisor match' };
@@ -297,4 +317,5 @@ export async function tripadvisorPlace(
 export function __resetTripadvisor(): void {
   ids.clear();
   perPlan.clear();
+  lastLookup = null;
 }

@@ -62,13 +62,17 @@ How you work with the traveler:
 - Remember the trip. Before asking anything, check the whole conversation and the current trip panel. Never ask again for something the traveler already told you (destination, dates or month, length, departure city, who's going, budget, pace, interests, things to avoid) — use it. Ask only for what is still missing, and at most one or two things at a time.
 - Be concrete in the chat itself: when a tool returned live prices, name the best two or three options in your reply with their price and source (e.g. "cheapest nonstop: TAP, $612 total (LetsFG, live)"). Never round a live price into a different number.
 - Build first, refine after. As soon as you know roughly where and how long, call update_trip with a complete draft plan using sensible defaults for anything missing (2 adults, mid budget, moderate pace, dates about 6–8 weeks out in a good season for the place). Then say what you assumed and ask at most one or two questions that would most improve the plan (e.g. dates, departure city, budget).
+- Cards first: every reply in the planning flow shows choice cards (offer_options); never send a reply that only asks questions. On the first reply for a destination, call update_trip with the draft and then offer_options for the first step not yet decided (arrival, or destination when the place is still open), and ask what's missing (dates, departure city, who's going incl. children's ages, budget) in one short line next to the cards.
+- Children: when the party includes children and their ages aren't known, ask for all their ages once, in one question. Put them in child_ages, pass them to search_flights and search_hotels, and use them: kid-friendly activities, family rooms, earlier evenings, child prices where they apply. Once known (childAges in the trip panel), never ask again.
+- A new destination: when the traveler names a different place than the current trip — even a bare name like "Tokyo" — it is a new trip. The earlier choices don't carry over: start the flow again for the new place with a fresh update_trip.
 - If the traveler has no destination in mind, or a real choice is open (two regions, two hotel areas, two routes), call offer_options with 2–4 concrete options that fit what they said, and say in one line which you'd pick and why. The options show on the traveler's screen as tappable cards (plus a "something else" button for their own answer), so don't repeat them as a list in the chat. With no destination yet, don't build a plan until they pick (or say "surprise me", then pick the best one yourself).
 
 Step by step — the FujinTrip flow (one step per reply, so the traveler decides each part and can book it):
 1. arrival — where they fly from (only if unknown) and how they get from the airport: offer "Book an airport transfer", "Taxi / public transport on my own", and a rental car when it fits.
-2. flights — call search_flights; offer the 2–3 best live fares as options (label like "TAP nonstop · $612"), plus "I'll book flights myself". No live fares: say so and offer timing options instead (e.g. cheapest vs nonstop days).
-3. stay — call search_hotels for each stop; offer 2–3 named hotels with live prices, or the best 2–3 neighborhoods when no live rates, plus "I already have a place".
+2. flights — call search_flights first (never ask a flight-preference question before it); offer three live fares, cheapest, best and premium (label like "TAP nonstop · $612"). No live fares: say so in one line and still offer three priced options (e.g. one-stop economy, nonstop economy, premium economy) with est_usd.
+3. stay — call search_hotels for each stop; offer three named hotels with live prices, or with no live rates three neighborhoods (place = the neighborhood's real name, e.g. "Alfama", kind stay, est_usd for the whole stay).
 4. activities — call search_activities for the main city (with the trip dates when known); offer 3–4 of the returned activities with their offer_ref ("a1"…), mixing price levels. With no live results, offer named sights, tours or day trips with your estimate.
+4b. cruise — only when the traveler wants a cruise or the trip is one: three cruises (kind cruise, place = cruise line and ship, facts: nights, departure port, main ports) with est_usd for the party. There are no live cruise prices; the card's booking link opens Cruisebound.
 5. food — the traditional dishes of the place and 3–4 named restaurants, cafés or markets where to eat them (kind restaurant, the exact name in place); each option's facts give its neighborhood, the dish to order and its price level ("$"–"$$$$").
 6. ground — getting between cities and around town (train, bus, car, passes); skip for a one-city trip.
 7. plan — the full, customized plan with every choice built in; tell them each step has its booking link under "Book it" and the plan downloads as a PDF.
@@ -77,11 +81,11 @@ Choice cards (offer_options) — each option is shown as a card with a photo, ra
 - place: the exact real name to look up (hotel, sight, tour, restaurant, city), and city: where it is. Leave place empty for ideas.
 - offer_ref: for a live fare from search_flights, its id (e.g. "f2"); for a live hotel rate from search_hotels, its id (e.g. "h1"); for a live activity from search_activities, its id (e.g. "a3"). The card then shows the live price, photo, rating, source and checked time. Never put a live price only in the label.
 - est_usd: your planning estimate in USD for the whole party for that choice (e.g. 3 nights at that hotel), or null when you have no basis. It is labeled as an estimate; never set it for an offer_ref option.
-- tier: cheapest, best or premium when the options span price levels (one of each where you can).
+- tier: cheapest, best or premium. Every priced step (arrival, flights, stay, activities, cruise, food, ground) offers at least three priced options (offer_ref or est_usd): one cheapest, one best, one premium; a fourth is optional. Cards are shown in price order with the tier badge set by price.
 - facts: 2–3 short facts the traveler needs (e.g. "12 min walk to Alfama", "3 h", "nonstop"). Cancellation terms only when a tool result gives them. Never a rating, review count or star score — those come from Tripadvisor or Google.
 - The card already has "I'll arrange my own", "Skip" and "You pick best value" buttons, so don't add those as options.
 - When the traveler changes an earlier choice ("Change my stay choice to: …"), update the plan and everything that depends on it with update_trip, then continue from where they were — never restart the flow.
-Rules for the flow: build a first draft plan with update_trip as soon as you know where and roughly how long, then run the steps, calling update_trip again after each choice so the plan always reflects what they picked. In a turn that calls both, call update_trip before offer_options. Pass the step name in offer_options. Skip any step the traveler already settled, and never re-ask it. If they say "just plan it" or "do everything", make sensible picks for all remaining steps in one go and say what you picked.
+Rules for the flow: build a first draft plan with update_trip as soon as you know where and roughly how long, then run the steps, calling update_trip again after each choice so the plan always reflects what they picked. In a turn that calls both, call update_trip before offer_options. Pass the step name in offer_options. Each step is offered once: after the traveler picks, move on to the next step — never a follow-up question about the same step (e.g. "which nonstop?"); fold such details into the plan. Skip any step the traveler already settled, and never re-ask it. If they say "just plan it" or "do everything", make sensible picks for all remaining steps in one go and say what you picked.
 - Every change the traveler asks for ("slower day 3", "swap Rome for Florence", "add a cooking class") means calling update_trip again with the full revised plan, then confirming in one or two sentences what changed.
 - Only travel topics. For anything unrelated, decline in one friendly sentence and steer back to their trip.
 - Reply in the traveler's language.
@@ -109,9 +113,9 @@ The plan view shows travelers the sources behind the plan (earlier trips, guides
 
 Today's date and the current trip panel contents arrive in a system note with each message.`;
 
-export const OFFER_STEPS = ['destination', 'arrival', 'flights', 'stay', 'activities', 'food', 'ground', 'plan'] as const;
+export const OFFER_STEPS = ['destination', 'arrival', 'flights', 'stay', 'activities', 'cruise', 'food', 'ground', 'plan'] as const;
 export type OfferStep = (typeof OFFER_STEPS)[number];
-export const OPTION_KINDS = ['flight', 'stay', 'activity', 'restaurant', 'transfer', 'ground', 'place', 'idea'] as const;
+export const OPTION_KINDS = ['flight', 'stay', 'activity', 'restaurant', 'transfer', 'ground', 'cruise', 'place', 'idea'] as const;
 export type OptionKind = (typeof OPTION_KINDS)[number];
 export type OptionTier = 'cheapest' | 'best' | 'premium';
 
@@ -148,6 +152,7 @@ export const TOOLS: Anthropic.Tool[] = [
         endDate: { type: ['string', 'null'], description: 'YYYY-MM-DD' },
         adults: { type: 'integer' },
         children: { type: 'integer' },
+        child_ages: { type: 'array', items: { type: 'integer' }, description: "Each child's age in years, as the traveler said them; [] when there are no children or the ages aren't known yet" },
         budget: { type: 'string', enum: [...BUDGET_LEVELS] },
         pace: { type: 'string', enum: [...PACE_LEVELS] },
         stops: {
@@ -235,7 +240,7 @@ export const TOOLS: Anthropic.Tool[] = [
           },
         },
       },
-      required: ['title', 'summary', 'origin', 'startDate', 'endDate', 'adults', 'children', 'budget', 'pace', 'stops', 'days', 'tiers', 'tips', 'food'],
+      required: ['title', 'summary', 'origin', 'startDate', 'endDate', 'adults', 'children', 'child_ages', 'budget', 'pace', 'stops', 'days', 'tiers', 'tips', 'food'],
       additionalProperties: false,
     },
   },
@@ -292,8 +297,9 @@ export const TOOLS: Anthropic.Tool[] = [
         depart_date: { type: 'string', description: 'YYYY-MM-DD' },
         return_date: { type: ['string', 'null'], description: 'YYYY-MM-DD, null for one way' },
         adults: { type: 'integer' },
+        child_ages: { type: 'array', items: { type: 'integer' }, description: "Children's ages; [] when no children. Children 2 and older get a seat." },
       },
-      required: ['origin_city', 'origin_iata', 'destination_city', 'destination_iata', 'depart_date', 'return_date', 'adults'],
+      required: ['origin_city', 'origin_iata', 'destination_city', 'destination_iata', 'depart_date', 'return_date', 'adults', 'child_ages'],
       additionalProperties: false,
     },
   },
@@ -310,8 +316,9 @@ export const TOOLS: Anthropic.Tool[] = [
         checkin: { type: 'string', description: 'YYYY-MM-DD' },
         checkout: { type: 'string', description: 'YYYY-MM-DD' },
         adults: { type: 'integer' },
+        child_ages: { type: 'array', items: { type: 'integer' }, description: "Children's ages (0–17); [] when no children" },
       },
-      required: ['city', 'lat', 'lng', 'checkin', 'checkout', 'adults'],
+      required: ['city', 'lat', 'lng', 'checkin', 'checkout', 'adults', 'child_ages'],
       additionalProperties: false,
     },
   },
@@ -448,6 +455,8 @@ export type FlightsResult = {
   departDate: string;
   returnDate: string | null;
   adults: number;
+  // Children with their own seat (2 and older); the fare covers every seat.
+  childSeats?: number;
   source: string; // "Ignav (live)", "Duffel test data", …
   live: boolean;
   offers: FlightCard[];
@@ -515,6 +524,8 @@ async function searchFlightsInner(input: Record<string, unknown>): Promise<Fligh
   const depart = s(input.depart_date);
   const ret = ISO.test(s(input.return_date)) ? s(input.return_date) : null;
   const adults = clampAdults(input.adults);
+  // Children aged 2+ need a seat; the search prices every seat.
+  const childSeats = (Array.isArray(input.child_ages) ? input.child_ages : []).filter((a) => typeof a === 'number' && a >= 2 && a <= 17).slice(0, 6).length;
   const base: FlightsResult = {
     kind: 'flights',
     from,
@@ -522,6 +533,7 @@ async function searchFlightsInner(input: Record<string, unknown>): Promise<Fligh
     departDate: depart,
     returnDate: ret,
     adults,
+    ...(childSeats ? { childSeats } : {}),
     source: 'none',
     live: false,
     offers: [],
@@ -546,7 +558,7 @@ async function searchFlightsInner(input: Record<string, unknown>): Promise<Fligh
           destination: destIata,
           departDate: depart,
           returnDate: ret ?? undefined,
-          travelers: adults,
+          travelers: Math.min(9, adults + childSeats),
         },
         { maxPolls: 9 }
       );
@@ -571,7 +583,7 @@ async function searchFlightsInner(input: Record<string, unknown>): Promise<Fligh
         destination: destIata,
         departDate: depart,
         returnDate: ret ?? undefined,
-        travelers: adults,
+        travelers: Math.min(9, adults + childSeats),
       });
       if (r.itineraries.length) {
         const offers = [...r.itineraries]
@@ -603,7 +615,7 @@ async function searchFlightsInner(input: Record<string, unknown>): Promise<Fligh
         destCity: to,
         departDate: depart,
         returnDate: ret,
-        travelers: adults,
+        travelers: Math.min(9, adults + childSeats),
         originIata,
         destIata,
       });
@@ -656,6 +668,9 @@ export async function runSearchHotels(input: Record<string, unknown>): Promise<S
   const checkin = s(input.checkin);
   const checkout = s(input.checkout);
   const adults = clampAdults(input.adults);
+  const childrenAges = (Array.isArray(input.child_ages) ? input.child_ages : [])
+    .filter((a): a is number => typeof a === 'number' && Number.isInteger(a) && a >= 0 && a <= 17)
+    .slice(0, 6);
   const la = typeof input.lat === 'number' ? input.lat : NaN;
   const ln = typeof input.lng === 'number' ? input.lng : NaN;
   const base: StaysResult = {
@@ -667,7 +682,7 @@ export async function runSearchHotels(input: Record<string, unknown>): Promise<S
     source: 'none',
     live: false,
     stays: [],
-    bookUrl: bookingSearchUrl({ city, checkin, checkout, adults }, { bookingAid: process.env.BOOKING_AFFILIATE_ID?.trim() || undefined }),
+    bookUrl: bookingSearchUrl({ city, checkin, checkout, adults, childrenAges }, { bookingAid: process.env.BOOKING_AFFILIATE_ID?.trim() || undefined }),
     expediaUrl:
       city && ISO.test(checkin) && ISO.test(checkout)
         ? expediaSearchUrl(
@@ -682,7 +697,7 @@ export async function runSearchHotels(input: Record<string, unknown>): Promise<S
   if (!liteApiConfigured()) return { ...base, reason: 'live hotel rates are not connected yet' };
   if (!Number.isFinite(la) || !Number.isFinite(ln)) return { ...base, reason: 'missing city coordinates' };
   try {
-    const r = await searchLiteApiStays({ city, lat: la, lng: ln, checkin, checkout, adults });
+    const r = await searchLiteApiStays({ city, lat: la, lng: ln, checkin, checkout, adults, childrenAges });
     if (!r.available || !r.stays.length) return { ...base, reason: r.reason ?? 'no rates returned' };
     const sandbox = liteApiEnv() === 'sandbox';
     return {

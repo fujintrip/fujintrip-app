@@ -179,6 +179,6 @@ test('no dead ends, no leaks: tracked link when no live fares, plain error text,
   assert.match(src('../app/robots.ts'), /disallow: \['\/api\/'\]/);
   const status = src('../app/status/page.tsx');
   assert.match(status, /name: 'Viator API'/);
-  assert.match(status, /viatorProbe\(\)/);
+  assert.match(status, /viatorDiagnose\(\)/);
   for (const p of ['../lib/viator.ts', '../lib/tripadvisor.ts']) assert.doesNotMatch(src(p), /^'use client'/);
 });

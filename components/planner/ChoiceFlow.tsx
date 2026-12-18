@@ -14,7 +14,9 @@
 // load, and a designed fallback when there is no licensed photo.
 import { useEffect, useMemo, useState } from 'react';
 import type { ActivitiesResult, ActivityCard, FlightCard, FlightsResult, OfferedOption, OfferedOptions, StayCard, StaysResult } from '../../lib/plannerAgent';
-import { resolveOption, type ResolvedOption } from '../../lib/choices';
+import { orderByTier, resolveOption, type ResolvedOption } from '../../lib/choices';
+import { aviasalesUrl, commissionDisclosure, linkCarriesTracking, type AffiliateConfig } from '../../lib/bookLinks';
+import { CITY_IATA } from '../../lib/duffel';
 import { TripadvisorFoldout } from './TripadvisorFoldout';
 export type { ResolvedOption };
 import type { CardPhoto, CardRating, PlaceCard } from '../../lib/placeCards';
@@ -30,13 +32,14 @@ export const FLOW_STEPS: { key: string; label: string; noun: string }[] = [
   { key: 'flights', label: 'Flights', noun: 'flights' },
   { key: 'stay', label: 'Stay', noun: 'stay' },
   { key: 'activities', label: 'Activities', noun: 'activities' },
+  { key: 'cruise', label: 'Cruise', noun: 'cruise' },
   { key: 'food', label: 'Food', noun: 'food' },
   { key: 'ground', label: 'Getting around', noun: 'ground transport' },
   { key: 'plan', label: 'Your plan', noun: 'plan' },
 ];
 const STEP = Object.fromEntries(FLOW_STEPS.map((x) => [x.key, x]));
 /** Steps a traveler can arrange on their own or skip. */
-const OWNABLE = new Set(['arrival', 'flights', 'stay', 'activities', 'food', 'ground']);
+const OWNABLE = new Set(['arrival', 'flights', 'stay', 'activities', 'cruise', 'food', 'ground']);
 
 const KIND_ICON: Record<string, string> = {
   flight: '✈️',
@@ -45,18 +48,22 @@ const KIND_ICON: Record<string, string> = {
   restaurant: '🍽️',
   transfer: '🚕',
   ground: '🚆',
+  cruise: '🚢',
   place: '📍',
   idea: '✨',
 };
 const TIER_LABEL = { cheapest: 'Cheapest', best: 'Best value', premium: 'Premium' } as const;
+
+/** The name a card's media is looked up (and keyed) by. */
+const mediaKey = (o: OfferedOption) => o.place || o.city || '';
 
 /** Photos + ratings for the cards that name a real place. */
 function useCardMedia(options: OfferedOption[]): { cards: Record<string, PlaceCard | null>; loading: boolean } {
   const items = useMemo(
     () =>
       options
-        .filter((o) => o.place && o.kind && ['stay', 'activity', 'restaurant', 'place'].includes(o.kind))
-        .map((o) => ({ name: o.place as string, city: o.city ?? '', kind: o.kind as string })),
+        .filter((o) => (o.place || (o.kind === 'stay' && o.city)) && o.kind && ['stay', 'activity', 'restaurant', 'place', 'cruise'].includes(o.kind))
+        .map((o) => ({ name: mediaKey(o), city: o.city ?? '', kind: o.kind as string })),
     [options]
   );
   const key = JSON.stringify(items);
@@ -87,6 +94,8 @@ export function StepChips({ at, history, onReopen, busy }: { at: number; history
   return (
     <ol className={s.flowSteps} aria-label="Planning steps">
       {FLOW_STEPS.map((x, i) => {
+        // The cruise step shows only on trips that have one.
+        if (x.key === 'cruise' && i !== at && !history.cruise) return null;
         const canReopen = i !== at && Boolean(history[x.key]) && x.key !== 'plan';
         const cls = i < at || canReopen ? s.flowDone : i === at ? s.flowNow : '';
         return (
@@ -113,6 +122,7 @@ function Photo({ photo, loading, kind, name, airline }: { photo: CardPhoto | nul
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={photo.url} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
         <figcaption>
+          {photo.area ? `Area photo: ${photo.area} · ` : ''}
           {photo.creditUrl ? (
             <a href={photo.creditUrl} target="_blank" rel="noopener noreferrer">
               {photo.credit ? `${photo.credit} · ` : ''}
@@ -194,12 +204,32 @@ function activityFacts(a: ActivityCard): string[] {
 
 const TA_CATEGORY: Record<string, 'RESTAURANT' | 'ATTRACTION' | 'HOTEL'> = { restaurant: 'RESTAURANT', activity: 'ATTRACTION', place: 'ATTRACTION', stay: 'HOTEL' };
 
+/** No live fares: said plainly, with a tracked Aviasales search (never Google Flights). */
+function NoLiveFares({ flights, affiliates }: { flights: FlightsResult; affiliates: AffiliateConfig }) {
+  if (!linkCarriesTracking('aviasales', affiliates)) {
+    return <p className={s.noFares}>No live fares for this route right now — the prices on these cards are planning estimates.</p>;
+  }
+  const iata = (c: string) => (CITY_IATA as Record<string, string | undefined>)[c] ?? (/^[A-Z]{3}$/.test(c) ? c : null);
+  const link = aviasalesUrl({ origin: iata(flights.from), destination: iata(flights.to), depart: flights.departDate || null, ret: flights.returnDate, adults: flights.adults + (flights.childSeats ?? 0) }, affiliates);
+  return (
+    <p className={s.noFares}>
+      No live fares for this route right now — the prices on these cards are planning estimates.{' '}
+      <a href={link.url} target="_blank" rel="noopener noreferrer sponsored" data-source="aviasales">
+        Search {flights.from} → {flights.to} on Aviasales ↗
+      </a>
+      {!link.deep && <small> Enter your route and dates there.</small>}
+      <small> {commissionDisclosure('aviasales', affiliates)}</small>
+    </p>
+  );
+}
+
 /** The choice cards for one step. */
 export function ChoiceCards({
   offer,
   flights,
   stays,
   activities = {},
+  affiliates = {},
   planKey,
   history,
   busy,
@@ -214,6 +244,7 @@ export function ChoiceCards({
   flights: FlightsResult | null;
   stays: Record<string, StaysResult>;
   activities?: Record<string, ActivitiesResult>;
+  affiliates?: AffiliateConfig;
   planKey?: string;
   history: Record<string, Offer>;
   busy: boolean;
@@ -225,7 +256,8 @@ export function ChoiceCards({
   onReopen: (step: string) => void;
 }) {
   const at = FLOW_STEPS.findIndex((x) => x.key === offer.step);
-  const resolved = useMemo(() => offer.options.map((o) => resolveOption(o, flights, stays, activities)), [offer, flights, stays, activities]);
+  // Cheapest → Best value → Premium, the tier badges set by price.
+  const resolved = useMemo(() => orderByTier(offer.options.map((o) => resolveOption(o, flights, stays, activities))), [offer, flights, stays, activities]);
   const { cards, loading } = useCardMedia(offer.options);
   const priced = resolved.filter((r) => r.usd !== null).map((r) => r.usd as number);
   const cheapest = priced.length > 1 ? Math.min(...priced) : null;
@@ -250,8 +282,8 @@ export function ChoiceCards({
                 priceLevel: null,
                 checkedAt: r.checkedAt ?? '',
               }
-            : o.place
-              ? cards[o.place] ?? null
+            : mediaKey(o)
+              ? cards[mediaKey(o)] ?? null
               : null;
           const kind = o.kind ?? (r.flight ? 'flight' : r.stay ? 'stay' : a ? 'activity' : 'idea');
           const facts = r.flight
@@ -268,7 +300,7 @@ export function ChoiceCards({
             <article key={o.label} className={`${s.choiceCard} ${picked ? s.choiceOn : ''}`}>
               <Photo
                 photo={media?.photo ?? null}
-                loading={!a && loading && Boolean(o.place) && media === null && !(o.place && o.place in cards)}
+                loading={!a && loading && Boolean(mediaKey(o)) && media === null && !(mediaKey(o) in cards)}
                 kind={kind}
                 name={o.place || a?.title || o.label}
                 airline={r.flight?.airline}
@@ -314,6 +346,7 @@ export function ChoiceCards({
           );
         })}
       </div>
+      {offer.step === 'flights' && flights && !flights.live && <NoLiveFares flights={flights} affiliates={affiliates} />}
       <div className={s.choiceActions}>
         {ownable && (
           <>

@@ -91,6 +91,8 @@ export type TripPlan = {
   endDate: string | null;
   adults: number;
   children: number;
+  /** Each child's age (0–17), once the traveler said them; [] until then. */
+  childAges?: number[];
   budget: BudgetLevel;
   pace: PaceLevel;
   stops: TripStop[];
@@ -246,6 +248,7 @@ export function sanitizeTrip(v: unknown): TripPlan | null {
     endDate,
     adults: intIn(t.adults, 1, 9, 2),
     children: intIn(t.children, 0, 8, 0),
+    ...childAgesOf(t),
     budget: oneOf(t.budget, BUDGET_LEVELS, 'mid'),
     pace: oneOf(t.pace, PACE_LEVELS, 'moderate'),
     stops,
@@ -255,6 +258,16 @@ export function sanitizeTrip(v: unknown): TripPlan | null {
     food,
     ...(Array.isArray(t.chosen) ? { chosen: sanitizeChosen(t.chosen) } : {}),
   });
+}
+
+// Children's ages from update_trip (child_ages) or a stored plan
+// (childAges): whole numbers 0–17, at most one per child.
+function childAgesOf(t: Record<string, unknown>): { childAges?: number[] } {
+  const raw = Array.isArray(t.child_ages) ? t.child_ages : Array.isArray(t.childAges) ? t.childAges : null;
+  if (!raw) return {};
+  const children = intIn(t.children, 0, 8, 0);
+  const ages = raw.filter((a): a is number => typeof a === 'number' && Number.isInteger(a) && a >= 0 && a <= 17).slice(0, children);
+  return ages.length ? { childAges: ages } : {};
 }
 
 /**

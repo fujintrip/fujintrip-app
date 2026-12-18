@@ -13,13 +13,16 @@ import { fetchPlaceDetails, fetchPlaceRating } from './googlePlaces';
 import { landmarkInfo } from './wikipedia';
 import { sameName } from './tripadvisor';
 
-export type CardKind = 'flight' | 'stay' | 'activity' | 'restaurant' | 'transfer' | 'ground' | 'place' | 'idea';
+export type CardKind = 'flight' | 'stay' | 'activity' | 'restaurant' | 'transfer' | 'ground' | 'cruise' | 'place' | 'idea';
 export type CardPhoto = {
   url: string;
   source: 'Wikimedia Commons' | 'Viator' | 'Google';
   credit: string | null; // author, when the source names one
   creditUrl: string | null; // where the photo / its licence lives
   license: string | null;
+  // Set when the photo shows the area (the stay's neighborhood or city),
+  // not the place itself — the card says so.
+  area?: string;
 };
 export type CardRating = {
   value: number;
@@ -58,6 +61,13 @@ export async function placeCard(input: CardInput, deps: CardDeps = {}): Promise<
 
   // A city, region or neighborhood: a licensed photo, no rating.
   if (input.kind === 'place') return { ...empty, photo: await wikiPhoto(name, deps) };
+  // A stay card that names only its city: the city's photo, as an area photo.
+  if (input.kind === 'stay' && city && name.toLowerCase() === city.toLowerCase()) {
+    const p = await wikiPhoto(city, deps);
+    return { ...empty, photo: p ? { ...p, area: city } : null };
+  }
+  // A cruise ship or line: its Commons photo, no rating.
+  if (input.kind === 'cruise') return { ...empty, photo: await wikiPhoto(name, deps) };
 
   // Sights and tours: the Commons photo first (free, licensed).
   const wiki = input.kind === 'activity' ? await wikiPhoto(name, deps) : null;
@@ -79,6 +89,17 @@ export async function placeCard(input: CardInput, deps: CardDeps = {}): Promise<
   } else if (!card.rating) {
     const g = await fetchPlaceRating({ name, city }, deps.fetch ?? fetch).catch(() => null);
     if (g?.rating) card.rating = { value: g.rating.rating, count: g.rating.reviewCount, source: 'Google', url: g.rating.mapsUrl, imageUrl: null };
+  }
+  // A stay with no photo of its own (a neighborhood pick, or a hotel
+  // Google can't match): the neighborhood's, else the city's licensed
+  // photo, marked as an area photo.
+  if (!card.photo && input.kind === 'stay') {
+    const own = await wikiPhoto(name, deps);
+    if (own) card.photo = own;
+    else if (city && city.toLowerCase() !== name.toLowerCase()) {
+      const area = await wikiPhoto(city, deps);
+      if (area) card.photo = { ...area, area: city };
+    }
   }
   return card;
 }

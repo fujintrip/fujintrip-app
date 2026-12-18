@@ -92,7 +92,9 @@ export type BookSource =
   | 'airalo'
   | 'welcomepickups'
   | 'prioritypass'
-  | 'aviasales';
+  | 'aviasales'
+  | 'tiqets'
+  | 'cruisebound';
 
 export const VIATOR_AFFILIATE_PID = 'P00333805';
 
@@ -101,6 +103,11 @@ export const KLOOK_AFFILIATE_ID = '148236';
 export const GETYOURGUIDE_PARTNER_ID = 'OAG9JIZ'; // letter O, not zero
 
 export const DISCOVERCARS_AFFILIATE_ID = 'fujintrip';
+
+// Tiqets partner id (owner, Dec 18, 2026). A partner param on a Tiqets
+// search link survives its redirect to the city page (checked Dec 18:
+// /en/search?q=Lisbon&partner=… → /en/lisbon-attractions-c76528/?partner=…).
+export const TIQETS_PARTNER_ID = 'car_source_llc-192442';
 
 export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   ignav: 'Ignav',
@@ -119,6 +126,8 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   welcomepickups: 'Welcome Pickups',
   prioritypass: 'Priority Pass',
   aviasales: 'Aviasales',
+  tiqets: 'Tiqets',
+  cruisebound: 'Cruisebound',
 };
 
 // Public affiliate configuration. Every field is optional; unset
@@ -148,6 +157,13 @@ export type AffiliateConfig = {
   slots?: Record<string, string | undefined>;
   // Omio FIRSTTRIP10 promo switch (lib/omioPromo.ts); off unless set.
   omioPromo?: boolean;
+  // Tiqets: the tracked link from the Tiqets partner dashboard
+  // (TIQETS_AFFILIATE_LINK). Its partner= value, when present, overrides
+  // the built-in TIQETS_PARTNER_ID.
+  tiqetsLink?: string;
+  // Cruisebound: the tracked Impact link (CRUISEBOUND_AFFILIATE_LINK),
+  // used exactly as given — no search parameters are added to it.
+  cruiseboundLink?: string;
 };
 
 export const EMPTY_AFFILIATES: AffiliateConfig = {};
@@ -183,6 +199,10 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
       return isLinkTemplate(config.slots?.OMIO_AFFILIATE_LINK);
     case 'walksdevour':
       return isLinkTemplate(config.walksDevourLink);
+    case 'tiqets':
+      return Boolean(tiqetsPartner(config));
+    case 'cruisebound':
+      return isLinkTemplate(config.cruiseboundLink);
     case 'airalo':
     case 'welcomepickups':
     case 'prioritypass':
@@ -482,6 +502,33 @@ export function aviasalesUrl(
     return { url: fill(tpl), deep: true };
   }
   return { url: travelpayoutsUrl('aviasales', config), deep: false };
+}
+
+/** The Tiqets partner id: the dashboard link's partner= value, else the built-in id. */
+export function tiqetsPartner(config: AffiliateConfig = EMPTY_AFFILIATES): string | null {
+  const link = clean(config.tiqetsLink);
+  if (link) {
+    try {
+      const u = new URL(link);
+      const p = (u.searchParams.get('partner') ?? '').trim();
+      if (/tiqets\.com$/i.test(u.hostname) && /^[A-Za-z0-9_-]{3,80}$/.test(p)) return p;
+    } catch {
+      /* not a URL: fall back to the built-in id */
+    }
+  }
+  return TIQETS_PARTNER_ID;
+}
+
+// Tiqets ticket search for a city or a sight, carrying our partner id.
+export function tiqetsSearchUrl(query: string, config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  const params = new URLSearchParams({ q: query, partner: tiqetsPartner(config) ?? TIQETS_PARTNER_ID });
+  return `https://www.tiqets.com/en/search?${params.toString()}`;
+}
+
+/** Cruisebound: the tracked Impact link exactly as configured, else none. */
+export function cruiseboundUrl(config: AffiliateConfig = EMPTY_AFFILIATES): string | null {
+  const v = clean(config.cruiseboundLink);
+  return v && /^https:\/\/[^\s]+$/i.test(v) ? v : null;
 }
 
 // Klook search for a city, tracked. Verified Dec 16, 2026: the page

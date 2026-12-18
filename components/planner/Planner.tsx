@@ -408,6 +408,14 @@ export default function Planner() {
                 patchLast((m) => ({ ...m, status: String(ev.label ?? '') }));
                 break;
               case 'trip':
+                // A new destination is a new trip: the old picks, their
+                // step history and the old saved trip don't carry over.
+                if (ev.fresh === true) {
+                  choicesRef.current = [];
+                  setChoices([]);
+                  setHistory({});
+                  setSave((prev) => ({ ...NEW_SAVE, visibility: prev.visibility }));
+                }
                 setTrip(ev.trip as TripPlan);
                 setTripAt(aiId);
                 break;
@@ -706,6 +714,7 @@ export default function Planner() {
                     flights={flights}
                     stays={stays}
                     activities={activities}
+                    affiliates={affiliates}
                     planKey={save.id ?? sessionKey}
                     history={history}
                     busy={busy}

@@ -10,7 +10,7 @@ import { placeCard, type CardKind } from '../../../lib/placeCards';
  */
 export const dynamic = 'force-dynamic';
 
-const KINDS: CardKind[] = ['flight', 'stay', 'activity', 'restaurant', 'transfer', 'ground', 'place', 'idea'];
+const KINDS: CardKind[] = ['flight', 'stay', 'activity', 'restaurant', 'transfer', 'ground', 'cruise', 'place', 'idea'];
 
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;

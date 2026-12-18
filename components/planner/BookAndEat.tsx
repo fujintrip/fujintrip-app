@@ -29,11 +29,12 @@ const STEP_ICON: Record<BookStep, string> = {
   flights: '✈️',
   stays: '🛏️',
   activities: '🎟️',
+  cruise: '🚢',
   food: '🍽️',
   ground: '🚆',
   extras: '📶',
 };
-const ORDER: BookStep[] = ['transfer', 'flights', 'stays', 'activities', 'food', 'ground', 'extras'];
+const ORDER: BookStep[] = ['transfer', 'flights', 'stays', 'activities', 'cruise', 'food', 'ground', 'extras'];
 
 function money(n: number, currency: string) {
   return currency === 'USD' ? formatUsd(n) : `${n.toLocaleString()} ${currency}`;

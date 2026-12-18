@@ -1,3 +1,4 @@
+import { isNewDestination, offerProblem } from '../../../lib/offerGuard';
 import Anthropic from '@anthropic-ai/sdk';
 import type { NextRequest } from 'next/server';
 import {
@@ -49,7 +50,10 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
-const MAX_TURNS = 6;
+const MAX_TURNS = 8;
+// Past this, the next model turn answers without tools, so a reply never
+// stalls on searches (the page gives up after 5 min).
+const REPLY_BUDGET_MS = Number(process.env.PLANNER_REPLY_BUDGET_MS) || 150_000;
 const MAX_HISTORY = 24;
 // A search tool (LetsFG polls up to ~45 s, then Ignav) must not hold the
 // reply hostage: past this the model is told to carry on without it.
@@ -185,9 +189,21 @@ export async function POST(req: NextRequest) {
       messages.push({ role: 'system', content: contextNote(currentTrip, chosenIn) } as unknown as Anthropic.Beta.BetaMessageParam);
 
       let latestTrip: TripPlan | null = null;
+      // The traveler's picks that apply to this reply: dropped when the
+      // plan moves to a new destination (a new trip starts clean).
+      let chosenNow = chosenIn;
+      let freshTrip = false;
+      const lastUser = history[history.length - 1]?.content ?? '';
+      const shownSteps = new Set<string>();
+      let offeredThisReply = false;
+      let pricedRetries = 0;
+      let nudged = false;
+      const startedAt = Date.now();
       try {
         let retried = false;
         for (let turn = 0; turn < MAX_TURNS; turn++) {
+          // Last turn, or out of time: answer now, without more tools.
+          const wrapUp = turn === MAX_TURNS - 1 || Date.now() - startedAt > REPLY_BUDGET_MS;
           if (turn > 0) send({ type: 'text', delta: '\n\n' });
           let emitted = false; // anything of this turn already shown?
           const runTurn = async () => {
@@ -202,6 +218,7 @@ export async function POST(req: NextRequest) {
                 cache_control: { type: 'ephemeral' },
                 system: SYSTEM_PROMPT,
                 tools: TOOLS as Anthropic.Beta.BetaTool[],
+                ...(wrapUp ? { tool_choice: { type: 'none' } } : {}),
                 messages,
               } as Anthropic.Beta.MessageCreateParamsStreaming,
               { signal: req.signal }
@@ -248,7 +265,21 @@ export async function POST(req: NextRequest) {
             break;
           }
           const toolUses = message.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
-          if (message.stop_reason !== 'tool_use' || toolUses.length === 0) break;
+          if (message.stop_reason !== 'tool_use' || toolUses.length === 0) {
+            // Cards first: a planning reply that showed no cards before any
+            // step was decided gets one more turn to show them.
+            if (!offeredThisReply && !nudged && !chosenNow.length && !wrapUp && message.stop_reason === 'end_turn' && process.env.PLANNER_CARDS_NUDGE !== 'off') {
+              nudged = true;
+              messages.push({ role: 'assistant', content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
+              messages.push({
+                role: 'system',
+                content:
+                  'No choice cards were shown. Now call offer_options for the first step not yet decided (if the destination is known and there is no plan yet, call update_trip with a draft first; with no destination yet, offer destination options). Write at most one short line of text.',
+              } as unknown as Anthropic.Beta.BetaMessageParam);
+              continue;
+            }
+            break;
+          }
 
           messages.push({ role: 'assistant', content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
 
@@ -258,19 +289,32 @@ export async function POST(req: NextRequest) {
               try {
                 if (tu.name === 'update_trip') {
                   const drafted = sanitizeTrip(input);
+                  // A different destination is a new trip: the earlier
+                  // picks (prices, links) don't carry over.
+                  if (drafted && !freshTrip && isNewDestination(latestTrip ?? currentTrip, drafted)) {
+                    freshTrip = true;
+                    chosenNow = [];
+                  }
                   // The traveler's step-by-step picks (with their live
                   // prices and tracked links) ride along with every plan.
-                  const trip = drafted && chosenIn.length ? { ...drafted, chosen: chosenIn } : drafted;
+                  const trip = drafted && chosenNow.length ? { ...drafted, chosen: chosenNow } : drafted;
                   if (!trip) {
                     return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Invalid plan: it needs a title and at least one stop with coordinates, or one day. Send the complete plan again.' };
                   }
-                  send({ type: 'trip', trip });
+                  send({ type: 'trip', trip, ...(freshTrip ? { fresh: true } : {}) });
                   latestTrip = trip;
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Trip panel updated.' };
                 }
                 if (tu.name === 'offer_options') {
                   const offered = parseOfferedOptions(input);
                   if (!offered) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Give 2–4 options, each with a label and a one-line detail.' };
+                  const problem = offerProblem(offered, { chosen: chosenNow, lastUser, shownSteps, pricedRetries });
+                  if (problem) {
+                    if (problem.startsWith('Not shown')) pricedRetries++;
+                    return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: problem };
+                  }
+                  if (offered.step) shownSteps.add(offered.step);
+                  offeredThisReply = true;
                   send({ type: 'options', result: offered });
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Options shown to the traveler as cards. Wait for their pick.' };
                 }
@@ -333,7 +377,7 @@ export async function POST(req: NextRequest) {
       if (latestTrip && owner.ownerId) {
         const input = { ownerId: owner.ownerId, plan: latestTrip, visibility: save.visibility, authorName: '', forkedFrom: save.forkedFrom };
         try {
-          const saved = await saveTrip({ ...input, id: save.id }).catch((e) => {
+          const saved = await saveTrip({ ...input, id: freshTrip ? null : save.id }).catch((e) => {
             if (e instanceof NotOwnerError) return saveTrip({ ...input, id: null });
             throw e;
           });

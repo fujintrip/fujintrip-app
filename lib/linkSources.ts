@@ -129,14 +129,15 @@ export const LINK_SOURCES: LinkSource[] = [
     note: 'Not shown to travellers until approved.',
   },
   {
-    id: 'tiqets', name: 'Tiqets', category: 'activities', status: 'pending',
-    role: 'Museum & attraction tickets', env: [], slotEnv: 'TIQETS_AFFILIATE_LINK', via: 'Tiqets affiliate (pending)',
-    note: 'Not shown to travellers until approved.',
-  },
-  {
     id: 'fareharbor', name: 'FareHarbor', category: 'activities', status: 'pending',
     role: 'Local operators', env: ['FAREHARBOR_AFFILIATE_LINK'], slotEnv: 'FAREHARBOR_AFFILIATE_LINK', via: 'FareHarbor Distribution (pending)',
     note: 'Not shown to travellers until approved.',
+  },
+  // ---- activities: Tiqets ----
+  {
+    id: 'tiqets', name: 'Tiqets', category: 'activities', status: 'live',
+    role: 'Museum & attraction tickets (partner=car_source_llc-192442)', env: ['TIQETS_AFFILIATE_LINK'], via: 'Tiqets partner programme',
+    note: 'Partner id built in; the partner= value of TIQETS_AFFILIATE_LINK overrides it. Links are Tiqets searches (verified Dec 18, 2026 to keep partner= through the redirect). No Tiqets prices are fetched.',
   },
   // ---- ground ----
   {
@@ -166,9 +167,9 @@ export const LINK_SOURCES: LinkSource[] = [
   },
   // ---- cruises ----
   {
-    id: 'cruisebound', name: 'Cruisebound', category: 'cruises', status: 'pending',
-    role: 'Cruises', env: [], slotEnv: 'CRUISEBOUND_AFFILIATE_LINK', via: 'Impact (pending approval)',
-    note: 'No link until Impact approval.',
+    id: 'cruisebound', name: 'Cruisebound', category: 'cruises', status: 'live',
+    role: 'Cruises (cruise choice cards and the Cruises tab)', env: ['CRUISEBOUND_AFFILIATE_LINK'], slotEnv: 'CRUISEBOUND_AFFILIATE_LINK', via: 'Impact',
+    note: 'The tracked Impact link in CRUISEBOUND_AFFILIATE_LINK is used exactly as given (no cruise search parameters added). Empty → no Cruisebound link. No cruise prices are fetched: cruise cards show planning estimates only.',
   },
   // ---- traveller experience (data, no commission) ----
   {

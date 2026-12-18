@@ -60,3 +60,28 @@ export function resolveOption(
   return base;
 }
 
+
+/**
+ * Cards in price order with tier badges that match the prices (Dec 18,
+ * 2026): the cheapest priced card is Cheapest, the dearest Premium, one in
+ * between Best value. A model's tier that contradicts the prices is
+ * replaced; unpriced cards keep no tier and follow the priced ones.
+ */
+export function orderByTier(list: ResolvedOption[]): ResolvedOption[] {
+  const priced = list.filter((r) => r.usd !== null).sort((a, b) => (a.usd as number) - (b.usd as number));
+  const unpriced = list.filter((r) => r.usd === null).map((r) => ({ ...r, option: { ...r.option, tier: undefined } }));
+  const withTier = (r: ResolvedOption, tier: OfferedOption['tier']) => ({ ...r, option: { ...r.option, tier } });
+  if (priced.length < 2 || priced[0].usd === priced[priced.length - 1].usd) {
+    return [...priced.map((r) => withTier(r, undefined)), ...unpriced];
+  }
+  const last = priced.length - 1;
+  const middle = priced.slice(1, last);
+  // Best value: the middle card the model called best, else the cheapest middle one.
+  const best = middle.find((r) => r.option.tier === 'best') ?? middle[0] ?? null;
+  const out = priced.map((r, i) => {
+    if (i === 0) return withTier(r, 'cheapest');
+    if (i === last) return withTier(r, priced.length === 2 && r.option.tier !== 'premium' ? 'best' : 'premium');
+    return withTier(r, r === best ? 'best' : undefined);
+  });
+  return [...out, ...unpriced];
+}

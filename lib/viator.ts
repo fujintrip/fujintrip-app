@@ -64,8 +64,16 @@ const destCache = new Map<string, { id: string | null; at: number }>();
 const searchCache = new Map<string, { result: ViatorResult; at: number }>();
 let lastState: { state: ViatorState; at: string } | null = null;
 
+/** The key as sent: trimmed, and without quotes or a pasted header name around it. */
+export function viatorKey(env: Env = process.env): string {
+  return (env.VIATOR_API_KEY ?? '')
+    .trim()
+    .replace(/^exp-api-key\s*:\s*/i, '')
+    .replace(/^["'](.*)["']$/, '$1')
+    .trim();
+}
 export function viatorConfigured(env: Env = process.env): boolean {
-  return Boolean((env.VIATOR_API_KEY ?? '').trim());
+  return Boolean(viatorKey(env));
 }
 function base(env: Env): string {
   const b = (env.VIATOR_API_BASE ?? '').trim();
@@ -93,7 +101,7 @@ async function post(path: string, body: unknown, deps: ViatorDeps): Promise<unkn
   const res = await (deps.fetch ?? fetch)(`${base(env)}${path}`, {
     method: 'POST',
     headers: {
-      'exp-api-key': (env.VIATOR_API_KEY ?? '').trim(),
+      'exp-api-key': viatorKey(env),
       Accept: 'application/json;version=2.0',
       'Accept-Language': 'en-US',
       'Content-Type': 'application/json',
@@ -254,4 +262,86 @@ export function __resetViator(): void {
   destCache.clear();
   searchCache.clear();
   lastState = null;
+}
+
+// ---- key diagnostic (Dec 18, 2026) --------------------------------------
+// The preview's planner got 401 from Viator. This says why, without ever
+// showing the key: its shape (length, UUID-like, stray characters) and
+// what production and sandbox each answer to the same cheap call.
+
+export type ViatorKeyShape = { length: number; uuidLike: boolean; hadWrapping: boolean; innerWhitespace: boolean; nonAscii: boolean };
+export type ViatorEndpointCheck = { base: 'production' | 'sandbox'; status: number | null; ok: boolean; code: string | null; message: string | null };
+export type ViatorDiagnosis = {
+  configured: boolean;
+  configuredBase: 'production' | 'sandbox';
+  key: ViatorKeyShape | null;
+  checks: ViatorEndpointCheck[];
+  verdict: string;
+  checkedAt: string;
+};
+
+export function viatorKeyShape(env: Env = process.env): ViatorKeyShape | null {
+  const raw = env.VIATOR_API_KEY ?? '';
+  const k = viatorKey(env);
+  if (!k) return null;
+  return {
+    length: k.length,
+    uuidLike: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k),
+    hadWrapping: raw.trim() !== k,
+    innerWhitespace: /\s/.test(k),
+    nonAscii: /[^\x21-\x7e]/.test(k),
+  };
+}
+
+async function checkBase(which: 'production' | 'sandbox', deps: ViatorDeps): Promise<ViatorEndpointCheck> {
+  const env = deps.env ?? process.env;
+  const key = viatorKey(env);
+  const url = which === 'production' ? 'https://api.viator.com/partner' : 'https://api.sandbox.viator.com/partner';
+  try {
+    const res = await (deps.fetch ?? fetch)(`${url}/search/freetext`, {
+      method: 'POST',
+      headers: { 'exp-api-key': key, Accept: 'application/json;version=2.0', 'Accept-Language': 'en-US', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ searchTerm: 'Lisbon', searchTypes: [{ searchType: 'DESTINATIONS', pagination: { start: 1, count: 1 } }], currency: 'USD' }),
+      signal: AbortSignal.timeout(8000),
+    });
+    let code: string | null = null;
+    let message: string | null = null;
+    if (!res.ok) {
+      const body = rec(await res.json().catch(() => null));
+      code = str(body.code).slice(0, 60) || null;
+      // Viator's own words, with the key scrubbed should it ever be echoed.
+      message = (str(body.message) || null)?.split(key).join('[key]').slice(0, 160) ?? null;
+    }
+    return { base: which, status: res.status, ok: res.ok, code, message };
+  } catch {
+    return { base: which, status: null, ok: false, code: null, message: 'unreachable' };
+  }
+}
+
+let diagCache: { at: number; result: ViatorDiagnosis } | null = null;
+
+export async function viatorDiagnose(deps: ViatorDeps = {}): Promise<ViatorDiagnosis> {
+  const env = deps.env ?? process.env;
+  const now = (deps.now ?? Date.now)();
+  if (!deps.fetch && diagCache && now - diagCache.at < 5 * 60 * 1000) return diagCache.result;
+  const configuredBase = base(env).includes('sandbox') ? 'sandbox' : 'production';
+  const key = viatorKeyShape(env);
+  const checkedAt = new Date(now).toISOString();
+  if (!key) {
+    return { configured: false, configuredBase, key: null, checks: [], verdict: 'VIATOR_API_KEY is not set on this server.', checkedAt };
+  }
+  const checks = await Promise.all([checkBase('production', deps), checkBase('sandbox', deps)]);
+  const [prod, sand] = checks;
+  const verdict = prod.ok
+    ? configuredBase === 'production'
+      ? 'The key works on production: live activities should show.'
+      : 'The key works on production, but VIATOR_API_BASE points at the sandbox.'
+    : sand.ok
+      ? 'This is a SANDBOX key: production refuses it. Ask Viator for the production key (or set VIATOR_API_BASE to the sandbox to test with sandbox data).'
+      : prod.status === 401 || prod.status === 403
+        ? 'Both production and sandbox refuse the key: it is not active yet, or the value pasted is not the API key (check it in the Viator partner portal under API access).'
+        : 'Viator could not be reached from this server.';
+  const result: ViatorDiagnosis = { configured: true, configuredBase, key, checks, verdict, checkedAt };
+  if (!deps.fetch) diagCache = { at: now, result };
+  return result;
 }

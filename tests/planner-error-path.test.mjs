@@ -79,6 +79,9 @@ before(async () => {
   // The route is loaded here with exactly that value.
   process.env.PLANNER_MODEL = 'claude-haiku-5-5\n';
   process.env.PLANNER_EFFORT = 'low\n';
+  // These transcripts pin one-request replies; the cards-first second
+  // turn has its own test (tests/step-guards.test.mjs).
+  process.env.PLANNER_CARDS_NUDGE = 'off';
   ({ POST } = await import('../app/api/planner/route.ts'));
 });
 after(() => server.close());

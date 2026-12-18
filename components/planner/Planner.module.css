@@ -453,3 +453,8 @@ li.choicesNote { display: block; color: var(--muted); font-size: 11.5px; }
 .taReviews { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .taReviews li { border-top: 1px solid var(--line-soft); padding-top: 8px; }
 .taReviews p { margin: 4px 0 0; line-height: 1.45; }
+
+/* No live fares under the flight cards: plain words + a tracked search. */
+.noFares { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2, rgba(0,0,0,.04)); font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.noFares a { font-weight: 600; }
+.noFares small { display: block; opacity: .75; margin-top: 2px; }

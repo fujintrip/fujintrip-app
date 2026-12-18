@@ -30,6 +30,8 @@ export function affiliatesFromEnv(env: Record<string, string | undefined> = proc
     },
     aviasalesTemplate: clean('AVIASALES_LINK_TEMPLATE'),
     omioPromo: omioPromoEnabledFromEnv(env),
+    tiqetsLink: clean('TIQETS_AFFILIATE_LINK'),
+    cruiseboundLink: clean('CRUISEBOUND_AFFILIATE_LINK'),
     slots: Object.fromEntries(LINK_SOURCES.filter((s) => s.slotEnv).map((s) => [s.slotEnv as string, clean(s.slotEnv as string)])),
   };
 }
