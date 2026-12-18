@@ -22,6 +22,7 @@
 // search and returns packaging availability (hotels with packaged
 // rates, parsed by the same mapper as the Hotel product). SANDBOX:
 // every price is test data from the evaluation account.
+import { publicReason } from './publicReason';
 import {
   hotelbedsAuthHeaders,
   hotelbedsErrorReason,
@@ -91,7 +92,13 @@ export function hotelbedsBundleNote(): string {
 // Same shape as the other three products' empty messages, so a
 // future UI (or the route's error text) can name the real cause
 // instead of inventing one.
+/** Traveler-safe: setup details (keys, env names) never reach the page. */
 export function hotelbedsBundleEmptyMessage(reason?: HotelbedsBundleReason): string {
+  return publicReason(hotelbedsBundleEmptyMessageRaw(reason));
+}
+
+/** The raw reason, for /status and the logs only. */
+export function hotelbedsBundleEmptyMessageRaw(reason?: HotelbedsBundleReason): string {
   switch (reason) {
     case 'disabled':
       return 'Hotelbeds bundle is switched off in the code — flip the bundle toggle in lib/hotelbeds.ts to turn the packaging search on.';

@@ -1,3 +1,4 @@
+import { publicReason } from './publicReason';
 // Hotelbeds sandbox stays (Nov 16, 2026) — the Stays tab's first
 // live hotel source, in TEST mode: the user signed up for a free
 // Hotelbeds developer account (info@fujintrip.com) and the
@@ -306,7 +307,13 @@ export function hotelbedsSandboxTag(checkedAt: string | null): string {
   return `Hotelbeds · Sandbox — test data, not a bookable room${when}`;
 }
 
+/** Traveler-safe: setup details (keys, env names) never reach the page. */
 export function hotelbedsEmptyMessage(reason?: HotelbedsReason): string {
+  return publicReason(hotelbedsEmptyMessageRaw(reason));
+}
+
+/** The raw reason, for /status and the logs only. */
+export function hotelbedsEmptyMessageRaw(reason?: HotelbedsReason): string {
   switch (reason) {
     case 'disabled':
       return 'Hotelbeds stays are switched off in the code — flip the hotel toggle in lib/hotelbeds.ts to turn test hotels on.';

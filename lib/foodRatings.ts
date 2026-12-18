@@ -1,9 +1,9 @@
-// Ratings for the plan's named restaurants (Dec 16, 2026): Tripadvisor
-// first (rating bubbles, review count, one quotable review, link), then
-// Google Places (rating + count, Maps link) as the fallback, then an
-// honest "not rated" — a rating is never invented.
+// Ratings for the plan's named restaurants (Dec 18, 2026): Tripadvisor
+// (Terra) first — rating bubbles, review count, ranking, link back — then
+// Google Places (rating + count, Maps link), then an honest "not rated".
+// A rating is never invented.
 import { fetchPlaceRating } from './googlePlaces';
-import { tripadvisorRestaurant, type TaReview } from './tripadvisor';
+import { tripadvisorRestaurant, type TaDeps } from './tripadvisor';
 
 export type FoodRating =
   | {
@@ -12,15 +12,18 @@ export type FoodRating =
       reviewCount: number | null;
       url: string | null;
       ratingImageUrl: string | null;
-      review: TaReview | null;
       ranking: string | null;
       rankingAsOf: string | null;
       checkedAt: string;
     }
   | { source: null; reason: string };
 
-export async function rateRestaurant(input: { name: string; city: string; lat?: number | null; lng?: number | null }, fetchImpl: typeof fetch = fetch): Promise<FoodRating> {
-  const ta = await tripadvisorRestaurant({ ...input, withReview: true }, fetchImpl);
+export async function rateRestaurant(
+  input: { name: string; city: string; lat?: number | null; lng?: number | null },
+  fetchImpl: typeof fetch = fetch,
+  deps: TaDeps = {}
+): Promise<FoodRating> {
+  const ta = await tripadvisorRestaurant({ name: input.name, city: input.city }, { fetch: fetchImpl, ...deps });
   if (ta.state === 'ok' && ta.place.rating !== null) {
     const p = ta.place;
     return {
@@ -29,7 +32,6 @@ export async function rateRestaurant(input: { name: string; city: string; lat?: 
       reviewCount: p.reviewCount,
       url: p.url,
       ratingImageUrl: p.ratingImageUrl,
-      review: p.review,
       ranking: p.ranking,
       rankingAsOf: p.rankingAsOf,
       checkedAt: p.checkedAt,
@@ -43,11 +45,10 @@ export async function rateRestaurant(input: { name: string; city: string; lat?: 
       reviewCount: g.rating.reviewCount,
       url: g.rating.mapsUrl,
       ratingImageUrl: null,
-      review: null,
       ranking: null,
       rankingAsOf: null,
       checkedAt: new Date().toISOString(),
     };
   }
-  return { source: null, reason: ta.state !== 'ok' && ta.state !== 'not_configured' ? ta.reason : 'Not rated by a connected source yet.' };
+  return { source: null, reason: 'Not rated by a connected source yet.' };
 }

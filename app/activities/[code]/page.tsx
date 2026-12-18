@@ -143,9 +143,8 @@ export default async function ActivityDetailPage({
           </a>
         </p>
         <p className="plan-muted">
-          Test activity from the Hotelbeds evaluation account — the price above is sandbox test data, not a live
-          quote, and the activity cannot be booked. Live bookable attractions arrive when Viator / GetYourGuide /
-          Klook connect.
+          Test activity — the price above is sandbox test data, not a live
+          quote, and the activity cannot be booked. 
         </p>
       </section>
     </Shell>

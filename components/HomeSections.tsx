@@ -131,7 +131,7 @@ export function HowItWorksSection() {
     {
       icon: 'bookmark' as const,
       title: 'Book',
-      text: 'Save the trip to My Trips. Booking through FujinTrip opens as live suppliers connect.',
+      text: 'Save the trip to My Trips, then book each part with our partners.',
     },
     {
       icon: 'map' as const,

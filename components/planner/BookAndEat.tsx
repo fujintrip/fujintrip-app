@@ -10,8 +10,8 @@
 // as prices.
 //
 // Eat like a local: the plan's traditional dishes and named restaurants,
-// with ratings from Tripadvisor (bubbles, review count, one quotable
-// review, attribution) or Google, fetched from /api/food-ratings. A
+// with ratings from Tripadvisor (bubbles, review count, ranking,
+// attribution, link back) or Google, fetched from /api/food-ratings. A
 // restaurant with no rating says so — none is invented.
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { AffiliateConfig } from '../../lib/bookLinks';
@@ -241,15 +241,6 @@ function RatingLine({ r }: { r: FoodRating | undefined }) {
             · {r.ranking} ({r.rankingAsOf})
           </small>
         )}
-        {r.review && (
-          <q className={s.taQuote}>
-            {r.review.text}
-            <small>
-              {' '}
-              Reviewed by a Tripadvisor traveler, {r.review.date}
-            </small>
-          </q>
-        )}
       </span>
     );
   }
@@ -311,7 +302,7 @@ function CityEats({ food, tourItem }: { food: CityFood; tourItem?: BookItem }) {
               </li>
             ))}
           </ul>
-          {anyTa && <p className={s.fineprint}>Ratings and reviews from Tripadvisor.</p>}
+          {anyTa && <p className={s.fineprint}>Ratings from Tripadvisor.</p>}
         </>
       )}
       {tourItem && (

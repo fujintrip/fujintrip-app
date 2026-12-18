@@ -26,6 +26,7 @@
 // at booking, so the panel does. Booking links open the airline's
 // or OTA's own site — the traveler books and pays there, never on
 // FujinTrip, and no commission is claimed.
+import { publicReason } from './publicReason';
 import {
   cabinClassFor,
   canonicalAirlineName,
@@ -514,7 +515,13 @@ export function cheapestIgnavItinerary(itineraries: IgnavItinerary[]): number {
 
 // The honest empty message for a failed Ignav lookup — the reason
 // the column shows instead of fares, never a guessed fare.
+/** Traveler-safe: setup details (keys, env names) never reach the page. */
 export function ignavEmptyMessage(reason?: string): string {
+  return publicReason(ignavEmptyMessageRaw(reason));
+}
+
+/** The raw reason, for /status and the logs only. */
+export function ignavEmptyMessageRaw(reason?: string): string {
   switch (reason) {
     case 'no_key':
       return 'Live fares from Ignav are not connected yet — add the Ignav API key and real fares will appear here.';

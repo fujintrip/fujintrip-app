@@ -289,8 +289,8 @@ export const LINK_SOURCES: LinkSource[] = [
   },
   {
     id: 'tripadvisor', name: 'Tripadvisor', category: 'experience', status: 'live',
-    role: 'Restaurant ratings, review counts and one quotable review for the plan’s named restaurants', env: [], keyEnv: 'TRIPADVISOR_API_KEY', via: 'Tripadvisor Content API (legacy; successor Terra)',
-    note: 'Server-side only. Metered at TRIPADVISOR_COST_PER_CALL (default $0.015) against TRIPADVISOR_DAILY_BUDGET_USD (default $0.50); cached 24 h in memory. Rating bubbles + attribution from the API; Google ratings are the fallback.',
+    role: 'Ratings, review counts and photos for restaurants, sights and hotels in the plan and its choice cards', env: [], keyEnv: 'TRIPADVISOR_API_KEY', via: 'Tripadvisor Terra Discover (terra.tripadvisor.com; a Terra key — legacy Content API keys stopped Aug 31, 2026)',
+    note: 'Server-side only. Billed per entity: the first 1,000 are free once per account, then $0.015 each. Hard stop at the free 1,000 (durable count) unless the owner sets TRIPADVISOR_PAID_MONTHLY_ENTITIES. Only location IDs are cached (Terra policy); ratings are fetched fresh, link back to Tripadvisor, with attribution. Google ratings are the fallback.',
   },
   {
     id: 'geoapify', name: 'Geoapify', category: 'experience', status: 'live',

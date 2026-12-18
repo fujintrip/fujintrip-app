@@ -96,6 +96,12 @@ CREATE TABLE IF NOT EXISTS fj_trip_reviews (
 ALTER TABLE fj_trips ADD COLUMN IF NOT EXISTS rating_avg real;
 ALTER TABLE fj_trips ADD COLUMN IF NOT EXISTS rating_count integer NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS fj_trips_rating_idx ON fj_trips (visibility, hidden, rating_count DESC, rating_avg DESC);
+CREATE TABLE IF NOT EXISTS fj_api_usage (
+  source text NOT NULL,
+  period text NOT NULL,
+  units integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (source, period)
+);
 `;
 
 // The stored rating of root trips, from their published reviews and
@@ -519,4 +525,41 @@ export async function claimTrips(fromOwner: string, toOwner: string): Promise<nu
   for (const r of Object.values(doc.reviews)) if (r.authorId === fromOwner) r.authorId = toOwner;
   if (n) await writeJsonFile(LIBRARY_FILE, doc);
   return n;
+}
+
+// ---- paid API usage meter (Dec 18, 2026) -------------------------------
+// A durable count of billable units per source and period ("all" for a
+// lifetime allowance, "2026-12" for a month), so a cost cap survives
+// restarts and deploys. Postgres when configured, else a JSON file.
+
+const USAGE_FILE = path.join(DATA_DIR, 'api-usage.json');
+
+export async function usageGet(source: string, periods: string[]): Promise<Record<string, number>> {
+  const out: Record<string, number> = Object.fromEntries(periods.map((p) => [p, 0]));
+  if (storeMode() === 'postgres') {
+    const db = await pool();
+    const r = await db.query('SELECT period, units FROM fj_api_usage WHERE source = $1 AND period = ANY($2)', [source, periods]);
+    for (const row of r.rows as { period: string; units: number }[]) out[row.period] = Number(row.units) || 0;
+    return out;
+  }
+  const doc = await readJsonFile<Record<string, number>>(USAGE_FILE, {});
+  for (const p of periods) out[p] = doc[`${source}|${p}`] ?? 0;
+  return out;
+}
+
+export async function usageAdd(source: string, periods: string[], units: number): Promise<void> {
+  if (!(units > 0)) return;
+  if (storeMode() === 'postgres') {
+    const db = await pool();
+    for (const p of periods) {
+      await db.query(
+        'INSERT INTO fj_api_usage (source, period, units) VALUES ($1, $2, $3) ON CONFLICT (source, period) DO UPDATE SET units = fj_api_usage.units + $3',
+        [source, p, units]
+      );
+    }
+    return;
+  }
+  const doc = await readJsonFile<Record<string, number>>(USAGE_FILE, {});
+  for (const p of periods) doc[`${source}|${p}`] = (doc[`${source}|${p}`] ?? 0) + units;
+  await writeJsonFile(USAGE_FILE, doc);
 }

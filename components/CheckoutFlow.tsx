@@ -359,7 +359,7 @@ export default function CheckoutFlow({ params }: { params: CheckoutParams }) {
       {status && !status.stripeConfigured && (
         <div className="card" style={{ padding: 20 }}>
           <p style={{ margin: 0 }}>
-            Payments aren’t connected yet — Stripe needs its test key before anyone can pay. Your fare is saved;
+            Payments aren’t available right now. Your fare is saved;
             nothing was charged.
           </p>
         </div>

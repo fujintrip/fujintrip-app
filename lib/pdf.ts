@@ -69,10 +69,40 @@ function pdfString(codes: number[]): string {
 
 type Style = { size?: number; bold?: boolean; color?: [number, number, number]; indent?: number; gapAfter?: number };
 type LinkAnnot = { x1: number; y1: number; x2: number; y2: number; url: string };
-type Page = { ops: string[]; links: LinkAnnot[] };
+type Page = { ops: string[]; links: LinkAnnot[]; images: number[] };
+type Img = { width: number; height: number; components: 1 | 3; data: Uint8Array };
+
+/**
+ * A baseline or progressive JPEG's size and colour channels, read from its
+ * SOF marker — or null (not a JPEG, CMYK, or damaged). Embedded as-is
+ * with /DCTDecode, so no image library is needed.
+ */
+export function jpegInfo(b: Uint8Array): { width: number; height: number; components: 1 | 3 } | null {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) return null;
+    const m = b[i + 1];
+    if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) {
+      i += 2;
+      continue;
+    }
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+      const height = (b[i + 5] << 8) | b[i + 6];
+      const width = (b[i + 7] << 8) | b[i + 8];
+      const c = b[i + 9];
+      if (!width || !height || (c !== 1 && c !== 3)) return null;
+      return { width, height, components: c as 1 | 3 };
+    }
+    i += 2 + len;
+  }
+  return null;
+}
 
 export class PdfDoc {
   private pages: Page[] = [];
+  private imgs: Img[] = [];
   private y = 0;
   private footer: string;
 
@@ -86,7 +116,7 @@ export class PdfDoc {
   }
 
   private newPage() {
-    this.pages.push({ ops: [], links: [] });
+    this.pages.push({ ops: [], links: [], images: [] });
     this.y = PAGE_H - MARGIN;
   }
 
@@ -152,6 +182,25 @@ export class PdfDoc {
     this.y -= style.gapAfter ?? 2;
   }
 
+  /** A JPEG photo, full content width at most; false if it isn't a usable JPEG. */
+  image(data: Uint8Array, opts: { maxWidth?: number; maxHeight?: number } = {}): boolean {
+    const info = jpegInfo(data);
+    if (!info) return false;
+    const maxW = Math.min(opts.maxWidth ?? CONTENT_W, CONTENT_W);
+    const maxH = opts.maxHeight ?? 220;
+    const scale = Math.min(maxW / info.width, maxH / info.height);
+    const w = info.width * scale;
+    const h = info.height * scale;
+    this.ensure(h + 8);
+    this.y -= h;
+    this.imgs.push({ ...info, data });
+    const n = this.imgs.length - 1;
+    this.page.images.push(n);
+    this.page.ops.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${MARGIN} ${this.y.toFixed(2)} cm /Im${n} Do Q`);
+    this.y -= 4;
+    return true;
+  }
+
   gap(h: number) {
     this.y -= h;
   }
@@ -181,6 +230,15 @@ export class PdfDoc {
     add('PAGES'); // placeholder, filled below
     const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    // Images: binary JPEG bytes carried as Latin-1 characters (one char =
+    // one byte), so /Length and the xref offsets stay byte-exact.
+    const imgObj = this.imgs.map((im) => {
+      let bin = '';
+      for (let i = 0; i < im.data.length; i++) bin += String.fromCharCode(im.data[i]);
+      return add(
+        `<< /Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /${im.components === 1 ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.data.length} >>\nstream\n${bin}\nendstream`
+      );
+    });
     const kids: number[] = [];
     this.pages.forEach((p, i) => {
       const ops = [...p.ops];
@@ -197,7 +255,9 @@ export class PdfDoc {
       );
       kids.push(
         add(
-          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${content} 0 R${
+          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${
+            p.images.length ? ` /XObject << ${p.images.map((n) => `/Im${n} ${imgObj[n]} 0 R`).join(' ')} >>` : ''
+          } >> /Contents ${content} 0 R${
             annots.length ? ` /Annots [${annots.map((n) => `${n} 0 R`).join(' ')}]` : ''
           } >>`
         )
@@ -215,7 +275,8 @@ export class PdfDoc {
     for (const o of offsets) out += `${String(o).padStart(10, '0')} 00000 n \n`;
     out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
     // Every character above is a single byte (content is ASCII; the
-    // header's binary marker is Latin-1), so byte offsets = string offsets.
+    // header's marker and image data are Latin-1), so byte offsets =
+    // string offsets.
     const bytes = new Uint8Array(out.length);
     for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
     return bytes;

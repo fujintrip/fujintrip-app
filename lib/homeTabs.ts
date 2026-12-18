@@ -105,7 +105,7 @@ export function noLegNote(tab: HomeTabId): string | null {
     tab === 'cruises' ? 'Cruise' : tab === 'buses' ? 'Bus' : tab === 'taxis' ? 'Taxi' : null;
   if (!name) return null;
   return (
-    `${name} prices aren't broken out in the planner yet — live ${name.toLowerCase()} comparison arrives as suppliers connect. ` +
+    `${name} prices aren't broken out in the planner yet — live ${name.toLowerCase()} prices aren't shown here yet. ` +
     `Below are the full-trip planning estimates for each route, so you can still compare trips; they are not ${name.toLowerCase()} prices.`
   );
 }

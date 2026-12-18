@@ -78,7 +78,8 @@ test('landing: copy never promises on-site booking', () => {
   // categories say live comparison arrives as suppliers connect.
   assert.match(CATEGORY_LANDING.flights.sub, /book on the seller/);
   for (const t of ['hotels', 'cars', 'tours', 'cruises', 'buses', 'taxis']) {
-    assert.match(CATEGORY_LANDING[t].liveNote, /arrives as suppliers connect/);
+    assert.match(CATEGORY_LANDING[t].liveNote, /aren’t shown here yet/);
+    assert.doesNotMatch(CATEGORY_LANDING[t].liveNote, /suppliers connect|sandbox/i);
   }
 });
 

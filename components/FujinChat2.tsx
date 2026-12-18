@@ -897,7 +897,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
           return;
         }
         if (typeof j.checkoutUrl === 'string' && j.checkoutUrl) { window.location.href = j.checkoutUrl; return; }
-        setPdfNotice('$1 to download the full plan — free if you book with us. The $1 checkout isn’t connected yet: Stripe setup is needed before anyone can pay. Your plan stays saved here — nothing was charged and no PDF was downloaded.');
+        setPdfNotice('$1 to download the full plan — free if you book with us. The $1 checkout isn’t available right now. Your plan stays saved here — nothing was charged and no PDF was downloaded.');
         setPdfPay(true);
       } else {
         setPdfNotice('Couldn’t check the download right now — your plan is still saved; try again in a moment.');

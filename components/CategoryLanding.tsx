@@ -126,6 +126,7 @@ function LiveFareStrip({ dates }: { dates: { depart: string; return: string } })
       };
     };
     void fetch('/api/ignav-fares', {
+      signal: AbortSignal.timeout(60_000),
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -138,6 +139,7 @@ function LiveFareStrip({ dates }: { dates: { depart: string; return: string } })
         if (!cancelled) setIgnav({ status: 'done', live: false, price: null, observedAt: null });
       });
     void fetch('/api/letsfg-fares', {
+      signal: AbortSignal.timeout(60_000),
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

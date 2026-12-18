@@ -65,7 +65,7 @@ test('Trip library (Dec 12, 2026): /trips renders, the library API answers, unkn
   const page = await fetch(`${BASE}/trips`);
   assert.equal(page.status, 200);
   const html = await page.text();
-  assert.ok(html.includes('Trips real travelers took'), 'library hero renders');
+  assert.ok(html.includes('Trips real travelers took') || html.includes('<h1>Trip library</h1>'), 'library hero renders (honest when empty)');
   const lib = await fetch(`${BASE}/api/library?q=lisbon`);
   assert.equal(lib.status, 200);
   assert.ok(Array.isArray((await lib.json()).trips), 'library returns a list');
@@ -135,7 +135,7 @@ test('/search: photo hero + search widget with 7 tabs, destinations, hero trust 
   // Flights is the default form (airline booking is the first window,
   // Nov 15 2026); the honest line sits under the button.
   assert.ok(html.includes('Search flights'), 'the Flights search form renders by default');
-  assert.ok(html.includes('Prices are planning estimates until live suppliers connect'), 'the widget honesty line renders');
+  assert.ok(html.includes('Prices are planning estimates, not live quotes'), 'the widget honesty line renders');
   assert.ok(html.includes('href="/faq#pricing"'), 'the honesty line links the pricing explainer');
   assert.ok(html.includes('how pricing works'), 'the honesty line names the explainer');
   // Exactly ONE AI entry point on the site — the header pill.
@@ -401,7 +401,7 @@ test('search deep link: stays with dates renders per-destination rows with Best 
   assert.ok(html.includes('$1,188 total for 2 guests'), 'the Best value total is the party leg, not the rounded share times two');
   assert.ok(html.includes('13 nights'), 'the heading and cards name the searched nights');
   assert.ok(html.includes('Stay price'), 'the tier filter renders');
-  assert.ok(html.includes('Live hotel prices arrive when Expedia Rapid / Duffel Stays connect.'), 'the honest supplier line renders');
+  assert.ok(html.includes('Sample stays below are test data, not live prices') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
   assert.ok(!html.includes('Book now'), 'no Book now in the Stays results');
 });
 
@@ -447,7 +447,7 @@ test('search deep link: car rental with dates renders per-destination rows with 
   assert.ok(html.includes('Pick-up 10:00.'), 'the pick-up time from the link renders');
   assert.ok(html.includes('· planning estimate'), 'the tier-card prices are labeled planning estimates');
   assert.ok(html.includes('Car price'), 'the tier filter renders');
-  assert.ok(html.includes('Live car prices arrive when Rentalcars / CarTrawler connect.'), 'the honest supplier line renders');
+  assert.ok(html.includes('These are planning estimates, not live prices.') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
   assert.ok(html.includes('Save this search'), 'the primary action is Save this search');
   assert.ok(!html.includes('Book now'), 'no Book now in the Car rental results');
   assert.ok(!html.includes('Car class (example)'), 'no invented car-class example line in the results');
@@ -491,7 +491,7 @@ test('search deep link: attractions with dates renders per-destination rows with
   assert.ok(html.includes('13 days'), 'the heading and cards name the searched visit days');
   assert.ok(html.includes('· planning estimate'), 'the tier-card prices are labeled planning estimates');
   assert.ok(html.includes('Attraction price'), 'the tier filter renders');
-  assert.ok(html.includes('Live tours arrive when Viator / GetYourGuide / Klook connect.'), 'the honest supplier line renders');
+  assert.ok(html.includes('These are planning estimates, not live prices.') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
   assert.ok(html.includes('Save this search'), 'the primary action is Save this search');
   assert.ok(!html.includes('Book now'), 'no Book now in the Attractions results');
 });
@@ -581,7 +581,7 @@ test('search deep link: cruises renders the honest not-broken-out note and full-
   assert.ok(html.includes('Full trip · planning estimate'), 'the rows say they are full-trip totals');
   assert.ok(html.includes('from $1,800 per traveler'), 'Central Europe full trip $1,800 per traveler');
   assert.ok(html.includes('Save this search'), 'the primary action is Save this search');
-  assert.ok(html.includes('Live cruise prices arrive when Traveltek connects.'), 'the honest supplier line renders');
+  assert.ok(html.includes('These are planning estimates, not live prices.') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
   assert.ok(!html.includes('Book now'), 'no Book now in the Cruises results');
 });
 
@@ -632,7 +632,7 @@ test('search deep link: buses renders the honest not-broken-out note and full-tr
   assert.ok(html.includes('from $1,800 per traveler'), 'Central Europe full trip $1,800 per traveler');
   assert.ok(html.includes('2027-01-15 – 2027-01-22'), 'the heading shows the searched dates');
   assert.ok(html.includes('Save this search'), 'the primary action is Save this search');
-  assert.ok(html.includes('Live bus prices arrive when Distribusion / Busbud / FlixBus connect.'), 'the honest supplier line renders');
+  assert.ok(html.includes('These are planning estimates, not live prices.') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
   assert.ok(!html.includes('Book now'), 'no Book now in the Buses results');
 });
 
@@ -687,7 +687,7 @@ test('search deep link: taxis renders the honest not-broken-out note and full-tr
   assert.ok(html.includes('from $1,800 per traveler'), 'Central Europe full trip $1,800 per traveler');
   assert.ok(html.includes('2027-01-15 · 09:30'), 'the heading shows the searched date and time');
   assert.ok(html.includes('Save this search'), 'the primary action is Save this search');
-  assert.ok(html.includes('Live taxi prices arrive when Uber / Lyft / Mozio connect.'), 'the honest supplier line renders');
+  assert.ok(html.includes('These are planning estimates, not live prices.') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
   assert.ok(!html.includes('Book now'), 'no Book now in the Taxis results');
 });
 
@@ -1910,7 +1910,7 @@ test('/search restructure: package cards are honest — one honesty line, one Vi
   assert.equal((pkgHtml.match(/View package/g) || []).length, 0, 'no View package action remains');
   // One honesty line per page (P1-3): the widget line under the
   // search carries it — no per-card "planning estimate" repetition.
-  assert.ok(html.includes('Prices are planning estimates until live suppliers connect'), 'the one honesty line renders');
+  assert.ok(html.includes('Prices are planning estimates, not live quotes'), 'the one honesty line renders');
   assert.ok(!pkgHtml.includes('planning estimate'), 'no per-card estimate label on package cards');
   assert.ok(!html.includes('The lowest prices across our routes'), 'the cheapest-fares strip is gone');
   assert.ok(!html.includes('Our lowest prices this week'), 'the deals band is gone');

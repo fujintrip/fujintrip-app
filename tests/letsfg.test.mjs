@@ -15,6 +15,7 @@ import {
   clearLetsfgCache,
   letsfgCabinClass,
   letsfgEmptyMessage,
+  letsfgEmptyMessageRaw,
   letsfgFreshnessLabel,
   letsfgItineraryDuration,
   letsfgItineraryFromOffer,
@@ -387,15 +388,15 @@ test('source tag + freshness label: LetsFG + named timezone, or no time claimed'
 });
 
 test('empty messages: every failure reason has an honest line', () => {
-  assert.match(letsfgEmptyMessage('no_key'), /not connected yet/);
-  assert.match(letsfgEmptyMessage('unsupported_trip_type'), /multi-city/);
-  assert.match(letsfgEmptyMessage('payment_required'), /payment method or balance/);
-  assert.match(letsfgEmptyMessage('timeout'), /still searching/);
-  assert.match(letsfgEmptyMessage('search_failed'), /failed/);
-  assert.match(letsfgEmptyMessage('search_expired'), /expired/);
-  assert.match(letsfgEmptyMessage('no_offers'), /no live fares/);
-  assert.match(letsfgEmptyMessage('weird-reason'), /couldn't be reached/);
-  assert.match(letsfgEmptyMessage(), /couldn't be reached/);
+  assert.match(letsfgEmptyMessageRaw('no_key'), /not connected yet/);
+  assert.match(letsfgEmptyMessageRaw('unsupported_trip_type'), /multi-city/);
+  assert.match(letsfgEmptyMessageRaw('payment_required'), /payment method or balance/);
+  assert.match(letsfgEmptyMessageRaw('timeout'), /still searching/);
+  assert.match(letsfgEmptyMessageRaw('search_failed'), /failed/);
+  assert.match(letsfgEmptyMessageRaw('search_expired'), /expired/);
+  assert.match(letsfgEmptyMessageRaw('no_offers'), /no live fares/);
+  assert.match(letsfgEmptyMessageRaw('weird-reason'), /couldn't be reached/);
+  assert.match(letsfgEmptyMessageRaw(), /couldn't be reached/);
 });
 
 test('search without a key: honest empty, no fetch at all', async () => {

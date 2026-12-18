@@ -65,6 +65,22 @@ export type TripTier = {
   name: 'Cheapest' | 'Best value' | 'Premium';
   totalUsd: number | null; // whole party, whole trip, estimate
   note: string;
+  flightsUsd?: number | null; // the flights part of the total
+  staysUsd?: number | null; // the stays part of the total
+};
+
+/** A choice the traveler made in the step-by-step flow. */
+export type ChosenItem = {
+  step: string; // arrival | flights | stay | activities | food | ground
+  label: string;
+  usd: number | null; // whole party
+  priceKind: 'live' | 'estimate' | 'none';
+  source: string | null; // "LetsFG live fares", "Fujin AI estimate"
+  checkedAt: string | null;
+  bookUrl: string | null; // a tracked partner link, never a plain one
+  city: string | null;
+  place: string | null;
+  own: boolean; // "I'll arrange my own" / skipped
 };
 
 export type TripPlan = {
@@ -82,6 +98,7 @@ export type TripPlan = {
   tiers: TripTier[];
   tips: string[];
   food: CityFood[];
+  chosen?: ChosenItem[];
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -190,7 +207,13 @@ export function sanitizeTrip(v: unknown): TripPlan | null {
   const rawTiers = Array.isArray(t.tiers) ? t.tiers.map(obj) : [];
   const tiers: TripTier[] = TIER_NAMES.map((name) => {
     const found = rawTiers.find((r) => r.name === name);
-    return { name, totalUsd: found ? money(found.totalUsd) : null, note: found ? str(found.note, 240) : '' };
+    if (!found) return { name, totalUsd: null, note: '' };
+    const tier: TripTier = { name, totalUsd: money(found.totalUsd), note: str(found.note, 240) };
+    const f = money(found.flightsUsd);
+    const st = money(found.staysUsd);
+    if (f !== null) tier.flightsUsd = f;
+    if (st !== null) tier.staysUsd = st;
+    return tier;
   });
 
   const startDate = date(t.startDate);
@@ -227,10 +250,77 @@ export function sanitizeTrip(v: unknown): TripPlan | null {
     pace: oneOf(t.pace, PACE_LEVELS, 'moderate'),
     stops,
     days,
-    tiers,
+    tiers: reconcileTiers(tiers),
     tips: (Array.isArray(t.tips) ? t.tips : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 8),
     food,
+    ...(Array.isArray(t.chosen) ? { chosen: sanitizeChosen(t.chosen) } : {}),
   });
+}
+
+/**
+ * Tier totals that add up (Dec 18, 2026): a tier is never cheaper than
+ * its own flights + stays (raised to that floor, and the note says so),
+ * and the ladder always climbs — Cheapest ≤ Best value ≤ Premium. Out of
+ * order, the priced tiers are re-ranked by total, each keeping its note
+ * and parts (the note describes what the money buys).
+ */
+export function reconcileTiers(tiers: TripTier[]): TripTier[] {
+  const fixed = tiers.map((t) => {
+    const parts = (t.flightsUsd ?? 0) + (t.staysUsd ?? 0);
+    if (t.totalUsd !== null && parts > t.totalUsd) {
+      return { ...t, totalUsd: parts, note: `${t.note}${t.note ? ' ' : ''}(raised to cover its own flights + stays)`.trim() };
+    }
+    return t;
+  });
+  const priced = fixed.filter((t) => t.totalUsd !== null);
+  const inOrder = priced.every((t, i) => i === 0 || (t.totalUsd as number) >= (priced[i - 1].totalUsd as number));
+  if (inOrder) return fixed;
+  const sorted = [...priced].sort((a, b) => (a.totalUsd as number) - (b.totalUsd as number));
+  let k = 0;
+  return fixed.map((t) => (t.totalUsd === null ? t : { ...sorted[k++], name: t.name }));
+}
+
+const PRICE_KINDS = ['live', 'estimate', 'none'] as const;
+export function sanitizeChosen(raw: unknown): ChosenItem[] {
+  const seen = new Set<string>();
+  return (Array.isArray(raw) ? raw : [])
+    .map(obj)
+    .map((c): ChosenItem | null => {
+      const step = str(c.step, 20);
+      const label = str(c.label, 120);
+      if (!step || !label) return null;
+      const url = str(c.bookUrl, 600);
+      const priceKind = oneOf(c.priceKind, PRICE_KINDS, 'none');
+      const usd = priceKind === 'none' ? null : money(c.usd);
+      return {
+        step,
+        label,
+        usd,
+        priceKind: usd === null ? 'none' : priceKind,
+        source: str(c.source, 80) || null,
+        checkedAt: str(c.checkedAt, 40) || null,
+        bookUrl: /^https:\/\//i.test(url) ? url : null,
+        city: str(c.city, 80) || null,
+        place: str(c.place, 100) || null,
+        own: c.own === true,
+      };
+    })
+    .filter((c): c is ChosenItem => c !== null && !seen.has(c.step) && Boolean(seen.add(c.step)))
+    .slice(0, 12);
+}
+
+/** The traveler's choices added up: live and estimated parts kept apart. */
+export function chosenTotal(chosen: ChosenItem[] | undefined): { totalUsd: number; liveUsd: number; estimateUsd: number; unpriced: number } {
+  let liveUsd = 0;
+  let estimateUsd = 0;
+  let unpriced = 0;
+  for (const c of chosen ?? []) {
+    if (c.own) continue;
+    if (c.usd === null) unpriced++;
+    else if (c.priceKind === 'live') liveUsd += c.usd;
+    else estimateUsd += c.usd;
+  }
+  return { totalUsd: liveUsd + estimateUsd, liveUsd, estimateUsd, unpriced };
 }
 
 const DAY_MS = 86_400_000;

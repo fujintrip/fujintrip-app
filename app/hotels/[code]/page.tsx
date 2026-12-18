@@ -162,8 +162,8 @@ export default async function HotelDetailPage({
           </article>
         </div>
         <p className="plan-muted">
-          Test hotel from the Hotelbeds evaluation account — the price above is sandbox test data, not a live quote,
-          and the room cannot be booked. Live bookable stays arrive when Expedia Rapid / Duffel Stays connect.
+          Test hotel — the price above is sandbox test data, not a live quote,
+          and the room cannot be booked. 
         </p>
       </section>
     </Shell>

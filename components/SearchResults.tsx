@@ -134,6 +134,10 @@ import { Icon } from './icons';
 
 // Discovery map (design #15) — same client-only pattern as the trip
 // map. Used only by the Stays "Show on map" toggle.
+// A live-fare request that has not answered in this long is given up:
+// the page says "no live fares" instead of spinning forever.
+const LIVE_FARES_TIMEOUT_MS = 60_000;
+
 const DiscoveryMap = dynamic(() => import('../components/DiscoveryMap'), {
   ssr: false,
   loading: () => (
@@ -357,6 +361,7 @@ function IgnavBookingLinks({
     setState({ status: 'loading', links: [] });
     try {
       const r = await fetch('/api/ignav-fares', {
+          signal: AbortSignal.timeout(LIVE_FARES_TIMEOUT_MS),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'booking-links', ...context, adults: travelers }),
@@ -1057,6 +1062,7 @@ function FlightResults({
   timesFilter,
   hideSourceTags,
   onLiveOptions,
+  onLiveSettled,
   onSave,
   onSaveFare,
   savedKeys,
@@ -1084,6 +1090,8 @@ function FlightResults({
   // flightFiltersActive state the filter bar's Clear button uses.
   hideSourceTags: boolean;
   onLiveOptions: (opts: LiveFilterOptions | null) => void;
+  /** True once every live source has answered (or timed out). */
+  onLiveSettled?: (settled: boolean) => void;
   onSave: (label: string) => void;
   // Saved trips & fares (roadmap, Nov 21 2026 — F1): a fare saved
   // from a card carries its structured detail to My Trips. Absent,
@@ -1211,6 +1219,7 @@ function FlightResults({
     const ignavPromise = (async (): Promise<IgnavFaresResponse | null> => {
       try {
         const r = await fetch('/api/ignav-fares', {
+          signal: AbortSignal.timeout(LIVE_FARES_TIMEOUT_MS),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(ignavBody),
@@ -1240,6 +1249,7 @@ function FlightResults({
       ): Promise<IgnavFaresResponse | null> => {
         try {
           const r = await fetch('/api/ignav-fares', {
+          signal: AbortSignal.timeout(LIVE_FARES_TIMEOUT_MS),
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1297,6 +1307,7 @@ function FlightResults({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(letsfgBody),
+            signal: AbortSignal.timeout(LIVE_FARES_TIMEOUT_MS),
           });
           const j = (await r.json()) as LetsfgFaresResponse;
           if (!cancelled) setLetsfg({ status: 'done', data: j });
@@ -1344,6 +1355,7 @@ function FlightResults({
                   ...fareCodes,
                 };
         const r = await fetch('/api/price-check', {
+          signal: AbortSignal.timeout(LIVE_FARES_TIMEOUT_MS),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
@@ -1552,6 +1564,12 @@ function FlightResults({
     }).length;
     return { ...base, counts: countFlightCards(mergedOptions, query.travelers), shownOptions: mergedOptions.length, totalOptions };
   }, [visibleLive, fares.data, ignav.data, letsfg.data, query.travelers, tripType, sort, mergedOptions]);
+  // Settled: every live source answered, so an empty result is an
+  // honest "no live fares", never an endless "Checking live fares…".
+  const liveSettled = fares.status !== 'loading' && ignav.status !== 'loading' && letsfg.status !== 'loading';
+  useEffect(() => {
+    onLiveSettled?.(liveSettled);
+  }, [liveSettled, onLiveSettled]);
   const liveOptionsKeyRef = useRef('');
   useEffect(() => {
     const key = liveOptionsValue === null ? 'null' : JSON.stringify(liveOptionsValue);
@@ -2259,7 +2277,7 @@ function HotelbedsStays({
         <span className="details-heading">Sample stays (test data)</span>
         <span className="plan-muted">
           {' '}
-          — test hotels from the Hotelbeds evaluation account, not live quotes, and the rooms cannot be booked.
+          — test hotels (sample data), not live quotes, and the rooms cannot be booked.
         </span>
       </summary>
       <div aria-label="Hotelbeds sandbox hotels">
@@ -2297,7 +2315,7 @@ function HotelbedsStays({
             {hotelbedsSandboxTag(state.data.checkedAt)}
             {nights !== null ? ` · ${nights} night${nights > 1 ? 's' : ''} · ` : ' · '}
             {state.data.guests} guest{state.data.guests > 1 ? 's' : ''} · {state.data.rooms} room
-            {state.data.rooms > 1 ? 's' : ''}. Live bookable stays arrive when Expedia Rapid / Duffel Stays connect.
+            {state.data.rooms > 1 ? 's' : ''}. These are planning estimates, not live prices.
           </p>
         </>
       )}
@@ -2346,11 +2364,11 @@ function StayResults({
         {nights !== null ? ` · ${nights} night${nights > 1 ? 's' : ''}` : ''} · {guests} · {rooms}
       </h3>
       <p className="plan-muted">
-        Hotelbeds sandbox is connected — sample test hotels are behind the &ldquo;Sample stays (test data)&rdquo;
-        disclosure below. Live hotel prices arrive when Expedia Rapid / Duffel Stays connect.
+        Sample stays below are test data, not live prices, and cannot be booked. Compare live hotel prices with the
+        partner links on this page.
       </p>
       <p className="plan-muted">
-        No named property is attached to these prices. Live bookable stays open as suppliers connect.
+        No named property is attached to these prices. Live stay prices aren’t shown here yet.
       </p>
       {tiers && (
         <>
@@ -2426,9 +2444,9 @@ function CarResults({
         Car rental · {query.dest || 'Anywhere'} · {dates}
         {days !== null ? ` · ${days} day${days > 1 ? 's' : ''}` : ''} · {travelers}
       </h3>
-      <p className="plan-muted">Live car prices arrive when Rentalcars / CarTrawler connect.</p>
+      <p className="plan-muted">These are planning estimates, not live prices.</p>
       <p className="plan-muted">
-        No company or model is attached to these prices. Live bookable cars open as suppliers connect.
+        No company or model is attached to these prices. Live car prices aren’t shown here yet.
       </p>
       {query.pickupTime && <p className="plan-muted">Pick-up {query.pickupTime}.</p>}
       {!query.sameLocation && query.dropoff && <p className="plan-muted">Drop-off in {query.dropoff}.</p>}
@@ -2600,7 +2618,7 @@ function HotelbedsActivities({
     <div aria-label="Hotelbeds sandbox activities">
       <h4>Activities in {query.dest || 'your destination'} — Hotelbeds sandbox</h4>
       <p className="plan-muted">
-        Test activities from the Hotelbeds evaluation account — the prices below are sandbox test data, not live quotes,
+        Test activities — the prices below are sandbox test data, not live quotes,
         and the activities cannot be booked.
       </p>
       {state.status === 'loading' && <p className="plan-muted">Checking Hotelbeds sandbox activities…</p>}
@@ -2668,8 +2686,7 @@ function HotelbedsActivities({
           )}
           <p className="plan-muted">
             {hotelbedsActivitiesSandboxTag(state.data.checkedAt)} · {state.data.travelers} traveler
-            {state.data.travelers > 1 ? 's' : ''}. Live bookable attractions arrive when Viator / GetYourGuide / Klook
-            connect.
+            {state.data.travelers > 1 ? 's' : ''}. These are planning estimates, not live prices.
           </p>
         </>
       )}
@@ -2701,9 +2718,9 @@ function TourResults({
         Attractions · {query.dest || 'Anywhere'} · {dates}
         {days !== null ? ` · ${days} day${days > 1 ? 's' : ''}` : ''} · {travelers}
       </h3>
-      <p className="plan-muted">Live tours arrive when Viator / GetYourGuide / Klook connect.</p>
+      <p className="plan-muted">These are planning estimates, not live prices.</p>
       <p className="plan-muted">
-        No attraction, tour, or operator is attached to these prices. Live bookable attractions open as suppliers connect.
+        No attraction, tour, or operator is attached to these prices. Live attraction prices aren’t shown here yet.
       </p>
       {tiers && (
         <>
@@ -2770,11 +2787,10 @@ function CruiseResults({
       <h3>
         Cruises · {query.dest || 'Anywhere'} · {monthLabel} · {travelers}
       </h3>
-      <p className="plan-muted">Live cruise prices arrive when Traveltek connects.</p>
+      <p className="plan-muted">These are planning estimates, not live prices.</p>
       {note && <p className="results-note">{note}</p>}
       <p className="plan-muted">
-        These are full-trip totals, not cruise prices, and no cruise line, ship, or sailing is attached to them. Live
-        bookable cruises open as suppliers connect.
+        These are full-trip totals, not cruise prices, and no cruise line, ship, or sailing is attached to them. Live cruise prices aren’t shown here yet.
       </p>
       {tiers && (
         <>
@@ -2838,11 +2854,10 @@ function BusResults({
       <h3>
         Buses · {query.from || 'Anywhere'} → {query.to || 'Anywhere'} · {dates} · {travelers}
       </h3>
-      <p className="plan-muted">Live bus prices arrive when Distribusion / Busbud / FlixBus connect.</p>
+      <p className="plan-muted">These are planning estimates, not live prices.</p>
       {note && <p className="results-note">{note}</p>}
       <p className="plan-muted">
-        These are full-trip totals, not bus prices, and no bus operator, route, or timetable is attached to them. Live
-        bookable buses open as suppliers connect.
+        These are full-trip totals, not bus prices, and no bus operator, route, or timetable is attached to them. Live bus prices aren’t shown here yet.
       </p>
       {tiers && (
         <>
@@ -3018,7 +3033,7 @@ function HotelbedsTransfers({
         Airport transfers · {query.from || 'Anywhere'} → {query.dropoff || query.from || 'Anywhere'} — Hotelbeds sandbox
       </h4>
       <p className="plan-muted">
-        Test transfers from the Hotelbeds evaluation account — the prices below are sandbox test data, not live quotes,
+        Test transfers — the prices below are sandbox test data, not live quotes,
         and the transfers cannot be booked.
       </p>
       {state.status === 'loading' && <p className="plan-muted">Checking Hotelbeds sandbox transfers…</p>}
@@ -3087,7 +3102,7 @@ function HotelbedsTransfers({
           )}
           <p className="plan-muted">
             {hotelbedsTransfersSandboxTag(state.data.checkedAt)} · {state.data.adults} traveler
-            {state.data.adults > 1 ? 's' : ''}. Live taxi prices arrive when Uber / Lyft / Mozio connect.
+            {state.data.adults > 1 ? 's' : ''}. These are planning estimates, not live prices.
           </p>
         </>
       )}
@@ -3121,11 +3136,10 @@ function TaxiResults({
       <h3>
         Taxis · {query.from || 'Anywhere'} → {query.dropoff || 'Anywhere'} · {dates} · {travelers}
       </h3>
-      <p className="plan-muted">Live taxi prices arrive when Uber / Lyft / Mozio connect.</p>
+      <p className="plan-muted">These are planning estimates, not live prices.</p>
       {note && <p className="results-note">{note}</p>}
       <p className="plan-muted">
-        These are full-trip totals, not taxi prices, and no taxi company, route, or timetable is attached to them. Live
-        bookable taxis open as suppliers connect.
+        These are full-trip totals, not taxi prices, and no taxi company, route, or timetable is attached to them. Live taxi prices aren’t shown here yet.
       </p>
       {tiers && (
         <>
@@ -3192,11 +3206,11 @@ function CategoryResults({
   const searchPlace = query.tab === 'buses' ? query.to : query.tab === 'taxis' ? query.dropoff || query.from : query.dest;
   const listNote =
     query.tab === 'hotels'
-      ? 'Live hotel prices arrive when Expedia Rapid / Duffel Stays connect.'
+      ? 'These are planning estimates, not live prices.'
       : query.tab === 'cars'
-        ? 'Live car prices arrive when Rentalcars / CarTrawler connect.'
+        ? 'These are planning estimates, not live prices.'
         : query.tab === 'tours'
-          ? 'Live tours arrive when Viator / GetYourGuide / Klook connect.'
+          ? 'These are planning estimates, not live prices.'
           : null;
 
   return (
@@ -3225,7 +3239,7 @@ function CategoryResults({
       )}
       <p className="plan-muted">
         Best value per traveler, {query.travelers} traveler{query.travelers > 1 ? 's' : ''} · planning estimate — not a live quote. Live comparison
-        arrives as suppliers connect.{' '}
+        isn’t shown here yet.{' '}
         <a href={categoryRouteFor(query.tab)}>See the {label} page →</a>
       </p>
     </div>
@@ -3264,6 +3278,7 @@ export default function SearchResults({
   const [sort, setSort] = useState<RowSort>('best');
   const [maxPrice, setMaxPrice] = useState<number | null>(null);
   const [liveOptions, setLiveOptions] = useState<LiveFilterOptions | null>(null);
+  const [liveSettled, setLiveSettled] = useState(false);
   const [stopsFilter, setStopsFilter] = useState<number[]>([]);
   const [airlinesFilter, setAirlinesFilter] = useState<string[]>([]);
   const [timesFilter, setTimesFilter] = useState<string[]>([]);
@@ -3333,8 +3348,15 @@ export default function SearchResults({
   // every band read (21) and picking one changed nothing visible).
   // While the fares are still loading, or on any other tab, the
   // bands count the estimate rows the price filter actually narrows.
-  const underCount = (max: number) =>
-    query.tab === 'flights' && liveOptions ? liveOptions.counts.prices[max] ?? 0 : estimateRows.filter((r) => r.pricePerTraveler <= max).length;
+  // Flights with no live fares (still checking, or none found): no count
+  // at all — the estimate rows are not the fares on screen, so counting
+  // them showed phantom numbers next to zero results (Dec 18, 2026).
+  const underCount = (max: number): number | null =>
+    query.tab === 'flights'
+      ? liveOptions
+        ? liveOptions.counts.prices[max] ?? 0
+        : null
+      : estimateRows.filter((r) => r.pricePerTraveler <= max).length;
   // The Stays facet options, from the full sandbox list — counts
   // are what the filter reveals, the same rule as the flight facets.
   const starOptions = useMemo(() => hotelbedsStarOptions(hbHotels), [hbHotels]);
@@ -3432,7 +3454,7 @@ export default function SearchResults({
               <option value="">Any price</option>
               {LIVE_PRICE_BANDS.map((band) => (
                 <option key={band} value={band}>
-                  Under ${band.toLocaleString()} ({underCount(band)})
+                  Under ${band.toLocaleString()}{underCount(band) !== null ? ` (${underCount(band)})` : ''}
                 </option>
               ))}
             </select>
@@ -3739,7 +3761,7 @@ export default function SearchResults({
             ? 'Planning estimates from FujinTrip\u2019s planner — not live fares. Live fares appear once you pick a destination.'
             : query.tab === 'flights'
               ? 'Planning estimates from FujinTrip\u2019s planner, plus live fares from Ignav and LetsFG.'
-              : 'Planning estimates from FujinTrip\u2019s planner — not live prices. Live inventory arrives as suppliers connect.'}{' '}
+              : 'Planning estimates from FujinTrip\u2019s planner — not live prices. Live prices aren’t shown here yet.'}{' '}
           <a href="/faq#pricing">How pricing works →</a>
         </span>
         <button type="button" className="ghost" onClick={onEditSearch}>
@@ -3752,7 +3774,7 @@ export default function SearchResults({
       {unknownPlace && query.tab !== 'flights' ? (
         <div>
           <p>
-            No results for &ldquo;{primaryPlace}&rdquo; yet — try another destination or date. Live inventory arrives as suppliers connect.
+            No results for &ldquo;{primaryPlace}&rdquo; yet — try another destination or date. Live prices aren’t shown here yet.
           </p>
           <p>
             <button type="button" className="primary" onClick={() => onSaveSearch(searchRequestLabel(query))}>
@@ -3788,7 +3810,9 @@ export default function SearchResults({
                   ? liveOptions.shownOptions !== undefined
                     ? `Showing ${liveOptions.shownOptions} of ${liveOptions.totalOptions} options`
                     : `Showing ${liveOptions.shownCount} of ${liveOptions.totalCount} live fares`
-                  : 'Checking live fares…'}
+                  : liveSettled
+                    ? 'No live fares for this search right now'
+                    : 'Checking live fares…'}
               </span>
               {liveFiltersActive && (
                 <button type="button" className="linklike" onClick={clearAllFlightFilters}>
@@ -3807,6 +3831,7 @@ export default function SearchResults({
               timesFilter={timesFilter}
               hideSourceTags={liveFiltersActive}
               onLiveOptions={setLiveOptions}
+              onLiveSettled={setLiveSettled}
               onSave={onSaveSearch}
               onSaveFare={onSaveFare}
               savedKeys={savedKeys}

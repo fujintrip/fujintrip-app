@@ -888,7 +888,7 @@ test('review round Nov 17: the 12 interface fixes are in place', () => {
   // widget now (UX direction, Nov 19 2026 — P1-3): one line per
   // page, not twenty. The deals band is gone with it (P1-1).
   assert.ok(!existsSync(new URL('../components/FaresStrip.tsx', import.meta.url)), 'the fares strip component is deleted');
-  assert.ok(widget.includes('Prices are planning estimates until live suppliers connect'), 'the widget carries the one honesty line');
+  assert.ok(widget.includes('Prices are planning estimates, not live quotes'), 'the widget carries the one honesty line');
   assert.ok(widget.includes('how pricing works'), 'the honesty line links the pricing explainer');
   // 12 — the header nav is text-only.
   assert.ok(!header.includes('<Icon name={t.icon}'), 'no category icon in the header nav');

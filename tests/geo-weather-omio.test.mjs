@@ -203,7 +203,7 @@ test('Omio: live only through the tracked slot link — shows in Between cities,
   assert.match(commissionDisclosure('omio'), /earns nothing/);
   const ui = src('../lib/planBookings.ts') + src('../components/planner/BookAndEat.tsx');
   assert.match(ui, /const omio = slotLink\('omio', config\.slots \?\? \{\}\)/);
-  assert.match(ui, /Train and bus booking isn’t connected yet/);
+  assert.match(ui, /Train and bus booking isn’t available yet/);
   for (const id of ['mozio', 'raileurope', 'cruisebound', 'civitatis', 'tiqets', 'etraveli', 'ferryhopper', 'thefork']) {
     assert.equal(linkAllowed(id, {}), false, id);
   }

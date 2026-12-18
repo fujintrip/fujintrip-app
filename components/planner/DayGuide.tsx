@@ -51,7 +51,7 @@ function PlaceDetailsButton({ name, city }: { name: string; city: string }) {
       .then((x) => x.json())
       .catch(() => null);
     setDetails(r?.details ?? null);
-    setReason(r?.details ? '' : r?.configured === false ? 'Google details are not connected yet.' : 'Google has no details for this place.');
+    setReason(r?.details ? '' : r?.configured === false ? 'Place details aren’t available right now.' : 'Google has no details for this place.');
     setState('done');
   }
   if (state === 'idle') {

@@ -92,9 +92,9 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       'Hotels and stays for every trip, with Best value planning estimates per traveler while live hotel prices connect. All-in prices, no hidden fees — FujinTrip.',
     introTitle: 'Plan the stay, honestly',
     intro:
-      'Live hotel prices arrive as suppliers connect — for now the stay for each trip shows the planner’s Best value estimate, labelled a planning estimate, never a live quote. Hotelbeds sandbox data, where shown, is labelled test data.',
+      'Live hotel prices aren’t shown here yet — the stay for each trip shows the planner’s Best value estimate, labelled a planning estimate, never a live quote. Hotelbeds sandbox data, where shown, is labelled test data.',
     liveNote:
-      'No live hotel supplier yet beyond Hotelbeds sandbox (labelled test data). Live hotel comparison arrives as suppliers connect.',
+      'Live hotel prices aren’t shown here yet; sample results are labelled test data.',
     steps: [
       { title: 'Search', text: 'Tell us the destination, dates and how many are travelling.' },
       { title: 'Compare estimates', text: 'The Best value stay estimate per traveler for each trip — labelled a planning estimate, never a live quote.' },
@@ -120,9 +120,9 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       'Car rental for every trip, with Best value planning estimates per traveler while live car prices connect. All-in prices, no hidden fees — FujinTrip.',
     introTitle: 'Plan the drive, honestly',
     intro:
-      'Live car prices arrive as suppliers connect — for now the car for each trip shows the planner’s Best value estimate, labelled a planning estimate, never a live quote.',
+      'Live car prices aren’t shown here yet — the car for each trip shows the planner’s Best value estimate, labelled a planning estimate, never a live quote.',
     liveNote:
-      'No live car supplier yet. Live car comparison arrives as suppliers connect.',
+      'Live car prices aren’t shown here yet.',
     steps: [
       { title: 'Search', text: 'Tell us where you’re picking up, when, and where you’re headed.' },
       { title: 'Compare estimates', text: 'The Best value car estimate per traveler for each trip — labelled a planning estimate, never a live quote.' },
@@ -148,9 +148,9 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       'Tours, tickets and local experiences for every trip, with Best value planning estimates per traveler while live attraction prices connect. FujinTrip.',
     introTitle: 'Plan what you’ll do, honestly',
     intro:
-      'Live attraction prices arrive as suppliers connect — for now the activities for each trip show the planner’s Best value estimate, labelled a planning estimate, never a live quote. Hotelbeds sandbox activities, where shown, are labelled test data.',
+      'Live attraction prices aren’t shown here yet — the activities for each trip show the planner’s Best value estimate, labelled a planning estimate, never a live quote. Hotelbeds sandbox activities, where shown, are labelled test data.',
     liveNote:
-      'No live attractions supplier yet beyond Hotelbeds sandbox (labelled test data). Live attraction comparison arrives as suppliers connect.',
+      'Live attractions prices aren’t shown here yet; sample results are labelled test data.',
     steps: [
       { title: 'Search', text: 'Tell us the destination and when you’ll be there.' },
       { title: 'Compare estimates', text: 'The Best value activities estimate per traveler for each trip — labelled a planning estimate, never a live quote.' },
@@ -176,9 +176,9 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       'Ocean and river cruises for every trip, with full-trip planning estimates per traveler while live cruise prices connect. All-in prices, no hidden fees — FujinTrip.',
     introTitle: 'Plan the cruise, honestly',
     intro:
-      'The planner does not break out a cruise leg yet, so the rows below are the full-trip planning estimates for each route — they are not cruise prices, and they say so. Live cruise comparison arrives as suppliers connect.',
+      'The planner does not break out a cruise leg yet, so the rows below are the full-trip planning estimates for each route — they are not cruise prices, and they say so. Live cruise prices aren’t shown here yet.',
     liveNote:
-      'No live cruise supplier yet. Live cruise comparison arrives as suppliers connect.',
+      'Live cruise prices aren’t shown here yet.',
     steps: [
       { title: 'Search', text: 'Tell us where you’d like to sail and when.' },
       { title: 'Compare trips', text: 'Full-trip planning estimates per traveler for each route — labelled as full-trip estimates, never as cruise prices.' },
@@ -204,9 +204,9 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       'Bus travel between cities, with full-trip planning estimates per traveler while live bus prices connect. All-in prices, no hidden fees — FujinTrip.',
     introTitle: 'Plan the bus, honestly',
     intro:
-      'The planner does not break out a bus leg yet, so the rows below are the full-trip planning estimates for each route — they are not bus prices, and they say so. Live bus comparison arrives as suppliers connect.',
+      'The planner does not break out a bus leg yet, so the rows below are the full-trip planning estimates for each route — they are not bus prices, and they say so. Live bus prices aren’t shown here yet.',
     liveNote:
-      'No live bus supplier yet. Live bus comparison arrives as suppliers connect.',
+      'Live bus prices aren’t shown here yet.',
     steps: [
       { title: 'Search', text: 'Tell us where you’re leaving from, where to, and when.' },
       { title: 'Compare trips', text: 'Full-trip planning estimates per traveler for each route — labelled as full-trip estimates, never as bus prices.' },
@@ -232,9 +232,9 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       'Taxis and airport transfers for every trip, with full-trip planning estimates per traveler while live transfer prices connect. FujinTrip.',
     introTitle: 'Plan the transfer, honestly',
     intro:
-      'The planner does not break out a taxi leg yet, so the rows below are the full-trip planning estimates for each route — they are not taxi prices, and they say so. Live transfer comparison arrives as suppliers connect.',
+      'The planner does not break out a taxi leg yet, so the rows below are the full-trip planning estimates for each route — they are not taxi prices, and they say so. Live transfer prices aren’t shown here yet.',
     liveNote:
-      'No live taxi supplier yet. Live transfer comparison arrives as suppliers connect.',
+      'Live taxi prices aren’t shown here yet.',
     steps: [
       { title: 'Search', text: 'Tell us where you’re picked up, where to, and when.' },
       { title: 'Compare trips', text: 'Full-trip planning estimates per traveler for each route — labelled as full-trip estimates, never as taxi prices.' },

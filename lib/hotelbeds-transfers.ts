@@ -33,6 +33,7 @@
 // the search is not an airport transfer at all. One-way only: the
 // Taxis tab models one trip (pickup time), not a return leg, so no
 // inbound is ever sent.
+import { publicReason } from './publicReason';
 import {
   hotelbedsAuthHeaders,
   hotelbedsErrorReason,
@@ -161,7 +162,13 @@ export function hotelbedsTransfersSandboxTag(checkedAt: string | null): string {
   return `Hotelbeds · Sandbox — test data, not a bookable transfer${when}`;
 }
 
+/** Traveler-safe: setup details (keys, env names) never reach the page. */
 export function hotelbedsTransfersEmptyMessage(reason?: HotelbedsTransfersReason): string {
+  return publicReason(hotelbedsTransfersEmptyMessageRaw(reason));
+}
+
+/** The raw reason, for /status and the logs only. */
+export function hotelbedsTransfersEmptyMessageRaw(reason?: HotelbedsTransfersReason): string {
   switch (reason) {
     case 'disabled':
       return 'Hotelbeds Transfers is wired but switched off in code — flip it on and test transfers will appear here.';

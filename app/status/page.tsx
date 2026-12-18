@@ -6,6 +6,7 @@ import { freeMessageLimit } from '../../lib/plannerGate';
 import { liteApiEnv } from '../../lib/liteapi';
 import { duffelMode } from '../../lib/duffel';
 import { LINK_SOURCES, sourceStatusRows } from '../../lib/linkSources';
+import { tripadvisorUsage } from '../../lib/tripadvisor';
 import { TOURRADAR_SHARE_LINKS } from '../../lib/tourRadarLinks';
 import { storeHealth } from '../../lib/tripStore';
 import { checkClerk, checkLiteApi, checkPlaces, checkYouTube } from '../../lib/statusChecks';
@@ -53,6 +54,7 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
     checkYouTube(),
   ]);
   const placesQuota = googlePlacesQuotaState();
+  const taUsage = await tripadvisorUsage();
   const db = await storeHealth().catch((e) => ({ mode: 'postgres' as const, ok: false, trips: null, error: String(e).slice(0, 120) }));
 
   const rows: Row[] = [
@@ -130,7 +132,12 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
     ...sourceStatusRows(process.env).filter((r) => !['LiteAPI', 'Google Places', 'YouTube'].includes(r.name)).map(
       (r): Row => {
         const src = LINK_SOURCES.find((x) => x.name === r.name)!;
-        const extra = src.id === 'tourradar' ? ` · ${TOURRADAR_SHARE_LINKS.length} curated Share link${TOURRADAR_SHARE_LINKS.length === 1 ? '' : 's'} configured` : '';
+        const extra =
+          src.id === 'tourradar'
+            ? ` · ${TOURRADAR_SHARE_LINKS.length} curated Share link${TOURRADAR_SHARE_LINKS.length === 1 ? '' : 's'} configured`
+            : src.id === 'tripadvisor'
+              ? ` · ${taUsage.entities.toLocaleString()} of ${taUsage.free.toLocaleString()} free entities used${taUsage.paidCap ? ` · paid this month ${taUsage.paidThisMonth}/${taUsage.paidCap} ($${taUsage.paidUsdThisMonth})` : ' · paid use off'}${taUsage.blocked ? ' · STOPPED at the cap' : ''}`
+              : '';
         return {
           name: r.name,
           role: `${r.category[0].toUpperCase()}${r.category.slice(1)} · ${src.role}`,

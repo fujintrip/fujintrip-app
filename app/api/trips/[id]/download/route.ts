@@ -1,16 +1,18 @@
 import { NextResponse } from 'next/server';
 import { authConfigured, currentOwner, signedInUserId } from '../../../../../lib/owner';
 import { getTrip } from '../../../../../lib/tripStore';
-import { isTripId } from '../../../../../lib/tripLibrary';
+import { isTripId, publicPlan } from '../../../../../lib/tripLibrary';
 import { downloadAccess, downloadFileName, planToPdf } from '../../../../../lib/planDownload';
 import { affiliatesFromEnv } from '../../../../../lib/affiliateEnv';
 import { SITE_URL } from '../../../../../lib/routePages';
+import { pdfPhotos } from '../../../../../lib/pdfPhotos';
 
 /**
  * GET /api/trips/:id/download — the traveller's OWN saved plan as a PDF
  * (Dec 16, 2026: PDF, not HTML/JSON), with every "Book it" partner link
- * clickable. Sign-in required wherever sign-in works on this host;
- * other people's plans are not downloadable here.
+ * clickable. Sign-in required wherever sign-in works on this host.
+ * Your own plans, and plans their travelers shared in the library
+ * (public version), can be downloaded; private plans of others 404.
  */
 export const dynamic = 'force-dynamic';
 
@@ -21,15 +23,19 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   const auth = authConfigured();
   const signedIn = auth ? Boolean(await signedInUserId()) : true;
   const { ownerId } = await currentOwner({ create: false });
-  const access = downloadAccess({ isOwner: Boolean(ownerId && ownerId === trip.ownerId), authConfigured: auth, signedIn });
+  const isOwner = Boolean(ownerId && ownerId === trip.ownerId);
+  const isPublic = trip.visibility === 'public' && !trip.hidden;
+  if (!isOwner && !isPublic) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  const access = downloadAccess({ isOwner, authConfigured: auth, signedIn, isPublic });
   if (access.kind === 'sign_in') {
     return NextResponse.json({ error: 'Sign in to download your plan — it’s free.', signIn: true }, { status: 401 });
   }
-  if (access.kind !== 'free') {
-    if (trip.visibility !== 'public' || trip.hidden) return NextResponse.json({ error: 'not found' }, { status: 404 });
-    return NextResponse.json({ error: 'Only your own plans can be downloaded. Open this one on its trip page.' }, { status: 403 });
-  }
-  const pdf = planToPdf(trip.plan, affiliatesFromEnv(), { pageUrl: trip.visibility === 'public' ? `${SITE_URL}/trips/${trip.id}` : undefined });
+  if (access.kind !== 'free') return NextResponse.json({ error: 'This plan can’t be downloaded.' }, { status: 403 });
+  // Someone else's shared plan: the public version (no private notes).
+  const plan = isOwner ? trip.plan : publicPlan(trip.plan);
+  // Licensed photos only (Wikimedia Commons, credited); skipped if slow.
+  const media = await pdfPhotos(plan).catch(() => ({ cover: null, photos: {} }));
+  const pdf = planToPdf(plan, affiliatesFromEnv(), { pageUrl: trip.visibility === 'public' ? `${SITE_URL}/trips/${trip.id}` : undefined, ...media });
   return new NextResponse(Buffer.from(pdf), {
     headers: {
       'Content-Type': 'application/pdf',

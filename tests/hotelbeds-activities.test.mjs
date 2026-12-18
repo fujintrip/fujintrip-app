@@ -18,6 +18,7 @@ import {
   clearHotelbedsActivitiesCache,
   filterHotelbedsActivities,
   hotelbedsActivitiesEmptyMessage,
+  hotelbedsActivitiesEmptyMessageRaw,
   hotelbedsActivitiesSandboxTag,
   mapAvailabilityActivities,
   parseActivitiesResponse,
@@ -217,11 +218,11 @@ test('sandbox labeling: every tag says sandbox + test data + not bookable, with 
 });
 
 test('empty messages: disabled, no key, and quota each name the real cause', () => {
-  assert.match(hotelbedsActivitiesEmptyMessage('disabled'), /switched off/);
-  assert.match(hotelbedsActivitiesEmptyMessage('no_key'), /not connected yet/);
-  assert.match(hotelbedsActivitiesEmptyMessage('no_key'), /HOTELBEDS_ACTIVITIES_API_KEY/);
-  assert.match(hotelbedsActivitiesEmptyMessage('quota_exceeded'), /50 requests a day/);
-  assert.match(hotelbedsActivitiesEmptyMessage('no_activities'), /no test activities/);
+  assert.match(hotelbedsActivitiesEmptyMessageRaw('disabled'), /switched off/);
+  assert.match(hotelbedsActivitiesEmptyMessageRaw('no_key'), /not connected yet/);
+  assert.match(hotelbedsActivitiesEmptyMessageRaw('no_key'), /HOTELBEDS_ACTIVITIES_API_KEY/);
+  assert.match(hotelbedsActivitiesEmptyMessageRaw('quota_exceeded'), /50 requests a day/);
+  assert.match(hotelbedsActivitiesEmptyMessageRaw('no_activities'), /no test activities/);
 });
 
 test('search: switched off means disabled and no network call, whatever the keys', async () => {
@@ -329,7 +330,7 @@ test('wiring: the Attractions tab gates the section on the toggle and keeps its 
   assert.ok(src.includes('/api/hotelbeds-activities'), 'the section fetches the new route');
   assert.ok(src.includes('hotelbedsActivitiesSandboxTag'), 'every activity card carries the sandbox tag');
   assert.ok(
-    src.includes('Live tours arrive when Viator / GetYourGuide / Klook connect.'),
+    src.includes('These are planning estimates, not live prices.'),
     'the header still says live tours arrive with Viator — the product is off, so nothing claims otherwise'
   );
   const cardStart = src.indexOf('function HotelbedsActivityCard');

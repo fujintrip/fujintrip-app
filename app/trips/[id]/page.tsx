@@ -7,7 +7,10 @@ import LibraryHeader from '../../../components/library/LibraryHeader';
 import ReviewForm from '../../../components/library/ReviewForm';
 import s from '../../../components/library/Library.module.css';
 import { getTrip, reviewOf, reviewsForRoots } from '../../../lib/tripStore';
-import { currentOwner } from '../../../lib/owner';
+import { authConfigured, currentOwner, signedInUserId } from '../../../lib/owner';
+import { affiliatesFromEnv } from '../../../lib/affiliateEnv';
+import { BookIt, EatLikeALocal } from '../../../components/planner/BookAndEat';
+import { CLERK_SIGN_IN_URL } from '../../../lib/auth';
 import { destinationSlug, isIndexable, isPublicReview, isReviewDue, isTripId, publicPlan, reviewStats, shownAuthor } from '../../../lib/tripLibrary';
 import { SITE_URL } from '../../../lib/routePages';
 import { formatUsd, googleMapsUrl, travelerLabel, tripNights } from '../../../lib/tripPlan';
@@ -57,6 +60,11 @@ export default async function TripPage({ params }: { params: { id: string } }) {
   const photo = leadPhotoFor(plan.stops[0]?.city ?? plan.title, plan.stops.map((x) => x.city));
   const due = isOwner && isReviewDue(plan);
   const nights = tripNights(plan);
+  // The same tracked "Book it" links and PDF as the planner (Dec 18, 2026).
+  const affiliates = affiliatesFromEnv();
+  const auth = authConfigured();
+  const signedIn = auth ? Boolean(await signedInUserId()) : true;
+  const downloadHref = signedIn ? `/api/trips/${trip.id}/download` : `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent(`/trips/${trip.id}`)}`;
   // Structured data so search engines understand the page is an itinerary.
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -149,6 +157,21 @@ export default async function TripPage({ params }: { params: { id: string } }) {
                 </ol>
               </section>
             ))}
+            {(plan.food ?? []).length > 0 && (
+              <section className={s.box}>
+                <h2>Eat like a local</h2>
+                <EatLikeALocal trip={plan} affiliates={affiliates} />
+              </section>
+            )}
+            <section className={s.box} id="book">
+              <h2>Book it</h2>
+              <BookIt trip={plan} flights={null} stays={{}} affiliates={affiliates} />
+              <p style={{ marginTop: 14 }}>
+                <a className={s.cta} href={downloadHref}>
+                  {signedIn ? '⬇ Download PDF (free)' : '🔒 Sign in to download the PDF (free)'}
+                </a>
+              </p>
+            </section>
             {plan.tips.length > 0 && (
               <section className={s.box}>
                 <h2>Good to know</h2>

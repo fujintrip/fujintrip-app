@@ -33,6 +33,7 @@
 // tour. This module stays client-safe (no node: imports) so the
 // Attractions tab can import its label helpers, the same as
 // lib/ignav.ts.
+import { publicReason } from './publicReason';
 import {
   hotelbedsAuthHeaders,
   hotelbedsErrorReason,
@@ -155,7 +156,13 @@ export function hotelbedsActivitiesSandboxTag(checkedAt: string | null): string 
   return `Hotelbeds · Sandbox — test data, not a bookable activity${when}`;
 }
 
+/** Traveler-safe: setup details (keys, env names) never reach the page. */
 export function hotelbedsActivitiesEmptyMessage(reason?: HotelbedsActivitiesReason): string {
+  return publicReason(hotelbedsActivitiesEmptyMessageRaw(reason));
+}
+
+/** The raw reason, for /status and the logs only. */
+export function hotelbedsActivitiesEmptyMessageRaw(reason?: HotelbedsActivitiesReason): string {
   switch (reason) {
     case 'disabled':
       return 'Hotelbeds Activities is wired but switched off in code — flip it on and test activities will appear here.';

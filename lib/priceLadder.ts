@@ -18,9 +18,12 @@ export type LadderStep = {
   overCheapestUsd: number | null; // null for Cheapest itself or when unknown
   note: string;
   pick: boolean; // Best value is FujinTrip's recommendation
+  // The tier costs less than the live flight + stay prices found today —
+  // it can't be right, so the page says so instead of showing it as fine.
+  belowLive: boolean;
 };
 
-export function priceLadder(trip: Pick<TripPlan, 'tiers' | 'adults' | 'children'>): LadderStep[] {
+export function priceLadder(trip: Pick<TripPlan, 'tiers' | 'adults' | 'children'>, liveFloorUsd = 0): LadderStep[] {
   const people = Math.max(1, (trip.adults || 0) + (trip.children || 0));
   const byName = new Map(trip.tiers.map((t) => [t.name, t]));
   const steps = TIER_ORDER.filter((n) => byName.has(n)).map((name) => byName.get(name)!);
@@ -33,6 +36,7 @@ export function priceLadder(trip: Pick<TripPlan, 'tiers' | 'adults' | 'children'
     overCheapestUsd: t.name !== 'Cheapest' && t.totalUsd !== null && cheapest !== null ? Math.round(t.totalUsd - cheapest) : null,
     note: t.note,
     pick: t.name === 'Best value',
+    belowLive: t.totalUsd !== null && liveFloorUsd > 0 && t.totalUsd < liveFloorUsd,
   }));
 }
 

@@ -938,7 +938,7 @@ export default function SearchWidget({
           2026 — P1-3): the per-card "planning estimate" repetition is
           gone, this line + the trust line in the hero carry it. */}
       <p className="sw-honest">
-        Prices are planning estimates until live suppliers connect —{' '}
+        Prices are planning estimates, not live quotes —{' '}
         <a href="/faq#pricing">how pricing works →</a>
       </p>
     </div>

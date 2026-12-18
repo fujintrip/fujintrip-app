@@ -9,7 +9,7 @@
 // until checkout is built and the owner approves; nothing in the app
 // charges or shows a price for it today.
 import type { TripPlan } from './tripPlan';
-import { formatUsd, tripNights } from './tripPlan';
+import { chosenTotal, formatUsd, tripNights } from './tripPlan';
 import type { AffiliateConfig } from './bookLinks';
 import { BOOK_STEP_TITLES, planBookings, type BookStep } from './planBookings';
 import { PdfDoc } from './pdf';
@@ -25,9 +25,10 @@ export type DownloadAccess =
   | { kind: 'sign_in' } // sign-in is set up and the traveller is signed out
   | { kind: 'not_available'; paidLater: typeof PAID_PLAN_DOWNLOAD }; // not their plan
 
-export function downloadAccess(input: { isOwner: boolean; authConfigured: boolean; signedIn: boolean }): DownloadAccess {
+export function downloadAccess(input: { isOwner: boolean; authConfigured: boolean; signedIn: boolean; isPublic?: boolean }): DownloadAccess {
   if (input.authConfigured && !input.signedIn) return { kind: 'sign_in' };
-  if (input.isOwner) return { kind: 'free' };
+  // Your own plan, or a plan its traveler shared in the library.
+  if (input.isOwner || input.isPublic) return { kind: 'free' };
   return { kind: 'not_available', paidLater: PAID_PLAN_DOWNLOAD };
 }
 
@@ -55,7 +56,14 @@ export function downloadFileName(plan: TripPlan): string {
  * "Book it" partner link clickable (the same tracked list the page
  * shows, with disclosures), price estimates and tips.
  */
-export function planToPdf(plan: TripPlan, affiliates: AffiliateConfig, opts: { pageUrl?: string; generatedAt?: Date } = {}): Uint8Array {
+/** A licensed photo for the PDF, with its credit (Wikimedia Commons). */
+export type PdfPhoto = { jpeg: Uint8Array; caption: string; credit: string; creditUrl: string | null };
+
+export function planToPdf(
+  plan: TripPlan,
+  affiliates: AffiliateConfig,
+  opts: { pageUrl?: string; generatedAt?: Date; cover?: PdfPhoto | null; photos?: Record<string, PdfPhoto> } = {}
+): Uint8Array {
   const when = (opts.generatedAt ?? new Date()).toISOString().slice(0, 10);
   const doc = new PdfDoc(`Planned with FujinTrip · ${when}`);
   const nights = tripNights(plan);
@@ -63,7 +71,42 @@ export function planToPdf(plan: TripPlan, affiliates: AffiliateConfig, opts: { p
   const dates = plan.startDate ? `${plan.startDate}${plan.endDate ? ` to ${plan.endDate}` : ''}` : 'Dates to be decided';
   doc.text(plan.title, { size: 20, bold: true, gapAfter: 4 });
   doc.text(`${dates} · ${nights} night${nights === 1 ? '' : 's'} · ${party} · ${plan.pace} pace`, { size: 10.5, color: [0.36, 0.4, 0.45], gapAfter: 8 });
+  const credit = (p: PdfPhoto) => {
+    const line = `Photo: ${p.caption} · ${p.credit}`;
+    if (p.creditUrl) doc.link(line, p.creditUrl, { size: 8 });
+    else doc.text(line, { size: 8, color: [0.42, 0.46, 0.52] });
+  };
+  if (opts.cover && doc.image(opts.cover.jpeg, { maxHeight: 200 })) credit(opts.cover);
   if (plan.summary) doc.text(plan.summary, { gapAfter: 6 });
+
+  // The traveler's own picks, each priced and bookable, and the all-in
+  // total of what they chose (live and estimated parts kept apart).
+  const chosen = plan.chosen ?? [];
+  if (chosen.length) {
+    doc.heading('Your choices');
+    const order = ['arrival', 'flights', 'stay', 'activities', 'food', 'ground'];
+    const titles: Record<string, string> = { arrival: 'Airport transfer', flights: 'Flights', stay: 'Stay', activities: 'Activities', food: 'Food', ground: 'Getting around' };
+    for (const c of [...chosen].sort((a, b) => order.indexOf(a.step) - order.indexOf(b.step))) {
+      const what = c.own ? (c.label === 'Skipped' ? 'Skipped' : 'Arranging my own') : c.label;
+      const price =
+        c.own || c.usd === null
+          ? ''
+          : ` · ${c.priceKind === 'estimate' ? '~' : ''}${formatUsd(c.usd)} ${c.priceKind === 'live' ? `(live, ${c.source ?? 'partner'}${c.checkedAt ? `, checked ${c.checkedAt.slice(0, 10)}` : ''})` : '(estimate)'}`;
+      doc.text(`${titles[c.step] ?? c.step}: ${what}${price}`, { indent: 10, gapAfter: 0 });
+      const photo = c.place ? opts.photos?.[c.place] : undefined;
+      if (photo && doc.image(photo.jpeg, { maxWidth: 220, maxHeight: 130 })) credit(photo);
+      if (c.bookUrl && !c.own) doc.link('Book this ->', c.bookUrl, { indent: 22, size: 9.5 });
+      doc.gap(3);
+    }
+    const tot = chosenTotal(chosen);
+    if (tot.totalUsd > 0) {
+      doc.text(
+        `All-in for your choices: ${formatUsd(tot.totalUsd)}${tot.liveUsd && tot.estimateUsd ? ` (live ${formatUsd(tot.liveUsd)} + estimates ${formatUsd(tot.estimateUsd)})` : tot.liveUsd ? ' (live prices)' : ' (estimates)'}${tot.unpriced ? ` · ${tot.unpriced} choice${tot.unpriced === 1 ? '' : 's'} not priced` : ''}`,
+        { bold: true, size: 11.5, gapAfter: 1 }
+      );
+      doc.text('Live prices are as checked and can change; estimates are Fujin AI’s. No hidden FujinTrip fees.', { size: 9, color: [0.42, 0.46, 0.52] });
+    }
+  }
 
   if (plan.stops.length) {
     doc.heading('Route');

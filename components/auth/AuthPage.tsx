@@ -18,9 +18,9 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   if (!isClerkConfigured(pk)) {
     return (
       <main className="wrap" style={wrap}>
-        <h1>{word} isn&apos;t set up yet</h1>
+        <h1>{word} isn&apos;t available right now</h1>
         <p>
-          A free account uses a magic link (no password), but sign-in isn&apos;t connected yet. Your trips stay saved on this device and everything
+          Accounts use a magic link (no password), but sign-in isn&apos;t available right now. Your trips stay saved on this device and everything
           else works as normal.
         </p>
         <p>

@@ -11,7 +11,7 @@ import { listDestinations } from '../../lib/tripStore';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Trip library — real itineraries from real travelers | FujinTrip',
+  title: 'Trip library — shared itineraries | FujinTrip',
   description:
     'Day-by-day trip plans other travelers took and shared, with honest post-trip reviews: did it go as planned, was the budget right, what would they change. Reuse any trip free.',
 };
@@ -24,11 +24,23 @@ export default async function TripsPage({ searchParams }: { searchParams: { tab?
       <LibraryHeader active={tab} />
       <div className={s.wrap}>
         <div className={s.hero}>
-          <h1>Trips real travelers took</h1>
-          <p>
-            Every plan here was built with Fujin AI and shared by the traveler who used it. After the trip they tell us how it really went — so
-            you can start from what worked, and reuse any trip free.
-          </p>
+          {/* No claim of "real trips" until the library actually has some. */}
+          {tab === 'library' && destinations.length === 0 ? (
+            <>
+              <h1>Trip library</h1>
+              <p>
+                Plans travelers build with Fujin AI and choose to share appear here, with their post-trip reviews. Reuse any of them free.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1>Trips real travelers took</h1>
+              <p>
+                Every plan here was built with Fujin AI and shared by the traveler who used it. After the trip they tell us how it really went —
+                so you can start from what worked, and reuse any trip free.
+              </p>
+            </>
+          )}
           <div className={s.trust}>
             <span>✍️ Reviews only from the traveler who took the trip</span>
             <span>📊 “Went as planned” and budget scores</span>

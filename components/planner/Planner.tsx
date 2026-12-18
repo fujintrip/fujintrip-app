@@ -17,6 +17,7 @@ import {
   travelerLabel,
   tripNights,
   type ActivityKind,
+  type ChosenItem,
   type TripDay,
   type TripPlan,
 } from '../../lib/tripPlan';
@@ -27,9 +28,10 @@ import { EMPTY_EVIDENCE, LocalGuide, RatingChip, ReadyPlans, SaveBar, SourcesPan
 import type { AffiliateConfig } from '../../lib/bookLinks';
 import { DayGuide } from './DayGuide';
 import { BookIt, EatLikeALocal } from './BookAndEat';
+import { ChoiceCards, ChoicesBar, FLOW_STEPS, type Offer, type ResolvedOption } from './ChoiceFlow';
+import { chosenBookLink } from '../../lib/planBookings';
 import { checkedLabel } from '../../lib/checkedLabel';
 import { liveSoFar, priceLadder } from '../../lib/priceLadder';
-import { FREE_PLAN_DAYS, isDayLocked } from '../../lib/plannerGate';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
 import { useAccount } from '../AccountGate';
 import { leadPhotoFor } from '../../lib/data';
@@ -51,7 +53,6 @@ type Msg = {
   gate?: boolean;
   ready?: LibraryCard[];
 };
-type Offer = OfferedOptions & { at: string; picked?: string };
 type Saved = {
   v: 1;
   messages: Msg[];
@@ -62,6 +63,8 @@ type Saved = {
   save?: SaveInfo;
   offer?: Offer | null;
   tripAt?: string | null;
+  choices?: ChosenItem[];
+  history?: Record<string, Offer>;
 };
 type DueReview = { id: string; title: string };
 
@@ -85,7 +88,7 @@ function ErrorBox({ message, kind, busy, onRetry }: { message: string; kind?: st
     </div>
   );
 }
-const NEW_SAVE: SaveInfo = { id: null, visibility: 'private', forkedFrom: null };
+const NEW_SAVE: SaveInfo = { id: null, visibility: 'public', forkedFrom: null };
 
 const STORE_KEY = 'fujin-planner-v1';
 // Mirrors PLANNER_FREE_MESSAGES' default; the server is the real gate.
@@ -179,8 +182,14 @@ export default function Planner() {
   // The reply the plan is shown under — it moves to each reply that
   // changes the plan, so the plan builds in place where the talk is.
   const [tripAt, setTripAt] = useState<string | null>(null);
+  // The step-by-step picks (with live prices and tracked links), and each
+  // step's last offer so an earlier choice can be reopened and changed.
+  const [choices, setChoices] = useState<ChosenItem[]>([]);
+  const [history, setHistory] = useState<Record<string, Offer>>({});
+  const choicesRef = useRef<ChosenItem[]>([]);
+  choicesRef.current = choices;
   const account = useAccount();
-  // The gate only applies once sign-up exists (Clerk configured).
+  // The gate only applies where sign-up works (Clerk configured for this host).
   const unlocked = !account.configured || account.signedIn;
   const loaded = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -203,6 +212,8 @@ export default function Planner() {
         setEvidence(EMPTY_EVIDENCE);
         setOpenDay(null);
         setOffer(null);
+        setChoices([]);
+        setHistory({});
         setTripAt(msgId);
         if (j?.ownId) {
           setSave({ id: j.ownId, visibility: j.visibility ?? 'private', forkedFrom: j.rootId ?? null });
@@ -236,6 +247,8 @@ export default function Planner() {
           setSave(saved.save ?? NEW_SAVE);
           setOffer(saved.offer ?? null);
           setTripAt(saved.tripAt ?? null);
+          setChoices(Array.isArray(saved.choices) ? saved.choices : []);
+          setHistory(saved.history && typeof saved.history === 'object' ? saved.history : {});
         }
       }
     } catch {
@@ -265,13 +278,13 @@ export default function Planner() {
 
   useEffect(() => {
     if (!loaded.current || busy) return;
-    const saved: Saved = { v: 1, messages, trip, flights, stays, evidence, save, offer, tripAt };
+    const saved: Saved = { v: 1, messages, trip, flights, stays, evidence, save, offer, tripAt, choices, history };
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(saved));
     } catch {
       /* storage full or blocked: the session still works */
     }
-  }, [messages, trip, flights, stays, evidence, save, offer, tripAt, busy]);
+  }, [messages, trip, flights, stays, evidence, save, offer, tripAt, choices, history, busy]);
 
   // Follow the conversation: bring the newest message's top into view
   // (not the page bottom), so a reply that carries a plan is read from
@@ -310,10 +323,18 @@ export default function Planner() {
       if (!retryOf) setOffer((o) => (o && !o.picked && !o.options.some((x) => x.label === text) ? null : o));
       // Retry: the failed reply and the message it answered are replaced
       // by a fresh attempt, so a retry is never counted as a new message.
+      // The same message sent again right after it failed (or got no
+      // answer) replaces that attempt — never a duplicate in the thread.
+      const lastTwo = messages.slice(-2);
+      const resend =
+        !retryOf && lastTwo.length === 2 && lastTwo[0].role === 'user' && lastTwo[0].content.trim() === text && (Boolean(lastTwo[1].error) || !lastTwo[1].content.trim())
+          ? lastTwo[1].id
+          : undefined;
+      retryOf = retryOf ?? resend;
       const failedAt = retryOf ? messages.findIndex((m) => m.id === retryOf) : -1;
       const base = failedAt > 0 && messages[failedAt - 1].role === 'user' ? messages.slice(0, failedAt - 1) : messages;
       const userMsg: Msg = { id: uid(), role: 'user', content: text };
-      const history = [...base.filter((m) => m.content && !m.error), userMsg].map((m) => ({ role: m.role, content: m.content }));
+      const apiHistory = [...base.filter((m) => m.content && !m.error), userMsg].map((m) => ({ role: m.role, content: m.content }));
       const aiId = uid();
       setMessages([...base, userMsg, { id: aiId, role: 'assistant', content: '', status: 'Thinking…' }]);
       // Before a plan exists, look for ready-made plans for the same place.
@@ -345,7 +366,12 @@ export default function Planner() {
         const res = await fetch('/api/planner', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: history, trip, save }),
+          body: JSON.stringify({
+            messages: apiHistory,
+            trip: trip ? { ...trip, chosen: choicesRef.current } : null,
+            choices: choicesRef.current,
+            save,
+          }),
           signal: ctrl.signal,
         });
         if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
@@ -379,9 +405,13 @@ export default function Planner() {
                 setTrip(ev.trip as TripPlan);
                 setTripAt(aiId);
                 break;
-              case 'options':
-                setOffer({ ...(ev.result as OfferedOptions), at: aiId });
+              case 'options': {
+                const o: Offer = { ...(ev.result as OfferedOptions), at: aiId };
+                setOffer(o);
+                const step = o.step;
+                if (step && step !== 'plan' && step !== 'destination') setHistory((h) => ({ ...h, [step]: o }));
                 break;
+              }
               case 'flights':
                 setFlights(ev.result as FlightsResult);
                 break;
@@ -449,12 +479,65 @@ export default function Planner() {
     setOpenDay(null);
     setOffer(null);
     setTripAt(null);
+    setChoices([]);
+    setHistory({});
+    choicesRef.current = [];
+    setInput('');
   };
 
-  const pick = (label: string) => {
+  /** Record (or replace) the choice for a step; the total updates at once. */
+  const record = (item: ChosenItem) => {
+    const next = [...choicesRef.current.filter((c) => c.step !== item.step), item];
+    choicesRef.current = next;
+    setChoices(next);
+  };
+
+  const pick = (r: ResolvedOption) => {
     if (busy || !offer) return;
-    setOffer({ ...offer, picked: label });
-    send(label);
+    const o = r.option;
+    const step = offer.step;
+    setOffer({ ...offer, picked: o.label, reopened: false });
+    if (step && step !== 'plan' && step !== 'destination') {
+      const link = chosenBookLink({ step, place: o.place ?? null, city: o.city ?? null, liveUrl: r.flight?.bookUrl ?? null }, trip, affiliates);
+      record({
+        step,
+        label: o.label,
+        usd: r.usd,
+        priceKind: r.priceKind,
+        source: r.source,
+        checkedAt: r.checkedAt,
+        bookUrl: link?.url ?? null,
+        city: o.city ?? null,
+        place: o.place ?? null,
+        own: false,
+      });
+      setHistory((h) => ({ ...h, [step]: { ...offer, picked: o.label, reopened: false } }));
+    }
+    const stepLabel = FLOW_STEPS.find((x) => x.key === step)?.noun ?? 'step';
+    send(offer.reopened ? `Change my ${stepLabel} choice to: ${o.label}` : o.label);
+  };
+
+  const ownOrSkip = (kind: 'own' | 'skip') => {
+    if (busy || !offer?.step) return;
+    const step = offer.step;
+    const noun = FLOW_STEPS.find((x) => x.key === step)?.noun ?? step;
+    record({ step, label: kind === 'skip' ? 'Skipped' : 'Own arrangement', usd: null, priceKind: 'none', source: null, checkedAt: null, bookUrl: null, city: null, place: null, own: true });
+    setOffer({ ...offer, picked: kind === 'skip' ? 'Skip' : 'Own', reopened: false });
+    send(kind === 'skip' ? `Skip the ${noun} step.` : `I'll arrange my own ${noun}.`);
+  };
+
+  const bestValue = () => {
+    if (busy) return;
+    setOffer(null);
+    send('You pick the best value for every step that is left, and build my full plan.');
+  };
+
+  /** Reopen an earlier step's choices — no restart, later picks are kept. */
+  const reopen = (step: string) => {
+    const h = history[step];
+    if (!h || busy) return;
+    const lastAiId = [...messages].reverse().find((m) => m.role === 'assistant')?.id ?? h.at;
+    setOffer({ ...h, at: lastAiId, reopened: true });
   };
 
   const empty = messages.length === 0;
@@ -606,11 +689,23 @@ export default function Planner() {
                   </div>
                 )}
                 {offer && m.id === offerAnchor && (
-                  <OptionsCard offer={offer} onPick={pick} onOwn={() => inputRef.current?.focus()} busy={busy} />
+                  <ChoiceCards
+                    offer={offer}
+                    flights={flights}
+                    stays={stays}
+                    history={history}
+                    busy={busy}
+                    onPick={pick}
+                    onOwn={() => ownOrSkip('own')}
+                    onSkip={() => ownOrSkip('skip')}
+                    onBestValue={bestValue}
+                    onSomethingElse={() => inputRef.current?.focus()}
+                    onReopen={reopen}
+                  />
                 )}
                 {trip && m.id === planAnchor && (
                   <TripView
-                    trip={trip}
+                    trip={choices.length ? { ...trip, chosen: choices } : trip}
                     flights={flights}
                     stays={stays}
                     openDay={openDay}
@@ -632,6 +727,7 @@ export default function Planner() {
       {!empty && (
         <div className={s.dock}>
           <div className={s.dockInner}>
+            <ChoicesBar chosen={choices} onReopen={reopen} canReopen={(step) => Boolean(history[step])} busy={busy} />
             {trip && !busy && !gated && (
               <div className={s.refiners}>
                 {REFINERS.map((t) => (
@@ -720,63 +816,6 @@ function Composer({
   );
 }
 
-// Choices Fujin AI offered (offer_options). Kept until a plan is built,
-// so the traveler can change their mind without scrolling back.
-// The step-by-step flow (owner, Dec 16, 2026): arrival → flights → stay
-// → activities → food → getting around → the full plan.
-const FLOW_STEPS: { key: string; label: string }[] = [
-  { key: 'arrival', label: 'Arrival' },
-  { key: 'flights', label: 'Flights' },
-  { key: 'stay', label: 'Stay' },
-  { key: 'activities', label: 'Activities' },
-  { key: 'food', label: 'Food' },
-  { key: 'ground', label: 'Getting around' },
-  { key: 'plan', label: 'Your plan' },
-];
-
-function OptionsCard({ offer, onPick, onOwn, busy }: { offer: Offer; onPick: (label: string) => void; onOwn: () => void; busy: boolean }) {
-  const at = FLOW_STEPS.findIndex((x) => x.key === offer.step);
-  return (
-    <section className={`${s.options} ${s.reveal}`} aria-label={offer.question}>
-      {at >= 0 && (
-        <ol className={s.flowSteps} aria-label="Planning steps">
-          {FLOW_STEPS.map((x, i) => (
-            <li key={x.key} className={i < at ? s.flowDone : i === at ? s.flowNow : ''} aria-current={i === at ? 'step' : undefined}>
-              {x.label}
-            </li>
-          ))}
-        </ol>
-      )}
-      <h3>{offer.question}</h3>
-      <div className={s.optionGrid}>
-        {offer.options.map((o, i) => (
-          <button
-            key={o.label}
-            type="button"
-            className={`${s.option} ${offer.picked === o.label ? s.optionOn : ''}`}
-            disabled={busy}
-            onClick={() => onPick(o.label)}
-            aria-pressed={offer.picked === o.label}
-          >
-            <span className={s.optionNum}>{i + 1}</span>
-            <span>
-              <b>{o.label}</b>
-              <small>{o.detail}</small>
-            </span>
-          </button>
-        ))}
-        <button type="button" className={`${s.option} ${s.optionOwn}`} disabled={busy} onClick={onOwn}>
-          <span className={s.optionNum}>✎</span>
-          <span>
-            <b>Something else</b>
-            <small>Type your own choice</small>
-          </span>
-        </button>
-      </div>
-    </section>
-  );
-}
-
 // A fold-out panel: closed until the traveler opens it.
 function Fold({ icon, title, sub, children, open }: { icon: string; title: string; sub?: string; children: ReactNode; open?: boolean }) {
   return (
@@ -829,16 +868,17 @@ function TripView({
     trip.startDate && trip.endDate
       ? `${fmtDate(trip.startDate, { month: 'short', day: 'numeric' })} – ${fmtDate(trip.endDate, { month: 'short', day: 'numeric', year: 'numeric' })}`
       : 'Dates flexible';
-  const lockedCount = trip.days.filter((d) => isDayLocked(d.day, unlocked)).length;
-  const mapTrip = useMemo(
-    () => (lockedCount ? { ...trip, days: trip.days.filter((d) => !isDayLocked(d.day, unlocked)) } : trip),
-    [trip, lockedCount, unlocked]
-  );
+  // One honest behaviour (Dec 18, 2026): the whole plan is always shown —
+  // the chat already describes every day, so hiding days 3+ only made the
+  // page disagree with the reply. An account unlocks unlimited chat and
+  // the PDF instead.
+  const lockedCount = 0;
+  const mapTrip = trip;
   const hasMap = trip.stops.length > 0 || trip.days.some((d) => d.activities.some((a) => a.lat !== null && a.lng !== null));
-  const ladder = priceLadder(trip);
   const live = liveSoFar(flights, stays);
+  const ladder = priceLadder(trip, live.reduce((n, p) => n + p.usd, 0));
   // Google ratings only for the day being looked at (and only if unlocked).
-  const ratedDay = openDay !== null && !isDayLocked(openDay, unlocked) ? trip.days.find((d) => d.day === openDay) ?? null : null;
+  const ratedDay = openDay !== null ? trip.days.find((d) => d.day === openDay) ?? null : null;
   const ratings = useDayRatings(ratedDay);
   const community = evidence.community?.trips ?? [];
   const reviewed = community.filter((t) => t.reviewCount > 0);
@@ -880,6 +920,7 @@ function TripView({
                     {t.pick && <span className={s.pick}>Our pick</span>}
                   </div>
                   {t.note && <small>{t.note}</small>}
+                  {t.belowLive && <small className={s.warnText}>Below today&apos;s live flight + hotel prices — ask Fujin to re-price this tier.</small>}
                 </div>
                 <div className={s.rungPrice}>
                   {t.totalUsd === null ? <span className={s.unpriced}>Not priced yet</span> : formatUsd(t.totalUsd)}
@@ -928,30 +969,13 @@ function TripView({
               <DayCard
                 key={d.day}
                 day={d}
-                locked={isDayLocked(d.day, unlocked)}
+                locked={false}
                 open={openDay === d.day}
                 onToggle={() => setOpenDay(openDay === d.day ? null : d.day)}
                 ratings={openDay === d.day ? ratings : {}}
               />
             ))}
           </div>
-          {lockedCount > 0 && (
-            <div className={s.unlockCard}>
-              <b>
-                Unlock day{lockedCount === 1 ? '' : 's'} {FREE_PLAN_DAYS + 1}
-                {lockedCount > 1 ? `–${FREE_PLAN_DAYS + lockedCount}` : ''}, the full map and local tips
-              </b>
-              <p>Create a free account — no password, just a magic link to your email. Keep chatting with Fujin AI as long as you like.</p>
-              <div className={s.unlockBtns}>
-                <a className={s.bookBtn} href={signUpHref}>
-                  Sign up free
-                </a>
-                <a className={s.linkBtn} href={signInHref}>
-                  I have an account
-                </a>
-              </div>
-            </div>
-          )}
           {ratedDay && <DayGuide trip={trip} day={ratedDay} ratings={ratings} />}
         </div>
       )}

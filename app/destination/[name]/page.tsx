@@ -111,7 +111,7 @@ export default function DestinationPage() {
             {plan && (
               <section>
                 <h2>Plan it in three ways</h2>
-                <p className="sub">Prices are planning estimates until live suppliers connect — <a href="/faq#pricing">how pricing works →</a></p>
+                <p className="sub">Prices are planning estimates, not live quotes — <a href="/faq#pricing">how pricing works →</a></p>
                 <div className="result-cards">
                   {plan.options.map((o) => (
                     <article className="result-card" key={o.name}>

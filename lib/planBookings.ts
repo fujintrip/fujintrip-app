@@ -86,7 +86,7 @@ export function planBookings(
         hint: `Enter your arrival airport in ${first}, your flight and your hotel.`,
       })
     );
-  } else if (first) missing.push({ step: 'transfer', reason: 'Airport transfers aren’t connected yet.' });
+  } else if (first) missing.push({ step: 'transfer', reason: 'Airport transfers aren’t available yet.' });
 
   // 2 — flights: the live offers' own links (LetsFG), then a tracked search.
   const offers = (opts.flightOffers ?? []).filter((o) => typeof o.bookUrl === 'string' && /^https:\/\//.test(o.bookUrl));
@@ -111,7 +111,7 @@ export function planBookings(
         hint: deep.deep ? undefined : `Search ${trip.origin ? `${trip.origin} → ` : ''}${first}${trip.startDate ? ` for ${trip.startDate}` : ''} there.`,
       })
     );
-  } else if (!offers.length) missing.push({ step: 'flights', reason: 'Flight booking isn’t connected yet.' });
+  } else if (!offers.length) missing.push({ step: 'flights', reason: 'Flight booking isn’t available yet.' });
 
   // 3 — stays per stop: Expedia (camref) and Booking.com (aid) only when tracked.
   const legs = stopDates(trip);
@@ -125,7 +125,7 @@ export function planBookings(
     if (linkCarriesTracking('booking', config) && leg) {
       items.push(item('stays', 'booking', bookingSearchUrl({ city, checkin: leg.checkin, checkout: leg.checkout, adults: trip.adults }, config), `Hotels in ${city} on Booking.com ↗`, config, { city }));
     }
-    if (items.length === before) missing.push({ step: 'stays', reason: `Hotel booking for ${city} isn’t connected yet.` });
+    if (items.length === before) missing.push({ step: 'stays', reason: `Hotel booking for ${city} isn’t available yet.` });
   }
 
   // 4 — activities per city: Viator (search), Klook (search), GetYourGuide (home).
@@ -144,7 +144,7 @@ export function planBookings(
   const omio = slotLink('omio', config.slots ?? {});
   if (cities.length > 1 && omio && linkCarriesTracking('omio', config)) {
     items.push(item('ground', 'omio', omio, 'Trains & buses on Omio ↗', config, { hint: `Enter ${cities.slice(0, 2).join(' → ')} and your date there.` }));
-  } else if (cities.length > 1) missing.push({ step: 'ground', reason: 'Train and bus booking isn’t connected yet.' });
+  } else if (cities.length > 1) missing.push({ step: 'ground', reason: 'Train and bus booking isn’t available yet.' });
   if (tripInvolvesDriving(trip)) {
     items.push(item('ground', 'discovercars', discovercarsUrl(config), 'Rental cars on DiscoverCars ↗', config, { hint: `Enter pickup in ${first} and your dates there.` }));
   }
@@ -156,4 +156,46 @@ export function planBookings(
 
   // Never a link that earns nothing labelled "book": drop any that slipped in.
   return { items: items.filter((i) => i.source === 'letsfg' || linkCarriesTracking(i.source, config)), missing };
+}
+
+/** The steps of the chat flow, in planBookings' words. */
+const STEP_TO_BOOK: Record<string, BookStep> = {
+  arrival: 'transfer',
+  flights: 'flights',
+  stay: 'stays',
+  activities: 'activities',
+  food: 'food',
+  ground: 'ground',
+};
+
+/**
+ * The tracked link to book ONE choice from the chat (Dec 18, 2026): the
+ * live offer's own link when it has one (LetsFG), else a tracked search
+ * for that very place (Viator text search, Expedia destination search),
+ * else the plan's tracked link for that step and city. Never an
+ * untracked link; null when the step has no tracked partner.
+ */
+export function chosenBookLink(
+  choice: { step: string; place?: string | null; city?: string | null; liveUrl?: string | null },
+  trip: TripPlan | null,
+  config: AffiliateConfig
+): BookItem | null {
+  const step = STEP_TO_BOOK[choice.step];
+  if (!step) return null;
+  if (choice.liveUrl && /^https:\/\//.test(choice.liveUrl) && step === 'flights') {
+    return item('flights', 'letsfg', choice.liveUrl, 'Book this fare on LetsFG ↗', config);
+  }
+  const city = choice.city || trip?.stops[0]?.city || '';
+  const place = (choice.place ?? '').trim();
+  if (place && (step === 'activities' || step === 'food')) {
+    return item(step, 'viator', viatorSearchUrl(city && !place.includes(city) ? `${place} ${city}` : place), `Find ${place} on Viator ↗`, config, { city });
+  }
+  if (place && step === 'stays' && linkCarriesTracking('expedia', config)) {
+    const leg = trip ? stopDates(trip).find((l) => l.city === city) : undefined;
+    const where = city && !place.includes(city) ? `${place}, ${city}` : place;
+    return item('stays', 'expedia', expediaSearchUrl({ city: where, checkin: leg?.checkin ?? '', checkout: leg?.checkout ?? '' }, config), `Book ${place} on Expedia ↗`, config, { city });
+  }
+  if (!trip) return null;
+  const all = planBookings(trip, config).items.filter((i) => i.step === step);
+  return all.find((i) => !city || !i.city || i.city === city) ?? all[0] ?? null;
 }

@@ -19,6 +19,7 @@ import {
   hotelbedsBoardOptions,
   hotelbedsConfigured,
   hotelbedsEmptyMessage,
+  hotelbedsEmptyMessageRaw,
   hotelbedsImageUrl,
   hotelbedsProductActive,
   hotelbedsProductConfigured,
@@ -383,14 +384,14 @@ test('sandbox labeling: every tag says sandbox + test data + not bookable, with 
 });
 
 test('empty messages: each reason names the real cause, never an invented hotel', () => {
-  assert.match(hotelbedsEmptyMessage('no_key'), /not connected yet/);
-  assert.match(hotelbedsEmptyMessage('no_key'), /HOTELBEDS_API_KEY/);
-  assert.match(hotelbedsEmptyMessage('quota_exceeded'), /50 requests a day/);
-  assert.match(hotelbedsEmptyMessage('no_hotels'), /no test hotels/);
-  assert.match(hotelbedsEmptyMessage('unauthorized'), /rejected the API key/);
-  assert.match(hotelbedsEmptyMessage('no_dates'), /check-in and check-out dates/);
-  assert.match(hotelbedsEmptyMessage('no_coordinates'), /no location on file/);
-  assert.match(hotelbedsEmptyMessage('error'), /could not be reached/);
+  assert.match(hotelbedsEmptyMessageRaw('no_key'), /not connected yet/);
+  assert.match(hotelbedsEmptyMessageRaw('no_key'), /HOTELBEDS_API_KEY/);
+  assert.match(hotelbedsEmptyMessageRaw('quota_exceeded'), /50 requests a day/);
+  assert.match(hotelbedsEmptyMessageRaw('no_hotels'), /no test hotels/);
+  assert.match(hotelbedsEmptyMessageRaw('unauthorized'), /rejected the API key/);
+  assert.match(hotelbedsEmptyMessageRaw('no_dates'), /check-in and check-out dates/);
+  assert.match(hotelbedsEmptyMessageRaw('no_coordinates'), /no location on file/);
+  assert.match(hotelbedsEmptyMessageRaw('error'), /could not be reached/);
 });
 
 test('search: no keys means no_key and no network call at all', async () => {
@@ -534,7 +535,7 @@ test('wiring: the Stays tab renders the sandbox section with Save this search, n
   assert.ok(src.includes('/api/hotelbeds-stays'), 'the section fetches the new route');
   assert.ok(src.includes('hotelbedsSandboxTag'), 'every hotel card carries the sandbox tag');
   assert.ok(src.includes('Hotels in {query.dest'), 'the section names the searched destination');
-  assert.ok(src.includes('Hotelbeds sandbox is connected'), 'the header says sandbox is connected');
+  assert.ok(src.includes('Sample stays below are test data, not live prices, and cannot be booked.'), 'the header labels sample stays as test data, no setup text');
   // The hotel card's own block: photo + price + sandbox tag + Save
   // this search, and no booking action anywhere near it.
   const cardStart = src.indexOf('function HotelbedsHotelCard');
@@ -648,7 +649,7 @@ test('search: hotel toggle off means disabled and no network call, whatever the 
     assert.equal(res.reason, 'disabled');
     assert.equal(res.sandbox, true);
     assert.equal(calls, 0);
-    assert.match(hotelbedsEmptyMessage('disabled'), /switched off/);
+    assert.match(hotelbedsEmptyMessageRaw('disabled'), /switched off/);
   } finally {
     HOTELBEDS_PRODUCTS.hotel = true;
     restore();

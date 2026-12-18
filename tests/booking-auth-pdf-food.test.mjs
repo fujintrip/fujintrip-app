@@ -13,7 +13,7 @@ import { PdfDoc, toWinAnsi } from '../lib/pdf.ts';
 import { planToPdf, downloadAccess } from '../lib/planDownload.ts';
 import { sanitizeTrip, reconcileDates, tripNights, plausiblePin } from '../lib/tripPlan.ts';
 import { parseOfferedOptions, toolResultText, SYSTEM_PROMPT, TOOLS } from '../lib/plannerAgent.ts';
-import { __resetTripadvisor, parseDetails, pickLocation, pickReview, tripadvisorRestaurant, tripadvisorSpendToday } from '../lib/tripadvisor.ts';
+import { __resetTripadvisor, parseLocation, tripadvisorRestaurant } from '../lib/tripadvisor.ts';
 import { publicReason } from '../lib/publicReason.ts';
 import { sourceStatusRows } from '../lib/linkSources.ts';
 
@@ -181,7 +181,7 @@ test('PDF: a real PDF with the plan, food and clickable tracked links', () => {
 test('PDF download: PDF content type, sign-in wherever sign-in works, button says so', () => {
   const route = src('../app/api/trips/[id]/download/route.ts');
   assert.match(route, /'Content-Type': 'application\/pdf'/);
-  assert.match(route, /planToPdf\(trip\.plan, affiliatesFromEnv\(\)/);
+  assert.match(route, /planToPdf\(plan, affiliatesFromEnv\(\)/);
   assert.deepEqual(downloadAccess({ isOwner: true, authConfigured: true, signedIn: false }), { kind: 'sign_in' });
   const bar = src('../components/planner/TripExtras.tsx');
   assert.match(bar, /Sign in to download the PDF \(free\)/);
@@ -197,44 +197,39 @@ test('food: dishes + named restaurants sanitized; prompt and schema ask for them
   assert.ok(tool.input_schema.required.includes('food'));
   assert.match(SYSTEM_PROMPT, /never invent ratings, reviews or awards/);
   const eat = src('../components/planner/BookAndEat.tsx');
-  assert.match(eat, /Reviewed by a Tripadvisor traveler, \{r\.review\.date\}/);
+  assert.match(eat, /on Tripadvisor/);
   assert.match(eat, /No rating from a connected source yet/);
 });
 
-test('Tripadvisor: name-matched search, details + one quotable review, budget cap, cache, attribution data', async () => {
+test('Tripadvisor (Terra): one name-matched search, then the cached ID only; attribution data; sane parsing', async () => {
   const prev = { ...process.env };
   process.env.TRIPADVISOR_API_KEY = 'k';
-  process.env.TRIPADVISOR_DAILY_BUDGET_USD = '0.045'; // 3 calls
   __resetTripadvisor();
+  const used = {};
+  const usage = {
+    get: async (_s, periods) => Object.fromEntries(periods.map((p) => [p, used[p] ?? 0])),
+    add: async (_s, periods, n) => periods.forEach((p) => (used[p] = (used[p] ?? 0) + n)),
+  };
   const calls = [];
-  const fake = async (url) => {
-    calls.push(String(url));
-    const u = String(url);
-    const body = u.includes('/search')
-      ? { data: [{ location_id: '99', name: 'Other Place' }, { location_id: '123', name: 'Najd Village Restaurant' }] }
-      : u.includes('/details')
-        ? { location_id: '123', name: 'Najd Village', web_url: 'https://www.tripadvisor.com/Restaurant_Review-g293995-d123', rating: '4.5', num_reviews: '1,234', rating_image_url: 'https://static.tacdn.com/img2/ratings/traveler/4.5.svg', price_level: '$$', cuisine: [{ name: 'saudi', localized_name: 'Saudi' }], ranking_data: { ranking_string: '#12 of 4,000 restaurants in Riyadh' } }
-        : { data: [{ rating: 3, published_date: '2026-11-01T00:00:00Z', text: 'meh' }, { rating: 5, published_date: '2026-10-02T10:00:00Z', text: 'Best kabsa in town.', title: 'Great', user: { username: 'traveler1' } }] };
-    return { ok: true, status: 200, json: async () => body };
+  const loc = { id: '123', names: { primary: 'Najd Village Restaurant' }, urls: { tripadvisor: { main: 'https://www.tripadvisor.com/Restaurant_Review-g293995-d123' } }, traveler_ratings: { overall: { rating: 4.5, count: 1234, icon_url: 'https://static.tacdn.com/img2/ratings/traveler/4.5.svg' } }, rankings: [{ display_text: '#12 of 4,000 restaurants in Riyadh' }], price_level: 'Mid Range' };
+  const fake = async (url, init) => {
+    calls.push({ url: String(url), key: init?.headers?.['X-API-Key'] });
+    return { ok: true, status: 200, json: async () => (String(url).includes('/search') ? { data: [loc] } : loc) };
   };
   try {
-    const r = await tripadvisorRestaurant({ name: 'Najd Village', city: 'Riyadh' }, fake);
+    const r = await tripadvisorRestaurant({ name: 'Najd Village', city: 'Riyadh' }, { fetch: fake, usage });
     assert.equal(r.state, 'ok');
-    assert.equal(r.place.locationId, '123', 'the name match, not the first row');
     assert.equal(r.place.reviewCount, 1234);
-    assert.equal(r.place.review.text, 'Best kabsa in town.', 'only a 4+ review is quoted');
-    assert.equal(r.place.review.date, '2026-10-02');
+    assert.equal(r.place.ranking, '#12 of 4,000 restaurants in Riyadh');
     assert.ok(r.place.rankingAsOf, 'a ranking carries its month and year');
-    assert.match(calls[0], /^https:\/\/api\.content\.tripadvisor\.com\/api\/v1\/location\/search\?key=k&searchQuery=Najd\+Village\+Riyadh&category=restaurants/);
-    assert.equal(tripadvisorSpendToday().calls, 3);
-    assert.equal((await tripadvisorRestaurant({ name: 'Najd Village', city: 'Riyadh' }, fake)).state, 'ok', 'cached');
-    assert.equal(calls.length, 3, 'no call for a cached place');
-    const over = await tripadvisorRestaurant({ name: 'Another', city: 'Riyadh' }, fake);
-    assert.equal(over.state, 'budget', 'past the daily budget: no call');
-    assert.equal(calls.length, 3);
-    assert.equal(pickLocation({ data: [{ location_id: 1, name: 'Unrelated' }] }, 'Najd Village'), null);
-    assert.equal(parseDetails({ location_id: 1, name: 'x', web_url: 'https://evil.example/' }), null, 'links only to tripadvisor');
-    assert.equal(pickReview({ data: [{ rating: 5, text: 'no date' }] }), null);
+    assert.match(calls[0].url, /^https:\/\/terra\.tripadvisor\.com\/api\/locations\/search\?query=Najd\+Village&category=RESTAURANT&search_type=NAME&size=1&geo_name=Riyadh&version=1$/);
+    assert.equal(calls[0].key, 'k', 'key in the X-API-Key header, never the URL');
+    assert.ok(!calls[0].url.includes('key='));
+    const again = await tripadvisorRestaurant({ name: 'Najd Village', city: 'Riyadh' }, { fetch: fake, usage });
+    assert.equal(again.state, 'ok');
+    assert.match(calls[1].url, /\/locations\/123\?version=1$/, 'only the location ID is cached; the rating is fetched fresh');
+    assert.equal(used.all, 2, 'one billable entity per lookup');
+    assert.equal(parseLocation({ id: 1, names: 'x', urls: { tripadvisor: { main: 'https://evil.example/' } } }), null, 'links only to tripadvisor');
   } finally {
     process.env = prev;
     __resetTripadvisor();
@@ -271,7 +266,8 @@ test('step flow: one step per reply with options + own choice, in the owner\'s o
   assert.deepEqual(parseOfferedOptions({ question: 'Flights?', step: 'flights', options: [{ label: 'TAP · $612', detail: 'nonstop' }, { label: 'Myself', detail: '' }] }).step, 'flights');
   assert.equal(parseOfferedOptions({ question: 'x', step: 'rocket', options: [{ label: 'a', detail: '' }, { label: 'b', detail: '' }] }).step, undefined);
   const p = src('../components/planner/Planner.tsx');
-  assert.match(p, /<b>Something else<\/b>/);
-  assert.match(p, /onOwn=\{\(\) => inputRef\.current\?\.focus\(\)\}/);
-  assert.match(p, /aria-label="Planning steps"/);
+  assert.match(p, /onSomethingElse=\{\(\) => inputRef\.current\?\.focus\(\)\}/);
+  const flow = src('../components/planner/ChoiceFlow.tsx');
+  assert.match(flow, /✎ Something else/);
+  assert.match(flow, /aria-label="Planning steps"/);
 });

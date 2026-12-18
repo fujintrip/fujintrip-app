@@ -36,6 +36,7 @@
 // letsfg.co via the offer's `booking_url` and the traveler's own
 // Revolut method — FujinTrip never takes payment for a LetsFG fare
 // and never presents one as bookable on FujinTrip.
+import { publicReason } from './publicReason';
 import {
   cabinClassFor,
   canonicalAirlineName,
@@ -446,7 +447,13 @@ export function cheapestLetsfgItinerary(itineraries: LetsfgItinerary[]): number 
 
 // The honest empty message for a failed LetsFG lookup — the reason
 // the column shows instead of fares, never a guessed fare.
+/** Traveler-safe: setup details (keys, env names) never reach the page. */
 export function letsfgEmptyMessage(reason?: string): string {
+  return publicReason(letsfgEmptyMessageRaw(reason));
+}
+
+/** The raw reason, for /status and the logs only. */
+export function letsfgEmptyMessageRaw(reason?: string): string {
   switch (reason) {
     case 'no_key':
       return 'Live fares from LetsFG are not connected yet — add the LetsFG API key and real fares will appear here.';

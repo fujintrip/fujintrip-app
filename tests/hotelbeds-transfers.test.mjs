@@ -18,6 +18,7 @@ import {
   clearHotelbedsTransfersCache,
   filterHotelbedsTransfers,
   hotelbedsTransfersEmptyMessage,
+  hotelbedsTransfersEmptyMessageRaw,
   hotelbedsTransfersSandboxTag,
   mapAvailabilityTransfers,
   parseTransfersResponse,
@@ -215,12 +216,12 @@ test('sandbox labeling: every tag says sandbox + test data + not bookable, with 
 });
 
 test('empty messages: disabled, no key, no airport, and quota each name the real cause', () => {
-  assert.match(hotelbedsTransfersEmptyMessage('disabled'), /switched off/);
-  assert.match(hotelbedsTransfersEmptyMessage('no_key'), /not connected yet/);
-  assert.match(hotelbedsTransfersEmptyMessage('no_key'), /HOTELBEDS_TRANSFERS_API_KEY/);
-  assert.match(hotelbedsTransfersEmptyMessage('no_airport'), /to and from airports/);
-  assert.match(hotelbedsTransfersEmptyMessage('quota_exceeded'), /50 requests a day/);
-  assert.match(hotelbedsTransfersEmptyMessage('no_transfers'), /no test transfers/);
+  assert.match(hotelbedsTransfersEmptyMessageRaw('disabled'), /switched off/);
+  assert.match(hotelbedsTransfersEmptyMessageRaw('no_key'), /not connected yet/);
+  assert.match(hotelbedsTransfersEmptyMessageRaw('no_key'), /HOTELBEDS_TRANSFERS_API_KEY/);
+  assert.match(hotelbedsTransfersEmptyMessageRaw('no_airport'), /to and from airports/);
+  assert.match(hotelbedsTransfersEmptyMessageRaw('quota_exceeded'), /50 requests a day/);
+  assert.match(hotelbedsTransfersEmptyMessageRaw('no_transfers'), /no test transfers/);
 });
 
 test('search: switched off means disabled and no network call, whatever the keys', async () => {
@@ -316,7 +317,7 @@ test('wiring: the Taxis tab gates the section on the toggle and keeps its header
   assert.ok(src.includes('/api/hotelbeds-transfers'), 'the section fetches the new route');
   assert.ok(src.includes('hotelbedsTransfersSandboxTag'), 'every transfer card carries the sandbox tag');
   assert.ok(
-    src.includes('Live taxi prices arrive when Uber / Lyft / Mozio connect.'),
+    src.includes('These are planning estimates, not live prices.'),
     'the header still says live taxis arrive with Uber — the product is off, so nothing claims otherwise'
   );
   const cardStart = src.indexOf('function HotelbedsTransferCard');

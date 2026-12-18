@@ -15,6 +15,7 @@ import {
   fetchIgnavBookingLinks,
   ignavBookingContext,
   ignavEmptyMessage,
+  ignavEmptyMessageRaw,
   ignavFreshnessLabel,
   ignavItineraryMatches,
   ignavItineraryStops,
@@ -745,9 +746,9 @@ test('booking context: the itinerary hands the links endpoint what it needs', ()
 });
 
 test('empty messages: every reason says plainly what happened', () => {
-  assert.ok(ignavEmptyMessage('no_key').includes('not connected yet'));
-  assert.ok(ignavEmptyMessage('no_offers').includes('no live fares'));
-  assert.ok(ignavEmptyMessage('unauthorized').includes('rejected the API key'));
-  assert.ok(ignavEmptyMessage('payment_required').includes('free allowance'));
-  assert.ok(ignavEmptyMessage('bogus').includes("couldn't be reached"));
+  assert.ok(ignavEmptyMessageRaw('no_key').includes('not connected yet'));
+  assert.ok(ignavEmptyMessageRaw('no_offers').includes('no live fares'));
+  assert.ok(ignavEmptyMessageRaw('unauthorized').includes('rejected the API key'));
+  assert.ok(ignavEmptyMessageRaw('payment_required').includes('free allowance'));
+  assert.ok(ignavEmptyMessageRaw('bogus').includes("couldn't be reached"));
 });

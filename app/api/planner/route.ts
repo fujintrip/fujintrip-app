@@ -14,12 +14,13 @@ import {
   runSearchHotels,
   toolResultText,
 } from '../../../lib/plannerAgent';
-import { sanitizeTrip, type TripPlan } from '../../../lib/tripPlan';
+import { sanitizeChosen, sanitizeTrip, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
 import { clientIp, rateLimitOk, refundRateLimit } from '../../../lib/serverStore';
 import { classifyPlannerError } from '../../../lib/plannerErrors';
 import { IP_ALLOWANCE_MULTIPLIER, freeMessageLimit, plannerGate } from '../../../lib/plannerGate';
 import { authConfigured as clerkReady, currentOwner, signedInUserId } from '../../../lib/owner';
 import { NotOwnerError, saveTrip } from '../../../lib/tripStore';
+import { chosenNote } from '../../../lib/plannerAgent';
 import { isTripId } from '../../../lib/tripLibrary';
 
 /**
@@ -90,13 +91,14 @@ function parseHistory(v: unknown): ChatTurn[] {
   return merged;
 }
 
-function contextNote(trip: TripPlan | null): string {
+function contextNote(trip: TripPlan | null, chosen: ChosenItem[]): string {
   const today = new Date().toISOString().slice(0, 10);
   return [
     `Today is ${today}.`,
     trip
-      ? `Current trip (JSON, edit it with update_trip). Treat origin, dates, travelers, budget and pace here as already settled unless the conversation shows they were only your defaults:\n${JSON.stringify(trip)}`
+      ? `Current trip (JSON, edit it with update_trip). Treat origin, dates, travelers, budget and pace here as already settled unless the conversation shows they were only your defaults:\n${JSON.stringify({ ...trip, chosen: undefined })}`
       : 'The trip panel is empty — no plan yet.',
+    ...(chosen.length ? [chosenNote(chosen)] : []),
   ].join('\n');
 }
 
@@ -104,6 +106,9 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const history = parseHistory(body.messages);
   const currentTrip = body.trip ? sanitizeTrip(body.trip) : null;
+  // The traveler's step-by-step picks: sent on their own (they can come
+  // before the first draft plan exists), else carried on the trip.
+  const chosenIn = Array.isArray(body.choices) ? sanitizeChosen(body.choices) : currentTrip?.chosen ?? [];
   // Auto-save target: the conversation's saved trip, its visibility and
   // the library trip it was reused from. New plans are public by default.
   const saveIn = (body.save && typeof body.save === 'object' ? body.save : {}) as Record<string, unknown>;
@@ -176,7 +181,7 @@ export async function POST(req: NextRequest) {
       const messages: Anthropic.Beta.BetaMessageParam[] = history.map((m) => ({ role: m.role, content: m.content }));
       // Volatile context goes in a mid-conversation system note after the
       // latest user message, so the system prompt + tools stay cacheable.
-      messages.push({ role: 'system', content: contextNote(currentTrip) } as unknown as Anthropic.Beta.BetaMessageParam);
+      messages.push({ role: 'system', content: contextNote(currentTrip, chosenIn) } as unknown as Anthropic.Beta.BetaMessageParam);
 
       let latestTrip: TripPlan | null = null;
       try {
@@ -250,7 +255,10 @@ export async function POST(req: NextRequest) {
               const input = (tu.input && typeof tu.input === 'object' ? tu.input : {}) as Record<string, unknown>;
               try {
                 if (tu.name === 'update_trip') {
-                  const trip = sanitizeTrip(input);
+                  const drafted = sanitizeTrip(input);
+                  // The traveler's step-by-step picks (with their live
+                  // prices and tracked links) ride along with every plan.
+                  const trip = drafted && chosenIn.length ? { ...drafted, chosen: chosenIn } : drafted;
                   if (!trip) {
                     return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Invalid plan: it needs a title and at least one stop with coordinates, or one day. Send the complete plan again.' };
                   }

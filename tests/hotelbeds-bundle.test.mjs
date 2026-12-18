@@ -19,6 +19,7 @@ import { HOTELBEDS_PRODUCTS } from '../lib/hotelbeds.ts';
 import {
   clearHotelbedsBundleCache,
   hotelbedsBundleEmptyMessage,
+  hotelbedsBundleEmptyMessageRaw,
   hotelbedsBundleNote,
   hotelbedsBundleStatus,
   searchHotelbedsBundle,
@@ -110,7 +111,7 @@ test('status: switched off means disabled, even when the keys are set', () => {
     assert.equal(status.enabled, false);
     assert.equal(status.configured, true);
     assert.equal(status.active, false);
-    assert.match(hotelbedsBundleEmptyMessage('disabled'), /switched off/);
+    assert.match(hotelbedsBundleEmptyMessageRaw('disabled'), /switched off/);
   } finally {
     restore();
   }
@@ -167,10 +168,10 @@ test('search: on + keys means one availability call with packaging on, hotels ma
 });
 
 test('empty messages: no key and quota each name the real cause', () => {
-  assert.match(hotelbedsBundleEmptyMessage('no_key'), /not connected yet/);
-  assert.match(hotelbedsBundleEmptyMessage('no_key'), /HOTELBEDS_BUNDLE_API_KEY/);
-  assert.match(hotelbedsBundleEmptyMessage('quota_exceeded'), /50 requests a day/);
-  assert.match(hotelbedsBundleEmptyMessage('no_hotels'), /no test hotels/);
+  assert.match(hotelbedsBundleEmptyMessageRaw('no_key'), /not connected yet/);
+  assert.match(hotelbedsBundleEmptyMessageRaw('no_key'), /HOTELBEDS_BUNDLE_API_KEY/);
+  assert.match(hotelbedsBundleEmptyMessageRaw('quota_exceeded'), /50 requests a day/);
+  assert.match(hotelbedsBundleEmptyMessageRaw('no_hotels'), /no test hotels/);
 });
 
 test('wiring: the route answers status without spending quota, and the planner is untouched', () => {
