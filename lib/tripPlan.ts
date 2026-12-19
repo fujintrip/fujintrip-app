@@ -439,7 +439,8 @@ export function sanitizeChosen(raw: unknown): ChosenItem[] {
  * that price (and its link) was for another search, so it stops counting as
  * live and its link is dropped. Everything else is untouched.
  */
-export function staleLiveChoices(prev: TripPlan | null, next: TripPlan, chosen: ChosenItem[]): ChosenItem[] {
+export function staleLiveChoices(prev: TripPlan | null, next: TripPlan, picked: ChosenItem[]): ChosenItem[] {
+  const chosen = prev ? repriceStays(prev, next, picked) : picked;
   if (!prev?.startDate || !next.startDate) return chosen;
   const same =
     prev.startDate === next.startDate && prev.endDate === next.endDate && prev.adults === next.adults && prev.children === next.children;
@@ -447,6 +448,24 @@ export function staleLiveChoices(prev: TripPlan | null, next: TripPlan, chosen: 
   return chosen.map((c) =>
     c.priceKind === 'live' ? { ...c, priceKind: 'estimate' as const, source: 'Priced for your earlier dates or party', checkedAt: null, bookUrl: c.step === 'flights' ? null : c.bookUrl } : c
   );
+}
+
+/**
+ * A stay was priced for its nights: when the plan gives that city more or
+ * fewer (Dec 19, 2026: $1,300 for three nights stood under "4 nights"), its
+ * price follows per night, as an estimate.
+ */
+function repriceStays(prev: TripPlan, next: TripPlan, chosen: ChosenItem[]): ChosenItem[] {
+  let moved = false;
+  const out = chosen.map((c) => {
+    if (c.step !== 'stay' || c.own) return c;
+    const [was, now] = [stayNights(prev, c.city), stayNights(next, c.city)];
+    if (!was || !now || was === now) return c;
+    moved = true;
+    const live = c.priceKind === 'live' ? { priceKind: 'estimate' as const, source: `Worked out from a price for ${nightsText(was)}`, checkedAt: null } : {};
+    return { ...c, ...live, usd: c.usd === null ? null : Math.round((c.usd / was) * now), ...(c.facts ? { facts: stayFactsFor(next, c.city, c.facts) } : {}) };
+  });
+  return moved ? out : chosen;
 }
 
 /** The traveler's choices added up: live and estimated parts kept apart. */

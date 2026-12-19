@@ -44,8 +44,7 @@ function RatingLine({ r }: { r: FoodRating | undefined }) {
   if (r.source === null) return <small className={s.muted}>No rating from a connected source yet.</small>;
   return (
     <span className={s.taRating}>
-      ★ {r.rating.toFixed(1)}
-      {r.reviewCount ? ` (${r.reviewCount.toLocaleString()})` : ''}{' '}
+      {`★ ${r.rating.toFixed(1)}${r.reviewCount ? ` (${r.reviewCount.toLocaleString('en-US')})` : ''} `}
       {r.url ? (
         <a href={r.url} target="_blank" rel="noopener noreferrer">
           on Google Maps

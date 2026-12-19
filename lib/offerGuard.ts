@@ -45,13 +45,21 @@ export type OfferCheck = {
  * flight cards that fly home from a later stop contradict them, unless the
  * traveler asked for that.
  */
-export function homeProblem(offered: OfferedOptions, trip: TripPlan | null | undefined, told = ''): string | null {
+export function wrongHome(words: string, trip: TripPlan | null | undefined, told = ''): { first: string; other: string } | null {
   const beds = (trip?.stops ?? []).filter((s) => s.nights > 0);
   const first = beds[0];
-  if (offered.step !== 'flights' || !first || /open.?jaw|multi.?city|\b(home|back|out|return(ing)?)\s+(from|of)\b/i.test(told)) return null;
-  const text = normPlace([offered.question, ...offered.options.flatMap((o) => [o.label, o.detail, ...(o.facts ?? [])])].join(' ; '));
-  const other = beds.find((s) => !samePlace(s.city, first.city) && new RegExp(`\\b(home|back|return|returning|returns)( home| flight)? (from|out of) ${normPlace(s.city).replace(/[^\p{L}\p{N} ]/gu, '.')}\\b`, 'u').test(text));
-  return other ? `Wrong way home: this plan lands in ${first.city} and flies home from ${first.city}, not ${other.city}. Call offer_options for flights again as round trips to ${first.city}, and tell the traveler the flight home is from ${first.city}.` : null;
+  if (!first || /open.?jaw|multi.?city|\b(home|back|out|return(ing)?)\s+(from|of)\b/i.test(told)) return null;
+  const flying = /\b(fl(y|ying|ies|ights?)|one.way|nonstop)\b/i.test(words);
+  // The train or drive back to the first city is no flight home.
+  if (/\b(train|rail\w*|haramain|brightline|bus|coach|ferry|driv\w+|drive|transfer|taxi|car)\b/i.test(words) && !flying) return null;
+  const text = normPlace(words);
+  const other = beds.find((s) => !samePlace(s.city, first.city) && new RegExp(`\\b(home|return|returning|returns${flying ? '|back' : ''})( home| flight)? (from|out of) ${normPlace(s.city).replace(/[^\p{L}\p{N} ]/gu, '.')}\\b(?! to ${normPlace(first.city).replace(/[^\p{L}\p{N} ]/gu, '.')}\\b)`, 'u').test(text));
+  return other ? { first: first.city, other: other.city } : null;
+}
+export function homeProblem(offered: OfferedOptions, trip: TripPlan | null | undefined, told = ''): string | null {
+  if (offered.step !== 'flights') return null;
+  const wrong = wrongHome(['flights', offered.question, ...offered.options.flatMap((o) => [o.label, o.detail, ...(o.facts ?? [])])].join(' ; '), trip, told);
+  return wrong ? `Wrong way home: this plan lands in ${wrong.first} and flies home from ${wrong.first}, not ${wrong.other}. Call offer_options for flights again as round trips to ${wrong.first}, and tell the traveler the flight home is from ${wrong.first}.` : null;
 }
 
 /** Why these cards must not be shown (sent back to the model), or null. */
@@ -125,7 +133,14 @@ export function fitProblem(offered: OfferedOptions, trip: TripPlan | null | unde
  * (an estimate made for other nights is brought to them, night for night),
  * a food card is named after its restaurant, a day is one in that city.
  */
-export function fitCards(offered: OfferedOptions, trip: TripPlan | null): OfferedOptions {
+export function fitCards(offered: OfferedOptions, trip: TripPlan | null, told = ''): OfferedOptions {
+  // Sent back once already: what still flies home from the wrong city is left out.
+  if (offered.step === 'flights' && homeProblem(offered, trip, told)) {
+    const wrong = (x: string) => wrongHome(`flights ; ${x}`, trip, told);
+    const round = `Round trip to ${(trip as TripPlan).stops.find((s) => s.nights > 0)?.city}`;
+    const fix = (x: string, instead: string) => (wrong(x) ? instead : x);
+    return { ...offered, question: fix(offered.question, `${round}: which flight suits you?`), options: offered.options.map((o) => ({ ...o, label: fix(o.label, round), detail: fix(o.detail, `${round}.`), ...(o.facts ? { facts: o.facts.filter((f) => !wrong(f)) } : {}) })) };
+  }
   if (offered.step === 'stay' && trip) {
     const n = stayNights(trip, cityOf(offered));
     const fix = (x: string) => (n ? x.replace(NIGHTS, (all, num: string, gap: string) => (countOf(num) === n ? all : `${n}${gap}night${gap === '-' || n === 1 ? '' : 's'}`)) : x);

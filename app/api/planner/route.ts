@@ -1,4 +1,4 @@
-import { countedTurns, FREE_TAPS, isFlowTap, isNewDestination, nextStep, offerProblem, openStays, pruneChoices, wantsBuild, fitCards, ownPicks } from '../../../lib/offerGuard';
+import { countedTurns, FREE_TAPS, isFlowTap, isNewDestination, nextStep, offerProblem, openStays, pruneChoices, wantsBuild, fitCards, ownPicks, wrongHome } from '../../../lib/offerGuard';
 import { namedNewPlace } from '../../../lib/newPlace';
 import Anthropic from '@anthropic-ai/sdk';
 import type { NextRequest } from 'next/server';
@@ -276,7 +276,9 @@ export async function POST(req: NextRequest) {
               send({ type: 'text', delta });
             },
             realNights,
-            said
+            said,
+            // The plan goes home from the city it lands in.
+            (sentence) => Boolean(wrongHome(sentence, latestTrip ?? currentTrip, told))
           );
           const runTurn = async () => {
             say.reset();
@@ -422,7 +424,7 @@ export async function POST(req: NextRequest) {
                     return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: problem };
                   }
                   if (offered.step === 'ground') offered.options = withRail(offered.options, known);
-                  const shown = fitCards(offered, known);
+                  const shown = fitCards(offered, known, told);
                   if (!shown.options.length) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Not one of these names a real restaurant, so no card was shown. Offer three named ones.' };
                   if (offered.step) shownSteps.add(offered.step);
                   offeredThisReply = true;

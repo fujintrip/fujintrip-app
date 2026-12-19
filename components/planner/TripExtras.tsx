@@ -351,15 +351,15 @@ export function LocalGuide({ trip, tips }: { trip: TripPlan; tips: TipsResult[] 
         Places, areas and tips: Fujin AI&apos;s plan — check opening times and details before you go.
         {guide.guides.map((g) => (
           <span key={g.city}>
-            {' '}
-            {g.city}: {g.url ? (
+            {` ${g.city}: `}
+            {g.url ? (
               <a href={g.url} target="_blank" rel="noopener noreferrer">
                 {g.source}
               </a>
             ) : (
               g.source
             )}
-            {g.checkedAt ? ` (${checkedLabel(g.checkedAt)})` : ''}.
+            {`${g.checkedAt ? ` (${checkedLabel(g.checkedAt)})` : ''}.`}
           </span>
         ))}{' '}
         {open ? 'Ratings: Google, fetched just now — shown only where Google has a match.' : ''}

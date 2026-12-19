@@ -52,6 +52,17 @@ export function useAccount(): AccountState {
   return useContext(AccountContext);
 }
 
+/**
+ * False on the server and in the browser's first paint. The server can't tell
+ * which host it is seen on, so a sign-in link drawn there could differ from
+ * the browser's and make React throw the page away (Dec 19, 2026, preview).
+ */
+export function useMounted(): boolean {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted;
+}
+
 // Inside <ClerkProvider>: read the real session. useUser() must only
 // ever run under a ClerkProvider, so it lives in this branch alone.
 function ClerkAccount({ children }: { children: ReactNode }) {
@@ -112,7 +123,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 // out. The modal keeps the traveler on the page they were on.
 export function AccountButton() {
   const { configured, signedIn } = useAccount();
-  if (!configured) return null;
+  const mounted = useMounted();
+  if (!configured || !mounted) return null;
   if (signedIn) return <UserButton />;
   return (
     <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>

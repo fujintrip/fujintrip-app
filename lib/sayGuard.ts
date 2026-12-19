@@ -53,12 +53,12 @@ export function maySay(sentence: string, sums: number[], nights: Nights | null =
 }
 
 /** Streams text a sentence at a time, leaving out what may not be said. */
-export function sentenceGate(sums: () => number[], emit: (text: string) => void, nights: () => Nights | null = () => null, said = new Set<string>()) {
+export function sentenceGate(sums: () => number[], emit: (text: string) => void, nights: () => Nights | null = () => null, said = new Set<string>(), wrong: (sentence: string) => boolean = () => false) {
   let buf = '';
   // A step that is sent back is introduced again: the same words once.
   const pass = (part: string) => {
     const key = part.trim().toLowerCase();
-    if (!part || (key.length > 8 && said.has(key)) || !maySay(part, sums(), nights())) return;
+    if (!part || (key.length > 8 && said.has(key)) || !maySay(part, sums(), nights()) || wrong(part)) return;
     said.add(key);
     emit(part);
   };

@@ -41,7 +41,7 @@ import { tripExtras, type Extra } from '../../lib/planBookings';
 import { draftPick, type Idea } from '../../lib/planAssembly';
 import { countedTurns, nextStep, ownPicks, pruneChoices, samePlace, stayCity } from '../../lib/offerGuard';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
-import { useAccount } from '../AccountGate';
+import { useAccount, useMounted } from '../AccountGate';
 import { ArrowUp, Heart, Mic, Moon, Plus, Square, Sun, X } from 'lucide-react';
 import s from './Planner.module.css';
 
@@ -193,6 +193,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const [slim, setSlim] = useState(false);
   const stopped = useRef(false);
   const account = useAccount();
+  const mounted = useMounted();
   // The gate only applies where sign-up works (Clerk configured for this host).
   const unlocked = !account.configured || account.signedIn;
   const loaded = useRef(false);
@@ -917,7 +918,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           <Link href="/trips" className={s.textBtn}>
             Trips
           </Link>
-          {account.configured && !account.signedIn && (
+          {mounted && account.configured && !account.signedIn && (
             <a href={signInHref} className={s.textBtn}>
               Sign in
             </a>
