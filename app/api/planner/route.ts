@@ -1,4 +1,5 @@
-import { isNewDestination, offerProblem } from '../../../lib/offerGuard';
+import { isFlowTap, isNewDestination, nextStep, offerProblem } from '../../../lib/offerGuard';
+import { namedNewPlace } from '../../../lib/newPlace';
 import Anthropic from '@anthropic-ai/sdk';
 import type { NextRequest } from 'next/server';
 import {
@@ -16,7 +17,7 @@ import {
   runSearchActivities,
   toolResultText,
 } from '../../../lib/plannerAgent';
-import { sanitizeChosen, sanitizeTrip, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
+import { sanitizeChosen, sanitizeTrip, staleLiveChoices, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
 import { clientIp, rateLimitOk, refundRateLimit } from '../../../lib/serverStore';
 import { classifyPlannerError } from '../../../lib/plannerErrors';
 import { IP_ALLOWANCE_MULTIPLIER, freeMessageLimit, plannerGate } from '../../../lib/plannerGate';
@@ -96,14 +97,19 @@ function parseHistory(v: unknown): ChatTurn[] {
   return merged;
 }
 
-function contextNote(trip: TripPlan | null, chosen: ChosenItem[]): string {
+function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: string | null): string {
   const today = new Date().toISOString().slice(0, 10);
   return [
     `Today is ${today}.`,
     trip
       ? `Current trip (JSON, edit it with update_trip). Treat origin, dates, travelers, budget and pace here as already settled unless the conversation shows they were only your defaults:\n${JSON.stringify({ ...trip, chosen: undefined })}`
       : 'The trip panel is empty — no plan yet.',
-    ...(chosen.length ? [chosenNote(chosen)] : []),
+    ...(trip?.childAges?.length ? [`Children's ages are known (${trip.childAges.join(', ')}): never ask for them again; pass them to every search.`] : []),
+    ...(newPlace
+      ? [`The traveler just named a different destination: ${newPlace}. That is a NEW trip. Call update_trip with a fresh draft for ${newPlace} (keep only origin, party and budget), say in one line that you started a new trip, then offer its first step.`]
+      : chosen.length
+        ? [chosenNote(chosen)]
+        : []),
   ].join('\n');
 }
 
@@ -186,14 +192,17 @@ export async function POST(req: NextRequest) {
       const messages: Anthropic.Beta.BetaMessageParam[] = history.map((m) => ({ role: m.role, content: m.content }));
       // Volatile context goes in a mid-conversation system note after the
       // latest user message, so the system prompt + tools stay cacheable.
-      messages.push({ role: 'system', content: contextNote(currentTrip, chosenIn) } as unknown as Anthropic.Beta.BetaMessageParam);
+      const lastUser = history[history.length - 1]?.content ?? '';
+      const newPlace = namedNewPlace(lastUser, currentTrip);
+      messages.push({ role: 'system', content: contextNote(currentTrip, chosenIn, newPlace) } as unknown as Anthropic.Beta.BetaMessageParam);
 
       let latestTrip: TripPlan | null = null;
       // The traveler's picks that apply to this reply: dropped when the
       // plan moves to a new destination (a new trip starts clean).
-      let chosenNow = chosenIn;
+      let chosenNow = newPlace ? [] : chosenIn;
       let freshTrip = false;
-      const lastUser = history[history.length - 1]?.content ?? '';
+      // Live USD offers found in this reply, by the id a card points at.
+      const liveRefs = new Set<string>();
       const shownSteps = new Set<string>();
       let offeredThisReply = false;
       let pricedRetries = 0;
@@ -268,13 +277,19 @@ export async function POST(req: NextRequest) {
           if (message.stop_reason !== 'tool_use' || toolUses.length === 0) {
             // Cards first: a planning reply that showed no cards before any
             // step was decided gets one more turn to show them.
-            if (!offeredThisReply && !nudged && !chosenNow.length && !wrapUp && message.stop_reason === 'end_turn' && process.env.PLANNER_CARDS_NUDGE !== 'off') {
+            // So does a reply to a pick that stops before the next step (Saudi
+            // Arabia stalled after the flight choice).
+            const open = nextStep(chosenNow, latestTrip ?? currentTrip);
+            const stalled = Boolean(open) && isFlowTap(lastUser, chosenNow);
+            if (!offeredThisReply && !nudged && (!chosenNow.length || stalled) && !wrapUp && message.stop_reason === 'end_turn' && process.env.PLANNER_CARDS_NUDGE !== 'off') {
               nudged = true;
               messages.push({ role: 'assistant', content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
               messages.push({
                 role: 'system',
                 content:
-                  'No choice cards were shown. Now call offer_options for the first step not yet decided (if the destination is known and there is no plan yet, call update_trip with a draft first; with no destination yet, offer destination options). Write at most one short line of text.',
+                  stalled && open
+                    ? `No choice cards were shown. The next step is ${open}: now call offer_options for ${open}${open === 'flights' || open === 'stay' || open === 'activities' ? ' (search live first; with no live results use est_usd)' : ''}. Write at most one short line of text.`
+                    : 'No choice cards were shown. Now call offer_options for the first step not yet decided (if the destination is known and there is no plan yet, call update_trip with a draft first; with no destination yet, offer destination options). Write at most one short line of text.',
               } as unknown as Anthropic.Beta.BetaMessageParam);
               continue;
             }
@@ -286,6 +301,9 @@ export async function POST(req: NextRequest) {
           const results = await Promise.all(
             toolUses.map(async (tu): Promise<Anthropic.Beta.BetaToolResultBlockParam> => {
               const input = (tu.input && typeof tu.input === 'object' ? tu.input : {}) as Record<string, unknown>;
+              // Ages told once are used in every search, even if the model forgets.
+              const ages = (latestTrip ?? currentTrip)?.childAges;
+              if (ages?.length && tu.name.startsWith('search_') && !(Array.isArray(input.child_ages) && input.child_ages.length)) input.child_ages = ages;
               try {
                 if (tu.name === 'update_trip') {
                   const drafted = sanitizeTrip(input);
@@ -294,6 +312,10 @@ export async function POST(req: NextRequest) {
                   if (drafted && !freshTrip && isNewDestination(latestTrip ?? currentTrip, drafted)) {
                     freshTrip = true;
                     chosenNow = [];
+                  } else if (drafted && !freshTrip) {
+                    // Same trip after all: the picks stay, but a live price
+                    // for other dates or another party no longer counts as live.
+                    chosenNow = staleLiveChoices(latestTrip ?? currentTrip, drafted, chosenNow.length ? chosenNow : chosenIn);
                   }
                   // The traveler's step-by-step picks (with their live
                   // prices and tracked links) ride along with every plan.
@@ -308,7 +330,7 @@ export async function POST(req: NextRequest) {
                 if (tu.name === 'offer_options') {
                   const offered = parseOfferedOptions(input);
                   if (!offered) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Give 2–4 options, each with a label and a one-line detail.' };
-                  const problem = offerProblem(offered, { chosen: chosenNow, lastUser, shownSteps, pricedRetries });
+                  const problem = offerProblem(offered, { chosen: chosenNow, lastUser, shownSteps, pricedRetries, liveRefs });
                   if (problem) {
                     if (problem.startsWith('Not shown')) pricedRetries++;
                     return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: problem };
@@ -320,16 +342,19 @@ export async function POST(req: NextRequest) {
                 }
                 if (tu.name === 'search_flights') {
                   const r = await withDeadline(runSearchFlights(input), TOOL_DEADLINE_MS);
+                  if (r.live) r.offers.forEach((o) => o.id && o.currency === 'USD' && liveRefs.add(o.id));
                   send({ type: 'flights', result: r });
                   return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
                 }
                 if (tu.name === 'search_hotels') {
                   const r = await withDeadline(runSearchHotels(input), TOOL_DEADLINE_MS);
+                  if (r.live) r.stays.forEach((h) => h.id && h.currency === 'USD' && liveRefs.add(h.id));
                   send({ type: 'stays', result: r });
                   return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
                 }
                 if (tu.name === 'search_activities') {
                   const r = await withDeadline(runSearchActivities(input), TOOL_DEADLINE_MS);
+                  if (r.live) r.activities.forEach((a) => a.fromPriceUsd !== null && liveRefs.add(a.id));
                   send({ type: 'activities', result: r });
                   return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
                 }

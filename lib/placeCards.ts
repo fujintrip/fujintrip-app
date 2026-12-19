@@ -39,10 +39,14 @@ export type CardDeps = {
   wiki?: typeof landmarkInfo;
 };
 
+const NOT_A_PHOTO = /\.svg\b|\b(locator|location map|map|flag of|coat of arms|logo)\b/i;
+
 async function wikiPhoto(name: string, deps: CardDeps): Promise<CardPhoto | null> {
   const info = await (deps.wiki ?? landmarkInfo)(name, deps.fetch ?? fetch).catch(() => null);
   // The article must be about this place, not a namesake.
   if (!info?.photo || !sameName(info.title, name)) return null;
+  // Some articles lead with a locator map, flag or logo: not a photo of the place.
+  if (NOT_A_PHOTO.test(info.photo.fileUrl.replace(/[_-]|%20/g, ' '))) return null;
   return {
     url: info.photo.url,
     source: 'Wikimedia Commons',

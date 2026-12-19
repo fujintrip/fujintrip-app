@@ -20,7 +20,7 @@ import { affiliatesFromEnv } from '../../../lib/affiliateEnv';
  *  EXPEDIA_AFFILIATE_ID, FAREHARBOR_AFFILIATE_LINK (dashboard link
  *  template, {city} placeholder), CIVITATIS_AFFILIATE_ID,
  *  KLOOK_AFFILIATE_ID (optional override; AID 148236 built in),
- *  GETYOURGUIDE_PARTNER_ID (optional override; OAG9JIZ built in),
+ *  (GetYourGuide has no env var: OAG9JIZ is built in),
  *  DISCOVERCARS_AFFILIATE_ID (optional override; fujintrip built in),
  *  WALKS_DEVOUR_AFFILIATE_LINK (template), TRAVELPAYOUTS_MARKER,
  *  TRAVELPAYOUTS_PROGRAM_AIRALO / _WELCOMEPICKUPS / _PRIORITYPASS.

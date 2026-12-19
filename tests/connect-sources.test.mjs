@@ -165,9 +165,9 @@ test('template links substitute {city}; plain links stay plain without one', () 
   // Klook: verified aid= pattern, built-in AID 148236, env override wins.
   assert.equal(klookUrl(), 'https://www.klook.com/?aid=148236');
   assert.equal(klookUrl({ klookId: '999' }), 'https://www.klook.com/?aid=999');
-  // GetYourGuide: verified partner_id + utm_medium pattern, built-in OAG9JIZ, env override wins.
+  // GetYourGuide: verified partner_id + utm_medium pattern, built-in OAG9JIZ; nothing can override it (Dec 18, 2026).
   assert.equal(getyourguideUrl('Rome'), 'https://www.getyourguide.com/?partner_id=OAG9JIZ&utm_medium=online_publisher');
-  assert.equal(getyourguideUrl(undefined, { getyourguideId: 'ZZZ1' }), 'https://www.getyourguide.com/?partner_id=ZZZ1&utm_medium=online_publisher');
+  assert.equal(getyourguideUrl(undefined, { getyourguideId: 'ZZZ1' }), 'https://www.getyourguide.com/?partner_id=OAG9JIZ&utm_medium=online_publisher');
   assert.equal(
     getyourguideTrack('https://www.getyourguide.com/new-york-l59/'),
     'https://www.getyourguide.com/new-york-l59/?partner_id=OAG9JIZ&utm_medium=online_publisher',

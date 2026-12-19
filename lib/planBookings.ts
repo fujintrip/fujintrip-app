@@ -142,9 +142,9 @@ export function planBookings(
     items.push(item('activities', 'tiqets', tiqetsSearchUrl(city, config), `Museum & attraction tickets in ${city} on Tiqets ↗`, config, { city }));
   }
 
-  // 4b — a cruise the traveler chose: Cruisebound's tracked link, as given.
+  // 4b — a cruise trip: Cruisebound's tracked link, as given.
   const cruise = cruiseboundUrl(config);
-  if ((trip.chosen ?? []).some((c) => c.step === 'cruise' && !c.own)) {
+  if (tripInvolvesCruise(trip)) {
     if (cruise) items.push(item('cruise', 'cruisebound', cruise, 'Cruises on Cruisebound ↗', config, { hint: 'Search your cruise line, dates and departure port there.' }));
     else missing.push({ step: 'cruise', reason: 'Cruise booking isn’t available yet.' });
   }
@@ -175,6 +175,33 @@ export function planBookings(
 
   // Never a link that earns nothing labelled "book": drop any that slipped in.
   return { items: items.filter((i) => i.source === 'letsfg' || linkCarriesTracking(i.source, config)), missing };
+}
+
+/** A cruise was chosen, or the trip itself is one (not a dinner or river-boat outing). */
+export function tripInvolvesCruise(trip: Pick<TripPlan, 'title' | 'summary' | 'chosen'>): boolean {
+  const pick = (trip.chosen ?? []).find((c) => c.step === 'cruise');
+  if (pick) return !pick.own;
+  const OUTING = /\b(dinner|lunch|sunset|river|harbou?r|bay|canal|boat|island|seine|thames|bosphorus|day|night|evening|champagne|sightseeing) cruises?\b/gi;
+  return /\bcruises?\b/i.test(`${trip.title} ${trip.summary}`.replace(OUTING, ''));
+}
+
+/**
+ * Tracked searches shown right under a step's cards (Dec 18, 2026):
+ * activities → Viator, Tiqets, Klook, GetYourGuide for that city; cruise →
+ * Cruisebound's link from CRUISEBOUND_AFFILIATE_LINK, or nothing.
+ */
+export function stepSearchLinks(step: string | undefined, city: string, config: AffiliateConfig): BookItem[] {
+  if (step === 'cruise') {
+    const url = cruiseboundUrl(config);
+    return url ? [item('cruise', 'cruisebound', url, 'See cruises on Cruisebound ↗', config, { hint: 'Search your cruise line, dates and departure port there.' })] : [];
+  }
+  if (step !== 'activities' || !city) return [];
+  return [
+    item('activities', 'viator', viatorSearchUrl(city), `Tours in ${city} on Viator ↗`, config, { city }),
+    item('activities', 'tiqets', tiqetsSearchUrl(city, config), `Tickets in ${city} on Tiqets ↗`, config, { city }),
+    item('activities', 'klook', klookSearchUrl(city, config), `Activities in ${city} on Klook ↗`, config, { city }),
+    item('activities', 'getyourguide', getyourguideUrl(city, config), 'Activities on GetYourGuide ↗', config, { city, hint: `On GetYourGuide, search “${city}”.` }),
+  ];
 }
 
 /** The steps of the chat flow, in planBookings' words. */

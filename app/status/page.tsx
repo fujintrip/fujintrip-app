@@ -6,8 +6,8 @@ import { freeMessageLimit } from '../../lib/plannerGate';
 import { liteApiEnv } from '../../lib/liteapi';
 import { duffelMode } from '../../lib/duffel';
 import { LINK_SOURCES, sourceStatusRows } from '../../lib/linkSources';
-import { tripadvisorConfigured } from '../../lib/tripadvisor';
-import { viatorDiagnose } from '../../lib/viator';
+import { tripadvisorConfigured, tripadvisorEnabled } from '../../lib/tripadvisor';
+import { viatorHealth } from '../../lib/viator';
 import { TOURRADAR_SHARE_LINKS } from '../../lib/tourRadarLinks';
 import { storeHealth } from '../../lib/tripStore';
 import { checkClerk, checkLiteApi, checkPlaces, checkYouTube } from '../../lib/statusChecks';
@@ -55,8 +55,7 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
     checkYouTube(),
   ]);
   const placesQuota = googlePlacesQuotaState();
-  const vd = await viatorDiagnose();
-  const viator = !vd.configured ? 'not_configured' : vd.checks.find((c) => c.base === vd.configuredBase)?.ok ? 'ok' : vd.checks.some((c) => c.status === 401 || c.status === 403) ? 'unauthorized' : 'unavailable';
+  const viator = await viatorHealth();
   const db = await storeHealth().catch((e) => ({ mode: 'postgres' as const, ok: false, trips: null, error: String(e).slice(0, 120) }));
 
   const rows: Row[] = [
@@ -89,15 +88,9 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
     {
       name: 'Viator API',
       role: 'Live tours & tickets in the activities step (photo, rating, from-price, tracked PID P00333805)',
-      state: viator === 'ok' ? 'ok' : viator === 'not_configured' ? 'missing' : 'error',
-      detail:
-        viator === 'ok'
-          ? 'Key works · live activities on'
-          : viator === 'not_configured'
-            ? 'Absent · activities use tracked Viator search links'
-            : viator === 'unauthorized'
-              ? `${vd.verdict} (production ${vd.checks[0]?.status ?? '—'}, sandbox ${vd.checks[1]?.status ?? '—'}; key ${vd.key?.length ?? 0} chars${vd.key?.uuidLike ? ', UUID format' : ''}${vd.key?.hadWrapping ? ', had quotes/label around it' : ''}) · activities use tracked Viator search links`
-              : 'Unreachable just now · activities use tracked Viator search links',
+      state: viator.lastResult === 'ok' ? 'ok' : viator.present ? 'error' : 'missing',
+      // Present/absent + the last result's class, nothing about the key.
+      detail: `${viator.present ? 'Present' : 'Absent'} · last result: ${viator.lastResult}${viator.lastResult === 'ok' ? '' : ' · activities use tracked Viator search links'}`,
       env: 'VIATOR_API_KEY',
       signup: 'Viator Partner Platform',
       priority: 'Revenue',
@@ -155,7 +148,7 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
             ? ` · ${TOURRADAR_SHARE_LINKS.length} curated Share link${TOURRADAR_SHARE_LINKS.length === 1 ? '' : 's'} configured`
             : src.id === 'tripadvisor'
               ? tripadvisorConfigured()
-                ? ' · present'
+                ? ' · present' + (tripadvisorEnabled() ? ' · fold-out on' : ' · fold-out off')
                 : ' · absent'
               : '';
         return {

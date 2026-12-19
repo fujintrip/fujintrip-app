@@ -16,10 +16,14 @@
 // Billing: one billable ENTITY per location ID in a successful response;
 // reviews and photos are one entity per location per call; 4xx/5xx free.
 // Discover's first 1,000 entities are free once per account lifetime;
-// the owner treats every entity as paid ($0.015 list price), so a durable
-// MONTHLY cap (default 2,000, never above 4,000 — well under 5,000) and a
-// PER-PLAN cap (default 30) stop lookups before they start. A fold-out
-// costs at most 3 entities (search or details + reviews + photos).
+// lookups stop at those 1,000 unless TRIPADVISOR_PAID_MONTHLY_ENTITIES is
+// set (paid entities a month, never above 4,000). A DAILY cap (default 60)
+// and a PER-PLAN cap (default 30) also stop lookups before they start. A
+// fold-out costs at most 3 entities (search or details + reviews + photos).
+// OFF by default: Master Terms 3.4.5 bar showing this content alongside
+// other user ratings/reviews and our cards show Google / Viator ratings, so
+// until the owner decides it runs only where TRIPADVISOR_FOLDOUT=on (the
+// preview, for debugging).
 // Caching policy: only the location ID may be cached — name → ID is the
 // one thing kept; everything else is fetched fresh for each view.
 // Display (Master Terms 3.4.2/3.4.4): mark + link back to Tripadvisor;
@@ -31,7 +35,8 @@ import { usageAdd, usageGet } from './tripStore';
 
 export const TRIPADVISOR_ATTRIBUTION = { text: 'Tripadvisor', url: 'https://www.tripadvisor.com/' };
 export const TRIPADVISOR_PRICE_PER_ENTITY_USD = 0.015;
-export const TRIPADVISOR_MONTHLY_CEILING = 4000; // hard: an env value can't lift it
+export const TRIPADVISOR_FREE_ENTITIES = 1000; // once per account lifetime
+export const TRIPADVISOR_PAID_CEILING = 4000; // a month; hard: an env value can't lift it
 export const TRIPADVISOR_FOLDOUT_ENTITIES = 3;
 export const REVIEW_TRUNCATE_AT = 600; // always > the 200 the terms protect
 
@@ -80,30 +85,72 @@ type Env = Record<string, string | undefined>;
 export function tripadvisorConfigured(env: Env = process.env): boolean {
   return Boolean((env.TRIPADVISOR_API_KEY ?? '').trim());
 }
+/** The fold-out is offered only with a key AND the explicit flag. */
+export function tripadvisorEnabled(env: Env = process.env): boolean {
+  return tripadvisorConfigured(env) && (env.TRIPADVISOR_FOLDOUT ?? '').trim().toLowerCase() === 'on';
+}
 const intEnv = (v: string | undefined, dflt: number) => {
   const t = (v ?? '').trim();
   const n = Number(t);
   return t !== '' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : dflt;
 };
-export function tripadvisorMonthlyCap(env: Env = process.env): number {
-  return Math.min(intEnv(env.TRIPADVISOR_MONTHLY_ENTITY_CAP, 2000), TRIPADVISOR_MONTHLY_CEILING);
+/** Paid entities allowed a month: 0 unless the owner set a number. */
+export function tripadvisorPaidCap(env: Env = process.env): number {
+  return Math.min(intEnv(env.TRIPADVISOR_PAID_MONTHLY_ENTITIES, 0), TRIPADVISOR_PAID_CEILING);
+}
+export function tripadvisorDailyCap(env: Env = process.env): number {
+  return Math.min(intEnv(env.TRIPADVISOR_DAILY_ENTITY_CAP, 60), 500);
 }
 export function tripadvisorPlanCap(env: Env = process.env): number {
   return Math.min(intEnv(env.TRIPADVISOR_PLAN_ENTITY_CAP, 30), 100);
 }
 
+const LIFETIME = 'lifetime';
 const month = (d: Date) => d.toISOString().slice(0, 7);
+const day = (d: Date) => d.toISOString().slice(0, 10);
 const storeOf = (deps: TaDeps): UsageStore => deps.usage ?? { get: usageGet, add: usageAdd };
+// Lookups under way in this process: two fold-outs opened together can't
+// both take the last free entities.
+let inFlight = 0;
+
+async function spent(deps: TaDeps) {
+  const now = deps.now ?? new Date();
+  const m = month(now);
+  const d = day(now);
+  const u = await storeOf(deps).get(SOURCE, [LIFETIME, m, d, `paid-${m}`]);
+  return {
+    month: m,
+    day: d,
+    // Entities metered before the lifetime counter existed are in the month's.
+    lifetime: Math.max(u[LIFETIME] ?? 0, u[m] ?? 0),
+    monthUsed: u[m] ?? 0,
+    dayUsed: u[d] ?? 0,
+    paidMonth: u[`paid-${m}`] ?? 0,
+  };
+}
+
+/** Why one more fold-out may not start, or null. */
+function capReason(u: Awaited<ReturnType<typeof spent>>, env: Env = process.env): string | null {
+  const need = TRIPADVISOR_FOLDOUT_ENTITIES + inFlight;
+  if (u.dayUsed + need > tripadvisorDailyCap(env)) return 'daily Tripadvisor cap reached';
+  if (u.lifetime + need <= TRIPADVISOR_FREE_ENTITIES) return null;
+  const paid = tripadvisorPaidCap(env);
+  if (paid === 0) return 'the 1,000 free Tripadvisor lookups are used up';
+  return u.paidMonth + need > paid ? 'monthly paid Tripadvisor cap reached' : null;
+}
 
 /** The meter (server-side; logs and tests — /status shows present/absent only). */
 export async function tripadvisorUsage(deps: TaDeps = {}) {
-  const m = month(deps.now ?? new Date());
-  const u = await storeOf(deps)
-    .get(SOURCE, [m])
-    .catch(() => ({}) as Record<string, number>);
-  const used = u[m] ?? 0;
-  const cap = tripadvisorMonthlyCap();
-  return { month: m, entities: used, cap, usdAtListPrice: Math.round(used * TRIPADVISOR_PRICE_PER_ENTITY_USD * 100) / 100, blocked: used + TRIPADVISOR_FOLDOUT_ENTITIES > cap };
+  const u = await spent(deps);
+  return {
+    month: u.month,
+    entities: u.monthUsed,
+    lifetime: u.lifetime,
+    today: u.dayUsed,
+    paidThisMonth: u.paidMonth,
+    usdAtListPrice: Math.round(u.paidMonth * TRIPADVISOR_PRICE_PER_ENTITY_USD * 100) / 100,
+    blocked: capReason(u) !== null,
+  };
 }
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -240,7 +287,7 @@ async function call(path: string, deps: TaDeps): Promise<{ ok: true; body: unkno
 /**
  * One place, fresh, for an opened fold-out: rating, review count, ranking,
  * up to 5 reviews and 3 photos, all linked back. At most 3 entities;
- * refused before any call when the monthly or the plan cap would be passed.
+ * refused before any call when the free, paid, daily or plan cap would be passed.
  */
 // The last fold-out lookup's outcome (state + reason, never a key or
 // content) for GET /api/tripadvisor, so a silent empty box can be explained.
@@ -262,22 +309,35 @@ async function lookupPlace(
   input: { name: string; city: string; category: TaCategory; planKey?: string },
   deps: TaDeps
 ): Promise<TaResult> {
-  if (!tripadvisorConfigured()) return { state: 'not_configured', reason: 'Tripadvisor is off' };
+  if (!tripadvisorEnabled()) return { state: 'not_configured', reason: tripadvisorConfigured() ? 'the fold-out flag is off' : 'no key' };
   const name = input.name.trim().slice(0, 120);
   const city = input.city.trim().slice(0, 80);
   if (!name) return { state: 'not_found', reason: 'no name' };
   const store = storeOf(deps);
-  const m = month(deps.now ?? new Date());
   const plan = (input.planKey ?? '').trim().slice(0, 80) || 'anonymous';
   const key = `${norm(name)}|${norm(city)}|${input.category}`;
+  let reserved = false;
   try {
-    const used = (await store.get(SOURCE, [m]))[m] ?? 0;
-    if (used + TRIPADVISOR_FOLDOUT_ENTITIES > tripadvisorMonthlyCap()) return { state: 'cap', reason: 'monthly Tripadvisor cap reached' };
+    // Can't read the meter → no lookup (the catch below), never an unmetered one.
+    const u = await spent(deps);
+    const capped = capReason(u);
+    if (capped) return { state: 'cap', reason: capped };
     if ((perPlan.get(plan) ?? 0) + TRIPADVISOR_FOLDOUT_ENTITIES > tripadvisorPlanCap()) return { state: 'cap', reason: 'Tripadvisor cap for this plan reached' };
+    inFlight += TRIPADVISOR_FOLDOUT_ENTITIES;
+    reserved = true;
+    let total = u.lifetime;
+    if (total > 0 && u.lifetime === u.monthUsed) {
+      // First use of the lifetime counter: carry over what the month holds.
+      const had = (await store.get(SOURCE, [LIFETIME]))[LIFETIME] ?? 0;
+      if (had < total) await store.add(SOURCE, [LIFETIME], total - had);
+    }
     const spend = async (n: number) => {
       if (n <= 0) return;
       perPlan.set(plan, (perPlan.get(plan) ?? 0) + n);
-      await store.add(SOURCE, [m], n);
+      const paid = Math.max(0, total + n - TRIPADVISOR_FREE_ENTITIES) - Math.max(0, total - TRIPADVISOR_FREE_ENTITIES);
+      total += n;
+      await store.add(SOURCE, [LIFETIME, u.month, u.day], n);
+      if (paid > 0) await store.add(SOURCE, [`paid-${u.month}`], paid);
     };
 
     let loc: Omit<TaPlace, 'photos' | 'reviews'> | null = null;
@@ -304,18 +364,22 @@ async function lookupPlace(
     const [rv, ph] = await Promise.all([call(`/locations/${id}/reviews?size=5&language=en`, deps), call(`/locations/${id}/photos?size=3`, deps)]);
     // A successful response is billed whether or not it held anything.
     await spend((rv.ok ? 1 : 0) + (ph.ok ? 1 : 0));
-    return {
-      state: 'ok',
-      place: { ...loc, reviews: rv.ok ? parseReviews(rv.body) : [], photos: ph.ok ? parsePhotos(ph.body, loc.url) : [] },
-    };
+    const reviews = rv.ok ? parseReviews(rv.body) : [];
+    const photos = ph.ok ? parsePhotos(ph.body, loc.url) : [];
+    // Nothing to show is not a fold-out: the block goes away.
+    if (loc.rating === null && !reviews.length && !photos.length) return { state: 'not_found', reason: 'matched, but Tripadvisor returned no rating, review or photo' };
+    return { state: 'ok', place: { ...loc, reviews, photos } };
   } catch (e) {
     console.error('[tripadvisor] lookup failed', e);
     return { state: 'unavailable', reason: 'Tripadvisor could not be reached' };
+  } finally {
+    if (reserved) inFlight -= TRIPADVISOR_FOLDOUT_ENTITIES;
   }
 }
 
 export function __resetTripadvisor(): void {
   ids.clear();
   perPlan.clear();
+  inFlight = 0;
   lastLookup = null;
 }

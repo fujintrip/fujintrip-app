@@ -85,3 +85,17 @@ export function orderByTier(list: ResolvedOption[]): ResolvedOption[] {
   });
   return [...out, ...unpriced];
 }
+
+/** Tiers this step has no priced option for — said plainly under the cards. */
+export function missingTiers(ordered: ResolvedOption[]): string[] {
+  const have = new Set(ordered.map((r) => r.option.tier).filter(Boolean));
+  return (
+    [
+      ['cheapest', 'Cheapest'],
+      ['best', 'Best value'],
+      ['premium', 'Premium'],
+    ] as const
+  )
+    .filter(([k]) => !have.has(k))
+    .map(([, name]) => name);
+}

@@ -14,7 +14,7 @@ import { chosenBookLink, planBookings } from '../lib/planBookings.ts';
 import { linkCarriesTracking } from '../lib/bookLinks.ts';
 import { priceLadder } from '../lib/priceLadder.ts';
 import { placeCard } from '../lib/placeCards.ts';
-import { __resetTripadvisor, tripadvisorMonthlyCap, tripadvisorPlace, tripadvisorUsage } from '../lib/tripadvisor.ts';
+import { __resetTripadvisor, tripadvisorPaidCap, tripadvisorPlace, tripadvisorUsage } from '../lib/tripadvisor.ts';
 import { jpegInfo, PdfDoc } from '../lib/pdf.ts';
 import { downloadAccess, planToPdf } from '../lib/planDownload.ts';
 import { fetchJpeg, pdfPhotos } from '../lib/pdfPhotos.ts';
@@ -165,7 +165,7 @@ test('planner UI: choice cards, own/skip/best-value, reopen an earlier step, run
   assert.match(p, /choices: choicesRef\.current/, 'the picks go to the server with every message');
   assert.match(p, /setChoices\(\[\]\);\n    setHistory\(\{\}\);\n    choicesRef\.current = \[\];/, '+ New trip clears the picks and step history too');
   for (const s of ['aspect-ratio: 16 / 9', '.skeleton', '.cardFallback']) assert.ok(src('../components/planner/Planner.module.css').includes(s), s);
-  for (const s of ['AbortSignal.timeout(15_000)', 'referrerPolicy="no-referrer"', 'onError={() => setFailed(true)}', 'vs cheapest', 'Estimate · whole party', 'Live · ', "I&apos;ll arrange my own", 'Skip', 'You pick best value', 'rel="sponsored noopener noreferrer"']) {
+  for (const s of ['AbortSignal.timeout(15_000)', 'referrerPolicy="no-referrer"', "onError={() => setState('failed')}", 'vs cheapest', 'Estimate · whole party', 'Live · ', "I&apos;ll arrange my own", 'Skip', 'You pick best value', 'rel="sponsored noopener noreferrer"']) {
     assert.ok(flow.includes(s), s);
   }
 });
@@ -203,11 +203,14 @@ test('card media: Commons photo with credit for a sight; a namesake article is r
   assert.match(route, /\.slice\(0, 4\)/);
 });
 
-test('Tripadvisor Terra fold-out: monthly + per-plan caps stop before any call; every entity counted', async () => {
+test('Tripadvisor Terra fold-out: free, paid, daily and per-plan caps stop before any call; every entity counted', async () => {
   const prev = { ...process.env };
   process.env.TRIPADVISOR_API_KEY = 'k';
+  process.env.TRIPADVISOR_FOLDOUT = 'on';
+  delete process.env.TRIPADVISOR_PAID_MONTHLY_ENTITIES;
   __resetTripadvisor();
-  const used = { '2026-12': 1995 };
+  // Metered before the lifetime counter existed: the month's count carries over.
+  const used = { '2026-12': 995 };
   const usage = {
     get: async (_s, periods) => Object.fromEntries(periods.map((p) => [p, used[p] ?? 0])),
     add: async (_s, periods, n) => periods.forEach((p) => (used[p] = (used[p] ?? 0) + n)),
@@ -223,18 +226,36 @@ test('Tripadvisor Terra fold-out: monthly + per-plan caps stop before any call; 
   try {
     const ok = await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p1' }, { fetch: fake, usage, now });
     assert.equal(ok.state, 'ok');
-    assert.equal(used['2026-12'], 1998, 'search + reviews + photos = 3 entities, all counted');
+    assert.equal(used['2026-12'], 998, 'search + reviews + photos = 3 entities, all counted');
+    assert.equal(used.lifetime, 998);
     const stop = await tripadvisorPlace({ name: 'Time Out Market', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p2' }, { fetch: fake, usage, now });
-    assert.equal(stop.state, 'cap', '1998 + 3 > the 2,000 monthly cap: stopped');
+    assert.equal(stop.state, 'cap', '998 + 3 > the 1,000 free lookups: stopped by default');
     assert.equal(calls, 3, 'no request past the cap');
-    used['2026-12'] = 0;
+    // January doesn't reopen it: the 1,000 are once per account, not monthly.
+    assert.equal((await tripadvisorPlace({ name: 'Time Out Market', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p2' }, { fetch: fake, usage, now: new Date('2027-01-05T00:00:00Z') })).state, 'cap');
+    // Paid use only when the owner sets a number, and only up to it.
+    process.env.TRIPADVISOR_PAID_MONTHLY_ENTITIES = '3';
+    assert.equal((await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p2' }, { fetch: fake, usage, now })).state, 'ok');
+    assert.equal(used['paid-2026-12'], 1, '998 → 1001: one entity past the free ones');
+    assert.equal((await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p2' }, { fetch: fake, usage, now })).state, 'cap');
+    delete process.env.TRIPADVISOR_PAID_MONTHLY_ENTITIES;
+    for (const k of Object.keys(used)) used[k] = 0;
+    // The daily guard.
+    process.env.TRIPADVISOR_DAILY_ENTITY_CAP = '2';
+    assert.equal((await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p2' }, { fetch: fake, usage, now })).state, 'cap');
+    delete process.env.TRIPADVISOR_DAILY_ENTITY_CAP;
+    // Opened at the same moment: both can't take the last free entities.
+    used.lifetime = 996;
+    const race = await Promise.all(['r1', 'r2'].map((planKey) => tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', planKey }, { fetch: fake, usage, now })));
+    assert.ok(used.lifetime <= 1000, `never past 1,000 (${race.map((r) => r.state)})`);
+    for (const k of Object.keys(used)) used[k] = 0;
     process.env.TRIPADVISOR_PLAN_ENTITY_CAP = '6';
     const a = await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p3' }, { fetch: fake, usage, now });
     const b = await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p3' }, { fetch: fake, usage, now });
     const c = await tripadvisorPlace({ name: 'Pastéis de Belém', city: 'Lisbon', category: 'RESTAURANT', planKey: 'p3' }, { fetch: fake, usage, now });
     assert.deepEqual([a.state, b.state, c.state], ['ok', 'ok', 'cap'], 'per-plan cap');
-    process.env.TRIPADVISOR_MONTHLY_ENTITY_CAP = '99999';
-    assert.equal(tripadvisorMonthlyCap(), 4000, 'an env value can never lift the cap past 4,000');
+    assert.equal(tripadvisorPaidCap({}), 0, 'no paid use by default');
+    assert.equal(tripadvisorPaidCap({ TRIPADVISOR_PAID_MONTHLY_ENTITIES: '99999' }), 4000, 'an env value can never lift the cap past 4,000');
     const meter = await tripadvisorUsage({ usage, now });
     assert.equal(meter.entities, 6);
   } finally {

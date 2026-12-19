@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { clientIp, rateLimitOk } from '../../../lib/serverStore';
-import { tripadvisorConfigured, tripadvisorLastLookup, tripadvisorPlace, type TaCategory } from '../../../lib/tripadvisor';
+import { tripadvisorEnabled, tripadvisorLastLookup, tripadvisorPlace, type TaCategory } from '../../../lib/tripadvisor';
 
 /**
  * Tripadvisor fold-out (Terra), on demand only.
- * GET  → { on, last } — whether the fold-out is offered at all (key present),
+ * GET  → { on, last } — whether the fold-out is offered at all (key present AND
+ *        TRIPADVISOR_FOLDOUT=on; off by default, see lib/tripadvisor.ts),
  *        and the last lookup's state + reason (to explain an empty box).
  * POST { name, city, category, planKey } → { place } or { place: null }.
  * Never cached (Terra caching policy); the key stays on the server; a
@@ -18,7 +19,7 @@ const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
 
 export async function GET() {
   // last: the latest lookup's state and reason (no key, no content).
-  return NextResponse.json({ on: tripadvisorConfigured(), last: tripadvisorLastLookup() }, { headers });
+  return NextResponse.json({ on: tripadvisorEnabled(), last: tripadvisorLastLookup() }, { headers });
 }
 
 export async function POST(req: NextRequest) {

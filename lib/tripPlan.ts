@@ -322,6 +322,21 @@ export function sanitizeChosen(raw: unknown): ChosenItem[] {
     .slice(0, 12);
 }
 
+/**
+ * The plan's dates or party changed after a live fare or rate was picked:
+ * that price (and its link) was for another search, so it stops counting as
+ * live and its link is dropped. Everything else is untouched.
+ */
+export function staleLiveChoices(prev: TripPlan | null, next: TripPlan, chosen: ChosenItem[]): ChosenItem[] {
+  if (!prev?.startDate || !next.startDate) return chosen;
+  const same =
+    prev.startDate === next.startDate && prev.endDate === next.endDate && prev.adults === next.adults && prev.children === next.children;
+  if (same) return chosen;
+  return chosen.map((c) =>
+    c.priceKind === 'live' ? { ...c, priceKind: 'estimate' as const, source: 'Priced for your earlier dates or party', checkedAt: null, bookUrl: c.step === 'flights' ? null : c.bookUrl } : c
+  );
+}
+
 /** The traveler's choices added up: live and estimated parts kept apart. */
 export function chosenTotal(chosen: ChosenItem[] | undefined): { totalUsd: number; liveUsd: number; estimateUsd: number; unpriced: number } {
   let liveUsd = 0;

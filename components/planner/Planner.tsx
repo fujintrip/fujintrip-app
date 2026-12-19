@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   sanitizeTrip,
+  staleLiveChoices,
   formatUsd,
   googleMapsUrl,
   travelerLabel,
@@ -30,6 +31,7 @@ import { DayGuide } from './DayGuide';
 import { BookIt, EatLikeALocal } from './BookAndEat';
 import { ChoiceCards, ChoicesBar, FLOW_STEPS, type Offer, type ResolvedOption } from './ChoiceFlow';
 import { chosenBookLink } from '../../lib/planBookings';
+import { nextStep } from '../../lib/offerGuard';
 import { checkedLabel } from '../../lib/checkedLabel';
 import { liveSoFar, priceLadder } from '../../lib/priceLadder';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
@@ -361,6 +363,10 @@ export default function Planner() {
       let lastData = Date.now();
       const startedAt = Date.now();
       let timedOut = false;
+      // What this reply found, and the plan as it stands: a new trip keeps
+      // only these — never the old trip's fares, rates or tips.
+      let planNow = trip;
+      const found: { flights: FlightsResult | null; stays: Record<string, StaysResult>; activities: Record<string, ActivitiesResult>; evidence: Evidence } = { flights: null, stays: {}, activities: {}, evidence: EMPTY_EVIDENCE };
       const watchdog = setInterval(() => {
         if (Date.now() - lastData > 90_000 || Date.now() - startedAt > 300_000) {
           timedOut = true;
@@ -414,9 +420,20 @@ export default function Planner() {
                   choicesRef.current = [];
                   setChoices([]);
                   setHistory({});
+                  setFlights(found.flights);
+                  setStays(found.stays);
+                  setActivities(found.activities);
+                  setEvidence(found.evidence);
+                  setOpenDay(null);
                   setSave((prev) => ({ ...NEW_SAVE, visibility: prev.visibility }));
+                } else {
+                  // New dates or party: a live price picked earlier isn't live any more.
+                  const kept = staleLiveChoices(planNow, ev.trip as TripPlan, choicesRef.current);
+                  choicesRef.current = kept;
+                  setChoices(kept);
                 }
-                setTrip(ev.trip as TripPlan);
+                planNow = ev.trip as TripPlan;
+                setTrip(planNow);
                 setTripAt(aiId);
                 break;
               case 'options': {
@@ -427,27 +444,33 @@ export default function Planner() {
                 break;
               }
               case 'flights':
-                setFlights(ev.result as FlightsResult);
+                found.flights = ev.result as FlightsResult;
+                setFlights(found.flights);
                 break;
               case 'stays': {
                 const r = ev.result as StaysResult;
+                found.stays = { ...found.stays, [r.city]: r };
                 setStays((prev) => ({ ...prev, [r.city]: r }));
                 break;
               }
               case 'activities': {
                 const r = ev.result as ActivitiesResult;
+                found.activities = { ...found.activities, [r.city]: r };
                 setActivities((prev) => ({ ...prev, [r.city]: r }));
                 break;
               }
               case 'community':
+                found.evidence = { ...found.evidence, community: ev.result as CommunityResult };
                 setEvidence((prev) => ({ ...prev, community: ev.result as CommunityResult }));
                 break;
               case 'tips': {
                 const r = ev.result as TipsResult;
+                found.evidence = { ...found.evidence, tips: [...found.evidence.tips, r].slice(-6) };
                 setEvidence((prev) => ({ ...prev, tips: [...prev.tips.filter((t) => t.city !== r.city), r].slice(-6) }));
                 break;
               }
               case 'videos':
+                found.evidence = { ...found.evidence, videos: ev.result as VideosResult };
                 setEvidence((prev) => ({ ...prev, videos: ev.result as VideosResult }));
                 break;
               case 'saved':
@@ -487,8 +510,14 @@ export default function Planner() {
   const stop = () => abortRef.current?.abort();
 
   const reset = () => {
-    if (busy) stop();
     if (messages.length && !window.confirm('Start a new trip? This clears the current chat and plan.')) return;
+    if (busy) stop();
+    // Cleared on disk at once, so a reload can't bring the old trip back.
+    try {
+      localStorage.removeItem(STORE_KEY);
+    } catch {
+      /* blocked storage: nothing was kept */
+    }
     setMessages([]);
     setTrip(null);
     setFlights(null);
@@ -569,6 +598,10 @@ export default function Planner() {
   const lastAi = [...messages].reverse().find((m) => m.role === 'assistant')?.id ?? null;
   const planAnchor = trip ? (tripAt && messages.some((m) => m.id === tripAt) ? tripAt : lastAi) : null;
   const offerAnchor = offer && messages.some((m) => m.id === offer.at) ? offer.at : offer ? lastAi : null;
+
+  // A pick whose reply brought no next cards never leaves the traveler stuck.
+  const upNext = !busy && offer?.picked && choices.length ? nextStep(choices, trip) : null;
+  const upNextNoun = FLOW_STEPS.find((x) => x.key === upNext)?.noun;
 
   const composer = (
     <Composer
@@ -751,6 +784,13 @@ export default function Planner() {
         <div className={s.dock}>
           <div className={s.dockInner}>
             <ChoicesBar chosen={choices} onReopen={reopen} canReopen={(step) => Boolean(history[step])} busy={busy} />
+            {upNextNoun && !gated && !messages[messages.length - 1]?.error && (
+              <div className={s.refiners}>
+                <button type="button" className={s.chipSm} onClick={() => send(`Next: show me ${upNextNoun} options.`)}>
+                  Next: {upNextNoun} →
+                </button>
+              </div>
+            )}
             {trip && !busy && !gated && (
               <div className={s.refiners}>
                 {REFINERS.map((t) => (

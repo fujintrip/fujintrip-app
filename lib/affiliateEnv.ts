@@ -18,7 +18,6 @@ export function affiliatesFromEnv(env: Record<string, string | undefined> = proc
     fareHarborLink: clean('FAREHARBOR_AFFILIATE_LINK'),
     civitatisId: clean('CIVITATIS_AFFILIATE_ID'),
     klookId: clean('KLOOK_AFFILIATE_ID'),
-    getyourguideId: clean('GETYOURGUIDE_PARTNER_ID'),
     discovercarsId: clean('DISCOVERCARS_AFFILIATE_ID'),
     walksDevourLink: clean('WALKS_DEVOUR_AFFILIATE_LINK'),
     travelpayoutsMarker: clean('TRAVELPAYOUTS_MARKER'),

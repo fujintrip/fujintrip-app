@@ -204,6 +204,7 @@ test('food: dishes + named restaurants sanitized; prompt and schema ask for them
 test('Tripadvisor (Terra): one name-matched search, then the cached ID only; attribution data; sane parsing', async () => {
   const prev = { ...process.env };
   process.env.TRIPADVISOR_API_KEY = 'k';
+  process.env.TRIPADVISOR_FOLDOUT = 'on';
   __resetTripadvisor();
   const used = {};
   const usage = {

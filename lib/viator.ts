@@ -45,6 +45,19 @@ export type ViatorActivity = {
 };
 
 export type ViatorState = 'ok' | 'not_configured' | 'unauthorized' | 'not_found' | 'unavailable';
+/** What went wrong (or right) with the last call — safe to log and show. */
+export type ViatorClass =
+  | 'ok'
+  | 'key_absent'
+  | 'auth_refused'
+  | 'bad_request'
+  | 'rate_limited'
+  | 'server_error'
+  | 'timeout'
+  | 'network'
+  | 'no_destination'
+  | 'no_products'
+  | 'wrong_pid';
 export type ViatorResult = {
   state: ViatorState;
   activities: ViatorActivity[];
@@ -62,7 +75,16 @@ const DEST_TTL_MS = 7 * 24 * 60 * 60 * 1000; // weekly refresh
 
 const destCache = new Map<string, { id: string | null; at: number }>();
 const searchCache = new Map<string, { result: ViatorResult; at: number }>();
-let lastState: { state: ViatorState; at: string } | null = null;
+let lastState: { state: ViatorState; cls: ViatorClass; at: string } | null = null;
+
+function classOf(e: unknown): ViatorClass {
+  if (e instanceof ViatorHttp) {
+    if (e.status === 401 || e.status === 403) return 'auth_refused';
+    if (e.status === 429) return 'rate_limited';
+    return e.status >= 500 ? 'server_error' : 'bad_request';
+  }
+  return e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timeout' : 'network';
+}
 
 /** The key as sent: trimmed, and without quotes or a pasted header name around it. */
 export function viatorKey(env: Env = process.env): string {
@@ -80,7 +102,7 @@ function base(env: Env): string {
   return /^https:\/\/api(\.sandbox)?\.viator\.com\/partner$/.test(b) ? b : DEFAULT_BASE;
 }
 /** For /status: did the last call work (no key, no body, ever). */
-export function viatorLastState(): { state: ViatorState; at: string } | null {
+export function viatorLastState(): { state: ViatorState; cls: ViatorClass; at: string } | null {
   return lastState;
 }
 
@@ -173,17 +195,21 @@ export function parseProduct(raw: unknown): ViatorActivity | null {
 }
 
 async function destinationId(city: string, deps: ViatorDeps): Promise<string | null> {
+  // "Lisbon, Portugal" → "Lisbon": Viator's destinations are plain names.
+  const term = city.split(',')[0].trim() || city;
   const key = city.toLowerCase();
   const now = (deps.now ?? Date.now)();
   const hit = destCache.get(key);
   if (hit && now - hit.at < DEST_TTL_MS) return hit.id;
   const body = await post(
     '/search/freetext',
-    { searchTerm: city, searchTypes: [{ searchType: 'DESTINATIONS', pagination: { start: 1, count: 3 } }], currency: 'USD' },
+    { searchTerm: term, searchTypes: [{ searchType: 'DESTINATIONS', pagination: { start: 1, count: 3 } }], currency: 'USD' },
     deps
   );
   const results = rec(rec(body).destinations).results;
-  const first = rec(Array.isArray(results) ? results[0] : null);
+  const rows = (Array.isArray(results) ? results : []).map(rec);
+  // The destination of that very name when it is there, else Viator's best match.
+  const first = rows.find((r) => str(r.name).toLowerCase() === term.toLowerCase()) ?? rec(rows[0]);
   const id = num(first.id) !== null ? String(first.id) : str(first.id) || null;
   destCache.set(key, { id, at: now });
   return id;
@@ -211,7 +237,8 @@ export async function viatorActivities(
   try {
     const dest = await destinationId(city, deps);
     if (!dest) {
-      lastState = { state: 'ok', at: checkedAt };
+      lastState = { state: 'ok', cls: 'no_destination', at: checkedAt };
+      console.warn('[viator] no_destination');
       return empty('not_found', 'Viator has no destination by that name');
     }
     const body = await post(
@@ -225,21 +252,28 @@ export async function viatorActivities(
       deps
     );
     const products = rec(body).products;
-    const activities = (Array.isArray(products) ? products : []).map(parseProduct).filter((a): a is ViatorActivity => a !== null);
+    const raw = Array.isArray(products) ? products : [];
+    const activities = raw.map(parseProduct).filter((a): a is ViatorActivity => a !== null);
     const result: ViatorResult = activities.length
       ? { state: 'ok', activities, destinationId: dest, checkedAt }
       : { state: 'not_found', activities: [], destinationId: dest, checkedAt, reason: 'no products returned' };
-    lastState = { state: 'ok', at: checkedAt };
+    // Products came back but none carried our PID: the key belongs to another
+    // Viator account. They are never shown — and the log says why.
+    const otherPid = !activities.length && raw.some((p) => str(rec(p).productUrl) && !trackedProductUrl(str(rec(p).productUrl)));
+    const cls: ViatorClass = activities.length ? 'ok' : otherPid ? 'wrong_pid' : 'no_products';
+    if (cls !== 'ok') console.warn('[viator]', cls, `products=${raw.length}`);
+    lastState = { state: 'ok', cls, at: checkedAt };
     searchCache.set(key, { result, at: now });
     return result;
   } catch (e) {
-    if (e instanceof ViatorHttp && (e.status === 401 || e.status === 403)) {
-      lastState = { state: 'unauthorized', at: checkedAt };
-      console.error('[viator] key refused', e.status);
+    const cls = classOf(e);
+    if (e instanceof ViatorHttp && cls === 'auth_refused') {
+      lastState = { state: 'unauthorized', cls, at: checkedAt };
+      console.error('[viator]', cls, e.status);
       return empty('unauthorized', `Viator refused the key (${e.status})`);
     }
-    lastState = { state: 'unavailable', at: checkedAt };
-    console.error('[viator] search failed', e instanceof Error ? e.message : 'error');
+    lastState = { state: 'unavailable', cls, at: checkedAt };
+    console.error('[viator]', cls, e instanceof ViatorHttp ? e.status : '');
     return empty('unavailable', 'Viator could not be reached');
   }
 }
@@ -249,11 +283,11 @@ export async function viatorProbe(deps: ViatorDeps = {}): Promise<ViatorState> {
   if (!viatorConfigured(deps.env ?? process.env)) return 'not_configured';
   try {
     await destinationId('Lisbon', deps);
-    lastState = { state: 'ok', at: new Date().toISOString() };
+    lastState = { state: 'ok', cls: 'ok', at: new Date().toISOString() };
     return 'ok';
   } catch (e) {
     const s: ViatorState = e instanceof ViatorHttp && (e.status === 401 || e.status === 403) ? 'unauthorized' : 'unavailable';
-    lastState = { state: s, at: new Date().toISOString() };
+    lastState = { state: s, cls: classOf(e), at: new Date().toISOString() };
     return s;
   }
 }
@@ -319,6 +353,21 @@ async function checkBase(which: 'production' | 'sandbox', deps: ViatorDeps): Pro
 }
 
 let diagCache: { at: number; result: ViatorDiagnosis } | null = null;
+
+/** Present or absent + one result class: all that /status and /api/viator-status say. */
+export async function viatorHealth(deps: ViatorDeps = {}): Promise<{ present: boolean; lastResult: ViatorClass | 'sandbox_key'; checkedAt: string }> {
+  const d = await viatorDiagnose(deps);
+  if (!d.configured) return { present: false, lastResult: 'key_absent', checkedAt: d.checkedAt };
+  const mine = d.checks.find((c) => c.base === d.configuredBase);
+  const sandbox = d.checks.find((c) => c.base === 'sandbox');
+  if (mine?.ok) {
+    // The key works; a later planner search may still have found a problem.
+    const last = viatorLastState();
+    return last && last.cls !== 'ok' ? { present: true, lastResult: last.cls, checkedAt: last.at } : { present: true, lastResult: 'ok', checkedAt: d.checkedAt };
+  }
+  if (d.configuredBase === 'production' && sandbox?.ok) return { present: true, lastResult: 'sandbox_key', checkedAt: d.checkedAt };
+  return { present: true, lastResult: mine?.status ? classOf(new ViatorHttp(mine.status)) : 'network', checkedAt: d.checkedAt };
+}
 
 export async function viatorDiagnose(deps: ViatorDeps = {}): Promise<ViatorDiagnosis> {
   const env = deps.env ?? process.env;

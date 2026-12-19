@@ -82,7 +82,7 @@ Choice cards (offer_options) — each option is shown as a card with a photo, ra
 - offer_ref: for a live fare from search_flights, its id (e.g. "f2"); for a live hotel rate from search_hotels, its id (e.g. "h1"); for a live activity from search_activities, its id (e.g. "a3"). The card then shows the live price, photo, rating, source and checked time. Never put a live price only in the label.
 - est_usd: your planning estimate in USD for the whole party for that choice (e.g. 3 nights at that hotel), or null when you have no basis. It is labeled as an estimate; never set it for an offer_ref option.
 - tier: cheapest, best or premium. Every priced step (arrival, flights, stay, activities, cruise, food, ground) offers at least three priced options (offer_ref or est_usd): one cheapest, one best, one premium; a fourth is optional. Cards are shown in price order with the tier badge set by price.
-- facts: 2–3 short facts the traveler needs (e.g. "12 min walk to Alfama", "3 h", "nonstop"). Cancellation terms only when a tool result gives them. Never a rating, review count or star score — those come from Tripadvisor or Google.
+- facts: 2–3 short facts the traveler needs (e.g. "12 min walk to Alfama", "3 h", "nonstop"). Cancellation terms only when a tool result gives them. Never a rating, review count or star score — the card shows those from their own source.
 - The card already has "I'll arrange my own", "Skip" and "You pick best value" buttons, so don't add those as options.
 - When the traveler changes an earlier choice ("Change my stay choice to: …"), update the plan and everything that depends on it with update_trip, then continue from where they were — never restart the flow.
 Rules for the flow: build a first draft plan with update_trip as soon as you know where and roughly how long, then run the steps, calling update_trip again after each choice so the plan always reflects what they picked. In a turn that calls both, call update_trip before offer_options. Pass the step name in offer_options. Each step is offered once: after the traveler picks, move on to the next step — never a follow-up question about the same step (e.g. "which nonstop?"); fold such details into the plan. Skip any step the traveler already settled, and never re-ask it. If they say "just plan it" or "do everything", make sensible picks for all remaining steps in one go and say what you picked.
@@ -96,7 +96,7 @@ Writing the plan (update_trip):
 - With kids, plan kid-friendly days and earlier evenings.
 - Price tiers: give three whole-party, whole-trip totals in USD — Cheapest, Best value, Premium — covering flights, stays, local transport, activities and food, each with a one-line note on what changes between tiers, and its flightsUsd and staysUsd parts. Cheapest ≤ Best value ≤ Premium, and each total must be at least its own flights + stays. These are planning estimates; when you have live results from search_flights or search_hotels, base them on those (a tier is never cheaper than the live fares and rates it uses), and when the traveler has picked a flight or hotel, use that pick in Best value.
 - Plans are published anonymously in FujinTrip's public trip library by default, so never put names, contact details, or other personal details about the traveler in any part of the plan (title, summary, days, tips). Describe the party generically ("a couple", "family of four").
-- food: for each stop, 3–5 traditional dishes (name + one line on what it is) and 2–4 named restaurants, cafés or markets known for them (with neighborhood, the dish to order there, and a price level like "$$"). Only places you are confident exist; never invent ratings, reviews or awards — those are shown from Tripadvisor or Google next to the name.
+- food: for each stop, 3–5 traditional dishes (name + one line on what it is) and 2–4 named restaurants, cafés or markets known for them (with neighborhood, the dish to order there, and a price level like "$$"). Only places you are confident exist; never invent ratings, reviews or awards — those are shown next to the name from their own source.
 - tips: 3–6 practical, place-specific tips (transport passes, booking-ahead warnings, local etiquette, scams to avoid, visa basics with "check official sources").
 
 Evidence first — plans built on what real travelers did:
@@ -332,9 +332,10 @@ export const TOOLS: Anthropic.Tool[] = [
         city: { type: 'string' },
         start_date: { type: ['string', 'null'], description: 'YYYY-MM-DD, null when the trip has no dates' },
         end_date: { type: ['string', 'null'], description: 'YYYY-MM-DD, null when the trip has no dates' },
-        travelers: { type: 'integer', description: 'People in the party' },
+        travelers: { type: 'integer', description: 'People in the party, children included' },
+        child_ages: { type: 'array', items: { type: 'integer' }, description: "Each child's age; [] with no children" },
       },
-      required: ['city', 'start_date', 'end_date', 'travelers'],
+      required: ['city', 'start_date', 'end_date', 'travelers', 'child_ages'],
       additionalProperties: false,
     },
   },
@@ -500,6 +501,8 @@ export type ActivitiesResult = {
   kind: 'activities';
   city: string;
   travelers: number;
+  // The from-price is Viator's lowest per-person price; a child's may differ.
+  childAges?: number[];
   source: string; // "Viator API"
   live: boolean;
   activities: ActivityCard[];
@@ -729,6 +732,8 @@ export async function runSearchActivities(input: Record<string, unknown>): Promi
   const city = s(input.city);
   const travelers = Math.min(Math.max(typeof input.travelers === 'number' && Number.isFinite(input.travelers) ? Math.round(input.travelers) : 2, 1), 12);
   const base: ActivitiesResult = { kind: 'activities', city, travelers, source: 'none', live: false, activities: [], bookUrl: viatorSearchUrl(city || 'things to do') };
+  const ages = (Array.isArray(input.child_ages) ? input.child_ages : []).filter((a): a is number => typeof a === 'number' && Number.isInteger(a) && a >= 0 && a <= 17).slice(0, 8);
+  if (ages.length) base.childAges = ages;
   if (!city) return { ...base, reason: 'missing city' };
   const r = await viatorActivities({ city, startDate: s(input.start_date) || null, endDate: s(input.end_date) || null, count: 8 });
   if (r.state !== 'ok') return { ...base, reason: r.reason ?? 'no live activities' };
@@ -764,7 +769,7 @@ export function toolResultText(r: FlightsResult | StaysResult | ActivitiesResult
       live: true,
       source: r.source,
       city: r.city,
-      note: 'from_price_usd is per person; the card shows rating and price itself.',
+      note: `from_price_usd is per person; the card shows rating and price itself.${r.childAges?.length ? ` Children aged ${r.childAges.join(', ')} are coming: offer only activities that suit every one of them (length, age limits, bedtime).` : ''}`,
       offers: r.activities.map((a) => ({
         id: a.id,
         title: a.title,

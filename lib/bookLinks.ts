@@ -59,8 +59,7 @@
 //    not. No city search pattern is on file, so the link is the
 //    tracked homepage, never a guessed search URL.
 //  - GetYourGuide: partner account active Dec 14, 2026 (partner ID
-//    OAG9JIZ — letter O; built in, GETYOURGUIDE_PARTNER_ID env
-//    overrides). Minimum 8% commission, paid monthly. Verified in
+//    OAG9JIZ — letter O; built in, nothing overrides it). Minimum 8% commission, paid monthly. Verified in
 //    the portal link builder: append
 //    ?partner_id=<id>&utm_medium=online_publisher to any
 //    getyourguide.com city/activity URL. City pages need
@@ -141,7 +140,6 @@ export type AffiliateConfig = {
   fareHarborLink?: string; // dashboard link template, may contain {city}
   civitatisId?: string;
   klookId?: string; // overrides built-in KLOOK_AFFILIATE_ID
-  getyourguideId?: string; // overrides built-in GETYOURGUIDE_PARTNER_ID
   discovercarsId?: string; // overrides built-in DISCOVERCARS_AFFILIATE_ID
   walksDevourLink?: string; // dashboard link template, may contain {city}
   travelpayoutsMarker?: string;
@@ -189,7 +187,7 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
     case 'klook':
       return true; // account active, AID built in (env may override)
     case 'getyourguide':
-      return true; // partner account active, ID built in (env may override)
+      return true; // partner account active, ID built in
     case 'discovercars':
       return true; // affiliate approved, a_aid built in (env may override)
     case 'fareharbor':
@@ -371,7 +369,7 @@ export function klookUrl(config: AffiliateConfig = EMPTY_AFFILIATES): string {
 // city page like /new-york-l59/ taken from the site); anything that
 // isn't a getyourguide.com https URL falls back to the homepage.
 export function getyourguideTrack(target: string, config: AffiliateConfig = EMPTY_AFFILIATES): string {
-  const id = clean(config.getyourguideId) ?? GETYOURGUIDE_PARTNER_ID;
+  void config; // the verified id is the only one ever sent (owner, Dec 18, 2026)
   let url: URL;
   try {
     url = new URL(target);
@@ -381,7 +379,7 @@ export function getyourguideTrack(target: string, config: AffiliateConfig = EMPT
   if (url.protocol !== 'https:' || !/(^|\.)getyourguide\.com$/i.test(url.hostname)) {
     url = new URL('https://www.getyourguide.com/');
   }
-  url.searchParams.set('partner_id', id);
+  url.searchParams.set('partner_id', GETYOURGUIDE_PARTNER_ID);
   url.searchParams.set('utm_medium', 'online_publisher');
   return url.toString();
 }

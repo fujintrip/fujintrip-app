@@ -14,8 +14,10 @@
 // load, and a designed fallback when there is no licensed photo.
 import { useEffect, useMemo, useState } from 'react';
 import type { ActivitiesResult, ActivityCard, FlightCard, FlightsResult, OfferedOption, OfferedOptions, StayCard, StaysResult } from '../../lib/plannerAgent';
-import { orderByTier, resolveOption, type ResolvedOption } from '../../lib/choices';
+import { missingTiers, orderByTier, resolveOption, type ResolvedOption } from '../../lib/choices';
 import { aviasalesUrl, commissionDisclosure, linkCarriesTracking, type AffiliateConfig } from '../../lib/bookLinks';
+import { PRICED_STEPS } from '../../lib/offerGuard';
+import { stepSearchLinks } from '../../lib/planBookings';
 import { CITY_IATA } from '../../lib/duffel';
 import { TripadvisorFoldout } from './TripadvisorFoldout';
 export type { ResolvedOption };
@@ -114,14 +116,23 @@ export function StepChips({ at, history, onReopen, busy }: { at: number; history
   );
 }
 
+const PHOTO_WAIT_MS = 8000;
+
 function Photo({ photo, loading, kind, name, airline }: { photo: CardPhoto | null; loading: boolean; kind: string; name: string; airline?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (photo && !failed) {
+  // Never an empty box: a skeleton until the picture is really there, and
+  // the designed fallback when it fails or takes longer than PHOTO_WAIT_MS.
+  const [state, setState] = useState<'waiting' | 'shown' | 'failed'>('waiting');
+  useEffect(() => {
+    if (!photo || state !== 'waiting') return;
+    const t = setTimeout(() => setState('failed'), PHOTO_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [photo, state]);
+  if (photo && state !== 'failed') {
     return (
-      <figure className={s.cardMedia}>
+      <figure className={`${s.cardMedia} ${state === 'waiting' ? s.skeleton : ''}`} data-photo={state}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photo.url} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-        <figcaption>
+        <img src={photo.url} alt={name} referrerPolicy="no-referrer" style={state === 'waiting' ? { opacity: 0 } : undefined} onLoad={() => setState('shown')} onError={() => setState('failed')} />
+        <figcaption hidden={state === 'waiting'}>
           {photo.area ? `Area photo: ${photo.area} · ` : ''}
           {photo.creditUrl ? (
             <a href={photo.creditUrl} target="_blank" rel="noopener noreferrer">
@@ -171,7 +182,7 @@ const usdCents = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionD
 function priceLine(r: ResolvedOption): string {
   if (r.priceKind === 'live' && r.activity && r.activitiesSource) {
     const n = r.activitiesSource.travelers;
-    return `Live · Viator from ${usdCents(r.activity.fromPriceUsd ?? 0)} pp${n > 1 ? ` × ${n}` : ''}${r.checkedAt ? ` · ${checkedLabel(r.checkedAt)}` : ''}`;
+    return `Live · Viator from ${usdCents(r.activity.fromPriceUsd ?? 0)} pp${n > 1 ? ` × ${n}` : ''}${r.activitiesSource.childAges?.length ? ' (child prices may differ)' : ''}${r.checkedAt ? ` · ${checkedLabel(r.checkedAt)}` : ''}`;
   }
   if (r.priceKind === 'live') return `Live · ${r.source?.replace(/ live (fares|rates)$/i, '') ?? ''}${r.checkedAt ? ` · ${checkedLabel(r.checkedAt)}` : ''}`;
   if (r.priceKind === 'estimate') return 'Estimate · whole party';
@@ -223,6 +234,30 @@ function NoLiveFares({ flights, affiliates }: { flights: FlightsResult; affiliat
   );
 }
 
+/** Tracked searches for the step under its cards, each with its disclosure. */
+function StepLinks({ step, city, live, affiliates }: { step?: string; city: string; live: boolean; affiliates: AffiliateConfig }) {
+  const links = stepSearchLinks(step, city, affiliates);
+  if (!links.length) return null;
+  return (
+    <p className={s.noFares}>
+      {step === 'activities' && (live ? 'More to book: ' : 'No live activity prices right now — the prices on these cards are planning estimates. Search: ')}
+      {step === 'cruise' && 'Cruise prices here are planning estimates. '}
+      {links.map((l, i) => (
+        <span key={l.source}>
+          {i > 0 && ' · '}
+          <a href={l.url} target="_blank" rel="noopener noreferrer sponsored" data-source={l.source}>
+            {l.label}
+          </a>
+        </span>
+      ))}
+      {links.some((l) => l.hint) && <small>{links.map((l) => l.hint).filter(Boolean).join(' ')}</small>}
+      <small>
+        You book and pay on {links.map((l) => l.provider).join(', ')}. FujinTrip may earn a commission if you book through these links — it costs you nothing extra.
+      </small>
+    </p>
+  );
+}
+
 /** The choice cards for one step. */
 export function ChoiceCards({
   offer,
@@ -261,6 +296,8 @@ export function ChoiceCards({
   const { cards, loading } = useCardMedia(offer.options);
   const priced = resolved.filter((r) => r.usd !== null).map((r) => r.usd as number);
   const cheapest = priced.length > 1 ? Math.min(...priced) : null;
+  const noTier = offer.step && PRICED_STEPS.has(offer.step) ? missingTiers(resolved) : [];
+  const stepCity = offer.options.find((o) => o.city)?.city ?? resolved.find((r) => r.activitiesSource)?.activitiesSource?.city ?? '';
   const ownable = Boolean(offer.step && OWNABLE.has(offer.step));
   const noun = offer.step ? STEP[offer.step]?.noun : null;
   return (
@@ -299,6 +336,7 @@ export function ChoiceCards({
           return (
             <article key={o.label} className={`${s.choiceCard} ${picked ? s.choiceOn : ''}`}>
               <Photo
+                key={media?.photo?.url ?? 'none'}
                 photo={media?.photo ?? null}
                 loading={!a && loading && Boolean(mediaKey(o)) && media === null && !(mediaKey(o) in cards)}
                 kind={kind}
@@ -347,6 +385,8 @@ export function ChoiceCards({
         })}
       </div>
       {offer.step === 'flights' && flights && !flights.live && <NoLiveFares flights={flights} affiliates={affiliates} />}
+      {offer.step !== 'flights' && <StepLinks step={offer.step} city={stepCity} live={resolved.some((r) => r.activity)} affiliates={affiliates} />}
+      {noTier.length > 0 && <p className={s.noFares}>No {noTier.join(' or ')} option with its own price for this step right now.</p>}
       <div className={s.choiceActions}>
         {ownable && (
           <>

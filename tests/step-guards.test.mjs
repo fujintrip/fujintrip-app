@@ -208,6 +208,7 @@ test('Viator diagnostic: says sandbox key vs refused key vs working, never shows
 test('Tripadvisor: Terra search rows are { location, matched_value } — parsed, reviews shown, reason kept', async () => {
   const prev = { ...process.env };
   process.env.TRIPADVISOR_API_KEY = 'k';
+  process.env.TRIPADVISOR_FOLDOUT = 'on';
   __resetTripadvisor();
   const used = {};
   const usage = { get: async (_s, p) => Object.fromEntries(p.map((x) => [x, used[x] ?? 0])), add: async (_s, p, n) => p.forEach((x) => (used[x] = (used[x] ?? 0) + n)) };

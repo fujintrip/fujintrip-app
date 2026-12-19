@@ -369,7 +369,7 @@ export const SUPPLIERS: SupplierConnector[] = [
     feeModel: 'Affiliate commission via dashboard (booking happens on GetYourGuide); Partner API tier gated by partner type, expected volume, use-case alignment; enterprise custom',
     freeToStart: true, access: 'Affiliate signup (1–4 weeks setup); Partner API by application',
     leadTime: '1–4 weeks (affiliate)', state: 'live', mode: 'affiliate_link', quickWin: true,
-    envVar: 'GETYOURGUIDE_PARTNER_ID', notes: 'Partner account active Dec 14, 2026 (partner ID OAG9JIZ built into links; env overrides). Minimum 8% commission, paid monthly. Tracked via partner_id + utm_medium=online_publisher on getyourguide.com links.',
+    envVar: 'GETYOURGUIDE_PARTNER_ID', notes: 'Partner account active Dec 14, 2026 (partner ID OAG9JIZ built into links; the env var no longer changes them). Minimum 8% commission, paid monthly. Tracked via partner_id + utm_medium=online_publisher on getyourguide.com links.',
   },
   {
     id: 'tiqets', name: 'Tiqets', categories: ['activities'],

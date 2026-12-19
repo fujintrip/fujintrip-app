@@ -25,6 +25,9 @@ export type OfferCheck = {
   lastUser: string;
   shownSteps: Set<string>; // steps already offered in this reply
   pricedRetries: number; // how often this reply was sent back for prices
+  // offer_refs that carry a live USD price in this reply. A ref to a test
+  // rate (or to nothing) has no price, so its card would show none.
+  liveRefs?: Set<string>;
 };
 
 /** Why these cards must not be shown (sent back to the model), or null. */
@@ -35,20 +38,22 @@ export function offerProblem(offered: OfferedOptions, check: OfferCheck): string
     return `The ${step} cards are already on screen in this reply. Don't offer that step again; wait for the traveler's pick.`;
   }
   const decided = check.chosen.find((c) => c.step === step);
-  if (decided && !asksToChange(check.lastUser)) {
+  // Tapping a card is a pick, even when its label says "another" or "upgrade".
+  const tapped = check.chosen.some((c) => c.label === check.lastUser.trim());
+  if (decided && (tapped || !asksToChange(check.lastUser))) {
     const what = decided.own ? (decided.label === 'Skipped' ? 'skipped it' : 'is arranging it themselves') : `picked "${decided.label}"`;
     return `The traveler already decided the ${step} step (${what}). Don't offer it again: build that choice into the plan and move on to the next step not yet decided.`;
   }
   if (PRICED_STEPS.has(step) && check.pricedRetries < 1) {
-    const priced = offered.options.filter((o) => o.ref || typeof o.estUsd === 'number').length;
+    const priced = offered.options.filter((o) => (o.ref ? !check.liveRefs || check.liveRefs.has(o.ref) : typeof o.estUsd === 'number')).length;
     if (priced < 3) {
-      return 'Not shown: a priced step needs at least three options with a price — one cheapest, one best, one premium — each with offer_ref (live) or est_usd (your planning estimate, whole party). Call offer_options again with three priced options.';
+      return 'Not shown: a priced step needs at least three options with a price — one cheapest, one best, one premium — each with offer_ref (only an id a live search returned in this reply) or est_usd (your planning estimate, whole party). Call offer_options again with three priced options.';
     }
   }
   return null;
 }
 
-const norm = (c: string) =>
+export const normPlace = (c: string) =>
   c
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -57,7 +62,7 @@ const norm = (c: string) =>
     .trim();
 
 function cities(t: TripPlan): Set<string> {
-  const list = [...t.stops.map((s) => s.city), ...t.days.map((d) => d.city)].map(norm).filter(Boolean);
+  const list = [...t.stops.map((s) => s.city), ...t.days.map((d) => d.city)].map(normPlace).filter(Boolean);
   return new Set(list);
 }
 
@@ -74,4 +79,19 @@ export function isNewDestination(current: TripPlan | null, next: TripPlan): bool
     for (const d of a) if (c === d || c.includes(d) || d.includes(c)) return false;
   }
   return true;
+}
+
+const FLOW = ['arrival', 'flights', 'stay', 'activities', 'food'];
+
+/** The first step still open, in flow order; null when every step is decided. */
+export function nextStep(chosen: ChosenItem[], trip: TripPlan | null): string | null {
+  const done = new Set(chosen.map((c) => c.step));
+  const flow = trip && trip.stops.length > 1 ? [...FLOW, 'ground'] : FLOW;
+  return flow.find((x) => !done.has(x)) ?? null;
+}
+
+/** The message is a tap on the flow (a card, Skip, own arrangement, Next) — the next cards must follow. */
+export function isFlowTap(text: string, chosen: ChosenItem[]): boolean {
+  const t = text.trim();
+  return chosen.some((c) => c.label === t) || /^(Skip the .+ step\.|I'll arrange my own .+\.|Change my .+ choice to: .+|Next: show me .+ options\.)$/.test(t);
 }
