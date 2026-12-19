@@ -1,4 +1,4 @@
-import { countedTurns, FREE_TAPS, isFlowTap, isNewDestination, nextStep, offerProblem, openStays, pruneChoices, wantsBuild } from '../../../lib/offerGuard';
+import { countedTurns, FREE_TAPS, isFlowTap, isNewDestination, nextStep, offerProblem, openStays, pruneChoices, wantsBuild, fitCards, ownPicks } from '../../../lib/offerGuard';
 import { namedNewPlace } from '../../../lib/newPlace';
 import Anthropic from '@anthropic-ai/sdk';
 import type { NextRequest } from 'next/server';
@@ -21,7 +21,7 @@ import {
   type FlightsResult,
   type StaysResult,
 } from '../../../lib/plannerAgent';
-import { carryDetails, chosenTotal, formatUsd, sanitizeChosen, sanitizeTrip, staleLiveChoices, withChoice, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
+import { carryDetails, chosenTotal, formatUsd, nightsText, sanitizeChosen, sanitizeTrip, staleLiveChoices, stayNights, tripNights, withChoice, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
 import { clientIp, rateLimitOk, refundRateLimit } from '../../../lib/serverStore';
 import { classifyPlannerError } from '../../../lib/plannerErrors';
 import { IP_ALLOWANCE_MULTIPLIER, freeMessageLimit, plannerGate } from '../../../lib/plannerGate';
@@ -32,9 +32,9 @@ import { isTripId } from '../../../lib/tripLibrary';
 import { resolveAirportCode } from '../../../lib/airportCodes';
 import { chosenFrom, resolveOption } from '../../../lib/choices';
 import { settleFromDraft } from '../../../lib/planAssembly';
-import { namedDates, namedOrigin, sentenceGate, STEP_LINE } from '../../../lib/sayGuard';
+import { datedNights, namedDates, namedNights, namedOrigin, sentenceGate, STEP_LINE, withoutOldTotals, type Nights } from '../../../lib/sayGuard';
 import { groundWay, railFor, withRail } from '../../../lib/railRoutes';
-import { termsOf } from '../../../lib/plannerUi';
+import { partyLine, termsOf } from '../../../lib/plannerUi';
 
 /**
  * POST /api/planner — Fujin AI planner (Dec 11, 2026 rebuild).
@@ -43,6 +43,7 @@ import { termsOf } from '../../../lib/plannerUi';
  * Response: Server-Sent Events, one JSON object per `data:` line:
  *   { type: 'text', delta }            reply text as it is written
  *   { type: 'status', label }          "Searching flights…" etc.
+ *   { type: 'new', place }             the message asks for another trip: the open one is closed
  *   { type: 'trip', trip }             the full, sanitized plan
  *   { type: 'picks', chosen }          "Just build it": every step now decided
  *   { type: 'flights', result }        live fare results
@@ -115,18 +116,19 @@ function withAirports(trip: TripPlan): TripPlan {
   return from || to ? { ...trip, airports: { from, to } } : trip;
 }
 
-function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: string | null): string {
+function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: string | null, before: TripPlan | null): string {
   const today = new Date().toISOString().slice(0, 10);
   return [
     `Today is ${today}.`,
     trip
       ? `Current trip (JSON, edit it with update_trip). Treat origin, dates, travelers, budget and pace here as already settled unless the conversation shows they were only your defaults:\n${JSON.stringify({ ...trip, chosen: undefined, airports: undefined })}`
       : 'The trip panel is empty — no plan yet.',
+    ...(trip && trip.stops.length ? [`Nights: ${tripNights(trip)} in all, ${trip.days.length} days: ${trip.stops.filter((s) => s.nights > 0).map((s) => `${s.city} ${s.nights}`).join(', ')}. Stay prices cover: ${[...new Set(trip.stops.filter((s) => s.nights > 0).map((s) => s.city))].map((c) => `${c} ${nightsText(stayNights(trip, c))}`).join(', ')}.`] : []),
     ...(trip?.childAges?.length ? [`Children's ages are known (${trip.childAges.join(', ')}): never ask for them again; pass them to every search.`] : []),
     ...(trip?.dietary ? [`Dietary needs are known (${trip.dietary}): every food option must suit them; never ask again.`] : []),
     ...(trip?.budgetUsd ? [`The traveler's budget is $${trip.budgetUsd} for the whole party and trip. Their picks so far come to $${chosen.reduce((n, c) => n + (c.usd ?? 0), 0)}.`] : []),
     ...(newPlace
-      ? [`The traveler just named a different destination: ${newPlace}. That is a NEW trip. Call update_trip with a fresh draft for ${newPlace} (keep only origin, party and budget), say in one line that you started a new trip, then offer its first step.`]
+      ? [`The traveler just named a different destination: ${newPlace}. That is a NEW trip. Call update_trip with a fresh draft for ${newPlace} (keep only what is still true: from ${before?.origin ?? 'an unknown city'}, ${before ? partyLine(before) : 'party unknown'}${before?.budgetUsd ? `, budget $${before.budgetUsd}` : ''}${before?.dietary ? `, ${before.dietary}` : ''}, unless this message says otherwise), say in one line that you started a new trip, then offer its first step.`]
       : chosen.length
         ? [chosenNote(chosen), `Their picks add up to exactly $${chosenTotal(chosen).totalUsd}. The page shows that total; don't state one.`, ...(trip && railFor(trip) ? [`Ground options: trip_type "${groundWay(trip)}", priced for the whole party.`] : []), ...(trip && chosen.some((c) => c.step === 'stay') && openStays(trip, chosen).length ? [`Stops still without a stay: ${openStays(trip, chosen).join(', ')}.`] : [])]
         : []),
@@ -136,10 +138,10 @@ function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: stri
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const history = parseHistory(body.messages);
-  const currentTrip = body.trip ? sanitizeTrip(body.trip) : null;
+  const openTrip = body.trip ? sanitizeTrip(body.trip) : null;
   // The traveler's step-by-step picks: sent on their own (they can come
   // before the first draft plan exists), else carried on the trip.
-  const chosenIn = Array.isArray(body.choices) ? sanitizeChosen(body.choices) : currentTrip?.chosen ?? [];
+  const chosenIn = Array.isArray(body.choices) ? ownPicks(openTrip, sanitizeChosen(body.choices)) : openTrip?.chosen ?? [];
   // Auto-save target: the conversation's saved trip, its visibility and
   // the library trip it was reused from. New plans are public by default.
   const saveIn = (body.save && typeof body.save === 'object' ? body.save : {}) as Record<string, unknown>;
@@ -213,18 +215,23 @@ export async function POST(req: NextRequest) {
       };
 
       const client = new Anthropic();
-      const messages: Anthropic.Beta.BetaMessageParam[] = history.map((m) => ({ role: m.role, content: m.content }));
       // Volatile context goes in a mid-conversation system note after the
       // latest user message, so the system prompt + tools stay cacheable.
       const lastUser = history[history.length - 1]?.content ?? '';
-      const newPlace = namedNewPlace(lastUser, currentTrip);
-      messages.push({ role: 'system', content: contextNote(currentTrip, chosenIn, newPlace) } as unknown as Anthropic.Beta.BetaMessageParam);
+      const newPlace = isFlowTap(lastUser, chosenIn) ? null : namedNewPlace(lastUser, openTrip);
+      // Another trip: the open one is closed here and on the page, so neither
+      // its bar nor its total can stand under the new conversation.
+      const currentTrip = newPlace ? null : openTrip;
+      if (newPlace) send({ type: 'new', place: newPlace });
+      const oldSums = newPlace ? [] : [chosenTotal(chosenIn).totalUsd, ...(openTrip?.budgetUsd ? [openTrip.budgetUsd] : [])];
+      const messages: Anthropic.Beta.BetaMessageParam[] = history.map((m) => ({ role: m.role, content: (m.role === 'assistant' ? withoutOldTotals(m.content, oldSums) : m.content) || 'Here are your options.' }));
+      messages.push({ role: 'system', content: contextNote(currentTrip, chosenIn, newPlace, openTrip) } as unknown as Anthropic.Beta.BetaMessageParam);
 
       let latestTrip: TripPlan | null = null;
       // The traveler's picks that apply to this reply: dropped when the
       // plan moves to a new destination (a new trip starts clean).
       let chosenNow = newPlace ? [] : chosenIn;
-      let freshTrip = false;
+      let freshTrip = Boolean(newPlace);
       // Live USD offers found in this reply, by the id a card points at.
       const liveRefs = new Set<string>();
       const shownSteps = new Set<string>();
@@ -233,13 +240,24 @@ export async function POST(req: NextRequest) {
       let misplaced = 0;
       let railRetries = 0;
       let homeRetries = 0;
+      let fitRetries = 0;
       let nudged = false;
+      const said = new Set<string>(); // sentences already said in this reply
       let spoke = false; // anything said to the traveler in this reply
       let shownStep = '';
       // "Just build it": no cards; every open step gets a pick instead.
       const build = wantsBuild(lastUser);
       const found: { flights: FlightsResult | null; stays: Record<string, StaysResult>; activities: Record<string, ActivitiesResult> } = { flights: null, stays: {}, activities: {} };
       const told = userTexts.join('\n');
+      // How long the trip is, in the traveler's words: for a first draft from
+      // anything they wrote, later only when they give new dates. Picking a
+      // card never changes it.
+      const saidNights = currentTrip ? (isFlowTap(lastUser, chosenIn) && !/^My dates: /.test(lastUser) ? tripNights(currentTrip) || null : datedNights(lastUser)) : newPlace ? namedNights(lastUser) : [...userTexts].reverse().map(namedNights).find((n) => n !== null) ?? null;
+      const realNights = (): Nights | null => {
+        const t = latestTrip ?? currentTrip;
+        if (t?.stops.length) return { total: tripNights(t), stays: t.stops.flatMap((s) => [s.nights, stayNights(t, s.city)]) };
+        return saidNights ? { total: saidNights, stays: null } : null;
+      };
       const startedAt = Date.now();
       try {
         let retried = false;
@@ -256,7 +274,9 @@ export async function POST(req: NextRequest) {
               emitted = true;
               spoke = true;
               send({ type: 'text', delta });
-            }
+            },
+            realNights,
+            said
           );
           const runTurn = async () => {
             say.reset();
@@ -358,8 +378,8 @@ export async function POST(req: NextRequest) {
               if (ages?.length && tu.name.startsWith('search_') && !(Array.isArray(input.child_ages) && input.child_ages.length)) input.child_ages = ages;
               try {
                 if (tu.name === 'update_trip') {
-                  const before = latestTrip ?? currentTrip;
-                  const raw = sanitizeTrip(input);
+                  const before = latestTrip ?? currentTrip ?? openTrip;
+                  const raw = sanitizeTrip(input, saidNights);
                   const drafted = raw ? withAirports(carryDetails(before, raw)) : null;
                   // A different destination is a new trip: the earlier
                   // picks (prices, links) don't carry over.
@@ -392,19 +412,22 @@ export async function POST(req: NextRequest) {
                   // Never ask for what the traveler already said.
                   const known = latestTrip ?? currentTrip;
                   if ((offered.ask === 'origin' && (known?.origin || namedOrigin(told))) || (offered.ask === 'child_ages' && known?.childAges?.length) || (offered.ask === 'dates' && (/^My dates: /m.test(told) || namedDates(told))) || (offered.ask === 'travelers' && /^Travelers: |\b\d+ (adults?|people|travell?ers)\b|\b(solo|couple|family of)\b/im.test(told))) delete offered.ask;
-                  const problem = offerProblem(offered, { chosen: chosenNow, lastUser, shownSteps, pricedRetries, liveRefs, trip: known, misplaced, railRetries, told, homeRetries });
+                  const problem = offerProblem(offered, { chosen: chosenNow, lastUser, shownSteps, pricedRetries, liveRefs, trip: known, misplaced, railRetries, told, homeRetries, fitRetries });
                   if (problem) {
                     if (problem.startsWith('Not shown')) pricedRetries++;
                     if (problem.startsWith('Wrong trip')) misplaced++;
                     if (problem.startsWith('Wrong way home')) homeRetries++;
+                    if (/^Wrong (nights|food cards)/.test(problem)) fitRetries++;
                     if (problem.startsWith('No train card')) railRetries++;
                     return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: problem };
                   }
+                  if (offered.step === 'ground') offered.options = withRail(offered.options, known);
+                  const shown = fitCards(offered, known);
+                  if (!shown.options.length) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Not one of these names a real restaurant, so no card was shown. Offer three named ones.' };
                   if (offered.step) shownSteps.add(offered.step);
                   offeredThisReply = true;
                   shownStep = offered.step ?? 'destination';
-                  if (offered.step === 'ground') offered.options = withRail(offered.options, known);
-                  send({ type: 'options', result: offered });
+                  send({ type: 'options', result: shown });
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Options shown to the traveler as cards. Wait for their pick.' };
                 }
                 if (tu.name === 'settle_steps') {

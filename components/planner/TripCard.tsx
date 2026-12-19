@@ -16,6 +16,7 @@ import { leadPhotoFor } from '../../lib/data';
 import { STEP_SHORT, atAGlance, dateLine, overBudget, partyLine, partySize, routeLine, type StepKey } from '../../lib/plannerUi';
 import { assemblePlan, mapTrip, type Idea } from '../../lib/planAssembly';
 import { coverage } from '../../lib/priceLabel';
+import { coveredNights } from '../../lib/offerGuard';
 import ShareMenu from '../ShareMenu';
 import { EatLikeALocal } from './BookAndEat';
 import { Disclosure } from './ChoiceFlow';
@@ -119,7 +120,7 @@ export function TripView({
   const lines = useMemo(() => plan.days.flatMap((d) => d.lines), [plan]);
   const photos = useLinePhotos(lines);
   const weather = useTripWeather(trip);
-  const covers = coverage(chosen, chosen.some((c) => c.step === 'stay' && !c.own) ? tripNights(trip) : 0);
+  const covers = coverage(chosen, coveredNights(trip, chosen));
   const links = [...lines, ...plan.extras].flatMap((l) => (l.link ? [l.link] : []));
   // Ratings are looked up only for a day whose guide the traveler opens
   // (each lookup is billed).
@@ -197,7 +198,7 @@ export function TripView({
           <h2>{trip.title}</h2>
           <p>{routeLine(trip)}</p>
           <p>
-            {dateLine(trip)} · {nights} night{nights === 1 ? '' : 's'} · {partyLine(trip)}
+            {`${dateLine(trip)} · ${nights} night${nights === 1 ? '' : 's'} · ${partyLine(trip)}`}
           </p>
         </div>
         {credit && (
@@ -217,8 +218,7 @@ export function TripView({
       </dl>
       {plan.fromPicks ? (
         <p className={s.permission}>
-          <b>Covered:</b> {covers.covered}. <b>Not covered:</b> {covers.not}.
-        </p>
+          <b>Covered:</b>{` ${covers.covered}. `}<b>Not covered:</b>{` ${covers.not}.`}</p>
       ) : (
         <p className={s.permission}>A ready-made plan. Nothing in it is chosen or priced for you yet: tell me your dates and start city to make it yours.</p>
       )}
@@ -228,9 +228,7 @@ export function TripView({
           <div>
             <span className={s.micro}>All your choices</span>
             <strong className={s.total}>{formatUsd(total)}</strong>
-            <small>
-              for {partyLine(trip)}
-              {people > 1 ? ` · ${formatUsd(Math.round(sum.totalUsd / people))} per person` : ''}
+            <small>{`for ${partyLine(trip)}${people > 1 ? ` · ${formatUsd(Math.round(sum.totalUsd / people))} per person` : ''}`}
             </small>
           </div>
           <small>
@@ -275,8 +273,7 @@ export function TripView({
         <h3 className={s.blockTitle}>Day by day</h3>
         {plan.own.length > 0 && <p className={s.muted}>You&apos;re sorting out yourself: {[...new Set(plan.own.map((c) => STEP_SHORT[c.step as StepKey]?.toLowerCase() ?? c.step))].join(', ')}.{' '}
           {plan.own.map((c) => (
-            <button key={slotOf(c)} type="button" className={s.linklike} disabled={busy} onClick={() => onReopen(c)}>
-              Choose {(STEP_SHORT[c.step as StepKey] ?? c.step).toLowerCase()}
+            <button key={slotOf(c)} type="button" className={s.linklike} disabled={busy} onClick={() => onReopen(c)}>{`Choose ${(STEP_SHORT[c.step as StepKey] ?? c.step).toLowerCase()}`}
             </button>
           ))}
         </p>}
@@ -338,7 +335,7 @@ export function TripView({
                   {live.map((p, i) => (
                     <Fragment key={p.label}>
                       {i > 0 && ' · '}
-                      {p.label} from {formatUsd(p.usd)} <span className={s.src}>({p.source}{p.checkedAt ? `, ${checkedLabel(p.checkedAt)}` : ''})</span>
+                      {p.label} from {formatUsd(p.usd)} <span className={s.src}>{`(${p.source}${p.checkedAt ? `, ${checkedLabel(p.checkedAt)}` : ''})`}</span>
                     </Fragment>
                   ))}
                 </>
@@ -370,8 +367,7 @@ export function TripView({
                   <Link href={`/trips/${t.id}#reviews`}>
                     <b>{t.title}</b>
                     <small>
-                      ★ {t.avgOverall} from {t.reviewCount} review{t.reviewCount === 1 ? '' : 's'}
-                      {t.avgAsPlanned !== null ? ` · went as planned ${t.avgAsPlanned}/5` : ''} →
+                      {`★ ${t.avgOverall ?? ''} from ${t.reviewCount} review${t.reviewCount === 1 ? '' : 's'}${t.avgAsPlanned !== null ? ` · went as planned ${t.avgAsPlanned}/5` : ''} →`}
                     </small>
                   </Link>
                 </li>

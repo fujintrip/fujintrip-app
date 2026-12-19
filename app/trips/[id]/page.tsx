@@ -16,6 +16,7 @@ import { SITE_URL } from '../../../lib/routePages';
 import { formatUsd, googleMapsUrl, travelerLabel, tripNights } from '../../../lib/tripPlan';
 import { leadPhotoFor } from '../../../lib/data';
 import { assemblePlan, type PlanLine } from '../../../lib/planAssembly';
+import { coveredNights } from '../../../lib/offerGuard';
 import { coverage, priceTag, sourceLine } from '../../../lib/priceLabel';
 import { chosenTotal } from '../../../lib/tripPlan';
 
@@ -65,8 +66,7 @@ function PlanRow({ line: l }: { line: PlanLine }) {
         {l.place && (
           <>
             {' '}
-            <a href={googleMapsUrl(l.place, l.city)} target="_blank" rel="noopener noreferrer">
-              📍 {l.place}
+            <a href={googleMapsUrl(l.place, l.city)} target="_blank" rel="noopener noreferrer">{`📍 ${l.place}`}
             </a>
           </>
         )}
@@ -74,10 +74,10 @@ function PlanRow({ line: l }: { line: PlanLine }) {
         <p>
           {l.item && tag && (
             <>
-              <b>{l.item.usd === 0 ? 'Free' : formatUsd(l.item.usd)}</b> · {sourceLine(l.item)}{' '}
+              <b>{l.item.usd === 0 ? 'Free' : formatUsd(l.item.usd)}</b>{` · ${sourceLine(l.item)} `}
             </>
           )}
-          {!l.item && l.estPerPerson !== null && <>{l.estPerPerson === 0 ? 'Free' : `~${formatUsd(l.estPerPerson)} per person, estimate`} </>}
+          {!l.item && l.estPerPerson !== null && <>{`${l.estPerPerson === 0 ? 'Free' : `~${formatUsd(l.estPerPerson)} per person, estimate`} `}</>}
           {l.link ? (
             <a className={s.lineLink} href={l.link.url} target="_blank" rel="sponsored noopener noreferrer" data-source={l.link.source} title={[l.link.hint, l.link.disclosure].filter(Boolean).join(' ')}>
               {l.link.label}
@@ -85,7 +85,7 @@ function PlanRow({ line: l }: { line: PlanLine }) {
           ) : (
             l.note
           )}
-          {l.derived && l.link && l.note && <> {l.note}</>}
+          {l.derived && l.link && l.note && <>{` ${l.note}`}</>}
         </p>
       </div>
     </li>
@@ -105,7 +105,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
   const picks = plan.chosen ?? [];
   const view = assemblePlan(plan, picks, affiliatesFromEnv());
   const total = chosenTotal(picks);
-  const covers = coverage(picks, picks.some((c) => c.step === 'stay' && !c.own) ? nights : 0);
+  const covers = coverage(picks, coveredNights(plan, picks));
   const lines = [...view.days.flatMap((d) => d.lines), ...view.extras];
   const auth = authConfigured();
   const signedIn = auth ? Boolean(await signedInUserId()) : true;
@@ -143,7 +143,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
           {plan.stops[0] && (
             <>
               {' › '}
-              <Link href={`/trips/d/${destinationSlug(plan.stops[0].city)}`}>{plan.stops[0].city} itineraries</Link>
+              <Link href={`/trips/d/${destinationSlug(plan.stops[0].city)}`}>{`${plan.stops[0].city} itineraries`}</Link>
             </>
           )}
         </p>
@@ -151,9 +151,9 @@ export default async function TripPage({ params }: { params: { id: string } }) {
           <div>
             <h1>{plan.title}</h1>
             <div className={s.facts}>
-              <span>{plan.days.length} days · {nights} nights</span>
+              <span>{`${plan.days.length} days · ${nights} nights`}</span>
               <span>{travelerLabel(plan)}</span>
-              <span>{plan.pace} pace</span>
+              <span>{`${plan.pace} pace`}</span>
               <span>{plan.budget === 'mid' ? 'mid-range' : plan.budget}</span>
               <span>{trip.authorName ? `by ${trip.authorName}` : stats.count ? 'shared by a traveler' : 'AI plan · not reviewed yet'}</span>
               {trip.visibility !== 'public' && <span>🔒 Private — only you can see this</span>}
@@ -177,19 +177,14 @@ export default async function TripPage({ params }: { params: { id: string } }) {
               <section className={s.box}>
                 {total.totalUsd > 0 && (
                   <p>
-                    <b>{formatUsd(total.totalUsd)}</b> for {travelerLabel(plan)}: {[total.liveUsd > 0 && `${formatUsd(total.liveUsd)} from live prices`, total.estimateUsd > 0 && `${formatUsd(total.estimateUsd)} estimated`, total.unpriced > 0 && `${total.unpriced} not priced`].filter(Boolean).join(', ')}.
-                  </p>
+                    <b>{formatUsd(total.totalUsd)}</b>{` for ${travelerLabel(plan)}: ${[total.liveUsd > 0 && `${formatUsd(total.liveUsd)} from live prices`, total.estimateUsd > 0 && `${formatUsd(total.estimateUsd)} estimated`, total.unpriced > 0 && `${total.unpriced} not priced`].filter(Boolean).join(', ')}.`}</p>
                 )}
-                <p className={s.muted}>
-                  Covered: {covers.covered}. Not covered: {covers.not}.
-                </p>
+                <p className={s.muted}>{`Covered: ${covers.covered}. Not covered: ${covers.not}.`}</p>
               </section>
             )}
             {view.days.map((d) => (
               <section key={d.day} className={s.day}>
-                <div className={s.kicker}>
-                  Day {d.day}
-                  {d.city ? ` · ${d.city}` : ''}
+                <div className={s.kicker}>{`Day ${d.day}${d.city ? ` · ${d.city}` : ''}`}
                 </div>
                 <h3>{d.title}</h3>
                 {d.summary && <p className={s.muted}>{d.summary}</p>}
@@ -246,25 +241,22 @@ export default async function TripPage({ params }: { params: { id: string } }) {
                       <header>
                         <span>
                           <b>{shownAuthor(r.authorName)}</b>
-                          {r.tripId !== (trip.forkedFrom ?? trip.id) ? ' · reused this plan' : ''} · {r.createdAt.slice(0, 10)}
+                          {`${r.tripId !== (trip.forkedFrom ?? trip.id) ? ' · reused this plan' : ''} · ${r.createdAt.slice(0, 10)}`}
                         </span>
                         <span className={s.stars}>
-                          {'★'.repeat(r.overall)}
-                          {'☆'.repeat(5 - r.overall)}
+                          {`${'★'.repeat(r.overall)}${'☆'.repeat(5 - r.overall)}`}
                         </span>
                       </header>
-                      <p className={s.muted}>
-                        Followed the plan {r.asPlanned}/5 · {BUDGET_TEXT[r.budget]}
-                        {r.actualSpendUsd ? ` · spent ${formatUsd(r.actualSpendUsd)}` : ''}
+                      <p className={s.muted}>{`Followed the plan ${r.asPlanned}/5 · ${BUDGET_TEXT[r.budget]}${r.actualSpendUsd ? ` · spent ${formatUsd(r.actualSpendUsd)}` : ''}`}
                       </p>
                       {r.highlight && (
                         <p>
-                          <em>Loved:</em> {r.highlight}
+                          <em>Loved:</em>{` ${r.highlight}`}
                         </p>
                       )}
                       {r.change && (
                         <p>
-                          <em>Would change:</em> {r.change}
+                          <em>Would change:</em>{` ${r.change}`}
                         </p>
                       )}
                     </article>
@@ -282,7 +274,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
                     <span className={s.stars}>★</span> {stats.avgOverall}
                   </div>
                   <p className={s.muted}>
-                    {stats.count} post-trip review{stats.count === 1 ? '' : 's'} · followed the plan {stats.avgAsPlanned}/5 on average
+                    {`${stats.count} post-trip review${stats.count === 1 ? '' : 's'} · followed the plan ${stats.avgAsPlanned ?? ''}/5 on average`}
                   </p>
                   <div className={s.bars}>
                     {(['under', 'on', 'over'] as const).map((k) => (
@@ -299,7 +291,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
               ) : (
                 <p className={s.muted}>Not reviewed yet.</p>
               )}
-              {trip.reuseCount > 0 && <p className={s.muted} style={{ marginTop: 10 }}>Reused by {trip.reuseCount} traveler{trip.reuseCount === 1 ? '' : 's'}</p>}
+              {trip.reuseCount > 0 && <p className={s.muted} style={{ marginTop: 10 }}>{`Reused by ${trip.reuseCount} traveler${trip.reuseCount === 1 ? '' : 's'}`}</p>}
             </div>
             <div className={s.box}>
               <h3>{isOwner ? 'Your trip' : 'Like this trip?'}</h3>
@@ -318,7 +310,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
                 {due ? (
                   <ReviewForm tripId={trip.id} isPublic={trip.visibility === 'public'} />
                 ) : (
-                  <p className={s.muted}>You can review this trip once it ends{plan.endDate ? ` (${plan.endDate})` : ''}. We&apos;ll remind you in the planner.</p>
+                  <p className={s.muted}>{`You can review this trip once it ends${plan.endDate ? ` (${plan.endDate})` : ''}. We'll remind you in the planner.`}</p>
                 )}
               </div>
             )}

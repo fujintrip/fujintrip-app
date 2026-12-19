@@ -93,8 +93,7 @@ function PlaceDetailsButton({ name, city }: { name: string; city: string }) {
         {details.openNow === null ? '' : details.openNow ? 'Open now · ' : 'Closed now · '}
         <a href={details.mapsUrl ?? '#'} target="_blank" rel="noopener noreferrer">
           Google Maps
-        </a>{' '}
-        · {checkedLabel(details.checkedAt)}
+        </a>{` · ${checkedLabel(details.checkedAt)}`}
       </p>
       {details.hours.length > 0 && (
         <details>
@@ -108,7 +107,7 @@ function PlaceDetailsButton({ name, city }: { name: string; city: string }) {
       )}
       {details.reviews.length > 0 && (
         <details>
-          <summary>{details.reviews.length} recent Google review{details.reviews.length === 1 ? '' : 's'}</summary>
+          <summary>{`${details.reviews.length} recent Google review${details.reviews.length === 1 ? '' : 's'}`}</summary>
           <ul className={s.reviewsList}>
             {details.reviews.map((r, i) => (
               <li key={i}>
@@ -121,8 +120,7 @@ function PlaceDetailsButton({ name, city }: { name: string; city: string }) {
                     r.author
                   )}
                 </b>
-                {r.rating !== null ? ` · ★ ${r.rating}` : ''}
-                {r.when ? ` · ${r.when}` : ''}
+                {`${r.rating !== null ? ` · ★ ${r.rating}` : ''}${r.when ? ` · ${r.when}` : ''}`}
                 <p>{r.text}</p>
               </li>
             ))}
@@ -184,25 +182,22 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
 
   return (
     <section className={s.dayGuide} aria-label={`Day ${day.day} guide`}>
-      <h3 className={s.sectionTitle}>Day {day.day} guide</h3>
+      <h3 className={s.sectionTitle}>{`Day ${day.day} guide`}</h3>
 
       <div className={s.dgTop}>
         {weatherDay && guide?.weather?.state === 'ok' ? (
           <span>
-            {weatherDay.summary}, {weatherDay.tempMinC}–{weatherDay.tempMaxC}°C
-            {weatherDay.rainChancePct !== null ? ` · ${weatherDay.rainChancePct}% rain` : ''}{' '}
+            {`${weatherDay.summary}, ${weatherDay.tempMinC}–${weatherDay.tempMaxC}°C${weatherDay.rainChancePct !== null ? ` · ${weatherDay.rainChancePct}% rain` : ''} `}
             <small className={s.checked}>
               <a href={guide.attributions.weather.url} target="_blank" rel="noopener noreferrer">
                 {guide.attributions.weather.text}
-              </a>{' '}
-              · {checkedLabel(guide.weather.checkedAt)}
-              {guide.weather.disclaimer ? ` · ${guide.weather.disclaimer}` : ''}
+              </a>{` · ${checkedLabel(guide.weather.checkedAt)}${guide.weather.disclaimer ? ` · ${guide.weather.disclaimer}` : ''}`}
             </small>
           </span>
         ) : guide?.weather?.state === 'ok' && day.date ? (
-          <small className={s.checked}>🌤️ The forecast runs to {guide.weather.coversUntil}; this day comes into range closer to the trip.</small>
+          <small className={s.checked}>{`🌤️ The forecast runs to ${guide.weather.coversUntil}; this day comes into range closer to the trip.`}</small>
         ) : guide?.weather && guide.weather.state === 'too_far' ? (
-          <small className={s.checked}>🌤️ {guide.weather.reason}</small>
+          <small className={s.checked}>{`🌤️ ${guide.weather.reason}`}</small>
         ) : null}
         {guide?.events?.state === 'ok' && guide.events.events.length > 0 && (
           <div>
@@ -213,12 +208,11 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
                   <a href={e.url} target="_blank" rel="noopener noreferrer">
                     {e.name}
                   </a>
-                  {e.time ? ` · ${e.time}` : ''}
-                  {e.venue ? ` · ${e.venue}` : ''}
+                  {`${e.time ? ` · ${e.time}` : ''}${e.venue ? ` · ${e.venue}` : ''}`}
                 </li>
               ))}
             </ul>
-            <small className={s.checked}>Ticketmaster · {checkedLabel(guide.events.checkedAt)}</small>
+            <small className={s.checked}>{`Ticketmaster · ${checkedLabel(guide.events.checkedAt)}`}</small>
           </div>
         )}
       </div>
@@ -232,7 +226,7 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
             <h4>{PART_LABEL[p.part]}</h4>
             {p.landmark && (
               <div className={s.dgBlock}>
-                <b>🏛️ {p.landmark.place || p.landmark.title}</b>
+                <b>{`🏛️ ${p.landmark.place || p.landmark.title}`}</b>
                 {lm?.wiki && (
                   <div className={s.dgWiki}>
                     {lm.wiki.photo && (
@@ -256,19 +250,17 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
                       </figure>
                     )}
                     <p>
-                      {lm.wiki.extract}{' '}
+                      {`${lm.wiki.extract} `}
                       <small className={s.checked}>
                         <a href={lm.wiki.url} target="_blank" rel="noopener noreferrer">
                           Wikipedia
-                        </a>{' '}
-                        (CC BY-SA) · {checkedLabel(lm.wiki.checkedAt)}
+                        </a>{` (CC BY-SA) · ${checkedLabel(lm.wiki.checkedAt)}`}
                       </small>
                     </p>
                   </div>
                 )}
                 {lm?.osm?.openingHours && (
-                  <p className={s.dgMeta}>
-                    🕘 {lm.osm.openingHours}{' '}
+                  <p className={s.dgMeta}>{`🕘 ${lm.osm.openingHours} `}
                     <small className={s.checked}>
                       <a href={guide!.attributions.osm.url} target="_blank" rel="noopener noreferrer">
                         {guide!.attributions.osm.text}
@@ -294,7 +286,7 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
             )}
             {p.food && (
               <div className={s.dgBlock}>
-                <b>🍽️ {p.food.place || p.food.title}</b> <RatingChip rating={ratings[foodKey]} />
+                <b>{`🍽️ ${p.food.place || p.food.title}`}</b> <RatingChip rating={ratings[foodKey]} />
                 <div className={s.unlockBtns}>
                   <PlaceDetailsButton name={p.food.place || p.food.title} city={day.city} />
                 </div>
@@ -306,9 +298,7 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
                 <ul className={s.guideTips}>
                   {live.nearbyFood.places.slice(0, 4).map((f) => (
                     <li key={f.id}>
-                      {f.name}
-                      {f.category ? ` · ${f.category}` : ''}
-                      {f.distanceM !== null ? ` · ${f.distanceM} m` : ''}
+                      {`${f.name}${f.category ? ` · ${f.category}` : ''}${f.distanceM !== null ? ` · ${f.distanceM} m` : ''}`}
                     </li>
                   ))}
                 </ul>
@@ -317,9 +307,7 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
                     <>
                       <a href={guide?.attributions.geoapify?.url ?? 'https://www.geoapify.com/'} target="_blank" rel="noopener noreferrer">
                         Powered by Geoapify
-                      </a>{' '}
-                      · © OpenStreetMap contributors
-                    </>
+                      </a>{` · © OpenStreetMap contributors`}</>
                   ) : live.nearbyFood.source === 'OpenStreetMap' ? (
                     '© OpenStreetMap contributors'
                   ) : (
@@ -339,7 +327,7 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
                       {(routed ? routed.mode === 'walk' : l.mode === 'walk') ? '🚶' : l.mode === 'unknown' ? '↔️' : '🚇'} {l.from} → {l.to}:{' '}
                       {routed ? (
                         <>
-                          {routedLabel(routed)}{' '}
+                          {`${routedLabel(routed)} `}
                           <small className={s.checked}>
                             {guide?.attributions.geoapify && (
                               <a href={guide.attributions.geoapify.url} target="_blank" rel="noopener noreferrer">
@@ -371,15 +359,13 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
                   <iframe src={e.embedUrl} title={`TikTok by ${e.creator}`} loading="lazy" allow="encrypted-media; fullscreen" />
                   <figcaption>
                     <a href={e.url} target="_blank" rel="noopener noreferrer">
-                      {e.creator} on TikTok
-                    </a>
+                      {`${e.creator} on TikTok`}</a>
                     {e.note ? ` · ${e.note}` : ''}
                   </figcaption>
                 </figure>
               ) : (
                 <a key={e.url} className={s.linkBtn} href={e.url} target="_blank" rel="noopener noreferrer">
-                  {e.creator} on Instagram{e.note ? ` · ${e.note}` : ''} ↗
-                </a>
+                  {`${e.creator} on Instagram${e.note ? ` · ${e.note}` : ''} ↗`}</a>
               )
             )}
           </div>

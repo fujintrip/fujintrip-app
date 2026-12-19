@@ -71,16 +71,14 @@ export function TripadvisorFoldout({ name, city, category, planKey }: { name: st
               // eslint-disable-next-line @next/next/no-img-element
               <img src={place.ratingImageUrl} alt={place.rating !== null ? `${place.rating} of 5 bubbles` : 'Tripadvisor rating'} width={88} height={16} />
             ) : place.rating !== null ? (
-              <b>{place.rating.toFixed(1)} of 5</b>
+              <b>{`${place.rating.toFixed(1)} of 5`}</b>
             ) : null}
             <a href={place.url} target="_blank" rel="noopener noreferrer">
-              {place.reviewCount !== null ? `${place.reviewCount.toLocaleString('en-US')} reviews` : place.name} on Tripadvisor ↗
-            </a>
+              {`${place.reviewCount !== null ? `${place.reviewCount.toLocaleString('en-US')} reviews` : place.name} on Tripadvisor ↗`}</a>
           </div>
           {place.ranking && (
             <p className={s.taMeta}>
-              {place.ranking}
-              {place.rankingAsOf ? ` (as of ${place.rankingAsOf})` : ''}
+              {`${place.ranking}${place.rankingAsOf ? ` (as of ${place.rankingAsOf})` : ''}`}
             </p>
           )}
           {place.photos.length > 0 && (
@@ -124,13 +122,10 @@ export function TripadvisorFoldout({ name, city, category, planKey }: { name: st
               ))}
             </ul>
           )}
-          <p className={s.taMeta}>
-            Ratings, reviews and photos from{' '}
+          <p className={s.taMeta}>{`Ratings, reviews and photos from `}
             <a href={place.url} target="_blank" rel="noopener noreferrer">
               Tripadvisor
-            </a>
-            , checked {new Date(place.checkedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.
-          </p>
+            </a>{`, checked ${new Date(place.checkedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`}</p>
         </div>
       )}
     </details>

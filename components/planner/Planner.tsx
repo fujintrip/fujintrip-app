@@ -36,9 +36,10 @@ import { readSaved, toggleSaved, writeSaved, type SavedPlace } from './saved';
 import { plannerFonts } from './fonts';
 import { changeNote, pickNote, termsOf, tripAction, waitLine, stepCount } from '../../lib/plannerUi';
 import { chosenFrom } from '../../lib/choices';
+import { withoutOldTotals } from '../../lib/sayGuard';
 import { tripExtras, type Extra } from '../../lib/planBookings';
 import { draftPick, type Idea } from '../../lib/planAssembly';
-import { countedTurns, nextStep, pruneChoices, samePlace, stayCity } from '../../lib/offerGuard';
+import { countedTurns, nextStep, ownPicks, pruneChoices, samePlace, stayCity } from '../../lib/offerGuard';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
 import { useAccount } from '../AccountGate';
 import { ArrowUp, Heart, Mic, Moon, Plus, Square, Sun, X } from 'lucide-react';
@@ -252,7 +253,12 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         const saved = JSON.parse(raw) as Saved;
         if (saved.v === 1) {
           setMessages((saved.messages ?? []).filter((m) => m.content || m.error || m.gate));
-          setTrip(saved.trip ? sanitizeTrip(saved.trip) : null);
+          // What an older version left here is brought to today's rules: the
+          // plan's nights and cities are checked again, and picks that belong
+          // to another trip don't come back.
+          const plan = saved.trip ? sanitizeTrip(saved.trip) : null;
+          const kept = ownPicks(plan, sanitizeChosen(saved.choices));
+          setTrip(plan);
           setFlights(saved.flights ?? null);
           setStays(saved.stays ?? {});
           setActivities(saved.activities && typeof saved.activities === 'object' ? saved.activities : {});
@@ -260,8 +266,9 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           setSave(saved.save ?? NEW_SAVE);
           setOffer(saved.offer ?? null);
           setTripAt(saved.tripAt ?? null);
-          setChoices(sanitizeChosen(saved.choices));
-          setHistory(saved.history && typeof saved.history === 'object' ? saved.history : {});
+          choicesRef.current = kept;
+          setChoices(kept);
+          setHistory(kept.length && saved.history && typeof saved.history === 'object' ? saved.history : {});
           setPlanShown(saved.planShown === true);
         }
       }
@@ -396,6 +403,17 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
       // only these — never the old trip's fares, rates or tips.
       let planNow = trip;
       const found: { flights: FlightsResult | null; stays: Record<string, StaysResult>; activities: Record<string, ActivitiesResult>; evidence: Evidence } = { flights: null, stays: {}, activities: {}, evidence: EMPTY_EVIDENCE };
+      const closeTrip = () => {
+        setOffer(null);
+        setPlanShown(false);
+        changing.current = null;
+        synced.current = '';
+        choicesRef.current = [];
+        setChoices([]);
+        setHistory({});
+        setSave((prev) => ({ ...NEW_SAVE, visibility: prev.visibility }));
+        setOpenedBooking(false);
+      };
       const watchdog = setInterval(() => {
         if (Date.now() - lastData > 90_000 || Date.now() - startedAt > 300_000) {
           timedOut = true;
@@ -442,23 +460,28 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
               case 'status':
                 patchLast((m) => ({ ...m, status: String(ev.label ?? '') }));
                 break;
+              case 'new':
+                // The message asks for another trip: the open one, its bar and
+                // its total go now, whatever the reply brings. Undo brings it back.
+                closeTrip();
+                setTrip(null);
+                setTripAt(null);
+                setFlights(null);
+                setStays({});
+                setActivities({});
+                setEvidence(EMPTY_EVIDENCE);
+                planNow = null;
+                if (trip) setUndo({ text: 'Started a new trip', snap });
+                break;
               case 'trip':
                 // A new destination is a new trip: the old picks, their
                 // step history and the old saved trip don't carry over.
                 if (ev.fresh === true) {
-                  setOffer(null);
-                  setPlanShown(false);
-                  changing.current = null;
-                  synced.current = '';
-                  choicesRef.current = [];
-                  setChoices([]);
-                  setHistory({});
+                  closeTrip();
                   setFlights(found.flights);
                   setStays(found.stays);
                   setActivities(found.activities);
                   setEvidence(found.evidence);
-                  setSave((prev) => ({ ...NEW_SAVE, visibility: prev.visibility }));
-                  setOpenedBooking(false);
                   if (trip) setUndo({ text: `Started a new trip: ${(ev.trip as TripPlan).title}`, snap });
                 } else {
                   // New dates or party: a live price picked earlier isn't live any more.
@@ -798,6 +821,8 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const toGo = trip && !readyMade ? nextStep(choices, trip) : null;
   const extras = useMemo(() => tripExtras(affiliates), [affiliates]);
   const failed = Boolean(messages[messages.length - 1]?.error);
+  // An earlier reply's total goes once the trip's own is another one.
+  const realSums = [chosenTotal(choices).totalUsd, ...(trip?.budgetUsd ? [trip.budgetUsd] : [])];
   // A pick whose reply brought no next cards never leaves the traveler stuck.
   const upNext = !busy && !openOffer && toGo && !failed ? toGo : null;
   const upNextNoun = upNext ? nounOf(upNext) : undefined;
@@ -886,7 +911,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           )}
           {!empty && saved.length > 0 && (
             <button type="button" className={s.textBtn} onClick={() => setSheet('saved')} aria-label={`Saved places, ${saved.length}`}>
-              <Heart size={16} aria-hidden /> {saved.length}
+              <Heart size={16} aria-hidden />{` ${saved.length}`}
             </button>
           )}
           <Link href="/trips" className={s.textBtn}>
@@ -935,15 +960,14 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                         <img src={FUJIN_ART} alt="" />
                       </span>
                       <div className={s.aiMsg}>
-                        {m.content && <RichText text={m.content} />}
+                        {m.content && <RichText text={withoutOldTotals(m.content, realSums)} />}
                         {m.status && (
                           <div className={s.status}>
                             <span className={s.typing} aria-hidden>
                               <i />
                               <i />
                               <i />
-                            </span>{' '}
-                            {/(Checking|Finding|Lining)/.test(m.status) ? '' : m.status}
+                            </span>{` ${/(Checking|Finding|Lining)/.test(m.status) ? '' : m.status}`}
                           </div>
                         )}
                         {m.note && (
@@ -952,8 +976,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                             {last && !busy && m.note.reprice.filter((x) => choices.some((c) => c.step === x)).map((x) => {
                               const noun = FLOW_STEPS.find((f) => f.key === x)?.noun ?? x;
                               return (
-                                <button key={x} type="button" className={s.linklike} onClick={() => send(`Show me other ${noun} options: priced for the new trip.`)}>
-                                  Re-price {noun}
+                                <button key={x} type="button" className={s.linklike} onClick={() => send(`Show me other ${noun} options: priced for the new trip.`)}>{`Re-price ${noun}`}
                                 </button>
                               );
                             })}
@@ -1017,8 +1040,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
             {!gated && !busy && !openOffer && !extrasOpen && !failed && trip && (
               <div className={s.nextRow}>
                 {upNextNoun && (
-                  <button type="button" className={s.smallBtn} onClick={() => send(`Next: show me ${upNextNoun} options.`, undefined, { tap: true })}>
-                    Next: {upNextNoun}
+                  <button type="button" className={s.smallBtn} onClick={() => send(`Next: show me ${upNextNoun} options.`, undefined, { tap: true })}>{`Next: ${upNextNoun}`}
                   </button>
                 )}
                 {upNextNoun && choices.length > 0 && previous && (
@@ -1211,7 +1233,7 @@ function Composer({
 function SignUpCard() {
   return (
     <div className={s.gateCard}>
-      <b>You&apos;ve used your {FREE_MESSAGES} free typed messages</b>
+      <b>{`You've used your ${FREE_MESSAGES} free typed messages`}</b>
       <p>Create a free account to keep chatting and download your trip as a PDF. No password: we email you a sign-in link. Your plan and choices stay here either way.</p>
       <div className={s.unlockBtns}>
         <a className={s.bookBtn} href={signUpHref}>

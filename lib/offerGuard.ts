@@ -13,7 +13,8 @@
 import type { OfferedOptions } from './plannerAgent';
 import { normPlace } from './normPlace';
 import { hasGround, railProblem } from './railRoutes';
-import { MULTI_STEPS, type ChosenItem, type TripPlan } from './tripPlan';
+import { foodTitle, stopOf } from './placeFit';
+import { kmBetween, MULTI_STEPS, nightsText, stayFactsFor, stayNights, tripNights, type ChosenItem, type TripPlan } from './tripPlan';
 
 export const PRICED_STEPS = new Set(['arrival', 'flights', 'stay', 'activities', 'cruise', 'food', 'ground']);
 
@@ -35,6 +36,7 @@ export type OfferCheck = {
   misplaced?: number; // how often this reply was sent back for that
   railRetries?: number; // how often it was sent back for a missing train
   told?: string; // everything the traveler wrote
+  fitRetries?: number; // how often it was sent back for nights or unnamed restaurants
   homeRetries?: number; // how often it was sent back for flying home from the wrong city
 };
 
@@ -74,7 +76,7 @@ export function offerProblem(offered: OfferedOptions, check: OfferCheck): string
   // A stay is decided per stop: cards for a stop without one are welcome.
   const offeredCity = offered.options.find((o) => o.city)?.city;
   const openStay = step === 'stay' && check.trip ? openStays(check.trip, check.chosen) : [];
-  if (openStay.length && (!offeredCity || openStay.some((c) => samePlace(c, offeredCity)))) return priceProblem(offered, check);
+  if (openStay.length && (!offeredCity || openStay.some((c) => samePlace(c, offeredCity)))) return (check.fitRetries ? null : fitProblem(offered, check.trip)) ?? priceProblem(offered, check);
   const decided = check.chosen.find((c) => c.step === step && (step !== 'stay' || !c.city || !offeredCity || samePlace(c.city, offeredCity))) ?? (step === 'stay' ? check.chosen.find((c) => c.step === step) : undefined);
   // Tapping a card is a pick, even when its label says "another" or "upgrade".
   const tapped = check.chosen.some((c) => c.label === check.lastUser.trim());
@@ -82,7 +84,7 @@ export function offerProblem(offered: OfferedOptions, check: OfferCheck): string
     const what = decided.own ? (decided.label === 'Skipped' ? 'skipped it' : 'is arranging it themselves') : `picked "${decided.label}"`;
     return `The traveler already decided the ${step} step (${what}). Don't offer it again: build that choice into the plan and move on to the next step not yet decided.`;
   }
-  return (check.homeRetries ? null : homeProblem(offered, check.trip, check.told)) ?? priceProblem(offered, check);
+  return (check.homeRetries ? null : homeProblem(offered, check.trip, check.told)) ?? (check.fitRetries ? null : fitProblem(offered, check.trip)) ?? priceProblem(offered, check);
 }
 
 function priceProblem(offered: OfferedOptions, check: OfferCheck): string | null {
@@ -98,6 +100,75 @@ function priceProblem(offered: OfferedOptions, check: OfferCheck): string | null
     }
   }
   return null;
+}
+
+const NIGHT_WORDS = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen'.split(' ');
+const NIGHTS = new RegExp(`\\b(\\d{1,2}|${NIGHT_WORDS.join('|')})([- ])nights?\\b`, 'gi');
+const countOf = (x: string) => (NIGHT_WORDS.indexOf(x.toLowerCase()) + 1 || Number(x));
+const cityOf = (offered: OfferedOptions) => offered.options.find((o) => o.city)?.city ?? null;
+
+/** Stay cards priced for other nights than the trip has there, or food cards that name no restaurant. */
+export function fitProblem(offered: OfferedOptions, trip: TripPlan | null | undefined): string | null {
+  if (offered.step === 'stay' && trip) {
+    const n = stayNights(trip, cityOf(offered));
+    const said = offered.options.flatMap((o) => [o.label, o.detail, ...(o.facts ?? [])]).flatMap((x) => [...x.matchAll(NIGHTS)].map((m) => countOf(m[1])));
+    if (n && said.some((x) => x !== n)) return `Wrong nights: the trip sleeps ${nightsText(n)} in ${cityOf(offered) ?? trip.stops[0].city}${trip.stops.filter((s) => s.nights > 0 && samePlace(s.city, cityOf(offered) ?? '')).length > 1 ? ' (all visits together)' : ''}. Call offer_options for that stay again with est_usd for ${nightsText(n)}.`;
+  }
+  if (offered.step === 'food' && offered.options.filter((o) => foodTitle(o.label, o.place, o.city)).length < 3) {
+    return 'Wrong food cards: every card is one real, named restaurant, café or market. Call offer_options for food again with three, the exact name in label and in place, and its city.';
+  }
+  return null;
+}
+
+/**
+ * The cards as they may be shown: a stay says the nights the trip has there
+ * (an estimate made for other nights is brought to them, night for night),
+ * a food card is named after its restaurant, a day is one in that city.
+ */
+export function fitCards(offered: OfferedOptions, trip: TripPlan | null): OfferedOptions {
+  if (offered.step === 'stay' && trip) {
+    const n = stayNights(trip, cityOf(offered));
+    const fix = (x: string) => (n ? x.replace(NIGHTS, (all, num: string, gap: string) => (countOf(num) === n ? all : `${n}${gap}night${gap === '-' || n === 1 ? '' : 's'}`)) : x);
+    return { ...offered, question: fix(offered.question), options: offered.options.map((o) => {
+      const said = [o.label, o.detail, ...(o.facts ?? [])].flatMap((x) => [...x.matchAll(NIGHTS)].map((m) => countOf(m[1]))).find((x) => x > 0);
+      const est = n && said && said !== n && typeof o.estUsd === 'number' ? { estUsd: Math.round((o.estUsd / said) * n) } : {};
+      return { ...o, ...est, label: fix(o.label), detail: fix(o.detail), ...(o.ref ? {} : { facts: stayFactsFor(trip, o.city ?? cityOf(offered), o.facts) }) };
+    }) };
+  }
+  if (offered.step !== 'food' && offered.step !== 'activities') return offered;
+  const options = offered.options.flatMap((o) => {
+    const label = offered.step === 'food' ? foodTitle(o.label, o.place, o.city) : o.label;
+    if (!label) return [];
+    const at = trip ? stopOf(trip.stops, { title: o.label, place: o.place, city: o.city, lat: o.lat, lng: o.lng }, trip.food) : null;
+    const day = trip && o.day ? trip.days[o.day - 1] : undefined;
+    const { day: _, ...rest } = o;
+    return [{ ...rest, label: label.slice(0, 80), ...(o.day && (!trip || (day && (!at || samePlace(day.city, at)))) ? { day: o.day } : {}) }];
+  });
+  return { ...offered, options };
+}
+
+/** Nights of the trip the traveler's stays really cover. */
+export function coveredNights(trip: TripPlan, chosen: ChosenItem[]): number {
+  const stays = chosen.filter((c) => c.step === 'stay');
+  if (!stays.some((c) => !c.own)) return 0;
+  const open = openStays(trip, chosen);
+  const cities = trip.stops.filter((s) => s.nights > 0).map((s) => s.city).filter((c, i, all) => all.findIndex((x) => samePlace(x, c)) === i);
+  if (!cities.length) return tripNights(trip);
+  const own = (c: string) => stays.some((x) => x.own && (x.city ? samePlace(x.city, c) : !stays.some((y) => !y.own && y.city && samePlace(y.city, c))));
+  return cities.filter((c) => !open.includes(c) && !own(c)).reduce((n, c) => n + stayNights(trip, c), 0);
+}
+
+/**
+ * Picks kept in the browser that belong to another trip (Dec 19, 2026: an
+ * old chat's picks sat under a new plan): when none of those with a city is
+ * on this trip, none of them is this trip's.
+ */
+export function ownPicks(trip: TripPlan | null, chosen: ChosenItem[]): ChosenItem[] {
+  if (!trip?.stops.length) return chosen;
+  const here = [...trip.stops.map((s) => s.city), ...trip.days.map((d) => d.city)];
+  const placed = chosen.filter((c) => c.city && (c.step === 'stay' || MULTI_STEPS.has(c.step)));
+  const ours = (c: ChosenItem) => here.some((h) => samePlace(h, c.city as string)) || (typeof c.lat === 'number' && typeof c.lng === 'number' && trip.stops.some((s) => kmBetween(s, { lat: c.lat as number, lng: c.lng as number }) <= 150));
+  return placed.length && !placed.some(ours) ? [] : chosen;
 }
 
 export { normPlace };

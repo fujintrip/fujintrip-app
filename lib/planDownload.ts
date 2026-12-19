@@ -10,6 +10,7 @@
 // charges or shows a price for it today.
 import type { TripPlan } from './tripPlan';
 import { chosenTotal, formatUsd, tripNights } from './tripPlan';
+import { coveredNights } from './offerGuard';
 import type { AffiliateConfig } from './bookLinks';
 import { assemblePlan, type PlanLine } from './planAssembly';
 import { coverage, sourceLine } from './priceLabel';
@@ -95,7 +96,7 @@ export function planToPdf(
         { bold: true, size: 11.5, gapAfter: 1 }
       );
     }
-    const covers = coverage(chosen, chosen.some((c) => c.step === 'stay' && !c.own) ? nights : 0);
+    const covers = coverage(chosen, coveredNights(plan, chosen));
     doc.text(`Covered: ${covers.covered}. Not covered: ${covers.not}.`, { size: 9.5, color: grey });
     doc.text('Prices are as checked and can change. You book and pay on each partner’s site; FujinTrip never takes payment.', { size: 9, color: grey });
   }

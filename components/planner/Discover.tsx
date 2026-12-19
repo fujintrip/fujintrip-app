@@ -52,10 +52,10 @@ function ReadyCard({ trip: t, onUse, busy }: { trip: ReadyTrip; onUse: (t: Ready
       <h3>{t.title}</h3>
       {t.stops.length > 1 && <p>{t.stops.join(' → ')}</p>}
       <p className={s.muted2}>
-        {t.nights} night{t.nights === 1 ? '' : 's'} · {t.stops.length} stay{t.stops.length === 1 ? '' : 's'} · {t.experiences} experience{t.experiences === 1 ? '' : 's'}
+        {`${t.nights} night${t.nights === 1 ? '' : 's'} · ${t.stops.length} stay${t.stops.length === 1 ? '' : 's'} · ${t.experiences} experience${t.experiences === 1 ? '' : 's'}`}
       </p>
       <p>
-        <b className={s.num}>~${t.perPerson.toLocaleString('en-US')}</b> per person
+        <b className={s.num}>{`~\$${t.perPerson.toLocaleString('en-US')}`}</b> per person
         <small>Best value estimate · flights included</small>
       </p>
       <button type="button" className={s.selectBtn} disabled={busy} onClick={() => onUse(t)} aria-label={`Make ${t.title} yours`}>
@@ -81,7 +81,7 @@ export function Discover({ trips, onUse, busy }: { trips: ReadyTrip[]; onUse: (t
           if (!n) return null;
           return (
             <button key={f.label} type="button" className={s.chipSm} aria-pressed={i === filter} onClick={() => { setFilter(i); setPage(0); }}>
-              {f.label} <small>{n}</small>
+              {`${f.label} `}<small>{n}</small>
             </button>
           );
         })}

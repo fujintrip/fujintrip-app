@@ -74,6 +74,7 @@ export type LineActions = { busy: boolean; onChange: (item: ChosenItem) => void;
 function Line({ line, pin, on, photo, act, onPoint }: { line: PlanLine; pin: string; on: boolean; photo: KeptPhoto | null; act: LineActions; onPoint: (key: string | null, tapped: boolean) => void }) {
   const { item } = line;
   const placed = line.lat !== null && line.lng !== null;
+  const elsewhere = Boolean(line.place) && line.place !== line.title;
   return (
     <li className={`${s.planLine} ${on ? s.actOn : ''}`} data-pin={pin} data-line={line.step} data-derived={line.derived || undefined} onMouseEnter={() => onPoint(pin, false)} onMouseLeave={() => onPoint(null, false)}>
       <Thumb photo={photo} kind={drawnAs(line.kind, line.title)} name={line.place || line.title} />
@@ -88,22 +89,18 @@ function Line({ line, pin, on, photo, act, onPoint }: { line: PlanLine; pin: str
         )}
         {(line.facts.length > 0 || line.place) && (
           <small>
-            {line.facts.join(' · ')}
-            {line.place && line.place !== line.title && (
-              <>
-                {line.facts.length ? ' · ' : ''}
-                <a className={s.actPlace} href={googleMapsUrl(line.place, line.city)} target="_blank" rel="noopener noreferrer">
-                  {line.place}
-                </a>
-              </>
+            {`${line.facts.join(' · ')}${elsewhere && line.facts.length ? ' · ' : ''}`}
+            {elsewhere && (
+              <a className={s.actPlace} href={googleMapsUrl(line.place, line.city)} target="_blank" rel="noopener noreferrer">
+                {line.place}
+              </a>
             )}
           </small>
         )}
         {line.description && <p>{line.description}</p>}
         {item && item.usd !== null && (
           <small>
-            {sourceLine(item)}
-            {item.terms ? `. ${item.terms}` : ''}
+            {`${sourceLine(item)}${item.terms ? `. ${item.terms}` : ''}`}
           </small>
         )}
       </div>
@@ -142,18 +139,14 @@ export function PlanDays({ plan, photos, weather, focusKey, onPoint, act, more }
             <header className={s.planDayHead}>
               <span className={s.dayNum}>{d.day}</span>
               <span className={s.dayHeadText}>
-                <span className={s.dayKicker}>
-                  Day {d.day}
-                  {d.date ? ` · ${niceDate(d.date)}` : ''} · {d.city}
+                <span className={s.dayKicker}>{`Day ${d.day}${d.date ? ` · ${niceDate(d.date)}` : ''} · ${d.city}`}
                 </span>
                 <b>{d.title}</b>
               </span>
               {w && (
                 <span className={s.dayWeather}>
-                  {Math.round(w.tempMaxC * 1.8 + 32)}°/{Math.round(w.tempMinC * 1.8 + 32)}°F
-                  <small>
-                    {w.summary}
-                    {w.rainChancePct !== null ? `, ${w.rainChancePct}% rain` : ''}
+                  {`${Math.round(w.tempMaxC * 1.8 + 32)}°/${Math.round(w.tempMinC * 1.8 + 32)}°F`}<small>
+                    {`${w.summary}${w.rainChancePct !== null ? `, ${w.rainChancePct}% rain` : ''}`}
                   </small>
                 </span>
               )}
@@ -172,7 +165,7 @@ export function PlanDays({ plan, photos, weather, focusKey, onPoint, act, more }
               <details className={s.lazyFold}>
                 <summary>
                   <b>Ideas for this day</b>
-                  <small>{d.ideas.length}, not in your plan or total</small>
+                  <small>{`${d.ideas.length}, not in your plan or total`}</small>
                 </summary>
                 <ul className={s.ideaList}>
                   {d.ideas.map((x) => (
@@ -232,7 +225,7 @@ export function PhotoCredits({ plan, photos }: { plan: AssembledPlan; photos: Re
           ) : (
             name
           )}{' '}
-          ({[p.credit, p.license, p.source].filter(Boolean).join(', ')})
+          {`(${[p.credit, p.license, p.source].filter(Boolean).join(', ')})`}
         </span>
       ))}
     </p>

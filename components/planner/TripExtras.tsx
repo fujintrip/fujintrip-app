@@ -110,16 +110,13 @@ export function ReadyPlans({ cards, onOpen }: { cards: LibraryCard[]; onOpen: (i
   if (!cards.length) return null;
   return (
     <div className={s.readyPlans}>
-      <b>⚡ Ready now — {cards.length} plan{cards.length === 1 ? '' : 's'} other travelers made</b>
+      <b>{`⚡ Ready now — ${cards.length} plan${cards.length === 1 ? '' : 's'} other travelers made`}</b>
       {cards.map((c) => (
         <button key={c.id} type="button" className={s.readyPlan} onClick={() => onOpen(c.id)}>
           <span>
             <b>{c.title}</b>
             <small>
-              {c.days} days · {c.pace}
-              {c.bestValueUsd !== null ? ` · ≈ $${c.bestValueUsd.toLocaleString('en-US')}` : ''}
-              {c.reviewCount ? ` · ★ ${c.avgOverall} (${c.reviewCount})` : ''}
-              {c.reuseCount ? ` · used ${c.reuseCount}×` : ''}
+              {`${c.days} days · ${c.pace}${c.bestValueUsd !== null ? ` · ≈ $${c.bestValueUsd.toLocaleString('en-US')}` : ''}${c.reviewCount ? ` · ★ ${c.avgOverall} (${c.reviewCount})` : ''}${c.reuseCount ? ` · used ${c.reuseCount}×` : ''}`}
             </small>
           </span>
           <span className={s.readyOpen}>Open</span>
@@ -182,8 +179,7 @@ export function SourcesPanel({
             <Link key={t.id} href={`/trips/${t.id}`} className={s.pastTrip}>
               <b>{t.title}</b>
               <small>
-                {t.days} days · {t.avgOverall ? `${t.avgOverall}★ (${t.reviewCount})` : 'no reviews yet'}
-                {t.reuseCount ? ` · reused ${t.reuseCount}×` : ''}
+                {`${t.days} days · ${t.avgOverall ? `${t.avgOverall}★ (${t.reviewCount})` : 'no reviews yet'}${t.reuseCount ? ` · reused ${t.reuseCount}×` : ''}`}
               </small>
             </Link>
           ))}
@@ -205,15 +201,13 @@ export function VideoStrip({ videos }: { videos: VideosResult | null }) {
             {v.thumbnail && <img src={v.thumbnail} alt="" loading="lazy" />}
             <b>{v.title}</b>
             <small>
-              {v.channel}
-              {v.publishedAt ? ` · ${v.publishedAt.slice(0, 7)}` : ''}
+              {`${v.channel}${v.publishedAt ? ` · ${v.publishedAt.slice(0, 7)}` : ''}`}
             </small>
           </a>
         ))}
       </div>
       <p className={s.fineprint}>
-        {videos.checkedAt ? `List ${checkedLabel(videos.checkedAt)}. ` : ''}Videos from YouTube; opening one takes you to YouTube (
-        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">
+        {`${videos.checkedAt ? `List ${checkedLabel(videos.checkedAt)}. ` : ''}Videos from YouTube; opening one takes you to YouTube (`}<a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">
           YouTube Terms of Service
         </a>
         ).
@@ -277,8 +271,7 @@ export function useDayRatings(day: { city: string; activities: { title: string; 
 export function RatingChip({ rating }: { rating: Rating | undefined }) {
   if (!rating) return null;
   return (
-    <a className={s.gChip} href={rating.mapsUrl ?? '#'} target="_blank" rel="noopener noreferrer" title={`${rating.name} on Google Maps`}>
-      ★ {rating.rating.toFixed(1)} <small>({rating.reviewCount.toLocaleString('en-US')}) · Google{rating.checkedAt ? ` · ${checkedLabel(rating.checkedAt)}` : ''}</small>
+    <a className={s.gChip} href={rating.mapsUrl ?? '#'} target="_blank" rel="noopener noreferrer" title={`${rating.name} on Google Maps`}>{`★ ${rating.rating.toFixed(1)} `}<small>{`(${rating.reviewCount.toLocaleString('en-US')}) · Google${rating.checkedAt ? ` · ${checkedLabel(rating.checkedAt)}` : ''}`}</small>
     </a>
   );
 }
@@ -297,8 +290,7 @@ export function LocalGuide({ trip, tips }: { trip: TripPlan; tips: TipsResult[] 
       <div>
         <b>{p.name}</b>
         <small>
-          {p.city}
-          {p.note ? ` · ${p.note}` : ''}
+          {`${p.city}${p.note ? ` · ${p.note}` : ''}`}
         </small>
       </div>
       <RatingChip rating={ratings[`${p.city}|${p.name}`]} />

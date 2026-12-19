@@ -76,7 +76,8 @@ test('sanitizeTrip: bad values are clamped or dropped, never trusted', () => {
 
 test('sanitizeTrip: days are renumbered from 1, whatever the model sent', () => {
   const t = sanitizeTrip({ ...good, days: [{ ...good.days[0], day: 7 }, { ...good.days[0], day: 7 }] });
-  assert.deepEqual(t.days.map((d) => d.day), [1, 2]);
+  // Its stops and dates agree on 5 nights, so the missing days are there too.
+  assert.deepEqual(t.days.map((d) => d.day), [1, 2, 3, 4, 5, 6]);
 });
 
 test('stopDates: check-in/out walk forward from the start date', () => {

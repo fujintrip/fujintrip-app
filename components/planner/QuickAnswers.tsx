@@ -76,8 +76,7 @@ export function QuickAnswers({ ask, adults, children, busy, onAnswer }: { ask: A
     return (
       <div className={s.quick} role="group" aria-label="How old are the kids?">
         {filled.map((v, i) => (
-          <label key={i} className={s.ageBox}>
-            Kid {i + 1}
+          <label key={i} className={s.ageBox}>{`Kid ${i + 1}`}
             <select value={v} onChange={(e) => setAges(filled.map((x, k) => (k === i ? e.target.value : x)))}>
               <option value="">Age</option>
               {Array.from({ length: 18 }, (_, y) => (

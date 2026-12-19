@@ -76,7 +76,7 @@ test('offer_options: a real tool; parsed safely; the step cards stay with the pl
   assert.equal(parseOfferedOptions(null), null);
   assert.equal(parseOfferedOptions({ options: Array.from({ length: 9 }, (_, i) => ({ label: `P${i}`, detail: '' })) }).options.length, 4);
   const route = src('../app/api/planner/route.ts');
-  assert.match(route, /send\(\{ type: 'options', result: offered \}\)/);
+  assert.match(route, /send\(\{ type: 'options', result: shown \}\)/);
   assert.match(planner, /case 'options':/);
   assert.doesNotMatch(planner, /case 'trip':[\s\S]{0,120}setOffer\(null\)/, 'a plan no longer hides the next step\'s options');
   assert.match(planner, /setOffer\(\(o\) => \(o && !o\.picked && !o\.options\.some\(\(x\) => x\.label === text\) \? null : o\)\)/, 'typing instead of tapping answers the cards');

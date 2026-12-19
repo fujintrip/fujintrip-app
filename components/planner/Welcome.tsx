@@ -72,7 +72,7 @@ export function Welcome({
       <div className={s.below}>
         {dueReview && (
           <Link href={`/trips/${dueReview.id}#review`} className={s.reviewNudge}>
-            <b>How was {dueReview.title}?</b>
+            <b>{`How was ${dueReview.title}?`}</b>
             <small>Tell the next traveler what worked. It takes a minute.</small>
           </Link>
         )}

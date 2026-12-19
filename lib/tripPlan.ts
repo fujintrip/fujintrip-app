@@ -6,6 +6,8 @@
 // Pure functions only: shared by the API route, the client and tests.
 
 import { normPlace } from './normPlace';
+import { foodTitle, restaurantName, stopNear, stopOf } from './placeFit';
+export { stopNear };
 export const ACTIVITY_KINDS = [
   'sight',
   'food',
@@ -34,6 +36,7 @@ export type TripActivity = {
   lng: number | null;
   durationMin: number | null;
   estCostUsd: number | null; // per person, estimate
+  city?: string; // the city the place is in, as the planner said it
 };
 
 export type TripDay = {
@@ -213,10 +216,12 @@ export function sanitizeActivity(v: unknown): TripActivity | null {
     lng: la !== null && ln !== null ? ln : null,
     durationMin: dur !== null && dur > 0 && dur <= 24 * 60 ? Math.round(dur) : null,
     estCostUsd: money(a.estCostUsd),
+    ...(str(a.city, 80) ? { city: str(a.city, 80) } : {}),
   };
 }
 
-export function sanitizeTrip(v: unknown): TripPlan | null {
+/** `nights`: how long the traveler said the trip is, when they did. */
+export function sanitizeTrip(v: unknown, nights?: number | null): TripPlan | null {
   const t = obj(v);
   const stops = (Array.isArray(t.stops) ? t.stops : [])
     .map((s): TripStop | null => {
@@ -243,6 +248,11 @@ export function sanitizeTrip(v: unknown): TripPlan | null {
       const activities = (Array.isArray(o.activities) ? o.activities : [])
         .map(sanitizeActivity)
         .filter((a): a is TripActivity => a !== null)
+        // A meal names its restaurant, or it is left out.
+        .flatMap((a) => {
+          const title = a.kind === 'food' ? foodTitle(a.title, a.place, a.city ?? str(o.city, 80)) : a.title;
+          return title ? [{ ...a, title }] : [];
+        })
         .slice(0, 12);
       const city = str(o.city, 80);
       if (!city && activities.length === 0) return null;
@@ -289,7 +299,7 @@ export function sanitizeTrip(v: unknown): TripPlan | null {
       restaurants: (Array.isArray(f.restaurants) ? f.restaurants : [])
         .map(obj)
         .map((r) => ({ name: str(r.name, 100), area: str(r.area, 80), dish: str(r.dish, 80), priceLevel: str(r.priceLevel, 8) }))
-        .filter((r) => r.name)
+        .filter((r) => r.name && restaurantName(r.name, r.name, str(f.city, 80)))
         .slice(0, 6),
     }))
     .filter((f) => f.city && (f.dishes.length || f.restaurants.length))
@@ -313,7 +323,7 @@ export function sanitizeTrip(v: unknown): TripPlan | null {
     tips: (Array.isArray(t.tips) ? t.tips : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 8),
     food,
     ...(Array.isArray(t.chosen) ? { chosen: sanitizeChosen(t.chosen) } : {}),
-  });
+  }, nights);
 }
 
 const IATA = /^[A-Z]{3}$/;
@@ -392,8 +402,9 @@ export function sanitizeChosen(raw: unknown): ChosenItem[] {
     .map(obj)
     .map((c): ChosenItem | null => {
       const step = str(c.step, 20);
-      const label = str(c.label, 120);
-      if (!step || !label) return null;
+      const said = str(c.label, 120);
+      if (!step || !said) return null;
+      const label = step === 'food' && c.own !== true ? foodTitle(said, str(c.place, 100), str(c.city, 80)) ?? said : said;
       const url = str(c.bookUrl, 600);
       const priceKind = oneOf(c.priceKind, PRICE_KINDS, 'none');
       const usd = priceKind === 'none' ? null : money(c.usd);
@@ -458,18 +469,23 @@ const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00
 /**
  * One truth for dates, nights and days (Dec 16, 2026): the model could
  * say "5 days" with stops adding up to 3 nights and an end date a week
- * later. The day-by-day plan is what the traveler reads, so it wins:
- *  - nights = days − 1 (or the stops' sum for a 0–1 day draft);
- *  - each day's date = start + (day − 1);
+ * later. The traveler's own number wins; then the day-by-day plan, unless
+ * the stops and the dates agree with each other against it (Dec 19: an
+ * 8-night trip lost a night to a draft that was one day short).
+ *  - days = nights + 1, each day's date = start + (day − 1);
  *  - endDate = start + nights;
- *  - stop nights are trimmed / topped up at the end to add up to nights.
+ *  - stop nights are trimmed / topped up at the end to add up to nights;
+ *  - a count in the title says the same.
  */
-export function reconcileDates(trip: TripPlan): TripPlan {
+export function reconcileDates(trip: TripPlan, said?: number | null): TripPlan {
   const stopsSum = trip.stops.reduce((n, s) => n + s.nights, 0);
+  const span = trip.startDate && trip.endDate ? Math.round((Date.parse(trip.endDate) - Date.parse(trip.startDate)) / DAY_MS) : null;
   // A one-day draft doesn't define the trip's length; two or more days do.
-  const nights = trip.days.length >= 2 ? trip.days.length - 1 : stopsSum;
+  const drafted = trip.days.length >= 2 ? trip.days.length - 1 : stopsSum;
+  const asked = said && said > 0 && said <= 59 ? said : null;
+  const nights = asked ?? (stopsSum > 0 && stopsSum === span && stopsSum <= 59 ? stopsSum : drafted);
   let stops = trip.stops;
-  if (stops.length && trip.days.length >= 2 && stopsSum !== nights) {
+  if (stops.length && (trip.days.length >= 2 || asked) && stopsSum !== nights) {
     stops = stops.map((s) => ({ ...s }));
     let diff = nights - stopsSum;
     if (diff > 0) stops[stops.length - 1].nights += diff;
@@ -479,63 +495,92 @@ export function reconcileDates(trip: TripPlan): TripPlan {
       diff += take;
     }
   }
-  const days = alignDays(trip.days, stops);
+  const days = alignDays(trip.days.length >= 2 ? daysFor(trip.days, nights + 1) : trip.days, stops, trip.food);
+  const legs = new Set(stops.map((s) => s.nights));
+  const count = (text: string) =>
+    text.replace(/\b(\d{1,2})([- ])(nights?|days?)\b/gi, (all, n: string, gap: string, word: string) => {
+      const real = /^n/i.test(word) ? nights : nights + 1;
+      return Number(n) === real || legs.has(Number(n)) ? all : `${real}${gap}${word}`;
+    });
+  const base = trip.days.length >= 2 || asked ? { ...trip, title: count(trip.title), summary: count(trip.summary), stops } : { ...trip, stops };
   if (!trip.startDate) {
-    return { ...trip, stops, endDate: null, days: days.map((d) => ({ ...d, date: null })) };
+    return { ...base, endDate: null, days: days.map((d) => ({ ...d, date: null })) };
   }
   return {
-    ...trip,
-    stops,
+    ...base,
     endDate: addDays(trip.startDate, nights),
     days: days.map((d) => ({ ...d, date: addDays(trip.startDate as string, d.day - 1) })),
   };
 }
 
-const cityKey = normPlace;
-const NEAR_KM = 40;
-/** The stop a point lies in, when it lies in one. */
-export function stopNear(stops: TripStop[], at: { lat: number | null; lng: number | null }): TripStop | null {
-  if (at.lat === null || at.lng === null) return null;
-  const p = { lat: at.lat, lng: at.lng };
-  const near = stops.map((s) => ({ s, km: kmBetween(p, s) })).sort((a, b) => a.km - b.km)[0];
-  return near && near.km <= NEAR_KM ? near.s : null;
+/** As many days as the trip has: free days go in, or days come out, before the last one. */
+function daysFor(days: TripDay[], want: number): TripDay[] {
+  if (days.length === want || want < 2) return days;
+  const body = days.slice(0, -1);
+  const free = (): TripDay => ({ day: 0, date: null, city: body[body.length - 1].city, title: '', summary: '', activities: [] });
+  while (body.length > want - 1) body.pop();
+  while (body.length < want - 1) body.push(free());
+  return [...body, days[days.length - 1]].map((d, i) => ({ ...d, day: i + 1 }));
 }
 
+const cityKey = normPlace;
 /**
  * Every day is spent where that night's bed is (Dec 19, 2026: a plan slept
  * in Makkah while its days said Jeddah, with snorkeling in between). The
- * nights say the city; a thing to do in another stop moves to a day there.
- * A travel day may start in the city it leaves; a day trip elsewhere stays.
+ * nights say the city; a thing to do or eat in another stop moves to a day
+ * there, also off a travel day. A day trip to somewhere else stays.
  */
-export function alignDays(days: TripDay[], stops: TripStop[]): TripDay[] {
+export function alignDays(days: TripDay[], stops: TripStop[], food: CityFood[] = []): TripDay[] {
   const beds = stops.filter((s) => s.nights > 0);
   if (days.length < 2 || beds.length < 2) return days;
   const nights = beds.flatMap((s) => Array.from({ length: s.nights }, () => s));
   const bed = days.map((_, i) => nights[i] ?? beds[beds.length - 1]);
   const same = (a: string, b: string) => cityKey(a) === cityKey(b);
-  const out = days.map((d, i) => ({ ...d, city: bed[i].city, activities: [] as TripActivity[], touched: !same(d.city, bed[i].city) && beds.some((s) => same(s.city, d.city)) }));
-  const fits = (i: number, city: string) => same(bed[i].city, city) || (i > 0 && same(bed[i - 1].city, city));
+  // "Jeddah to Makkah" and "Jeddah Corniche" are days at a stop, not day trips.
+  const named = (city: string) => beds.some((s) => ` ${cityKey(city)} `.includes(` ${cityKey(s.city)} `));
+  const out = days.map((d, i) => ({ ...d, city: d.city && !named(d.city) ? d.city : bed[i].city, activities: [] as TripActivity[], touched: named(d.city) && !same(d.city, bed[i].city) }));
   days.forEach((d, i) => {
-    // A day named after a day-trip town keeps its name.
-    if (!beds.some((s) => same(s.city, d.city)) && d.city) out[i].city = d.city;
     for (const a of d.activities) {
-      const home = stopNear(beds, a)?.city ?? beds.find((s) => same(s.city, d.city))?.city ?? null;
-      if (!home || fits(i, home)) {
+      const travels = a.kind === 'transport' || a.kind === 'stay';
+      const home = travels ? beds.find((s) => same(s.city, d.city))?.city ?? null : stopOf(beds, a, food) ?? beds.find((s) => same(s.city, d.city))?.city ?? null;
+      if (!home || same(bed[i].city, home)) {
         out[i].activities.push(a);
         continue;
       }
+      // Getting there belongs to the day the bed changes, so it goes from any other.
+      if (travels) {
+        if (i > 0 && same(bed[i - 1].city, home)) out[i].activities.push(a);
+        else out[i].touched = true;
+        continue;
+      }
       out[i].touched = true;
-      // Getting there belongs to the day it was written for, so it goes.
-      if (a.kind === 'transport' || a.kind === 'stay') continue;
       const there = bed.map((s, k) => k).filter((k) => same(bed[k].city, home) && k < days.length - 1);
       const to = there.sort((x, y) => out[x].activities.length + days[x].activities.length - out[y].activities.length - days[y].activities.length || x - y)[0];
-      if (to !== undefined) {
+      if (to !== undefined && out[to].activities.length < 12) {
         out[to].activities.push(a);
         out[to].activities.sort((x, y) => x.time.localeCompare(y.time));
       }
     }
   });
   return out.map(({ touched, ...d }) => (touched ? { ...d, title: d.city, summary: '' } : d));
+}
+
+const inCity = (a: string, b: string) => {
+  const [x, y] = [cityKey(a), cityKey(b)];
+  return Boolean(x && y && (x === y || x.includes(y) || y.includes(x)));
+};
+/** Nights slept in this city, every visit counted; the whole trip when it has one stop. */
+export function stayNights(trip: Pick<TripPlan, 'stops'>, city: string | null | undefined): number {
+  const beds = trip.stops.filter((s) => s.nights > 0);
+  const exact = beds.filter((s) => city && cityKey(s.city) === cityKey(city));
+  const at = exact.length ? exact : beds.filter((s) => city && inCity(s.city, city));
+  return (at.length ? at : new Set(beds.map((s) => cityKey(s.city))).size === 1 ? beds : []).reduce((n, s) => n + s.nights, 0);
+}
+export const nightsText = (n: number) => `${n} night${n === 1 ? '' : 's'}`;
+/** A stay's facts with the nights this trip really has there; any other count goes. */
+export function stayFactsFor(trip: Pick<TripPlan, 'stops'>, city: string | null | undefined, facts: string[] = []): string[] {
+  const n = stayNights(trip, city);
+  return n ? [nightsText(n), ...facts.filter((f) => !/\bnights?\b/i.test(f))].slice(0, 3) : facts;
 }
 
 export function tripNights(trip: TripPlan): number {

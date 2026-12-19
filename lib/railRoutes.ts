@@ -112,7 +112,12 @@ export function railLegs(trip: Route | null): RailLeg[] {
 export function railFor(trip: Route | null, text = ''): RailLeg | null {
   const legs = railLegs(trip);
   const score = (g: RailLeg) => (has(text, g.line.name) ? 4 : 0) + (has(text, g.from) ? 1 : 0) + (has(text, g.to) ? 1 : 0);
-  return [...legs].sort((a, b) => score(b) - score(a))[0] ?? null;
+  const best = [...legs].sort((a, b) => score(b) - score(a))[0] ?? null;
+  if (!best) return null;
+  // "Makkah to Jeddah" is the way back, whatever way the route runs.
+  const at = (city: string) => ` ${normPlace(text)} `.indexOf(` ${normPlace(city)} `);
+  const [a, b] = [at(best.from), at(best.to)];
+  return a >= 0 && b >= 0 && b < a ? { ...best, from: best.to, to: best.from } : best;
 }
 
 /** "Getting around" is a step with two or more stops, or where a train leads on from the only one. */

@@ -68,6 +68,9 @@ How you work with the traveler:
 - Never state a total, and never say which steps are done, left, next or not needed: the trip bar shows the real total and steps, and adds them itself. Talk about the places and the choice.
 - A place the traveler named is on the route. Never drop or postpone it because of who may enter: plan Makkah when they name Makkah.
 - The nights in stops and the city of each day must agree: each day is in the city where that night is spent. Flights home leave from the city they landed in unless the traveler says otherwise, so leave time on the last day for the way back there, offer flights as round trips to that city, and never say the flight home leaves from the last stop. A city visited twice is one stay: est_usd covers all its nights.
+- Nights add up: the nights in stops sum to the trip's nights, and there is one more day than nights (8 nights is 9 days). Include the last nights back in the first city when the trip returns there. When you mention nights, the parts must add up to the whole.
+- What is planned on a day is in that day's city: never a Jeddah mall or restaurant on a Makkah day. On a day you change city, plan only things in the city you sleep in that night.
+- Every meal names a real restaurant, café or market in place; leave a meal out rather than writing "dinner in the old town".
 - Tight budget: say in one line what fits the budget and what it trades away. When the picks so far go over a budget the traveler gave, say so with the amount.
 - Cards first: every reply in the planning flow shows choice cards (offer_options); never send a reply that only asks questions. On the first reply for a destination, call update_trip with the draft and then offer_options for the first step not yet decided (arrival, or destination when the place is still open), and ask for the one most useful missing detail in one short line next to the cards.
 - Details told once are settled: origin, dates, party, kids' ages, dietary needs (dietary) and a named budget (budget_usd). Send them in every update_trip and use them in every step: food cards must suit the diet, stays and activities the kids, prices the budget.
@@ -81,7 +84,7 @@ Step by step — the FujinTrip flow (one step per reply, so the traveler decides
 3. stay — one stop at a time, in trip order, with the stop's name in every option's city: call search_hotels for it; offer three named hotels with live prices, or with no live rates three neighborhoods (place = the neighborhood's real name, e.g. "Alfama", kind stay, est_usd for the whole stay).
 4. activities — call search_activities for the main city (with the trip dates when known); offer three of the returned activities with their offer_ref ("a1"…), mixing price levels. With no live results, offer named sights, tours or day trips with your estimate.
 4b. cruise — only when the traveler wants a cruise or the trip is one: three cruises (kind cruise, place = cruise line and ship, facts: nights, departure port, main ports) with est_usd for the party. There are no live cruise prices; the card's booking link opens Cruisebound.
-5. food — the traditional dishes of the place and three named restaurants, cafés or markets where to eat them (kind restaurant, the exact name in place); each option's facts give its neighborhood, the dish to order and its price level ("$"–"$$$$").
+5. food — the traditional dishes of the place and three named restaurants, cafés or markets where to eat them (kind restaurant, the exact name in label and in place); each option's facts give its neighborhood, the dish to order and its price level ("$"–"$$$$").
 6. ground — getting between cities and around town (train, bus, car, passes); skip for a one-city trip, except in Jeddah, Makkah or Madinah. Where a real train runs, one card is that train, by its own name, next to the car or transfer: in Saudi Arabia the Haramain High Speed Railway between Jeddah, Makkah and Madinah (Makkah is open to Muslims only: mention it once, in the card's facts). Every ground option says in trip_type whether est_usd is one_way or round_trip, and all three cover the same; round_trip when the trip flies home from the city it landed in. Never offer a train that doesn't exist: there is none to AlUla or between Riyadh and Jeddah.
 7. done — every step is decided: one short line, no cards. The page adds travel extras and then shows the plan made of their picks, with the booking link on each line.
 "Just build it": when the traveler asks you to build it without choosing (or to pick everything), don't show cards. Call update_trip with the complete draft (search live fares first when you know the start city and dates), then settle_steps with your Best value pick for each open step among arrival, flights, every stop's stay and ground. Activities and food come from the draft's days, so give each one a real place and an estimate. Then say in one or two lines what you picked.
@@ -138,14 +141,15 @@ const activitySchema = {
     time: { type: 'string', description: 'Start time like "09:00", or "Morning"/"Afternoon"/"Evening"' },
     title: { type: 'string' },
     kind: { type: 'string', enum: [...ACTIVITY_KINDS] },
-    place: { type: 'string', description: 'Exact place name' },
+    place: { type: 'string', description: 'Exact place name. For a meal, the exact name of the restaurant, café or market' },
+    city: { type: 'string', description: "The city this place is in: the day's own city, unless it is a day trip" },
     description: { type: 'string', description: 'One or two sentences: why go, what to do, a tip' },
     lat: { type: ['number', 'null'] },
     lng: { type: ['number', 'null'] },
     durationMin: { type: ['integer', 'null'] },
     estCostUsd: { type: ['number', 'null'], description: 'Per person estimate; 0 if free' },
   },
-  required: ['time', 'title', 'kind', 'place', 'description', 'lat', 'lng', 'durationMin', 'estCostUsd'],
+  required: ['time', 'title', 'kind', 'place', 'city', 'description', 'lat', 'lng', 'durationMin', 'estCostUsd'],
   additionalProperties: false,
 };
 

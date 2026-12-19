@@ -29,7 +29,7 @@ import { tourRadarLinksFor } from '../../lib/tourRadarLinks';
 import { TripadvisorFoldout } from './TripadvisorFoldout';
 export type { ResolvedOption };
 import type { CardPhoto, CardRating, PlaceCard } from '../../lib/placeCards';
-import { MULTI_STEPS, formatUsd, keptPhoto, type ChosenItem, type KeptPhoto, type TripPlan, WAY_LABEL } from '../../lib/tripPlan';
+import { MULTI_STEPS, formatUsd, keptPhoto, type ChosenItem, type KeptPhoto, type TripPlan, WAY_LABEL, nightsText, stayNights } from '../../lib/tripPlan';
 import { drawnAs, KindIcon, STEP_KIND } from './kinds';
 import { QuickAnswers } from './QuickAnswers';
 import { checkedLabel } from '../../lib/checkedLabel';
@@ -135,14 +135,11 @@ export function Photo({ photo, loading, kind, name, airline }: { photo: CardPhot
           {photo.area ? `Area photo: ${photo.area} · ` : ''}
           {photo.creditUrl ? (
             <a href={photo.creditUrl} target="_blank" rel="noopener noreferrer">
-              {photo.credit ? `${photo.credit} · ` : ''}
-              {photo.license ? `${photo.license} · ` : ''}
-              {photo.source}
+              {`${photo.credit ? `${photo.credit} · ` : ''}${photo.license ? `${photo.license} · ` : ''}${photo.source}`}
             </a>
           ) : (
             <>
-              {photo.credit ? `${photo.credit} · ` : ''}
-              {photo.source}
+              {`${photo.credit ? `${photo.credit} · ` : ''}${photo.source}`}
             </>
           )}
         </figcaption>
@@ -189,15 +186,14 @@ function RatingLine({ rating }: { rating: CardRating | null }) {
   if (!rating) return null;
   return (
     <div className={s.cardRating}>
-      <b>★ {rating.value.toFixed(1)}</b>{' '}
+      <b>{`★ ${rating.value.toFixed(1)}`}</b>{' '}
       {rating.url ? (
         <a href={rating.url} target="_blank" rel="noopener noreferrer">
-          {rating.count ? `${rating.count.toLocaleString('en-US')} reviews` : 'reviews'} · {rating.source}
+          {`${rating.count ? `${rating.count.toLocaleString('en-US')} reviews` : 'reviews'} · ${rating.source}`}
         </a>
       ) : (
         <span>
-          {rating.count ? `${rating.count.toLocaleString('en-US')} reviews · ` : ''}
-          {rating.source}
+          {`${rating.count ? `${rating.count.toLocaleString('en-US')} reviews · ` : ''}${rating.source}`}
         </span>
       )}
     </div>
@@ -230,8 +226,7 @@ export function Disclosure({ links }: { links: BookItem[] }) {
   const earning = links.some((l) => l.source !== 'letsfg' && l.source !== 'rail');
   const official = links.some((l) => l.source === 'rail');
   return (
-    <p className={s.disclosure}>
-      You book and pay on {names.join(', ')}.{earning ? ' FujinTrip may earn a commission on these links. It costs you nothing extra.' : ''}{official ? ' FujinTrip earns nothing on the official railway link.' : ''}
+    <p className={s.disclosure}>{`You book and pay on ${names.join(', ')}.${earning ? ' FujinTrip may earn a commission on these links. It costs you nothing extra.' : ''}${official ? ' FujinTrip earns nothing on the official railway link.' : ''}`}
     </p>
   );
 }
@@ -278,9 +273,7 @@ function OtherPlaces({ links, trip, step }: { links: BookItem[]; trip: TripPlan 
       ))}
       {tours.map((t) => (
         <a key={t.url} href={t.url} target="_blank" rel="sponsored noopener noreferrer" data-source="tourradar" title="You book and pay on TourRadar. FujinTrip may earn a commission. It costs you nothing extra.">
-          {t.title}
-          {t.days ? `, ${t.days} days` : ''} on TourRadar ↗
-        </a>
+          {`${t.title}${t.days ? `, ${t.days} days` : ''} on TourRadar ↗`}</a>
       ))}
     </div>
   );
@@ -305,7 +298,7 @@ function FlightVisual({ flight, from, to }: { flight: FlightCard | null; from: s
       </div>
       {flight && (
         <span className={s.flightAir}>
-          <AirlineLogo name={flight.airline} size={22} /> {flight.airline}
+          <AirlineLogo name={flight.airline} size={22} />{` ${flight.airline}`}
         </span>
       )}
     </div>
@@ -344,8 +337,7 @@ export function PriceMark({ item }: { item: Pick<ChosenItem, 'usd' | 'priceKind'
   return (
     <span className={s.priceMark} title={sourceLine(item)}>
       <span className={s.num}>
-        {tag === 'Estimate' && item.usd > 0 ? '~' : ''}
-        {item.usd === 0 ? 'Free' : formatUsd(item.usd)}
+        {`${tag === 'Estimate' && item.usd > 0 ? '~' : ''}${item.usd === 0 ? 'Free' : formatUsd(item.usd)}`}
       </span>
       <span className={tag === 'Live' ? s.liveTag : s.estTag}>{tag}</span>
     </span>
@@ -384,11 +376,10 @@ export function ChosenLine({
       )}
       <span className={s.chosenText}>
         <b>
-          {meta?.label ?? item.step}
-          {where}
+          {`${meta?.label ?? item.step}${where}`}
         </b>
-        <span>{item.own ? (item.label === 'Skipped' ? "Skipped. I'll do this myself" : "I'll do this myself") : [item.tier && TIER_LABEL[item.tier], item.label, item.way && WAY_LABEL[item.way]].filter(Boolean).join(' · ')}</span>
-        {item.why && <small>Fujin picked {item.why}.</small>}
+        <span>{item.own ? (item.label === 'Skipped' ? "Skipped. I'll do this myself" : "I'll do this myself") : [item.tier && TIER_LABEL[item.tier], item.label, item.way && WAY_LABEL[item.way], item.step === 'stay' && trip && stayNights(trip, item.city) > 0 && nightsText(stayNights(trip, item.city))].filter(Boolean).join(' · ')}</span>
+        {item.why && <small>{`Fujin picked ${item.why}.`}</small>}
       </span>
       <PriceMark item={item} />
       <span className={s.chosenActs}>
@@ -555,7 +546,7 @@ export function ChoiceCards({
           ))}
         </div>
       )}
-      {step === 'food' && trip?.dietary?.trim() && <p className={s.quietLine}>For your diet ({trip.dietary}). Please confirm with the kitchen.</p>}
+      {step === 'food' && trip?.dietary?.trim() && <p className={s.quietLine}>{`For your diet (${trip.dietary}). Please confirm with the kitchen.`}</p>}
       <div className={s.cardRow} data-count={resolved.length}>
         {resolved.map((r, i) => {
           const o = r.option;
@@ -607,27 +598,22 @@ export function ChoiceCards({
               )}
               <div className={s.cardBody}>
                 <b className={s.cardTitle}>{o.label}</b>
-                <p className={s.cardSub}>{o.day && MULTI_STEPS.has(step) ? `Day ${o.day} · ` : ''}{subline.join(' · ') || o.detail}</p>
+                <p className={s.cardSub}>{`${o.day && MULTI_STEPS.has(step) ? `Day ${o.day} · ` : ''}${subline.join(' · ') || o.detail}`}</p>
                 <RatingLine rating={media?.rating ?? null} />
                 <div className={s.cardPrice}>
                   {r.usd !== null ? (
                     <>
                       <span className={s.priceTop}>
                         <strong className={s.num}>
-                          {r.priceKind === 'estimate' ? '~' : ''}
-                          {formatUsd(r.usd)}
+                          {`${r.priceKind === 'estimate' ? '~' : ''}${formatUsd(r.usd)}`}
                         </strong>
                         <span className={tag === 'Live' ? s.liveTag : s.estTag}>{tag}</span>
                       </span>
                       <small>
-                        {o.way ? `${WAY_LABEL[o.way]}, ` : ''}
-                        {trip ? `for ${partyLine(trip)}` : 'whole party'}
-                        {people > 1 ? ` · ${formatUsd(Math.round(r.usd / people))} each` : ''}
-                        {cheapest !== null ? ` · ${over > 0 ? `+${formatUsd(over)} vs cheapest` : 'lowest here'}` : ''}
+                        {`${o.way ? `${WAY_LABEL[o.way]}, ` : ''}${trip ? `for ${partyLine(trip)}` : 'whole party'}${people > 1 ? ` · ${formatUsd(Math.round(r.usd / people))} each` : ''}${cheapest !== null ? ` · ${over > 0 ? `+${formatUsd(over)} vs cheapest` : 'lowest here'}` : ''}`}
                       </small>
                       <small>
-                        {sourceLine(r)}. {feesLine(r)}.
-                      </small>
+                        {`${sourceLine(r)}. ${feesLine(r)}.`}</small>
                     </>
                   ) : (
                     <small>{media?.priceLevel ? `Price level ${media.priceLevel}` : 'No price yet'}</small>
@@ -646,10 +632,7 @@ export function ChoiceCards({
                   </summary>
                   {o.detail && <p>{o.detail}</p>}
                   {r.activity && r.activitiesSource && r.usd !== null && (
-                    <p>
-                      Viator&apos;s lowest price is {usdCents(r.activity.fromPriceUsd ?? 0)} per person, times {r.activitiesSource.travelers}
-                      {r.activitiesSource.childAges?.length ? '. Child prices may differ' : ''}.
-                    </p>
+                    <p>{`Viator's lowest price is ${usdCents(r.activity.fromPriceUsd ?? 0)} per person, times ${r.activitiesSource.travelers}${r.activitiesSource.childAges?.length ? '. Child prices may differ' : ''}.`}</p>
                   )}
                   {link?.hint && <p>{link.hint}</p>}
                   {link?.offer && <p>{link.offer}</p>}
@@ -670,7 +653,7 @@ export function ChoiceCards({
           </span>
           <div>
             <b className={s.cardTitle}>Prefer a whole home?</b>
-            <p className={s.cardSub}>Houses and apartments{stepCity ? ` in ${stepCity}` : ''}, good for families and groups. Photos and prices are on Vrbo.</p>
+            <p className={s.cardSub}>{`Houses and apartments${stepCity ? ` in ${stepCity}` : ''}, good for families and groups. Photos and prices are on Vrbo.`}</p>
           </div>
           <div className={s.altActs}>
             <button type="button" className={s.chipSm} disabled={off} onClick={() => onPick(resolveOption({ label: VRBO_CHOICE, detail: 'Houses and apartments for the whole party.', kind: 'stay', ...(stepCity ? { city: stepCity } : {}) }, null, {}), {})} aria-label={`Choose ${VRBO_CHOICE}`}>
@@ -681,9 +664,7 @@ export function ChoiceCards({
         </article>
       )}
       {noTier.length > 0 && (
-        <p className={s.quietLine}>
-          No {noTier.join(' or ')} option came back for this step{trip?.startDate ? ' and these dates' : ''}.
-        </p>
+        <p className={s.quietLine}>{`No ${noTier.join(' or ')} option came back for this step${trip?.startDate ? ' and these dates' : ''}.`}</p>
       )}
       {step === 'flights' && flights && !flights.live && <p className={s.noFares}>No live fares for this route right now. These are planning estimates; the search button on each card shows real fares.</p>}
       {testRates && !resolved.some((r) => r.priceKind === 'live') && <p className={s.noFares}>Live hotel prices aren&apos;t on yet (test data only, so we don&apos;t show it). These are planning estimates.</p>}
@@ -750,7 +731,7 @@ export function ExtrasStep({ extras, chosen, busy, onToggle, onDone, onBooked }:
                 <b className={s.cardTitle}>{x.label}</b>
                 <p className={s.cardSub}>{x.detail}</p>
                 <div className={s.cardPrice}>
-                  <small>Price on {x.link.provider}. Not part of your total.</small>
+                  <small>{`Price on ${x.link.provider}. Not part of your total.`}</small>
                 </div>
                 <div className={s.cardActs}>
                   <button type="button" className={s.selectBtn} disabled={busy} aria-pressed={on} aria-label={`${on ? 'Remove' : 'Choose'} ${x.label}`} onClick={() => onToggle(x)}>

@@ -63,7 +63,7 @@ export function TripBar({
         <span className={s.tripBarText}>
           <b>{routeLine(trip)}</b>
           <small>
-            {dateLine(trip)} · {partyLine(trip)}
+            {`${dateLine(trip)} · ${partyLine(trip)}`}
           </small>
         </span>
         <ol className={s.dots} aria-label="Planning steps">
@@ -78,8 +78,7 @@ export function TripBar({
       <div className={s.tripBarTotal}>
         <strong className={s.total}>{t.totalUsd > 0 ? formatUsd(total) : '—'}</strong>
         <small>
-          {t.liveUsd > 0 && t.estimateUsd > 0 ? 'live + estimates' : t.liveUsd > 0 ? 'live prices' : t.estimateUsd > 0 ? 'estimated' : 'total so far'}
-          {current ? ` · next: ${(STEP_SHORT[current as StepKey] ?? current).toLowerCase()}` : ''}
+          {`${t.liveUsd > 0 && t.estimateUsd > 0 ? 'live + estimates' : t.liveUsd > 0 ? 'live prices' : t.estimateUsd > 0 ? 'estimated' : 'total so far'}${current ? ` · next: ${(STEP_SHORT[current as StepKey] ?? current).toLowerCase()}` : ''}`}
         </small>
         {over && <small className={s.warnText}>{over}</small>}
       </div>

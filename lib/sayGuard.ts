@@ -17,18 +17,51 @@ const FLOW = new RegExp(
   'i'
 );
 
+const WORD_NUM: Record<string, number> = Object.fromEntries('one two three four five six seven eight nine ten eleven twelve thirteen fourteen'.split(' ').map((w, i) => [w, i + 1]));
+const NUM = `(\\d{1,2}|${Object.keys(WORD_NUM).join('|')})`;
+const toNum = (x: string) => WORD_NUM[x.toLowerCase()] ?? Number(x);
+const nightCounts = (text: string) => [...text.matchAll(new RegExp(`\\b${NUM}[- ](?:\\w+ )?nights?\\b`, 'gi'))].map((m) => toNum(m[1]));
+
+/** The trip's real nights: all of them, and what each stay may be called. */
+export type Nights = { total: number; stays: number[] | null };
+/** Nights said in a sentence are the trip's own, and parts add up to the whole. */
+function nightsAddUp(sentence: string, real: Nights): boolean {
+  const said = nightCounts(sentence);
+  if (!said.length) return true;
+  // "five nights in Jeddah and two in Makkah": the second part says nights too.
+  const more = [...sentence.matchAll(new RegExp(`(?:,|\\band|\\bthen|\\bplus)\\s+${NUM}\\s+(?:in|at|near|by)\\s+(?:the\\s+)?\\p{Lu}`, 'gu'))].map((m) => toNum(m[1]));
+  const parts = [...said, ...more].filter((n) => n !== real.total);
+  if (real.stays ? parts.some((n) => !real.stays?.includes(n)) : parts.some((n) => n > real.total)) return false;
+  return parts.length < 2 || parts.reduce((a, b) => a + b, 0) === real.total;
+}
+
+/** May this total be shown beside the real one? */
+const sumsAgree = (sentence: string, sums: number[]) => !SUM.test(sentence) || [...sentence.matchAll(USD)].every((m) => sums.includes(Number(m[1].replace(/,/g, ''))));
+
+/** Earlier replies as they may still be read: a total that is no longer the trip's is left out. */
+export function withoutOldTotals(text: string, sums: number[]): string {
+  if (!USD.test(text)) return text;
+  USD.lastIndex = 0;
+  return text.split(/(?<=[.!?]["'”’)*]*\s)|(?<=\n)/).filter((x) => sumsAgree(x, sums)).join('').trim();
+}
+
 /** May this sentence be shown? `sums` are the amounts a total may be: the picks' real sum, the traveler's budget. */
-export function maySay(sentence: string, sums: number[]): boolean {
+export function maySay(sentence: string, sums: number[], nights: Nights | null = null): boolean {
   if (FLOW.test(sentence)) return false;
-  if (!SUM.test(sentence)) return true;
-  const named = [...sentence.matchAll(USD)].map((m) => Number(m[1].replace(/,/g, '')));
-  return named.every((n) => sums.includes(n));
+  if (nights && !nightsAddUp(sentence, nights)) return false;
+  return sumsAgree(sentence, sums);
 }
 
 /** Streams text a sentence at a time, leaving out what may not be said. */
-export function sentenceGate(sums: () => number[], emit: (text: string) => void) {
+export function sentenceGate(sums: () => number[], emit: (text: string) => void, nights: () => Nights | null = () => null, said = new Set<string>()) {
   let buf = '';
-  const pass = (part: string) => part && maySay(part, sums()) && emit(part);
+  // A step that is sent back is introduced again: the same words once.
+  const pass = (part: string) => {
+    const key = part.trim().toLowerCase();
+    if (!part || (key.length > 8 && said.has(key)) || !maySay(part, sums(), nights())) return;
+    said.add(key);
+    emit(part);
+  };
   return {
     /** A reply that is tried again starts from nothing. */
     reset() {
@@ -74,4 +107,33 @@ export function namedDates(text: string): boolean {
 /** Did the traveler say where they leave from ("from JFK", "from New York")? "From Feb 12" is a date. */
 export function namedOrigin(text: string): boolean {
   return /\b(?:[Ff]rom|[Ll]eaving|[Dd]eparting)\s+(?!(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\b)[A-Z][A-Za-z]{2,}/.test(text);
+}
+
+const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+/** Nights between two dates the traveler wrote ("Feb 12-16 2027", "Jan 28 to Feb 3"), or null. */
+export function datedNights(text: string): number | null {
+  const iso = /\b(20\d\d-\d\d-\d\d)\b.{1,12}?\b(20\d\d-\d\d-\d\d)\b/.exec(text);
+  const ok = (n: number) => (Number.isFinite(n) && n > 0 && n <= 59 ? Math.round(n) : null);
+  if (iso) return ok((Date.parse(iso[2]) - Date.parse(iso[1])) / 86_400_000);
+  const month = `(${MONTHS.join('|')})[a-z]*\\.?`;
+  const day = '(\\d{1,2})(?:st|nd|rd|th)?';
+  const to = '(?:,?\\s*20\\d\\d)?\\s*(?:-|–|—|to|until|till|through)\\s*';
+  const monthFirst = new RegExp(`\\b${month}\\s+${day}${to}(?:${month}\\s+)?${day}\\b(?!\\d)`, 'i').exec(text);
+  const dayFirst = monthFirst ? null : new RegExp(`\\b${day}(?:\\s+${month})?${to}${day}\\s+(?:of\\s+)?${month}\\b`, 'i').exec(text);
+  const [m1, d1, m2, d2] = monthFirst ? [monthFirst[1], monthFirst[2], monthFirst[3] ?? monthFirst[1], monthFirst[4]] : dayFirst ? [dayFirst[2] ?? dayFirst[4], dayFirst[1], dayFirst[4], dayFirst[3]] : [];
+  if (!m1 || !m2) return null;
+  const year = Number(/\b(20\d\d)\b/.exec(text)?.[1] ?? 2027);
+  const at = (m: string, d: string, y: number) => Date.UTC(y, MONTHS.indexOf(m.slice(0, 3).toLowerCase()), Number(d));
+  const [from, until] = [at(m1, d1 as string, year), at(m2, d2 as string, year)];
+  return ok(((until < from ? at(m2, d2 as string, year + 1) : until) - from) / 86_400_000);
+}
+
+/** How many nights the traveler said the whole trip is, or null. */
+export function namedNights(text: string): number | null {
+  const said = nightCounts(text);
+  if (!said.length) return datedNights(text);
+  if (said.length === 1) return said[0];
+  const [most, sum] = [Math.max(...said), said.reduce((a, b) => a + b, 0)];
+  // "8 nights: 6 nights in Jeddah, 2 nights in Makkah" is 8, not 16.
+  return sum - most === most ? most : sum;
 }

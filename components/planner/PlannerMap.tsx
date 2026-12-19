@@ -112,14 +112,10 @@ function PlaceMini({ pin, line, onSwap, onBooked }: { pin: Pin; line: PlanLine |
         </figure>
       )}
       <b>{pin.title}</b>
-      <small>
-        Day {pin.day}
-        {pin.place && pin.place !== pin.title ? ` · ${pin.place}` : ''}
+      <small>{`Day ${pin.day}${pin.place && pin.place !== pin.title ? ` · ${pin.place}` : ''}`}
       </small>
       {card?.rating && (
-        <small>
-          ★ {card.rating.value.toFixed(1)}
-          {card.rating.count ? ` (${card.rating.count.toLocaleString('en-US')})` : ''} · {card.rating.source}
+        <small>{`★ ${card.rating.value.toFixed(1)}${card.rating.count ? ` (${card.rating.count.toLocaleString('en-US')})` : ''} · ${card.rating.source}`}
         </small>
       )}
       <div className={s.miniActs}>

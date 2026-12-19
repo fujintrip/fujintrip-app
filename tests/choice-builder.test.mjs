@@ -38,7 +38,9 @@ test('Florida never inherits Saudi Arabia: the shared start city is not a shared
   assert.equal(isNewDestination(saudi, florida), true);
   assert.equal(isNewDestination(saudi, trip(['Riyadh', 'AlUla'])), false, 'adding a stop is the same trip');
   const page = src('components/planner/Planner.tsx');
-  const fresh = page.slice(page.indexOf('if (ev.fresh === true)'), page.indexOf('} else {', page.indexOf('if (ev.fresh === true)')));
+  assert.match(page, /if \(ev\.fresh === true\) \{\s+closeTrip\(\);/);
+  assert.match(page, /case 'new':[\s\S]{0,260}closeTrip\(\);\s+setTrip\(null\);/);
+  const fresh = page.slice(page.indexOf('const closeTrip = ()'), page.indexOf('const watchdog'));
   for (const x of ['setOffer(null)', 'setPlanShown(false)', 'choicesRef.current = []', 'setChoices([])', 'setHistory({})', 'setOpenedBooking(false)', 'setSave(']) assert.ok(fresh.includes(x), x);
   const reset = page.slice(page.indexOf('const reset = ()'), page.indexOf('/** Everything as it stands now'));
   for (const x of ['setChoices([])', 'choicesRef.current = []', 'setPlanShown(false)', 'setOffer(null)', 'setUndo(back', 'changing.current = null']) assert.ok(reset.includes(x), x);
