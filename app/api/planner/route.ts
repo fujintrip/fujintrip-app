@@ -32,7 +32,7 @@ import { isTripId } from '../../../lib/tripLibrary';
 import { resolveAirportCode } from '../../../lib/airportCodes';
 import { chosenFrom, resolveOption } from '../../../lib/choices';
 import { settleFromDraft } from '../../../lib/planAssembly';
-import { namedDates, sentenceGate, STEP_LINE } from '../../../lib/sayGuard';
+import { namedDates, namedOrigin, sentenceGate, STEP_LINE } from '../../../lib/sayGuard';
 import { groundWay, railFor, withRail } from '../../../lib/railRoutes';
 import { termsOf } from '../../../lib/plannerUi';
 
@@ -232,6 +232,7 @@ export async function POST(req: NextRequest) {
       let pricedRetries = 0;
       let misplaced = 0;
       let railRetries = 0;
+      let homeRetries = 0;
       let nudged = false;
       let spoke = false; // anything said to the traveler in this reply
       let shownStep = '';
@@ -390,11 +391,12 @@ export async function POST(req: NextRequest) {
                   if (!offered) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Give 2–3 options, each with a label and a one-line detail.' };
                   // Never ask for what the traveler already said.
                   const known = latestTrip ?? currentTrip;
-                  if ((offered.ask === 'origin' && known?.origin) || (offered.ask === 'child_ages' && known?.childAges?.length) || (offered.ask === 'dates' && (/^My dates: /m.test(told) || namedDates(told))) || (offered.ask === 'travelers' && /^Travelers: |\b\d+ (adults?|people|travell?ers)\b|\b(solo|couple|family of)\b/im.test(told))) delete offered.ask;
-                  const problem = offerProblem(offered, { chosen: chosenNow, lastUser, shownSteps, pricedRetries, liveRefs, trip: known, misplaced, railRetries });
+                  if ((offered.ask === 'origin' && (known?.origin || namedOrigin(told))) || (offered.ask === 'child_ages' && known?.childAges?.length) || (offered.ask === 'dates' && (/^My dates: /m.test(told) || namedDates(told))) || (offered.ask === 'travelers' && /^Travelers: |\b\d+ (adults?|people|travell?ers)\b|\b(solo|couple|family of)\b/im.test(told))) delete offered.ask;
+                  const problem = offerProblem(offered, { chosen: chosenNow, lastUser, shownSteps, pricedRetries, liveRefs, trip: known, misplaced, railRetries, told, homeRetries });
                   if (problem) {
                     if (problem.startsWith('Not shown')) pricedRetries++;
                     if (problem.startsWith('Wrong trip')) misplaced++;
+                    if (problem.startsWith('Wrong way home')) homeRetries++;
                     if (problem.startsWith('No train card')) railRetries++;
                     return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: problem };
                   }

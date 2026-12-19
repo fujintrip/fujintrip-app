@@ -34,12 +34,33 @@ export type OfferCheck = {
   trip?: TripPlan | null;
   misplaced?: number; // how often this reply was sent back for that
   railRetries?: number; // how often it was sent back for a missing train
+  told?: string; // everything the traveler wrote
+  homeRetries?: number; // how often it was sent back for flying home from the wrong city
 };
+
+/**
+ * The plan and the flight link go home from the city the trip landed in, so
+ * flight cards that fly home from a later stop contradict them, unless the
+ * traveler asked for that.
+ */
+export function homeProblem(offered: OfferedOptions, trip: TripPlan | null | undefined, told = ''): string | null {
+  const beds = (trip?.stops ?? []).filter((s) => s.nights > 0);
+  const first = beds[0];
+  if (offered.step !== 'flights' || !first || /open.?jaw|multi.?city|\b(home|back|out|return(ing)?)\s+(from|of)\b/i.test(told)) return null;
+  const text = normPlace([offered.question, ...offered.options.flatMap((o) => [o.label, o.detail, ...(o.facts ?? [])])].join(' ; '));
+  const other = beds.find((s) => !samePlace(s.city, first.city) && new RegExp(`\\b(home|back|return|returning|returns)( home| flight)? (from|out of) ${normPlace(s.city).replace(/[^\p{L}\p{N} ]/gu, '.')}\\b`, 'u').test(text));
+  return other ? `Wrong way home: this plan lands in ${first.city} and flies home from ${first.city}, not ${other.city}. Call offer_options for flights again as round trips to ${first.city}, and tell the traveler the flight home is from ${first.city}.` : null;
+}
 
 /** Why these cards must not be shown (sent back to the model), or null. */
 export function offerProblem(offered: OfferedOptions, check: OfferCheck): string | null {
   const step = offered.step;
-  if (!step || step === 'destination' || step === 'plan') return null;
+  if (!step || step === 'destination' || step === 'plan') {
+    // Cards with no step skip every check below: after a pick, only real steps follow.
+    if (!check.trip || !check.chosen.some((c) => c.label === check.lastUser.trim())) return null;
+    const open = nextStep(check.chosen, check.trip);
+    return open ? `These cards name no planning step. The next step is ${open}: call offer_options with step "${open}".` : 'Every step is decided. Show no more cards; close with one short line.';
+  }
   if (check.shownSteps.has(step)) {
     return `The ${step} cards are already on screen in this reply. Don't offer that step again; wait for the traveler's pick.`;
   }
@@ -61,7 +82,7 @@ export function offerProblem(offered: OfferedOptions, check: OfferCheck): string
     const what = decided.own ? (decided.label === 'Skipped' ? 'skipped it' : 'is arranging it themselves') : `picked "${decided.label}"`;
     return `The traveler already decided the ${step} step (${what}). Don't offer it again: build that choice into the plan and move on to the next step not yet decided.`;
   }
-  return priceProblem(offered, check);
+  return (check.homeRetries ? null : homeProblem(offered, check.trip, check.told)) ?? priceProblem(offered, check);
 }
 
 function priceProblem(offered: OfferedOptions, check: OfferCheck): string | null {

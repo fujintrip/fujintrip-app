@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { maySay, namedDates, sentenceGate } from '../lib/sayGuard.ts';
+import { maySay, namedDates, namedOrigin, sentenceGate } from '../lib/sayGuard.ts';
 import { alignDays, chosenTotal, sanitizeTrip, tripNights } from '../lib/tripPlan.ts';
 import { assemblePlan } from '../lib/planAssembly.ts';
-import { openStays, nextStep } from '../lib/offerGuard.ts';
+import { homeProblem, offerProblem, openStays, nextStep } from '../lib/offerGuard.ts';
 import { chosenBookLink, VRBO_CHOICE } from '../lib/planBookings.ts';
 import { atAGlance, stepCount } from '../lib/plannerUi.ts';
 import { groundWay, railProblem, withRail } from '../lib/railRoutes.ts';
@@ -44,6 +44,36 @@ test('sentences split across chunks are still caught, the rest streams on', () =
 test('dates already given are recognised, so they are not asked again', () => {
   for (const x of ['Florida from JFK, Feb 12-16 2027', 'Jan 10 to 16', '10 January', '2027-02-12']) assert.ok(namedDates(x), x);
   for (const x of ['sometime in March', 'a week in 2027', 'we may go']) assert.equal(namedDates(x), false, x);
+});
+
+test('an origin already given is recognised, so it is not asked again', () => {
+  for (const x of ['Florida trip from JFK, Feb 12-16 2027', 'Jeddah and Makkah, from New York', 'Leaving London in May']) assert.ok(namedOrigin(x), x);
+  for (const x of ['Florida from Feb 12 to 16', 'from Monday', 'a week in Rome', 'from the beach']) assert.equal(namedOrigin(x), false, x);
+});
+
+const fl = { origin: 'New York', stops: [{ city: 'Miami Beach', nights: 2 }, { city: 'Orlando', nights: 2 }], days: [] };
+const cards = (step, question, label = 'Nonstop') => ({ step, question, options: ['a', 'b', 'c'].map((x, i) => ({ label: `${label} ${x}`, detail: 'x', estUsd: 100 + i })) });
+
+test('flight cards go home from the city the plan flies home from', () => {
+  const bad = cards('flights', 'Which flight style fits JFK to Miami and back from Orlando?');
+  assert.match(homeProblem(bad, fl), /^Wrong way home.*Miami Beach/);
+  const check = { chosen: [], lastUser: 'x', shownSteps: new Set(), pricedRetries: 0, trip: fl };
+  assert.match(offerProblem(bad, check), /^Wrong way home/);
+  assert.equal(offerProblem(bad, { ...check, homeRetries: 1 }), null); // sent back once, never a dead end
+  assert.equal(homeProblem(bad, fl, 'we fly home from Orlando'), null);
+  for (const q of ['Which flight fits you?', 'JFK to Miami and back?', 'Home from Miami Beach?']) assert.equal(homeProblem(cards('flights', q), fl), null, q);
+  assert.equal(homeProblem(bad, { ...fl, stops: [fl.stops[0]] }), null);
+});
+
+test('after a pick, cards without a step are not shown', () => {
+  const pick = (step, label, city = null) => ({ step, label, usd: 1, priceKind: 'estimate', source: null, checkedAt: null, bookUrl: null, city, place: null, own: false });
+  const some = [pick('arrival', 'Van'), pick('flights', 'Nonstop')];
+  const all = [...some, pick('stay', 'A', 'Miami Beach'), pick('stay', 'B', 'Orlando'), pick('activities', 'Park'), pick('food', 'Cafe'), pick('ground', 'Train')];
+  const base = { shownSteps: new Set(), pricedRetries: 0, trip: fl };
+  const stray = cards(undefined, 'How do you get from the airport?');
+  assert.match(offerProblem(stray, { ...base, chosen: all, lastUser: 'Train' }), /Every step is decided/);
+  assert.match(offerProblem(stray, { ...base, chosen: some, lastUser: 'Nonstop' }), /next step is stay/);
+  assert.equal(offerProblem(stray, { ...base, chosen: all, lastUser: 'Where else could we go?' }), null);
 });
 
 test('an empty diet is no diet, however it is spelled', () => {

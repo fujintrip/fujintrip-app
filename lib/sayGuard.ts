@@ -70,3 +70,8 @@ export function namedDates(text: string): boolean {
   const month = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
   return /\b20\d\d-\d\d-\d\d\b/.test(text) || new RegExp(`\\b${month}\\s+\\d{1,2}\\b(?!\\d)|\\b\\d{1,2}(st|nd|rd|th)?\\s+(of\\s+)?${month}\\b`, 'i').test(text);
 }
+
+/** Did the traveler say where they leave from ("from JFK", "from New York")? "From Feb 12" is a date. */
+export function namedOrigin(text: string): boolean {
+  return /\b(?:[Ff]rom|[Ll]eaving|[Dd]eparting)\s+(?!(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\b)[A-Z][A-Za-z]{2,}/.test(text);
+}
