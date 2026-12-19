@@ -108,7 +108,7 @@ export function planToPdf(
     const photo = l.place ? opts.photos?.[l.place] : undefined;
     if (photo && doc.image(photo.jpeg, { maxWidth: 220, maxHeight: 130 })) credit(photo);
     if (l.link) doc.link(`${l.link.label.replace(/\s*↗$/, '')} ->`, l.link.url, { indent: 22, size: 9.5 });
-    else if (l.note) doc.text(l.note, { indent: 22, size: 9, color: grey });
+    if (l.note && (!l.link || l.derived)) doc.text(l.note, { indent: 22, size: 9, color: grey });
     doc.gap(3);
   };
 
@@ -149,7 +149,8 @@ export function planToPdf(
     }
   }
 
-  const tiers = plan.tiers.filter((t) => t.totalUsd !== null);
+  // One total: the draft's three prices go once things are chosen.
+  const tiers = view.fromPicks ? [] : plan.tiers.filter((t) => t.totalUsd !== null);
   if (tiers.length) {
     doc.heading('Price estimates (whole trip, whole party)');
     for (const t of tiers) doc.text(`${t.name}: ${formatUsd(t.totalUsd)}${t.note ? ` · ${t.note}` : ''}`, { indent: 10 });

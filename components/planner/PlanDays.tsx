@@ -75,7 +75,7 @@ function Line({ line, pin, on, photo, act, onPoint }: { line: PlanLine; pin: str
   const { item } = line;
   const placed = line.lat !== null && line.lng !== null;
   return (
-    <li className={`${s.planLine} ${on ? s.actOn : ''}`} data-pin={pin} data-line={line.step} onMouseEnter={() => onPoint(pin, false)} onMouseLeave={() => onPoint(null, false)}>
+    <li className={`${s.planLine} ${on ? s.actOn : ''}`} data-pin={pin} data-line={line.step} data-derived={line.derived || undefined} onMouseEnter={() => onPoint(pin, false)} onMouseLeave={() => onPoint(null, false)}>
       <Thumb photo={photo} kind={drawnAs(line.kind, line.title)} name={line.place || line.title} />
       <div className={s.lineMain}>
         <small className={s.lineTime}>{line.time}</small>
@@ -110,6 +110,7 @@ function Line({ line, pin, on, photo, act, onPoint }: { line: PlanLine; pin: str
       <div className={s.lineSide}>
         {item ? <PriceMark item={item} /> : line.estPerPerson !== null && <small>{line.estPerPerson === 0 ? 'Free' : `~${formatUsd(line.estPerPerson)} per person · Estimate`}</small>}
         {line.link ? <BookButton link={line.link} what={line.title} className={s.lineBook} onBooked={act.onBooked} /> : line.note && <small>{line.note}</small>}
+        {line.derived && line.link && line.note && <small>{line.note}</small>}
         {item && (
           <span className={s.lineEdits}>
             {item.step !== 'extras' && (

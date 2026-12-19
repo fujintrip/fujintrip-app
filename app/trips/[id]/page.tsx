@@ -85,6 +85,7 @@ function PlanRow({ line: l }: { line: PlanLine }) {
           ) : (
             l.note
           )}
+          {l.derived && l.link && l.note && <> {l.note}</>}
         </p>
       </div>
     </li>
@@ -163,7 +164,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
         <div className={s.cols}>
           <div>
             {plan.summary && <p style={{ fontSize: 16, marginTop: 0 }}>{plan.summary}</p>}
-            <div className={s.tiers}>
+            {!view.fromPicks && <div className={s.tiers}>
               {plan.tiers.map((t) => (
                 <div key={t.name} className={s.tier}>
                   <b>{t.name}</b>
@@ -171,7 +172,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
                   <p>{t.note || 'estimate'}</p>
                 </div>
               ))}
-            </div>
+            </div>}
             {view.fromPicks && (
               <section className={s.box}>
                 {total.totalUsd > 0 && (

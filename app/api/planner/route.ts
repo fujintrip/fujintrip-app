@@ -21,7 +21,7 @@ import {
   type FlightsResult,
   type StaysResult,
 } from '../../../lib/plannerAgent';
-import { carryDetails, sanitizeChosen, sanitizeTrip, staleLiveChoices, withChoice, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
+import { carryDetails, chosenTotal, formatUsd, sanitizeChosen, sanitizeTrip, staleLiveChoices, withChoice, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
 import { clientIp, rateLimitOk, refundRateLimit } from '../../../lib/serverStore';
 import { classifyPlannerError } from '../../../lib/plannerErrors';
 import { IP_ALLOWANCE_MULTIPLIER, freeMessageLimit, plannerGate } from '../../../lib/plannerGate';
@@ -32,7 +32,8 @@ import { isTripId } from '../../../lib/tripLibrary';
 import { resolveAirportCode } from '../../../lib/airportCodes';
 import { chosenFrom, resolveOption } from '../../../lib/choices';
 import { settleFromDraft } from '../../../lib/planAssembly';
-import { withRail } from '../../../lib/railRoutes';
+import { namedDates, sentenceGate, STEP_LINE } from '../../../lib/sayGuard';
+import { groundWay, railFor, withRail } from '../../../lib/railRoutes';
 import { termsOf } from '../../../lib/plannerUi';
 
 /**
@@ -127,7 +128,7 @@ function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: stri
     ...(newPlace
       ? [`The traveler just named a different destination: ${newPlace}. That is a NEW trip. Call update_trip with a fresh draft for ${newPlace} (keep only origin, party and budget), say in one line that you started a new trip, then offer its first step.`]
       : chosen.length
-        ? [chosenNote(chosen), ...(trip && chosen.some((c) => c.step === 'stay') && openStays(trip, chosen).length ? [`Stops still without a stay: ${openStays(trip, chosen).join(', ')}.`] : [])]
+        ? [chosenNote(chosen), `Their picks add up to exactly $${chosenTotal(chosen).totalUsd}. The page shows that total; don't state one.`, ...(trip && railFor(trip) ? [`Ground options: trip_type "${groundWay(trip)}", priced for the whole party.`] : []), ...(trip && chosen.some((c) => c.step === 'stay') && openStays(trip, chosen).length ? [`Stops still without a stay: ${openStays(trip, chosen).join(', ')}.`] : [])]
         : []),
   ].join('\n');
 }
@@ -232,6 +233,8 @@ export async function POST(req: NextRequest) {
       let misplaced = 0;
       let railRetries = 0;
       let nudged = false;
+      let spoke = false; // anything said to the traveler in this reply
+      let shownStep = '';
       // "Just build it": no cards; every open step gets a pick instead.
       const build = wantsBuild(lastUser);
       const found: { flights: FlightsResult | null; stays: Record<string, StaysResult>; activities: Record<string, ActivitiesResult> } = { flights: null, stays: {}, activities: {} };
@@ -242,9 +245,20 @@ export async function POST(req: NextRequest) {
         for (let turn = 0; turn < MAX_TURNS; turn++) {
           // Last turn, or out of time: answer now, without more tools.
           const wrapUp = turn === MAX_TURNS - 1 || Date.now() - startedAt > REPLY_BUDGET_MS;
-          if (turn > 0) send({ type: 'text', delta: '\n\n' });
           let emitted = false; // anything of this turn already shown?
+          let broke = turn === 0; // the gap before this turn's words
+          const say = sentenceGate(
+            () => [...(build ? [] : [chosenTotal(chosenNow).totalUsd]), ...((latestTrip ?? currentTrip)?.budgetUsd ? [(latestTrip ?? currentTrip)?.budgetUsd as number] : [])],
+            (delta) => {
+              if (!broke && spoke) send({ type: 'text', delta: '\n\n' });
+              broke = true;
+              emitted = true;
+              spoke = true;
+              send({ type: 'text', delta });
+            }
+          );
           const runTurn = async () => {
+            say.reset();
             const s = client.beta.messages.stream(
               {
                 model: PLANNER_MODEL,
@@ -264,8 +278,7 @@ export async function POST(req: NextRequest) {
 
             for await (const event of s) {
               if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-                emitted = true;
-                send({ type: 'text', delta: event.delta.text });
+                say.push(event.delta.text);
               } else if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
                 const name = event.content_block.name;
                 const labels: Record<string, string> = {
@@ -283,6 +296,7 @@ export async function POST(req: NextRequest) {
               }
             }
 
+            say.flush();
             return s.finalMessage();
           };
           let message: Anthropic.Beta.BetaMessage;
@@ -314,19 +328,19 @@ export async function POST(req: NextRequest) {
             const nextCity = open === 'stay' && (latestTrip ?? currentTrip) ? openStays((latestTrip ?? currentTrip) as TripPlan, chosenNow)[0] : undefined;
             if (build && !nudged && !latestTrip && !currentTrip && !wrapUp && message.stop_reason === 'end_turn') {
               nudged = true;
-              messages.push({ role: 'assistant', content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
-              messages.push({ role: 'system', content: 'The traveler asked for the whole plan at once. If the destination is known, call update_trip with the complete draft now, then settle_steps. If no destination is known, offer destination options.' } as unknown as Anthropic.Beta.BetaMessageParam);
+              if (message.content.length) messages.push({ role: 'assistant', content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
+              messages.push({ role: 'user', content: '[Note from the FujinTrip page, not the traveler] The traveler asked for the whole plan at once. If the destination is known, call update_trip with the complete draft now, then settle_steps. If no destination is known, offer destination options.' } as unknown as Anthropic.Beta.BetaMessageParam);
               continue;
             }
             if (!build && !offeredThisReply && !nudged && (!chosenNow.length || stalled) && !wrapUp && message.stop_reason === 'end_turn' && process.env.PLANNER_CARDS_NUDGE !== 'off') {
               nudged = true;
-              messages.push({ role: 'assistant', content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
+              if (message.content.length) messages.push({ role: 'assistant', content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
               messages.push({
-                role: 'system',
+                role: 'user',
                 content:
                   stalled && open
-                    ? `No choice cards were shown. The next step is ${open}${nextCity ? ` in ${nextCity}` : ''}: now call offer_options for ${open}${open === 'flights' || open === 'stay' || open === 'activities' ? ' (search live first; with no live results use est_usd)' : ''}. Write at most one short line of text.`
-                    : 'No choice cards were shown. Now call offer_options for the first step not yet decided (if the destination is known and there is no plan yet, call update_trip with a draft first; with no destination yet, offer destination options). Write at most one short line of text.',
+                    ? `[Note from the FujinTrip page, not the traveler] No choice cards were shown. The next step is ${open}${nextCity ? ` in ${nextCity}` : ''}: now call offer_options for ${open}${open === 'flights' || open === 'stay' || open === 'activities' ? ' (search live first; with no live results use est_usd)' : ''}. Write at most one short line of text.`
+                    : '[Note from the FujinTrip page, not the traveler] No choice cards were shown. Now call offer_options for the first step not yet decided (if the destination is known and there is no plan yet, call update_trip with a draft first; with no destination yet, offer destination options). Write at most one short line of text.',
               } as unknown as Anthropic.Beta.BetaMessageParam);
               continue;
             }
@@ -376,7 +390,7 @@ export async function POST(req: NextRequest) {
                   if (!offered) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Give 2–3 options, each with a label and a one-line detail.' };
                   // Never ask for what the traveler already said.
                   const known = latestTrip ?? currentTrip;
-                  if ((offered.ask === 'origin' && known?.origin) || (offered.ask === 'child_ages' && known?.childAges?.length) || (offered.ask === 'dates' && /^My dates: /m.test(told)) || (offered.ask === 'travelers' && /^Travelers: /m.test(told))) delete offered.ask;
+                  if ((offered.ask === 'origin' && known?.origin) || (offered.ask === 'child_ages' && known?.childAges?.length) || (offered.ask === 'dates' && (/^My dates: /m.test(told) || namedDates(told))) || (offered.ask === 'travelers' && /^Travelers: |\b\d+ (adults?|people|travell?ers)\b|\b(solo|couple|family of)\b/im.test(told))) delete offered.ask;
                   const problem = offerProblem(offered, { chosen: chosenNow, lastUser, shownSteps, pricedRetries, liveRefs, trip: known, misplaced, railRetries });
                   if (problem) {
                     if (problem.startsWith('Not shown')) pricedRetries++;
@@ -386,6 +400,7 @@ export async function POST(req: NextRequest) {
                   }
                   if (offered.step) shownSteps.add(offered.step);
                   offeredThisReply = true;
+                  shownStep = offered.step ?? 'destination';
                   if (offered.step === 'ground') offered.options = withRail(offered.options, known);
                   send({ type: 'options', result: offered });
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Options shown to the traveler as cards. Wait for their pick.' };
@@ -449,6 +464,8 @@ export async function POST(req: NextRequest) {
             })
           );
           messages.push({ role: 'user', content: results });
+          // Cards are up and introduced: a second round of words would only repeat it.
+          if (offeredThisReply && emitted) break;
         }
         // Whatever the model left open, the draft itself fills in.
         const plan = latestTrip ?? currentTrip;
@@ -457,6 +474,11 @@ export async function POST(req: NextRequest) {
           latestTrip = { ...plan, chosen: chosenNow };
           send({ type: 'picks', chosen: chosenNow });
         }
+        // The one total, said from the same picks the page adds up.
+        const sum = chosenTotal(chosenNow);
+        if (!offeredThisReply && plan && chosenNow.length && sum.totalUsd > 0 && nextStep(chosenNow, plan) === null) {
+          send({ type: 'text', delta: `${spoke ? '\n\n' : ''}Everything is chosen. Your picks come to ${formatUsd(sum.totalUsd)}${sum.unpriced ? `, with ${sum.unpriced} not priced yet` : ''}.` });
+        } else if (!spoke) send({ type: 'text', delta: offeredThisReply ? STEP_LINE[shownStep] ?? 'Which one suits you?' : latestTrip ? 'Your plan is updated.' : 'Tell me a little more and I will show you options.' });
       } catch (e) {
         if (req.signal.aborted) {
           clearInterval(heartbeat);

@@ -21,7 +21,7 @@ import { missingTiers, orderByTier, resolveOption, topThree, type ResolvedOption
 import { bestPick, partyLine, partySize, termsOf } from '../../lib/plannerUi';
 import type { AffiliateConfig } from '../../lib/bookLinks';
 import { PRICED_STEPS } from '../../lib/offerGuard';
-import { chosenBookLink, otherLinks, type BookItem, type Extra } from '../../lib/planBookings';
+import { chosenBookLink, otherLinks, VRBO_CHOICE, type BookItem, type Extra } from '../../lib/planBookings';
 import { isRailLook } from '../../lib/railRoutes';
 import { centreDistance } from '../../lib/planAssembly';
 import { feesLine, priceTag, sourceLine } from '../../lib/priceLabel';
@@ -29,7 +29,7 @@ import { tourRadarLinksFor } from '../../lib/tourRadarLinks';
 import { TripadvisorFoldout } from './TripadvisorFoldout';
 export type { ResolvedOption };
 import type { CardPhoto, CardRating, PlaceCard } from '../../lib/placeCards';
-import { MULTI_STEPS, formatUsd, keptPhoto, type ChosenItem, type KeptPhoto, type TripPlan } from '../../lib/tripPlan';
+import { MULTI_STEPS, formatUsd, keptPhoto, type ChosenItem, type KeptPhoto, type TripPlan, WAY_LABEL } from '../../lib/tripPlan';
 import { drawnAs, KindIcon, STEP_KIND } from './kinds';
 import { QuickAnswers } from './QuickAnswers';
 import { checkedLabel } from '../../lib/checkedLabel';
@@ -387,7 +387,7 @@ export function ChosenLine({
           {meta?.label ?? item.step}
           {where}
         </b>
-        <span>{item.own ? (item.label === 'Skipped' ? "Skipped. I'll do this myself" : "I'll do this myself") : [item.tier && TIER_LABEL[item.tier], item.label].filter(Boolean).join(' · ')}</span>
+        <span>{item.own ? (item.label === 'Skipped' ? "Skipped. I'll do this myself" : "I'll do this myself") : [item.tier && TIER_LABEL[item.tier], item.label, item.way && WAY_LABEL[item.way]].filter(Boolean).join(' · ')}</span>
         {item.why && <small>Fujin picked {item.why}.</small>}
       </span>
       <PriceMark item={item} />
@@ -537,6 +537,8 @@ export function ChoiceCards({
   // An area photo shows the neighborhood, so it is not kept as the pick's own.
   const keep = (r: ResolvedOption) => { const p = mediaOf(r)?.photo; return p && !p.area ? keptPhoto(p) : undefined; };
   const links = resolved.map(linkOf);
+  const homes = step === 'stay' ? chosenBookLink({ step, label: VRBO_CHOICE, city: stepCity }, trip, affiliates) : null;
+  const vrbo = homes?.source === 'vrbo' ? homes : null;
   const testRates = step === 'stay' && Object.values(stays).some((x) => !x.live && /sandbox|test/i.test(x.source));
   return (
     <div className={s.options} role="region" aria-label={offer.question}>
@@ -553,7 +555,7 @@ export function ChoiceCards({
           ))}
         </div>
       )}
-      {step === 'food' && trip?.dietary && <p className={s.quietLine}>For your diet ({trip.dietary}). Please confirm with the kitchen.</p>}
+      {step === 'food' && trip?.dietary?.trim() && <p className={s.quietLine}>For your diet ({trip.dietary}). Please confirm with the kitchen.</p>}
       <div className={s.cardRow} data-count={resolved.length}>
         {resolved.map((r, i) => {
           const o = r.option;
@@ -618,6 +620,7 @@ export function ChoiceCards({
                         <span className={tag === 'Live' ? s.liveTag : s.estTag}>{tag}</span>
                       </span>
                       <small>
+                        {o.way ? `${WAY_LABEL[o.way]}, ` : ''}
                         {trip ? `for ${partyLine(trip)}` : 'whole party'}
                         {people > 1 ? ` · ${formatUsd(Math.round(r.usd / people))} each` : ''}
                         {cheapest !== null ? ` · ${over > 0 ? `+${formatUsd(over)} vs cheapest` : 'lowest here'}` : ''}
@@ -660,6 +663,23 @@ export function ChoiceCards({
           );
         })}
       </div>
+      {step === 'stay' && vrbo && (
+        <article className={s.altCard} aria-label={VRBO_CHOICE}>
+          <span className={s.thumb} data-kind="stay" aria-hidden>
+            <KindIcon kind="stay" size={18} />
+          </span>
+          <div>
+            <b className={s.cardTitle}>Prefer a whole home?</b>
+            <p className={s.cardSub}>Houses and apartments{stepCity ? ` in ${stepCity}` : ''}, good for families and groups. Photos and prices are on Vrbo.</p>
+          </div>
+          <div className={s.altActs}>
+            <button type="button" className={s.chipSm} disabled={off} onClick={() => onPick(resolveOption({ label: VRBO_CHOICE, detail: 'Houses and apartments for the whole party.', kind: 'stay', ...(stepCity ? { city: stepCity } : {}) }, null, {}), {})} aria-label={`Choose ${VRBO_CHOICE}`}>
+              {offer.picked === VRBO_CHOICE ? 'Chosen' : 'Choose'}
+            </button>
+            <BookButton link={vrbo} what={`whole homes${stepCity ? ` in ${stepCity}` : ''}`} onBooked={onBooked} />
+          </div>
+        </article>
+      )}
       {noTier.length > 0 && (
         <p className={s.quietLine}>
           No {noTier.join(' or ')} option came back for this step{trip?.startDate ? ' and these dates' : ''}.
@@ -667,7 +687,7 @@ export function ChoiceCards({
       )}
       {step === 'flights' && flights && !flights.live && <p className={s.noFares}>No live fares for this route right now. These are planning estimates; the search button on each card shows real fares.</p>}
       {testRates && !resolved.some((r) => r.priceKind === 'live') && <p className={s.noFares}>Live hotel prices aren&apos;t on yet (test data only, so we don&apos;t show it). These are planning estimates.</p>}
-      <Disclosure links={links.filter((l): l is BookItem => Boolean(l))} />
+      <Disclosure links={[...links, vrbo].filter((l): l is BookItem => Boolean(l))} />
       <div className={s.choiceActions}>
         {offer.mode && (
           <button type="button" className={s.chipSm} disabled={off} onClick={onKeep}>

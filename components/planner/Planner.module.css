@@ -70,7 +70,13 @@
 .foot p { margin: 4px 0; }
 
 /* the message box and the trip bar above it */
-.dock { position: sticky; bottom: 0; z-index: 15; padding: 14px 20px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, var(--surface) 22%); }
+/* Solid, above everything in the thread: card text never shows through or beside the bar. */
+.dock { position: sticky; bottom: 0; z-index: 30; padding: 10px 20px calc(8px + env(safe-area-inset-bottom)); background: var(--surface); box-shadow: 0 -1px 0 var(--line), 0 -10px 24px -18px rgba(0, 0, 0, .35); }
+.toastAlone { position: fixed; left: 0; right: 0; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 30; display: flex; justify-content: center; padding: 0 12px; }
+.altCard { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.altCard p { margin: 2px 0 0; }
+.altActs { display: flex; align-items: center; gap: 8px; }
+.altActs .cardBook { width: auto; padding-inline: 16px; }
 .dockInner { position: relative; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
 .composer { display: flex; align-items: flex-end; gap: 4px; width: 100%; min-height: 56px; padding: 6px 6px 6px 20px; border: 1px solid var(--line); border-radius: 28px; background: var(--card); box-shadow: var(--sh-card); transition: border-color .15s, box-shadow .15s; }
 .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
@@ -337,6 +343,8 @@
 .unpriced { font: 600 13px var(--font-body), system-ui; color: var(--muted); letter-spacing: 0; }
 .plan .saveBar { padding: 0 2px; }
 .thread > * { scroll-margin-top: 72px; }
+/* Tabbing to a card never leaves it behind the bar. */
+.thread :is(button, a, summary) { scroll-margin-block: 76px 240px; }
 @media (max-width: 640px) {
   .wideOnly { display: none; }
   .refiners { padding-bottom: 6px; }
@@ -591,6 +599,14 @@ button.actTitle { cursor: pointer; }
 .ideaList small { display: block; color: var(--muted); font-size: 12.5px; }
 .miniActs .miniBook { font-weight: 700; }
 
+/* A short window (a laptop with side panels, a tablet): the dock gives the cards room. */
+@media (max-height: 820px) {
+  .dock { padding-top: 6px; }
+  .dock .fineprint, .dock .freeLeft { display: none; }
+  .tripBarSlim .dots { display: none; }
+  .dockInner { gap: 6px; }
+  .composer { min-height: 48px; }
+}
 @media (max-width: 760px) {
   .readyGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px; }
   .how, .whyList { grid-template-columns: 1fr; gap: 14px; }
@@ -615,6 +631,9 @@ button.actTitle { cursor: pointer; }
   .tripBarTotal { flex: 1; text-align: left; display: flex; align-items: baseline; gap: 7px; }
   .tripBarSlim .tripBarMain small, .tripBarSlim .dots { display: none; }
   .tripBarSlim .barBtn { min-height: 44px; }
+  .altCard { grid-template-columns: auto minmax(0, 1fr); }
+  .altActs { grid-column: 1 / -1; }
+  .altActs > * { flex: 1; justify-content: center; }
   .dock .fineprint { font-size: 11px; }
   .hero { min-height: 220px; padding: 18px; }
   .glance { grid-template-columns: 1fr 1fr; }

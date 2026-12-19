@@ -301,7 +301,8 @@ export function TripView({
       </div>
 
       <div className={s.folds}>
-        {ladder.some((t) => t.totalUsd !== null) && (
+        {/* Once things are chosen, their sum is the only total on the page. */}
+        {!plan.fromPicks && ladder.some((t) => t.totalUsd !== null) && (
           <Fold icon={<KindIcon kind="idea" />} title="Same trip, three prices" sub={priced.length > 1 ? `${formatUsd(Math.min(...priced))} to ${formatUsd(Math.max(...priced))}, estimated` : 'Estimates for the whole party'}>
             <ol className={s.ladder}>
               {ladder.map((t) => (

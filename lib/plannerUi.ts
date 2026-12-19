@@ -4,7 +4,7 @@
 // the page, the trip card and the tests agree.
 import { BOOK_SOURCE_NAMES, type BookSource } from './bookLinks';
 import type { ResolvedOption } from './choices';
-import { nextStep } from './offerGuard';
+import { nextStep, openStays } from './offerGuard';
 import { hasGround } from './railRoutes';
 import { chosenTotal, tripNights, type ChosenItem, type TripPlan } from './tripPlan';
 
@@ -32,6 +32,13 @@ export function tripSteps(trip: TripPlan | null, chosen: ChosenItem[], offered: 
 }
 
 const list = (xs: (string | number)[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} & ${xs[xs.length - 1]}`);
+
+/** Steps decided out of the steps this trip has: the same count everywhere. Extras are not a step to finish. */
+export function stepCount(trip: TripPlan | null, chosen: ChosenItem[], current: string | null = null): { done: number; of: number } {
+  const steps = tripSteps(trip, chosen, current).filter((k) => k !== 'extras');
+  const open = trip && openStays(trip, chosen).length > 0;
+  return { done: steps.filter((k) => k !== current && chosen.some((c) => c.step === k) && !(k === 'stay' && open)).length, of: steps.length };
+}
 
 /** "2 adults + kids 7 & 10" — ages shown once they are known. */
 export function partyLine(t: Pick<TripPlan, 'adults' | 'children' | 'childAges'>): string {
@@ -63,15 +70,14 @@ export function dateLine(t: Pick<TripPlan, 'startDate' | 'endDate'>): string {
 export type Glance = { label: string; value: string }[];
 /** Four facts, never more. */
 export function atAGlance(t: TripPlan, chosen: ChosenItem[]): Glance {
-  const steps = tripSteps(t, chosen);
-  const done = steps.filter((s) => chosen.some((c) => c.step === s)).length;
+  const { done, of } = stepCount(t, chosen);
   const nights = tripNights(t);
   const total = chosenTotal(chosen).totalUsd;
   const days = t.days.length || nights + 1;
   return [
     { label: 'Length', value: `${days} day${days === 1 ? '' : 's'} · ${nights} night${nights === 1 ? '' : 's'}` },
     { label: t.stops.length === 1 ? 'Stop' : 'Stops', value: String(t.stops.length || 1) },
-    { label: 'Chosen', value: `${done}/${steps.length}` },
+    { label: 'Chosen', value: `${done}/${of}` },
     { label: 'Total so far', value: total > 0 ? `$${total.toLocaleString('en-US')}` : '—' },
   ];
 }

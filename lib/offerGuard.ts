@@ -121,7 +121,8 @@ export function openStays(trip: TripPlan, chosen: ChosenItem[]): string[] {
   const stays = chosen.filter((c) => c.step === 'stay');
   // Skipped without naming a stop: the traveler arranges all of them.
   if (stays.some((c) => c.own && !c.city)) return [];
-  const open = trip.stops.filter((s) => s.nights > 0).map((s) => s.city);
+  // A city the route comes back to is one stay: its nights are booked together.
+  const open = trip.stops.filter((s) => s.nights > 0).map((s) => s.city).filter((c, i, all) => all.findIndex((x) => samePlace(x, c)) === i);
   if (open.length <= 1) return stays.length ? [] : open;
   const loose: ChosenItem[] = [];
   for (const c of stays) {

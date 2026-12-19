@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { carryDetails, chosenTotal, keptPhoto, sanitizeChosen, sanitizeTrip, slotOf, withChoice } from '../lib/tripPlan.ts';
 import { countedTurns, isFlowTap, isNewDestination, nextStep, offerProblem, openStays, pruneChoices, stayCity, wantsBuild } from '../lib/offerGuard.ts';
 import { assemblePlan, centreDistance, draftPick, mapTrip, settleFromDraft } from '../lib/planAssembly.ts';
-import { chosenBookLink, otherLinks, tripExtras } from '../lib/planBookings.ts';
+import { chosenBookLink, otherLinks, tripExtras, VRBO_CHOICE } from '../lib/planBookings.ts';
 import { coverage, feesLine, priceTag, sourceLine } from '../lib/priceLabel.ts';
 import { overBudget, pickNote } from '../lib/plannerUi.ts';
 import { chosenFrom, orderByTier, resolveOption, topThree } from '../lib/choices.ts';
@@ -41,7 +41,7 @@ test('Florida never inherits Saudi Arabia: the shared start city is not a shared
   const fresh = page.slice(page.indexOf('if (ev.fresh === true)'), page.indexOf('} else {', page.indexOf('if (ev.fresh === true)')));
   for (const x of ['setOffer(null)', 'setPlanShown(false)', 'choicesRef.current = []', 'setChoices([])', 'setHistory({})', 'setOpenedBooking(false)', 'setSave(']) assert.ok(fresh.includes(x), x);
   const reset = page.slice(page.indexOf('const reset = ()'), page.indexOf('/** Everything as it stands now'));
-  for (const x of ['setChoices([])', 'choicesRef.current = []', 'setPlanShown(false)', 'setOffer(null)', 'setUndo(null)', 'changing.current = null']) assert.ok(reset.includes(x), x);
+  for (const x of ['setChoices([])', 'choicesRef.current = []', 'setPlanShown(false)', 'setOffer(null)', 'setUndo(back', 'changing.current = null']) assert.ok(reset.includes(x), x);
 });
 
 // ---- picks by slot -----------------------------------------------------------------
@@ -123,7 +123,8 @@ test('SafetyWing, Vrbo and Bounce: nothing at all until the owner’s link is se
   assert.deepEqual(tripExtras(CFG).map((x) => x.source), ['airalo'], 'no lounge card without its own program');
   const on = affiliatesFromEnv({ SAFETYWING_AFFILIATE_LINK: 'https://safety.example/a?ref=1', VRBO_AFFILIATE_LINK: 'https://vrbo.example/b', BOUNCE_AFFILIATE_LINK: 'https://bounce.example/c' });
   assert.deepEqual(tripExtras(on).map((x) => [x.source, x.link.url]), [['safetywing', 'https://safety.example/a?ref=1'], ['bounce', 'https://bounce.example/c']]);
-  assert.equal(otherLinks('stay', 'Lisbon', trip(['Lisbon']), on, null).find((x) => x.source === 'vrbo').url, 'https://vrbo.example/b');
+  assert.equal(chosenBookLink({ step: 'stay', label: VRBO_CHOICE, city: 'Lisbon' }, trip(['Lisbon']), on).url, 'https://vrbo.example/b');
+  assert.notEqual(chosenBookLink({ step: 'stay', label: VRBO_CHOICE, city: 'Lisbon' }, trip(['Lisbon']), CFG)?.source, 'vrbo');
   assert.deepEqual(tripExtras(affiliatesFromEnv({ BOUNCE_AFFILIATE_LINK: 'bounce-id-123' })), [], 'a bare id is not a link');
 });
 
@@ -133,8 +134,8 @@ test('final plan: only picks, each on one line with its link; total = the lines;
   const picks = [c('arrival', 'Private car', 40, { city: 'Lisbon' }), c('flights', 'TAP', 900), c('stay', 'Alfama', 300, { city: 'Lisbon' }), c('stay', 'Ribeira', 200, { city: 'Porto' }), c('activities', 'Lisbon sight 1', 40, { city: 'Lisbon' }), c('activities', 'Port cellar', 60, { city: 'Porto' }), c('food', 'Skipped', null, { own: true }), c('ground', 'Fast train', 70), c('extras', 'Travel eSIM', null)];
   const p = assemblePlan(t, picks, CFG);
   const lines = p.days.flatMap((d) => d.lines);
-  assert.deepEqual(lines.map((l) => l.title).sort(), picks.filter((x) => !x.own && x.step !== 'extras').map((x) => x.label).sort());
-  assert.equal(lines.reduce((n, l) => n + (l.item.usd ?? 0), 0), chosenTotal(picks).totalUsd);
+  assert.deepEqual(lines.filter((l) => !l.derived).map((l) => l.title).sort(), picks.filter((x) => !x.own && x.step !== 'extras').map((x) => x.label).sort());
+  assert.equal(lines.reduce((n, l) => n + (l.item?.usd ?? 0), 0), chosenTotal(picks).totalUsd);
   assert.ok(lines.every((l) => l.link), 'a link on every line');
   assert.deepEqual(p.extras.map((l) => [l.title, l.link.source]), [['Travel eSIM', 'airalo']]);
   assert.deepEqual(p.open, []);
@@ -182,6 +183,7 @@ test('PDF: the same lines and links as the page, and no second list', () => {
   const want = assemblePlan(t, t.chosen, CFG).days.flatMap((d) => d.lines).map((l) => l.link.url);
   const links = [...txt.matchAll(/\/URI \((https:[^)]*)\)/g)].map((m) => m[1]);
   assert.deepEqual(links.slice().sort(), want.slice().sort());
+  assert.ok(txt.includes('Fly home from Lisbon'));
   assert.ok(!txt.includes('Book it'));
   assert.ok(!txt.includes('Lisbon lunch'), 'an idea nobody picked is not in the PDF');
 });

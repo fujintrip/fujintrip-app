@@ -8,7 +8,7 @@
 // Links: Omio (tracked) where Omio sells the trains, else the railway's own
 // site, labelled as the official site, earning FujinTrip nothing.
 import { normPlace } from './normPlace';
-import type { TripPlan } from './tripPlan';
+import type { TripPlan, Way } from './tripPlan';
 
 export type RailLine = {
   id: string;
@@ -124,18 +124,35 @@ export const railFacts = (g: RailLeg) => [...(g.line.id === 'haramain' && [g.fro
 /** The place a train card carries: its line's name, which has real photos. */
 export const isRailLook = (place: string | null | undefined): boolean => Boolean(place) && RAIL_LINES.some((l) => l.look === place);
 
-type Card = { label: string; detail: string; kind?: string; place?: string; city?: string; facts?: string[] };
+/**
+ * What a ground price has to cover: there and back when the trip flies home
+ * from the city it landed in (or the train is a day out), else one way.
+ */
+export function groundWay(trip: Route): Way {
+  const beds = trip.stops.filter((s) => s.nights > 0);
+  const [first, last] = [beds[0], beds[beds.length - 1]];
+  // A route that already comes back, or never leaves, is there and back too.
+  return !first || beds.length < 3 || normPlace(first.city) === normPlace(last.city) ? 'round_trip' : 'one_way';
+}
+
+type Card = { way?: Way; estUsd?: number; label: string; detail: string; kind?: string; place?: string; city?: string; facts?: string[] };
 /** Is this card the train of this leg? One named after a stop the line doesn't reach is not. */
 function isTrainOf(o: Card, g: RailLeg, trip: Route): boolean {
   if (!TRAIN.test(`${o.label} ${o.place ?? ''}`)) return false;
   return !trip.stops.some((s) => !cityOn(g.line, s.city) && has(o.label, s.city));
 }
 
-/** Why these ground cards miss the train (sent back once for a priced card), or null. */
+const WORDS: Record<Way, string> = { one_way: 'one way', round_trip: 'round trip' };
+/** Why these ground cards can't be shown yet (sent back once), or null. */
 export function railProblem(options: Card[], trip: Route | null): string | null {
   const g = railFor(trip);
-  if (!g || !trip || options.some((o) => isTrainOf(o, railFor(trip, o.label) ?? g, trip))) return null;
-  return `No train card: a real train runs here, the ${g.line.name} from ${g.from} to ${g.to}. Call offer_options for ground again with three options, one of them "${railTitle(g)}" (kind ground, place "${g.line.look}") with your est_usd for the whole party, next to the car or transfer.`;
+  if (!g || !trip) return null;
+  const way = groundWay(trip);
+  const train = options.find((o) => isTrainOf(o, railFor(trip, o.label) ?? g, trip));
+  if (train && (train.way === way || train.estUsd === undefined)) return null;
+  const ask = `Call offer_options for ground again with three options, each with trip_type "${way}" and est_usd for the whole party ${WORDS[way]}`;
+  if (train) return `No train card shown: the price of "${train.label}" doesn't say what it covers. This trip needs it ${WORDS[way]}. ${ask}.`;
+  return `No train card: a real train runs here, the ${g.line.name} from ${g.from} to ${g.to}. ${ask}, one of them "${railTitle(g)}" (kind ground, place "${g.line.look}"), next to the car or transfer.`;
 }
 
 /** The cards with the train among them: the model's own card with the line's facts, else one without a price. */
@@ -148,9 +165,12 @@ export function withRail<T extends Card>(options: T[], trip: Route | null): T[] 
     if (!isTrainOf(o, g, trip)) return o;
     found = true;
     const facts = [...railFacts(g), ...(o.facts ?? []).filter((f) => !railFacts(g).includes(f))].slice(0, 3);
-    return { ...o, kind: 'ground', label: g.line.id === 'haramain' && !/haramain/i.test(o.label) ? railTitle(g) : o.label, place: g.line.look, ...(facts.length ? { facts } : {}) };
+    // A price that doesn't say one way or round trip is no price.
+    const { estUsd, tier, ...rest } = o as T & { tier?: string };
+    const known = o.way && estUsd !== undefined ? { estUsd, ...(tier ? { tier } : {}) } : {};
+    return { ...rest, ...known, way: o.way ?? groundWay(trip), kind: 'ground', label: g.line.id === 'haramain' && !/haramain/i.test(o.label) ? railTitle(g) : o.label, place: g.line.look, ...(facts.length ? { facts } : {}) } as unknown as T;
   });
   if (found) return out;
-  const card = { label: railTitle(first), detail: `A real train on this route. Fares change by date, so check yours ${first.line.omio ? 'on Omio' : 'on the official site'}.`, kind: 'ground', place: first.line.look, city: first.from, facts: railFacts(first) } as T;
+  const card = { label: railTitle(first), detail: `A real train on this route. Fares change by date, so check yours ${first.line.omio ? 'on Omio' : 'on the official site'}.`, kind: 'ground', way: groundWay(trip), place: first.line.look, city: first.from, facts: railFacts(first) } as T;
   return [...out.slice(0, 2), card];
 }

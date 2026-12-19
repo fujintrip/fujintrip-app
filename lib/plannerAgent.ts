@@ -19,7 +19,7 @@ import { fetchLiveFares, duffelMode } from './duffel';
 import { liteApiConfigured, liteApiEnv, searchLiteApiStays } from './liteapi';
 import { bookingSearchUrl, expediaSearchUrl, viatorSearchUrl } from './bookLinks';
 import { viatorActivities, type ViatorActivity } from './viator';
-import { ACTIVITY_KINDS, BUDGET_LEVELS, PACE_LEVELS, googleFlightsUrl, type ChosenItem } from './tripPlan';
+import { ACTIVITY_KINDS, BUDGET_LEVELS, PACE_LEVELS, googleFlightsUrl, type ChosenItem, type Way } from './tripPlan';
 import { fetchLocalVoices } from './localVoices';
 import { listPublicTrips, reviewsForRoots } from './tripStore';
 import { communityEvidence, libraryCard, rankCards, type LibraryCard } from './tripLibrary';
@@ -65,6 +65,9 @@ How you work with the traveler:
 - Build first, refine after. As soon as you know roughly where and how long, call update_trip with a complete draft plan using sensible defaults for anything missing (2 adults, mid budget, moderate pace, dates about 6–8 weeks out in a good season for the place). Then say what you assumed in one line. The draft is yours, for coordinates, days and ideas; the traveler does not see it as their plan until they have chosen.
 - One question at most: ask for one missing detail per reply (the one that changes prices most: start city, then dates, then who is going), in one short line, and name it in offer_options' ask field so the page can show quick answers.
 - Keep each reply to 1–3 short lines: the cards carry the detail.
+- Never state a total, and never say which steps are done, left, next or not needed: the trip bar shows the real total and steps, and adds them itself. Talk about the places and the choice.
+- A place the traveler named is on the route. Never drop or postpone it because of who may enter: plan Makkah when they name Makkah.
+- The nights in stops and the city of each day must agree: each day is in the city where that night is spent. Flights home leave from the city they landed in unless the traveler says otherwise, so leave time on the last day for the way back there. A city visited twice is one stay: est_usd covers all its nights.
 - Tight budget: say in one line what fits the budget and what it trades away. When the picks so far go over a budget the traveler gave, say so with the amount.
 - Cards first: every reply in the planning flow shows choice cards (offer_options); never send a reply that only asks questions. On the first reply for a destination, call update_trip with the draft and then offer_options for the first step not yet decided (arrival, or destination when the place is still open), and ask for the one most useful missing detail in one short line next to the cards.
 - Details told once are settled: origin, dates, party, kids' ages, dietary needs (dietary) and a named budget (budget_usd). Send them in every update_trip and use them in every step: food cards must suit the diet, stays and activities the kids, prices the budget.
@@ -79,7 +82,7 @@ Step by step — the FujinTrip flow (one step per reply, so the traveler decides
 4. activities — call search_activities for the main city (with the trip dates when known); offer three of the returned activities with their offer_ref ("a1"…), mixing price levels. With no live results, offer named sights, tours or day trips with your estimate.
 4b. cruise — only when the traveler wants a cruise or the trip is one: three cruises (kind cruise, place = cruise line and ship, facts: nights, departure port, main ports) with est_usd for the party. There are no live cruise prices; the card's booking link opens Cruisebound.
 5. food — the traditional dishes of the place and three named restaurants, cafés or markets where to eat them (kind restaurant, the exact name in place); each option's facts give its neighborhood, the dish to order and its price level ("$"–"$$$$").
-6. ground — getting between cities and around town (train, bus, car, passes); skip for a one-city trip, except in Jeddah, Makkah or Madinah. Where a real train runs, one card is that train, by its own name, next to the car or transfer: in Saudi Arabia the Haramain High Speed Railway between Jeddah, Makkah and Madinah (Makkah is open to Muslims only, so say so and don't assume). Never offer a train that doesn't exist: there is none to AlUla or between Riyadh and Jeddah.
+6. ground — getting between cities and around town (train, bus, car, passes); skip for a one-city trip, except in Jeddah, Makkah or Madinah. Where a real train runs, one card is that train, by its own name, next to the car or transfer: in Saudi Arabia the Haramain High Speed Railway between Jeddah, Makkah and Madinah (Makkah is open to Muslims only: mention it once, in the card's facts). Every ground option says in trip_type whether est_usd is one_way or round_trip, and all three cover the same; round_trip when the trip flies home from the city it landed in. Never offer a train that doesn't exist: there is none to AlUla or between Riyadh and Jeddah.
 7. done — every step is decided: one short line, no cards. The page adds travel extras and then shows the plan made of their picks, with the booking link on each line.
 "Just build it": when the traveler asks you to build it without choosing (or to pick everything), don't show cards. Call update_trip with the complete draft (search live fares first when you know the start city and dates), then settle_steps with your Best value pick for each open step among arrival, flights, every stop's stay and ground. Activities and food come from the draft's days, so give each one a real place and an estimate. Then say in one or two lines what you picked.
 Choice cards (offer_options) — each option is shown as a card with a photo, rating and price that FujinTrip looks up itself, so fill the card fields well:
@@ -165,7 +168,7 @@ export const TOOLS: Anthropic.Tool[] = [
         child_ages: { type: 'array', items: { type: 'integer' }, description: "Each child's age in years, as the traveler said them; [] when there are no children or the ages aren't known yet" },
         budget: { type: 'string', enum: [...BUDGET_LEVELS] },
         budget_usd: { type: ['number', 'null'], description: 'The whole-trip budget the traveler named, in USD for the whole party; null when they named none' },
-        dietary: { type: 'string', description: 'Diets and allergies the traveler named; "" when none' },
+        dietary: { type: 'string', description: 'Diets and allergies the traveler named, in their words. Leave this field out when they named none' },
         pace: { type: 'string', enum: [...PACE_LEVELS] },
         stops: {
           type: 'array',
@@ -292,6 +295,7 @@ export const TOOLS: Anthropic.Tool[] = [
               lat: { type: ['number', 'null'], description: 'Only when you are confident' },
               lng: { type: ['number', 'null'] },
               day: { type: ['integer', 'null'], description: 'Activities and food: the plan day it fits best' },
+              trip_type: { type: 'string', enum: ['one_way', 'round_trip'], description: 'Ground options: what est_usd covers. round_trip when the trip flies home from the city it landed in' },
               facts: { type: 'array', maxItems: 3, items: { type: 'string' }, description: '2–3 short facts; never ratings' },
             },
             required: ['label', 'detail'],
@@ -322,6 +326,7 @@ export const TOOLS: Anthropic.Tool[] = [
               city: { type: 'string' },
               offer_ref: { type: 'string', description: 'Id of a live offer found in this reply' },
               est_usd: { type: ['number', 'null'], description: 'Planning estimate, USD, whole party; null with offer_ref' },
+              trip_type: { type: 'string', enum: ['one_way', 'round_trip'], description: 'Ground only: what est_usd covers' },
               lat: { type: ['number', 'null'] },
               lng: { type: ['number', 'null'] },
               facts: { type: 'array', maxItems: 3, items: { type: 'string' } },
@@ -441,6 +446,7 @@ export type OfferedOption = {
   lat?: number;
   lng?: number;
   day?: number;
+  way?: Way;
 };
 export const ASKS = ['origin', 'dates', 'travelers', 'child_ages'] as const;
 export type Ask = (typeof ASKS)[number];
@@ -470,6 +476,8 @@ function parseOption(x: Record<string, unknown>): OfferedOption {
     opt.lat = x.lat;
     opt.lng = x.lng;
   }
+  const way = x.trip_type ?? x.way;
+  if (way === 'one_way' || way === 'round_trip') opt.way = way;
   if (typeof x.day === 'number' && x.day >= 1 && x.day <= 60) opt.day = Math.round(x.day);
   return opt;
 }

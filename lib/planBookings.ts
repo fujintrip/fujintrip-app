@@ -247,6 +247,9 @@ const CAR = /\b(rental car|car rental|car hire|hire car|rent a car|self-drive)\b
 const ON_THE_SPOT = /\b(metro|subway|underground|tram|public (transport|transit|bus)|city bus|local bus|on my own|walk|walking|airport (bus|train|express)|train|bus|ferry|rail)\b/i;
 const PASS = /\b(pass|passes|metro card|travel ?card|metro|subway|tram|city card)\b/i;
 
+/** The stay alternative offered beside the cards while the Vrbo link is set. */
+export const VRBO_CHOICE = 'A whole home on Vrbo';
+
 export type LinkChoice = { step: string; label?: string; place?: string | null; city?: string | null; liveUrl?: string | null };
 
 /**
@@ -272,6 +275,8 @@ export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config
       return trip ? flightSearch(trip, config) : null;
     case 'stay': {
       const leg = trip ? stopDates(trip).find((l) => l.city === city) : undefined;
+      const homes = choice.label === VRBO_CHOICE ? slotLink('vrbo', config.slots ?? {}) : null;
+      if (homes) return link('stays', 'vrbo', homes, config, { city, hint: `Enter ${city}, your dates and your party there.` });
       const where = place && city && !place.toLowerCase().includes(city.toLowerCase()) ? `${place}, ${city}` : place || city;
       if (linkCarriesTracking('expedia', config)) return link('stays', 'expedia', expediaSearchUrl({ city: where, checkin: leg?.checkin ?? '', checkout: leg?.checkout ?? '' }, config), config, { city });
       if (linkCarriesTracking('booking', config) && leg && trip) return link('stays', 'booking', bookingSearchUrl({ city: where, checkin: leg.checkin, checkout: leg.checkout, adults: trip.adults, childrenAges: trip.childAges }, config), config, { city });
@@ -323,8 +328,6 @@ export function otherLinks(step: string, city: string, trip: TripPlan | null, co
   if (step === 'stay' && city) {
     const all = chosenBookLink({ step, city }, trip, config);
     if (all && all.source !== shown) out.push(all);
-    const homes = slotLink('vrbo', config.slots ?? {});
-    if (homes) out.push(link('stays', 'vrbo', homes, config, { what: 'whole homes', hint: `Enter ${city} and your dates there.` }));
   }
   if (step === 'activities' && city) {
     out.push(

@@ -34,7 +34,7 @@ import { FUJIN_ART, ROTATING, Welcome } from './Welcome';
 import type { ReadyTrip } from './Discover';
 import { readSaved, toggleSaved, writeSaved, type SavedPlace } from './saved';
 import { plannerFonts } from './fonts';
-import { changeNote, pickNote, termsOf, tripAction, waitLine } from '../../lib/plannerUi';
+import { changeNote, pickNote, termsOf, tripAction, waitLine, stepCount } from '../../lib/plannerUi';
 import { chosenFrom } from '../../lib/choices';
 import { tripExtras, type Extra } from '../../lib/planBookings';
 import { draftPick, type Idea } from '../../lib/planAssembly';
@@ -632,7 +632,9 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   };
 
   const reset = () => {
-    if (messages.length && !window.confirm('Start a new trip? This clears the current chat and plan.')) return;
+    // No browser confirm box: where it is blocked the button did nothing at
+    // all (owner, Dec 19, 2026). It clears at once, and Undo brings it back.
+    const back: Snapshot | null = messages.length ? snapshot() : null;
     if (busy) stop();
     // Cleared on disk at once, so a reload can't bring the old trip back.
     try {
@@ -652,13 +654,15 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     setChoices([]);
     setHistory({});
     choicesRef.current = [];
-    setUndo(null);
+    setUndo(back && !busy ? { text: 'New trip started', snap: back } : null);
     setSheet(null);
     setOpenedBooking(false);
     setPlanShown(false);
+    setSlim(false);
     changing.current = null;
     synced.current = '';
     setInput('');
+    window.scrollTo(0, 0);
   };
 
   /** Everything as it stands now, for Undo. */
@@ -806,7 +810,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const planReady = !busy && !openOffer && !toGo && !extrasOpen;
   const planAnchor = trip && planReady ? lastAi : null;
   const action = tripAction(trip, choices, openedBooking, Boolean(save.id));
-  const spoken = choices.length ? `${choices.length} chosen. Total ${formatUsd(chosenTotal(choices).totalUsd)}.${toGo ? ` Next: ${nounOf(toGo)}.` : ''}` : '';
+  const spoken = choices.length ? `${stepCount(trip, choices).done} of ${stepCount(trip, choices).of} steps chosen. Total ${formatUsd(chosenTotal(choices).totalUsd)}.${toGo ? ` Next: ${nounOf(toGo)}.` : ''}` : '';
   const lineOf = (c: ChosenItem) => (
     <ChosenLine key={slotOf(c)} item={c} trip={trip} affiliates={affiliates} busy={busy} onReopen={reopen} onAdd={MULTI_STEPS.has(c.step) && !c.own && c === [...choices].reverse().find((x) => x.step === c.step) ? () => addMore(c.step) : undefined} onBooked={() => setOpenedBooking(true)} />
   );
@@ -839,6 +843,17 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
       />
     );
 
+  const toast = undo && (
+    <div className={s.toast} role="status">
+      <span>{undo.text}</span>
+      <button type="button" onClick={undoLast}>
+        Undo
+      </button>
+      <button type="button" onClick={() => setUndo(null)} aria-label="Dismiss">
+        <X size={15} aria-hidden />
+      </button>
+    </div>
+  );
   const composer = (
     <Composer
       inputRef={inputRef}
@@ -1031,20 +1046,11 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         {spoken}
       </div>
 
+      {empty && toast && <div className={s.toastAlone}>{toast}</div>}
       {!empty && (
         <div className={s.dock}>
           <div className={s.dockInner}>
-            {undo && (
-              <div className={s.toast} role="status">
-                <span>{undo.text}</span>
-                <button type="button" onClick={undoLast}>
-                  Undo
-                </button>
-                <button type="button" onClick={() => setUndo(null)} aria-label="Dismiss">
-                  <X size={15} aria-hidden />
-                </button>
-              </div>
-            )}
+            {toast}
             {trip && <TripBar trip={trip} chosen={choices} current={openOffer?.step ?? (extrasOpen ? 'extras' : toGo)} action={action} slim={slim} onOpen={() => setSheet('trip')} onAction={onAction} />}
             {composer}
             {!unlocked && !gated && counted > 0 ? (

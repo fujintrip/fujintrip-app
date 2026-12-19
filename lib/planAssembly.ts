@@ -6,8 +6,8 @@ import type { AffiliateConfig } from './bookLinks';
 import { openStays, samePlace } from './offerGuard';
 import { chosenBookLink, type BookItem } from './planBookings';
 import { tripSteps } from './plannerUi';
-import { hasGround, railFacts, railFor, railTitle } from './railRoutes';
-import { kmBetween, slotOf, type ChosenItem, type TripActivity, type TripDay, type TripPlan } from './tripPlan';
+import { hasGround, railFacts, railFor, railTitle, TRAIN } from './railRoutes';
+import { kmBetween, slotOf, stopNear, WAY_LABEL, type ChosenItem, type TripActivity, type TripDay, type TripPlan } from './tripPlan';
 
 export type PlanLine = {
   key: string; // the pick's slot, or "day:index" for a draft line
@@ -25,6 +25,7 @@ export type PlanLine = {
   estPerPerson: number | null; // ready-made lines only
   link: BookItem | null;
   note?: string; // why there is nothing to book
+  derived?: boolean; // follows from a pick (the way home), so it adds no price
 };
 export type Idea = { title: string; activity: TripActivity; day: number; city: string };
 export type PlanDay = { day: number; date: string | null; city: string; title: string; summary: string; lines: PlanLine[]; ideas: Idea[] };
@@ -130,7 +131,7 @@ export function assemblePlan(trip: TripPlan, chosen: ChosenItem[], config: Affil
       place: c.place ?? a?.place ?? '',
       city: c.city ?? '',
       description: a?.description ?? '',
-      facts: c.facts ?? [],
+      facts: [...(c.way ? [WAY_LABEL[c.way]] : []), ...(c.facts ?? [])],
       lat: c.lat ?? a?.lat ?? null,
       lng: c.lng ?? a?.lng ?? null,
       item: c,
@@ -139,6 +140,7 @@ export function assemblePlan(trip: TripPlan, chosen: ChosenItem[], config: Affil
       ...(l ? {} : { note: c.step === 'ground' ? 'Buy tickets from the local operator' : c.step === 'arrival' ? 'Pay on the spot, nothing to book ahead' : 'No booking partner for this yet' }),
     };
   };
+  const lastDay = days[days.length - 1]?.day ?? 1;
   for (const c of picks) {
     if (c.step === 'extras') continue;
     let day: number;
@@ -147,10 +149,12 @@ export function assemblePlan(trip: TripPlan, chosen: ChosenItem[], config: Affil
       const hit = trip.days.flatMap((d) => d.activities.map((a) => ({ d, a }))).find(({ d, a }) => !used.has(a) && matches(c, a) && (!c.day || c.day === d.day));
       draft = hit?.a ?? null;
       if (draft) used.add(draft);
-      const inCity = days.filter((d) => !c.city || samePlace(d.city, c.city));
+      // Where it really is wins over the city it was filed under.
+      const at = stopNear(trip.stops, { lat: c.lat ?? draft?.lat ?? null, lng: c.lng ?? draft?.lng ?? null })?.city ?? c.city;
+      const inCity = days.filter((d) => !at || samePlace(d.city, at));
       const pool = inCity.length ? inCity : days;
       // No day named: the emptiest day in that city, not the day of landing when there is another.
-      const free = [...pool].sort((x, y) => (load.get(x.day) ?? (x.day === 1 && pool.length > 1 ? 0.5 : 0)) - (load.get(y.day) ?? (y.day === 1 && pool.length > 1 ? 0.5 : 0)) || x.day - y.day)[0];
+      const free = [...pool].sort((x, y) => (load.get(x.day) ?? ((x.day === 1 || x.day === lastDay) && pool.length > 1 ? 0.5 : 0)) - (load.get(y.day) ?? ((y.day === 1 || y.day === lastDay) && pool.length > 1 ? 0.5 : 0)) || x.day - y.day)[0];
       day = hit?.d.day ?? (c.day && pool.some((d) => d.day === c.day) ? c.day : undefined) ?? free?.day ?? 1;
       load.set(day, (load.get(day) ?? 0) + 1);
     } else if (c.step === 'ground') day = trip.stops[1] ? dayOf(trip, trip.stops[1].city) : Math.min(2, days.length);
@@ -169,8 +173,43 @@ export function assemblePlan(trip: TripPlan, chosen: ChosenItem[], config: Affil
     d.title = names.length ? names.slice(0, 2).join(' and ') : d.lines.length ? (d.day === 1 ? `Arrive in ${d.city}` : `On to ${d.city}`) : `Free day in ${d.city}`;
     d.summary = '';
   }
+  wayBack(trip, chosen, days, linkFor);
   const open = tripSteps(trip, chosen).filter((s) => !chosen.some((c) => c.step === s) || (s === 'stay' && openStays(trip, chosen).length > 0));
   return { days, extras: picks.filter((c) => c.step === 'extras').map((c) => toLine(c, null)), own: chosen.filter((c) => c.own), open, fromPicks };
+}
+
+/**
+ * The last day's way home. It follows from the flights and the ground pick,
+ * so it costs nothing extra here and says so; a way back that no pick
+ * covers is said to be missing from the total.
+ */
+function wayBack(trip: TripPlan, chosen: ChosenItem[], days: PlanDay[], linkFor: (c: Pick<ChosenItem, 'step' | 'label' | 'place' | 'city'> & { bookUrl?: string | null }) => BookItem | null): void {
+  const end = days[days.length - 1];
+  const beds = trip.stops.filter((s) => s.nights > 0);
+  const first = beds[0] ?? trip.stops[0];
+  const last = beds[beds.length - 1] ?? first;
+  if (!end || !first || days.length < 2) return;
+  const bare = (key: string, step: string, time: string, title: string, note: string, link: BookItem | null = null): PlanLine => ({ key, step, kind: KIND[step], time, title, place: '', city: last.city, description: '', facts: [], lat: null, lng: null, item: null, estPerPerson: null, link, note, derived: true });
+  // Coming back to a city already slept in: the same stay, not a new one.
+  let n = 0;
+  beds.forEach((s, i) => {
+    const day = days[n];
+    n += s.nights;
+    if (i > 0 && day && beds.slice(0, i).some((b) => samePlace(b.city, s.city))) day.lines.unshift(bare(`stay|back|${i}`, 'stay', 'Check in', `Back in ${s.city}`, `Part of your ${s.city} stay. Book these nights too.`));
+  });
+  const fly = chosen.find((c) => c.step === 'flights');
+  if (!samePlace(first.city, last.city)) {
+    const g = chosen.find((c) => c.step === 'ground');
+    const rail = railFor({ stops: [{ ...first }, { ...last }] });
+    const train = g && !g.own && TRAIN.test(g.label) && rail ? rail : null;
+    const title = train ? railTitle({ ...train, from: train.to, to: train.from }) : `${last.city} back to ${first.city}`;
+    if (g && !g.own) {
+      const paid = g.way === 'round_trip' && g.usd !== null;
+      end.lines.push(bare('ground|back', 'ground', 'Travel', title, paid ? `Included in your round-trip price (${g.label})` : g.way === 'one_way' ? 'Not in your total yet: your ground price is one way' : g.usd === null ? 'Not priced yet' : `With your choice: ${g.label}. Check that the price covers the way back`, linkFor({ step: 'ground', label: train ? title : g.label, place: null, city: last.city })));
+    } else if (g) end.lines.push(bare('ground|back', 'ground', 'Travel', title, 'You arrange this yourself. Not in your total'));
+  }
+  if (fly) end.lines.push(bare('flights|back', 'flights', 'Fly', `Fly home from ${first.city}`, fly.own ? 'You arrange this yourself' : /\bone[- ]way\b/i.test(`${fly.label} ${(fly.facts ?? []).join(' ')}`) ? 'Not in your total yet: your fare is one way' : 'Part of your flights choice. Check the return time when you book', fly.own ? null : linkFor(fly)));
+  if (end.lines.length && end.lines.every((l) => l.derived || l.step in ORDER)) end.title = fly ? 'Head home' : end.title;
 }
 
 /** The plan as map days: pin "2:0" is the first line of day 2. */

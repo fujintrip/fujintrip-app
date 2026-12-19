@@ -5,6 +5,7 @@
 // drops or clamps anything malformed before the plan reaches the page.
 // Pure functions only: shared by the API route, the client and tests.
 
+import { normPlace } from './normPlace';
 export const ACTIVITY_KINDS = [
   'sight',
   'food',
@@ -89,9 +90,13 @@ export type ChosenItem = {
   lat?: number;
   lng?: number;
   facts?: string[];
+  way?: Way; // ground: what the price covers
   // Only photos we may keep: Wikimedia Commons or the Viator product's own.
   photo?: KeptPhoto;
 };
+/** A ground price covers one direction, or there and back. */
+export type Way = 'one_way' | 'round_trip';
+export const WAY_LABEL: Record<Way, string> = { one_way: 'One way', round_trip: 'Round trip' };
 export type KeptPhoto = { url: string; source: 'Wikimedia Commons' | 'Viator'; credit: string | null; creditUrl: string | null; license: string | null };
 
 /** Steps where the traveler can choose more than one thing. */
@@ -315,7 +320,9 @@ const IATA = /^[A-Z]{3}$/;
 // The budget, diet and airport codes: from update_trip or a stored plan.
 function knownDetails(t: Record<string, unknown>): Pick<TripPlan, 'budgetUsd' | 'dietary' | 'airports'> {
   const usd = money(t.budget_usd ?? t.budgetUsd);
-  const diet = str(t.dietary, 120);
+  // The model has sent '""' and 'none' for no diet: an empty answer is no diet.
+  const said = str(t.dietary, 120).replace(/^[\s"'“”‘’`]+|[\s"'“”‘’`]+$/g, '');
+  const diet = /^(none|no|nothing|n\/?a|null|undefined|unknown|no (dietary )?(needs|restrictions|diet)|-+)?\.?$/i.test(said) ? '' : said;
   const a = obj(t.airports);
   const code = (v: unknown) => (IATA.test(str(v, 3)) ? str(v, 3) : null);
   const airports = { from: code(a.from), to: code(a.to) };
@@ -408,6 +415,7 @@ export function sanitizeChosen(raw: unknown): ChosenItem[] {
         ...(typeof c.day === 'number' && c.day >= 1 && c.day <= 60 ? { day: Math.round(c.day) } : {}),
         ...(lat(c.lat) !== null && lng(c.lng) !== null ? { lat: lat(c.lat) as number, lng: lng(c.lng) as number } : {}),
         ...(Array.isArray(c.facts) && c.facts.some((f) => str(f, 60)) ? { facts: c.facts.map((f) => str(f, 60)).filter(Boolean).slice(0, 3) } : {}),
+        ...(c.way === 'one_way' || c.way === 'round_trip' ? { way: c.way } : {}),
         ...(keptPhoto(c.photo) ? { photo: keptPhoto(c.photo) } : {}),
       };
     })
@@ -471,15 +479,63 @@ export function reconcileDates(trip: TripPlan): TripPlan {
       diff += take;
     }
   }
+  const days = alignDays(trip.days, stops);
   if (!trip.startDate) {
-    return { ...trip, stops, endDate: null, days: trip.days.map((d) => ({ ...d, date: null })) };
+    return { ...trip, stops, endDate: null, days: days.map((d) => ({ ...d, date: null })) };
   }
   return {
     ...trip,
     stops,
     endDate: addDays(trip.startDate, nights),
-    days: trip.days.map((d) => ({ ...d, date: addDays(trip.startDate as string, d.day - 1) })),
+    days: days.map((d) => ({ ...d, date: addDays(trip.startDate as string, d.day - 1) })),
   };
+}
+
+const cityKey = normPlace;
+const NEAR_KM = 40;
+/** The stop a point lies in, when it lies in one. */
+export function stopNear(stops: TripStop[], at: { lat: number | null; lng: number | null }): TripStop | null {
+  if (at.lat === null || at.lng === null) return null;
+  const p = { lat: at.lat, lng: at.lng };
+  const near = stops.map((s) => ({ s, km: kmBetween(p, s) })).sort((a, b) => a.km - b.km)[0];
+  return near && near.km <= NEAR_KM ? near.s : null;
+}
+
+/**
+ * Every day is spent where that night's bed is (Dec 19, 2026: a plan slept
+ * in Makkah while its days said Jeddah, with snorkeling in between). The
+ * nights say the city; a thing to do in another stop moves to a day there.
+ * A travel day may start in the city it leaves; a day trip elsewhere stays.
+ */
+export function alignDays(days: TripDay[], stops: TripStop[]): TripDay[] {
+  const beds = stops.filter((s) => s.nights > 0);
+  if (days.length < 2 || beds.length < 2) return days;
+  const nights = beds.flatMap((s) => Array.from({ length: s.nights }, () => s));
+  const bed = days.map((_, i) => nights[i] ?? beds[beds.length - 1]);
+  const same = (a: string, b: string) => cityKey(a) === cityKey(b);
+  const out = days.map((d, i) => ({ ...d, city: bed[i].city, activities: [] as TripActivity[], touched: !same(d.city, bed[i].city) && beds.some((s) => same(s.city, d.city)) }));
+  const fits = (i: number, city: string) => same(bed[i].city, city) || (i > 0 && same(bed[i - 1].city, city));
+  days.forEach((d, i) => {
+    // A day named after a day-trip town keeps its name.
+    if (!beds.some((s) => same(s.city, d.city)) && d.city) out[i].city = d.city;
+    for (const a of d.activities) {
+      const home = stopNear(beds, a)?.city ?? beds.find((s) => same(s.city, d.city))?.city ?? null;
+      if (!home || fits(i, home)) {
+        out[i].activities.push(a);
+        continue;
+      }
+      out[i].touched = true;
+      // Getting there belongs to the day it was written for, so it goes.
+      if (a.kind === 'transport' || a.kind === 'stay') continue;
+      const there = bed.map((s, k) => k).filter((k) => same(bed[k].city, home) && k < days.length - 1);
+      const to = there.sort((x, y) => out[x].activities.length + days[x].activities.length - out[y].activities.length - days[y].activities.length || x - y)[0];
+      if (to !== undefined) {
+        out[to].activities.push(a);
+        out[to].activities.sort((x, y) => x.time.localeCompare(y.time));
+      }
+    }
+  });
+  return out.map(({ touched, ...d }) => (touched ? { ...d, title: d.city, summary: '' } : d));
 }
 
 export function tripNights(trip: TripPlan): number {

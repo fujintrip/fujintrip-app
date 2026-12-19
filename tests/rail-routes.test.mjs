@@ -42,7 +42,7 @@ test('cards without the train go back once, then the train is added without a pr
 
 test('the model’s own train card keeps its estimate and gets the line’s name', () => {
   const t = trip('Saudi Arabia', 'Jeddah', 'Makkah');
-  const opts = [car, { label: 'High-speed train', detail: 'x', estUsd: 45 }, driver];
+  const opts = [car, { label: 'High-speed train', detail: 'x', estUsd: 45, way: 'round_trip' }, driver];
   assert.equal(railProblem(opts, t), null);
   const out = withRail(opts, t);
   assert.equal(out[1].estUsd, 45);

@@ -129,6 +129,7 @@ export function chosenFrom(step: string, r: ResolvedOption, extra: { why?: strin
     ...(o.tier ? { tier: o.tier } : {}),
     ...(o.day ? { day: o.day } : {}),
     ...(typeof o.lat === 'number' && typeof o.lng === 'number' ? { lat: o.lat, lng: o.lng } : {}),
+    ...(o.way ? { way: o.way } : {}),
     ...(o.facts?.length ? { facts: o.facts } : {}),
     ...(extra.terms ? { terms: extra.terms } : {}),
     ...(extra.why ? { why: extra.why } : {}),

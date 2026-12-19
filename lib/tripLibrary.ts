@@ -13,7 +13,7 @@
 //    numbers, and a sensible length. An admin can hide any review.
 //  - Published trips never carry names or contact details: only the
 //    display name the traveler chose, or "A FujinTrip traveler".
-import { sanitizeTrip, type TripPlan } from './tripPlan';
+import { chosenTotal, sanitizeTrip, type TripPlan } from './tripPlan';
 
 export const VISIBILITY = ['private', 'public'] as const;
 export type Visibility = (typeof VISIBILITY)[number];
@@ -206,7 +206,8 @@ export function libraryCard(trip: StoredTrip, reviews: TripReview[]): LibraryCar
     budget: p.budget,
     pace: p.pace,
     travelers: `${p.adults + p.children}`,
-    bestValueUsd: p.tiers.find((t) => t.name === 'Best value')?.totalUsd ?? null,
+    // What was chosen is the plan's price; the draft's estimate only until then.
+    bestValueUsd: chosenTotal(p.chosen).totalUsd || (p.tiers.find((t) => t.name === 'Best value')?.totalUsd ?? null),
     authorName: shownAuthor(trip.authorName),
     reuseCount: trip.reuseCount,
     reviewCount: stats.count,
