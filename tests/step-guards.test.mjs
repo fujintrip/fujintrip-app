@@ -244,7 +244,7 @@ test('Tripadvisor: Terra search rows are { location, matched_value } — parsed,
 
 test('flight cards with no live fares: said plainly, tracked Aviasales search, never Google Flights', () => {
   const cf = src('../components/planner/ChoiceFlow.tsx');
-  assert.match(cf, /offer\.step === 'flights' && flights && !flights\.live && <NoLiveFares/);
+  assert.match(cf, /step === 'flights' && flights && !flights\.live && <NoLiveFares/);
   assert.match(cf, /linkCarriesTracking\('aviasales', affiliates\)/);
   const block = cf.slice(cf.indexOf('function NoLiveFares'), cf.indexOf('/** The choice cards for one step. */'));
   assert.doesNotMatch(block, /google/i);

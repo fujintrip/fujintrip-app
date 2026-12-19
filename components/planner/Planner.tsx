@@ -1,12 +1,11 @@
 'use client';
-// Fujin AI planner — one calm, chat-first column (Dec 16, 2026 clean
-// interface). It starts with almost nothing: the Wind God, one line and
-// the message box. Each reply reveals the next thing only when it is
-// ready: option cards to pick from, then the plan building in place
-// under the reply (trip card, ranked prices, map, day cards, booking),
-// with the deep material — local guide, traveler experience, reviews —
-// folded away until the traveler opens it. No split screen, no tabs.
-// The conversation is kept in this browser (localStorage).
+// Fujin AI planner — one calm, chat-first column (Dec 16, 2026; rebuilt
+// Dec 19). It starts with a face, one sentence and the message box. Each
+// message or choice then brings exactly one new thing: the next step's
+// cards, or the finished trip card. Decided steps fold to one line; the
+// trip bar above the box holds the route, the steps, the total and the
+// next action, and opens the whole trip at any time. The conversation is
+// kept in this browser (localStorage).
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -14,36 +13,31 @@ import {
   sanitizeTrip,
   staleLiveChoices,
   formatUsd,
-  googleMapsUrl,
-  travelerLabel,
-  tripNights,
-  type ActivityKind,
+  chosenTotal,
   type ChosenItem,
-  type TripDay,
   type TripPlan,
 } from '../../lib/tripPlan';
 import type { ActivitiesResult, CommunityResult, FlightsResult, OfferedOptions, StaysResult, TipsResult } from '../../lib/plannerAgent';
 import type { VideosResult } from '../../lib/youtube';
 import type { LibraryCard } from '../../lib/tripLibrary';
-import { EMPTY_EVIDENCE, LocalGuide, RatingChip, ReadyPlans, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type Rating, type SaveInfo } from './TripExtras';
+import { EMPTY_EVIDENCE, ReadyPlans, type Evidence, type SaveInfo } from './TripExtras';
 import type { AffiliateConfig } from '../../lib/bookLinks';
-import { DayGuide } from './DayGuide';
-import { BookIt, EatLikeALocal } from './BookAndEat';
-import { ChoiceCards, ChoicesBar, FLOW_STEPS, type Offer, type ResolvedOption } from './ChoiceFlow';
+import { ChoiceCards, ChosenLine, FLOW_STEPS, SearchingCards, type Offer, type ResolvedOption } from './ChoiceFlow';
+import { Dialog } from './Dialog';
+import { TripBar } from './TripBar';
+import { FUJIN_ART, ROTATING, Welcome } from './Welcome';
+import type { ReadyTrip } from './Discover';
+import { readSaved, toggleSaved, writeSaved, type SavedPlace } from './saved';
+import { plannerFonts } from './fonts';
+import { changeNote, termsOf, tripAction, waitLine } from '../../lib/plannerUi';
 import { chosenBookLink } from '../../lib/planBookings';
-import { nextStep } from '../../lib/offerGuard';
-import { checkedLabel } from '../../lib/checkedLabel';
-import { liveSoFar, priceLadder } from '../../lib/priceLadder';
+import { countedTurns, nextStep } from '../../lib/offerGuard';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
 import { useAccount } from '../AccountGate';
-import { leadPhotoFor } from '../../lib/data';
-import { dayColor } from './dayColors';
+import { ArrowUp, Heart, Mic, Moon, Plus, Square, Sun, X } from 'lucide-react';
 import s from './Planner.module.css';
 
-const PlannerMap = dynamic(() => import('./PlannerMap'), {
-  ssr: false,
-  loading: () => <div className={s.mapLoading}>Loading map…</div>,
-});
+const TripView = dynamic(() => import('./TripCard').then((m) => m.TripView), { loading: () => <div className={`${s.plan} ${s.planLoading} ${s.skeleton}`} /> });
 
 type Msg = {
   id: string;
@@ -54,6 +48,8 @@ type Msg = {
   errorKind?: string; // busy | timeout | network | service | setup | request | reply | unknown | limit
   gate?: boolean;
   ready?: LibraryCard[];
+  tap?: boolean; // a card, Skip or Next: shown as the folded step, not as a bubble
+  note?: { text: string; reprice: string[] }; // what a change did to the plan
 };
 type Saved = {
   v: 1;
@@ -69,6 +65,9 @@ type Saved = {
   choices?: ChosenItem[];
   history?: Record<string, Offer>;
 };
+/** Everything a change can touch, so Undo can put it all back. */
+type Snapshot = Omit<Saved, 'v'>;
+const UNDO_MS = 8000;
 type DueReview = { id: string; title: string };
 
 /** A failed reply: the honest reason, Retry, and never a dead end. */
@@ -99,38 +98,9 @@ const FREE_MESSAGES = 2;
 const signUpHref = `${CLERK_SIGN_UP_URL}?redirect_url=${encodeURIComponent('/')}`;
 const signInHref = `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent('/')}`;
 
-// Ogata Kōrin's Wind God (public domain) — served from our own origin.
-const FUJIN_ART = '/images/fujin-wind-god.jpg';
-
-// FujinTrip's strongest selling points — folded away on the welcome
-// screen ("Why FujinTrip?") so the first view stays minimal.
-const VALUE_PROPS = [
-  { icon: '💰', title: 'One trip, three prices', text: 'Cheapest, Best value and Premium side by side — you see exactly what more money buys.' },
-  { icon: '✈️', title: 'Real prices, clearly labeled', text: 'Live fares and hotel rates where we have them. Estimates are marked — never dressed up.' },
-  { icon: '🧳', title: 'Built on real trips', text: 'Learns from travelers who went — their post-trip reviews, plus travel guides and recent videos. Every source shown.' },
-  { icon: '🤝', title: 'Book direct, no FujinTrip fees', text: 'You book with the airline, hotel or site you trust. Planning is free.' },
-];
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-const STARTERS = ['5 days in Lisbon on a budget', 'Japan for cherry blossom season', 'Romantic weekend in Paris', 'Inspire me: warm beach in February'];
-const REFINERS = ['Make it more relaxed', 'Add a day trip', 'Find cheaper hotels', 'Check flights from New York', 'More local food spots'];
-
-const KIND_ICON: Record<ActivityKind, string> = {
-  sight: '🏛️',
-  food: '🍽️',
-  activity: '🎟️',
-  nature: '🌿',
-  shopping: '🛍️',
-  nightlife: '🌙',
-  transport: '🚆',
-  stay: '🛏️',
-};
-
-function fmtDate(iso: string | null, opts: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric' }) {
-  if (!iso) return '';
-  const d = new Date(`${iso}T12:00:00Z`);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' });
-}
+const REFINERS = ['Make it cheaper', 'More relaxed', 'Add a day'];
 
 // Minimal, safe rich text for chat replies: **bold**, bullets, paragraphs.
 function RichText({ text }: { text: string }) {
@@ -167,7 +137,7 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-export default function Planner() {
+export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [trip, setTrip] = useState<TripPlan | null>(null);
   const [flights, setFlights] = useState<FlightsResult | null>(null);
@@ -177,7 +147,6 @@ export default function Planner() {
   const [sessionKey] = useState(() => `s-${uid()}`);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [openDay, setOpenDay] = useState<number | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [affiliates, setAffiliates] = useState<AffiliateConfig>({});
   const [evidence, setEvidence] = useState<Evidence>(EMPTY_EVIDENCE);
@@ -194,6 +163,13 @@ export default function Planner() {
   const [history, setHistory] = useState<Record<string, Offer>>({});
   const choicesRef = useRef<ChosenItem[]>([]);
   choicesRef.current = choices;
+  const [undo, setUndo] = useState<{ text: string; snap: Snapshot } | null>(null);
+  const [sheet, setSheet] = useState<'trip' | 'book' | 'saved' | null>(null);
+  const [openedBooking, setOpenedBooking] = useState(false);
+  const [saved, setSaved] = useState<SavedPlace[]>([]);
+  const savedKeys = useMemo(() => new Set(saved.map((x) => x.key)), [saved]);
+  const [slim, setSlim] = useState(false);
+  const stopped = useRef(false);
   const account = useAccount();
   // The gate only applies where sign-up works (Clerk configured for this host).
   const unlocked = !account.configured || account.signedIn;
@@ -217,7 +193,6 @@ export default function Planner() {
         setStays({});
         setActivities({});
         setEvidence(EMPTY_EVIDENCE);
-        setOpenDay(null);
         setOffer(null);
         setChoices([]);
         setHistory({});
@@ -241,6 +216,7 @@ export default function Planner() {
 
   // Restore the last conversation and trip from this browser.
   useEffect(() => {
+    setSaved(readSaved());
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (raw) {
@@ -301,6 +277,11 @@ export default function Planner() {
   useEffect(() => {
     if (msgCount) lastMsgRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [msgCount]);
+  // Cards that just arrived are read from the line that introduces them.
+  const offerKey = offer && !offer.picked ? `${offer.at}-${offer.step}` : '';
+  useEffect(() => {
+    if (offerKey && loaded.current) lastMsgRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [offerKey]);
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -323,7 +304,7 @@ export default function Planner() {
   }, []);
 
   const send = useCallback(
-    async (textIn?: string, retryOf?: string) => {
+    async (textIn?: string, retryOf?: string, opts: { tap?: boolean; undoText?: string } = {}) => {
       const text = (textIn ?? input).trim();
       if (!text || busy) return;
       if (!retryOf) setInput('');
@@ -341,7 +322,12 @@ export default function Planner() {
       retryOf = retryOf ?? resend;
       const failedAt = retryOf ? messages.findIndex((m) => m.id === retryOf) : -1;
       const base = failedAt > 0 && messages[failedAt - 1].role === 'user' ? messages.slice(0, failedAt - 1) : messages;
-      const userMsg: Msg = { id: uid(), role: 'user', content: text };
+      const userMsg: Msg = { id: uid(), role: 'user', content: text, ...(opts.tap || (retryOf && messages[failedAt - 1]?.tap) ? { tap: true } : {}) };
+      // How things stood before this message (and before the tap it came from).
+      const snap: Snapshot = { messages: base, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history };
+      setUndo(opts.undoText ? { text: opts.undoText, snap } : null);
+      setSheet(null);
+      stopped.current = false;
       const apiHistory = [...base.filter((m) => m.content && !m.error), userMsg].map((m) => ({ role: m.role, content: m.content }));
       const aiId = uid();
       setMessages([...base, userMsg, { id: aiId, role: 'assistant', content: '', status: 'Thinking…' }]);
@@ -424,10 +410,14 @@ export default function Planner() {
                   setStays(found.stays);
                   setActivities(found.activities);
                   setEvidence(found.evidence);
-                  setOpenDay(null);
                   setSave((prev) => ({ ...NEW_SAVE, visibility: prev.visibility }));
+                  setOpenedBooking(false);
+                  if (trip) setUndo({ text: `Started a new trip: ${(ev.trip as TripPlan).title}`, snap });
                 } else {
                   // New dates or party: a live price picked earlier isn't live any more.
+                  const note = changeNote(trip, ev.trip as TripPlan, choicesRef.current);
+                  if (note) patchLast((m) => ({ ...m, note }));
+                  if (trip && !opts.tap) setUndo({ text: 'Plan updated', snap });
                   const kept = staleLiveChoices(planNow, ev.trip as TripPlan, choicesRef.current);
                   choicesRef.current = kept;
                   setChoices(kept);
@@ -493,6 +483,8 @@ export default function Planner() {
       } catch (e) {
         if (timedOut) {
           patchLast((m) => ({ ...m, error: 'Fujin AI stopped answering. Your message is kept. Tap Retry.', errorKind: 'timeout', status: undefined }));
+        } else if (stopped.current) {
+          patchLast((m) => ({ ...m, error: 'Stopped. Your choices are kept.', errorKind: 'stopped', status: undefined }));
         } else if (!(e instanceof DOMException && e.name === 'AbortError')) {
           patchLast((m) => ({ ...m, error: "Couldn't reach FujinTrip. Check your connection, then tap Retry.", errorKind: 'network', status: undefined }));
         }
@@ -501,13 +493,73 @@ export default function Planner() {
         patchLast((m) => ({ ...m, content: m.content.trim(), status: undefined }));
         setBusy(false);
         abortRef.current = null;
-        inputRef.current?.focus();
+        // Back to the box on a computer; on a phone that would pop the keyboard up.
+        if (window.matchMedia('(pointer: fine)').matches && (document.activeElement === document.body || !document.activeElement)) inputRef.current?.focus({ preventScroll: true });
       }
     },
-    [input, busy, messages, trip, save, patchLast]
+    [input, busy, messages, trip, save, patchLast, flights, stays, activities, evidence, offer, tripAt, choices, history]
   );
 
-  const stop = () => abortRef.current?.abort();
+  const stop = () => {
+    stopped.current = true;
+    abortRef.current?.abort();
+  };
+
+  /** Put everything back as it was before the last change. */
+  const undoLast = () => {
+    if (!undo) return;
+    const b = undo.snap;
+    stopped.current = false;
+    abortRef.current?.abort();
+    setMessages(b.messages);
+    setTrip(b.trip);
+    setFlights(b.flights);
+    setStays(b.stays);
+    setActivities(b.activities ?? {});
+    setEvidence(b.evidence ?? EMPTY_EVIDENCE);
+    setSave(b.save ?? NEW_SAVE);
+    setOffer(b.offer ?? null);
+    setTripAt(b.tripAt ?? null);
+    setChoices(b.choices ?? []);
+    choicesRef.current = b.choices ?? [];
+    setHistory(b.history ?? {});
+    setUndo(null);
+    // The saved copy (and its PDF) goes back too.
+    if (b.trip && b.save?.id) {
+      fetch('/api/trips', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.save.id, plan: { ...b.trip, chosen: b.choices ?? [] }, visibility: b.save.visibility, forkedFrom: b.save.forkedFrom }) }).catch(() => {});
+    }
+  };
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), UNDO_MS);
+    return () => clearTimeout(t);
+  }, [undo]);
+  // Scrolling down to read makes the trip bar slim; scrolling up brings it back.
+  useEffect(() => {
+    let last = window.scrollY;
+    let now = false;
+    let quietUntil = 0;
+    const on = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 12) return;
+      const next = y > last && y > 120;
+      last = y;
+      // The bar's own change of height moves the page (most of all at its
+      // end); that movement must not flip the bar back.
+      const atEnd = y + window.innerHeight > document.documentElement.scrollHeight - 140;
+      if (next === now || performance.now() < quietUntil || (!next && atEnd)) return;
+      now = next;
+      quietUntil = performance.now() + 400;
+      setSlim(next);
+    };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  const saveForLater = (item: Omit<SavedPlace, 'key'>) => {
+    const next = toggleSaved(saved, item);
+    setSaved(next);
+    writeSaved(next);
+  };
 
   const reset = () => {
     if (messages.length && !window.confirm('Start a new trip? This clears the current chat and plan.')) return;
@@ -525,12 +577,14 @@ export default function Planner() {
     setActivities({});
     setEvidence(EMPTY_EVIDENCE);
     setSave(NEW_SAVE);
-    setOpenDay(null);
     setOffer(null);
     setTripAt(null);
     setChoices([]);
     setHistory({});
     choicesRef.current = [];
+    setUndo(null);
+    setSheet(null);
+    setOpenedBooking(false);
     setInput('');
   };
 
@@ -541,7 +595,7 @@ export default function Planner() {
     setChoices(next);
   };
 
-  const pick = (r: ResolvedOption) => {
+  const pick = (r: ResolvedOption, why?: string) => {
     if (busy || !offer) return;
     const o = r.option;
     const step = offer.step;
@@ -559,26 +613,26 @@ export default function Planner() {
         city: o.city ?? null,
         place: o.place ?? null,
         own: false,
+        ...(o.tier ? { tier: o.tier } : {}),
+        ...(termsOf(r) ? { terms: termsOf(r) } : {}),
+        ...(why ? { why } : {}),
       });
       setHistory((h) => ({ ...h, [step]: { ...offer, picked: o.label, reopened: false } }));
     }
     const stepLabel = FLOW_STEPS.find((x) => x.key === step)?.noun ?? 'step';
-    send(offer.reopened ? `Change my ${stepLabel} choice to: ${o.label}` : o.label);
+    const onFlow = Boolean(step && step !== 'plan' && step !== 'destination');
+    send(offer.reopened ? `Change my ${stepLabel} choice to: ${o.label}` : o.label, undefined, { tap: onFlow, undoText: onFlow ? `${why ? 'Fujin picked' : 'Chosen'}: ${o.label}` : undefined });
   };
 
-  const ownOrSkip = (kind: 'own' | 'skip') => {
+  const skip = () => {
     if (busy || !offer?.step) return;
     const step = offer.step;
     const noun = FLOW_STEPS.find((x) => x.key === step)?.noun ?? step;
-    record({ step, label: kind === 'skip' ? 'Skipped' : 'Own arrangement', usd: null, priceKind: 'none', source: null, checkedAt: null, bookUrl: null, city: null, place: null, own: true });
-    setOffer({ ...offer, picked: kind === 'skip' ? 'Skip' : 'Own', reopened: false });
-    send(kind === 'skip' ? `Skip the ${noun} step.` : `I'll arrange my own ${noun}.`);
-  };
-
-  const bestValue = () => {
-    if (busy) return;
-    setOffer(null);
-    send('You pick the best value for every step that is left, and build my full plan.');
+    // A transfer is arranged by the traveler; any other step is skipped.
+    const own = step === 'arrival';
+    record({ step, label: own ? 'Own arrangement' : 'Skipped', usd: null, priceKind: 'none', source: null, checkedAt: null, bookUrl: null, city: null, place: null, own: true });
+    setOffer({ ...offer, picked: own ? 'Own' : 'Skip', reopened: false });
+    send(own ? `I'll arrange my own ${noun}.` : `Skip the ${noun} step.`, undefined, { tap: true, undoText: `You'll do this yourself: ${noun}` });
   };
 
   /** Reopen an earlier step's choices — no restart, later picks are kept. */
@@ -586,22 +640,55 @@ export default function Planner() {
     const h = history[step];
     if (!h || busy) return;
     const lastAiId = [...messages].reverse().find((m) => m.role === 'assistant')?.id ?? h.at;
-    setOffer({ ...h, at: lastAiId, reopened: true });
+    setOffer({ ...h, at: lastAiId, reopened: true, picked: undefined });
+    setSheet(null);
+    requestAnimationFrame(() => lastMsgRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
   const empty = messages.length === 0;
-  const userTurns = messages.filter((m) => m.role === 'user').length;
-  const freeLeft = Math.max(0, FREE_MESSAGES - userTurns);
+  const counted = countedTurns(messages.filter((m) => m.role === 'user').map((m) => m.content), choices);
+  const freeLeft = Math.max(0, FREE_MESSAGES - counted);
   const gated = !unlocked && messages.some((m) => m.gate);
-  // Where the plan sits: under the reply that last changed it (or the
-  // last reply, for a plan restored from an older save).
   const lastAi = [...messages].reverse().find((m) => m.role === 'assistant')?.id ?? null;
-  const planAnchor = trip ? (tripAt && messages.some((m) => m.id === tripAt) ? tripAt : lastAi) : null;
+  const openOffer = offer && !offer.picked && offer.step !== 'plan' ? offer : null;
   const offerAnchor = offer && messages.some((m) => m.id === offer.at) ? offer.at : offer ? lastAi : null;
-
+  const toGo = choices.length ? nextStep(choices, trip) : null;
+  const failed = Boolean(messages[messages.length - 1]?.error);
   // A pick whose reply brought no next cards never leaves the traveler stuck.
-  const upNext = !busy && offer?.picked && choices.length ? nextStep(choices, trip) : null;
+  const upNext = !busy && !openOffer && toGo && !failed ? toGo : null;
   const upNextNoun = FLOW_STEPS.find((x) => x.key === upNext)?.noun;
+  // One new thing per turn: the trip card joins the chat only when no step
+  // is waiting for an answer. Until then the trip bar opens it.
+  const planReady = !busy && !openOffer && (!choices.length || !toGo || !offer?.picked);
+  const planAnchor = trip && planReady ? (tripAt && messages.some((m) => m.id === tripAt) ? tripAt : lastAi) : null;
+  const action = tripAction(trip, choices, openedBooking, Boolean(save.id));
+  const spoken = choices.length ? `${choices.length} step${choices.length === 1 ? '' : 's'} chosen. Total ${formatUsd(chosenTotal(choices).totalUsd)}.` : '';
+  const onAction = () => {
+    if (action === 'pdf' && save.id) {
+      window.location.assign(account.configured && !account.signedIn ? signInHref : `/api/trips/${save.id}/download`);
+    } else setSheet(action === 'book' ? 'book' : 'trip');
+  };
+  const tripView = (booking: boolean) =>
+    trip && (
+      <TripView
+        trip={trip}
+        chosen={choices}
+        history={history}
+        flights={flights}
+        stays={stays}
+        busy={busy}
+        dark={theme === 'dark'}
+        unlocked={unlocked}
+        affiliates={affiliates}
+        evidence={evidence}
+        save={save}
+        setSave={setSave}
+        toBooking={booking}
+        onReopen={reopen}
+        onSend={(t) => send(t)}
+        onBooked={() => setOpenedBooking(true)}
+      />
+    );
 
   const composer = (
     <Composer
@@ -613,18 +700,13 @@ export default function Planner() {
       busy={busy}
       disabled={gated}
       big={empty}
-      placeholder={
-        empty
-          ? 'Where to? A place, a vibe, a budget…'
-          : trip
-            ? 'Ask for any change…'
-            : 'Reply to Fujin…'
-      }
+      placeholder={empty ? ROTATING[0] : trip ? 'Ask for any change…' : 'Reply to Fujin…'}
+      rotate={empty ? ROTATING : undefined}
     />
   );
 
   return (
-    <div className={s.app}>
+    <div className={`${s.app} ${plannerFonts}`}>
       <header className={s.header}>
         <Link href="/" className={s.logo} aria-label="FujinTrip home">
           <span className={s.logoMark}>風</span>
@@ -632,193 +714,253 @@ export default function Planner() {
             Fujin<b>Trip</b>
           </span>
         </Link>
-        <nav className={s.nav}>
-          <Link href="/trips">Trip library</Link>
-          <Link href="/trips?tab=mine">My trips</Link>
-        </nav>
         <div className={s.headerActions}>
           {!empty && (
-            <button type="button" className={s.ghostBtn} onClick={reset}>
-              + New trip
+            <button type="button" className={s.textBtn} onClick={reset}>
+              <Plus size={16} aria-hidden /> New trip
             </button>
           )}
-          <button type="button" className={s.iconBtn} onClick={toggleTheme} aria-label="Toggle dark mode">
-            {theme === 'dark' ? '☀️' : '🌙'}
+          {!empty && saved.length > 0 && (
+            <button type="button" className={s.textBtn} onClick={() => setSheet('saved')} aria-label={`Saved places, ${saved.length}`}>
+              <Heart size={16} aria-hidden /> {saved.length}
+            </button>
+          )}
+          <Link href="/trips" className={s.textBtn}>
+            Trips
+          </Link>
+          {account.configured && !account.signedIn && (
+            <a href={signInHref} className={s.textBtn}>
+              Sign in
+            </a>
+          )}
+          <button type="button" className={s.iconBtn} onClick={toggleTheme} aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}>
+            {theme === 'dark' ? <Sun size={17} aria-hidden /> : <Moon size={17} aria-hidden />}
           </button>
         </div>
       </header>
 
-      <main className={s.column} aria-label="Plan a trip with Fujin AI">
+      <main className={`${s.column} ${empty ? s.columnWide : ''}`} aria-label="Plan a trip with Fujin AI">
         {empty ? (
-          <section className={s.welcome}>
-            <figure className={s.art}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={FUJIN_ART} alt="Fūjin, the Japanese wind god, carrying his bag of winds — painting by Ogata Kōrin" width={835} height={1036} />
-            </figure>
-            <h1 className={s.welcomeTitle}>Where to next?</h1>
-            <p className={s.welcomeSub}>Tell me a place, a vibe or a budget. I&apos;ll plan it day by day, with three honest price levels.</p>
-            {composer}
-            <div className={s.chips}>
-              {STARTERS.map((t) => (
-                <button key={t} type="button" className={s.chip} onClick={() => send(t)}>
-                  {t}
-                </button>
-              ))}
-            </div>
-            <p className={s.fineprint}>
-              Free to plan. New plans are shared anonymously in the <Link href="/trips">trip library</Link> — you can make yours private.
-            </p>
-            {dueReview && (
-              <Link href={`/trips/${dueReview.id}#review`} className={s.reviewNudge}>
-                <b>How was {dueReview.title}?</b>
-                <small>Tell the next traveler what worked — takes a minute →</small>
-              </Link>
-            )}
-            <details className={s.why}>
-              <summary>Why FujinTrip?</summary>
-              <ul className={s.props}>
-                {VALUE_PROPS.map((v) => (
-                  <li key={v.title}>
-                    <span aria-hidden>{v.icon}</span>
-                    <div>
-                      <b>{v.title}</b>
-                      <small>{v.text}</small>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </details>
-            <nav className={s.quietLinks} aria-label="More from FujinTrip">
-              <Link href="/search">Explore</Link>
-              <Link href="/flights">Flights</Link>
-              <Link href="/hotels">Stays</Link>
-              <Link href="/trips">Trip library</Link>
-            </nav>
-            <p className={s.artCredit}>
-              Art: <i>Wind God (Fūjin)</i> by Ogata Kōrin, c.1700 · public domain · <Link href="/about">about</Link>
-            </p>
-          </section>
+          <Welcome
+            composer={composer}
+            mirror={input.trim()}
+            ready={readyTrips}
+            saved={saved}
+            busy={busy}
+            dueReview={dueReview}
+            onSend={(t) => send(t)}
+            onUse={(t) => send(`Make this trip mine: ${t.title}${t.stops.length > 1 ? `, ${t.stops.join(' → ')}` : ''}, ${t.nights} nights`)}
+          />
         ) : (
           <div className={s.thread}>
-            {messages.map((m, i) => (
-              <Fragment key={m.id}>
-                {m.role === 'user' ? (
-                  <div className={s.userMsg} ref={i === messages.length - 1 ? lastMsgRef : undefined}>
-                    {m.content}
-                  </div>
-                ) : (
-                  <div className={s.aiRow} ref={i === messages.length - 1 ? lastMsgRef : undefined}>
-                    <span className={s.avatar} aria-hidden>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={FUJIN_ART} alt="" />
-                    </span>
-                    <div className={s.aiMsg}>
-                      {m.content && <RichText text={m.content} />}
-                      {m.status && (
-                        <div className={s.status}>
-                          <span className={s.typing} aria-hidden>
-                            <i />
-                            <i />
-                            <i />
-                          </span>{' '}
-                          {m.status}
-                        </div>
-                      )}
-                      {m.error && (
-                        <ErrorBox
-                          message={m.error}
-                          kind={m.errorKind}
-                          busy={busy}
-                          onRetry={m.id !== messages[messages.length - 1]?.id ? undefined : () => {
-                            const i = messages.findIndex((x) => x.id === m.id);
-                            const asked = i > 0 && messages[i - 1].role === 'user' ? messages[i - 1].content : '';
-                            if (asked) send(asked, m.id);
-                          }}
-                        />
-                      )}
-                      {m.gate && <SignUpCard />}
-                      {m.ready && !trip && <ReadyPlans cards={m.ready} onOpen={openLibraryTrip} />}
+            {messages.map((m, i) => {
+              const last = i === messages.length - 1;
+              const lines = choices.filter((c) => history[c.step]?.at === m.id && !(offer && offer.step === c.step && offerAnchor === m.id) && openOffer?.step !== c.step);
+              return (
+                <Fragment key={m.id}>
+                  {m.role === 'user' ? (
+                    !m.tap && (
+                      <div className={s.userMsg} ref={last ? lastMsgRef : undefined}>
+                        {m.content}
+                      </div>
+                    )
+                  ) : (
+                    <div className={`${s.aiRow} ${m.content || m.status || m.error || m.gate || m.note || (m.ready && !trip) ? '' : s.aiRowBare}`} ref={last ? lastMsgRef : undefined}>
+                      <span className={s.avatar} aria-hidden>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={FUJIN_ART} alt="" />
+                      </span>
+                      <div className={s.aiMsg}>
+                        {m.content && <RichText text={m.content} />}
+                        {m.status && (
+                          <div className={s.status}>
+                            <span className={s.typing} aria-hidden>
+                              <i />
+                              <i />
+                              <i />
+                            </span>{' '}
+                            {/(Checking|Finding|Lining)/.test(m.status) ? '' : m.status}
+                          </div>
+                        )}
+                        {m.note && (
+                          <div className={s.changeNote}>
+                            <span>{m.note.text}</span>
+                            {last && !busy && m.note.reprice.filter((x) => choices.some((c) => c.step === x)).map((x) => {
+                              const noun = FLOW_STEPS.find((f) => f.key === x)?.noun ?? x;
+                              return (
+                                <button key={x} type="button" className={s.linklike} onClick={() => send(`Show me other ${noun} options: priced for the new trip.`)}>
+                                  Re-price {noun}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {m.error && (
+                          <ErrorBox
+                            message={m.error}
+                            kind={m.errorKind}
+                            busy={busy}
+                            onRetry={m.id !== messages[messages.length - 1]?.id ? undefined : () => {
+                              const i = messages.findIndex((x) => x.id === m.id);
+                              const asked = i > 0 && messages[i - 1].role === 'user' ? messages[i - 1].content : '';
+                              if (asked) send(asked, m.id);
+                            }}
+                          />
+                        )}
+                        {m.gate && <SignUpCard />}
+                        {m.ready && !trip && !openOffer && !busy && <ReadyPlans cards={m.ready} onOpen={openLibraryTrip} />}
+                      </div>
                     </div>
-                  </div>
+                  )}
+                  {lines.map((c) => (
+                    <ChosenLine key={c.step} item={c} busy={busy} canReopen={Boolean(history[c.step])} onReopen={reopen} />
+                  ))}
+                  {offer && m.id === offerAnchor && (
+                    <ChoiceCards
+                      key={`${offer.step}-${offer.at}-${offer.options[0]?.label}`}
+                      offer={offer}
+                      trip={trip}
+                      chosen={choices.find((c) => c.step === offer.step) ?? null}
+                      flights={flights}
+                      stays={stays}
+                      activities={activities}
+                      affiliates={affiliates}
+                      planKey={save.id ?? sessionKey}
+                      saved={savedKeys}
+                      onSave={saveForLater}
+                      busy={busy}
+                      onPick={pick}
+                      onSkip={skip}
+                      onSomethingElse={() => inputRef.current?.focus()}
+                      onFilter={(t) => send(t)}
+                      onAnswer={(t) => send(t)}
+                      onReopen={reopen}
+                    />
+                  )}
+                  {last && busy && m.status && m.status !== 'Thinking…' && !openOffer && <SearchingCards line={waitLine(m.status) ?? ''} onCancel={stop} />}
+                  {trip && m.id === planAnchor && (
+                    tripView(false)
+                  )}
+                </Fragment>
+              );
+            })}
+            {!gated && !busy && !openOffer && !failed && trip && (
+              <div className={s.nextRow}>
+                {upNextNoun && (
+                  <button type="button" className={s.smallBtn} onClick={() => send(`Next: show me ${upNextNoun} options.`, undefined, { tap: true })}>
+                    Next: {upNextNoun}
+                  </button>
                 )}
-                {offer && m.id === offerAnchor && (
-                  <ChoiceCards
-                    offer={offer}
-                    flights={flights}
-                    stays={stays}
-                    activities={activities}
-                    affiliates={affiliates}
-                    planKey={save.id ?? sessionKey}
-                    history={history}
-                    busy={busy}
-                    onPick={pick}
-                    onOwn={() => ownOrSkip('own')}
-                    onSkip={() => ownOrSkip('skip')}
-                    onBestValue={bestValue}
-                    onSomethingElse={() => inputRef.current?.focus()}
-                    onReopen={reopen}
-                  />
-                )}
-                {trip && m.id === planAnchor && (
-                  <TripView
-                    trip={choices.length ? { ...trip, chosen: choices } : trip}
-                    flights={flights}
-                    stays={stays}
-                    openDay={openDay}
-                    setOpenDay={setOpenDay}
-                    busy={busy}
-                    unlocked={unlocked}
-                    affiliates={affiliates}
-                    evidence={evidence}
-                    save={save}
-                    setSave={setSave}
-                  />
-                )}
-              </Fragment>
-            ))}
-          </div>
-        )}
-      </main>
-
-      {!empty && (
-        <div className={s.dock}>
-          <div className={s.dockInner}>
-            <ChoicesBar chosen={choices} onReopen={reopen} canReopen={(step) => Boolean(history[step])} busy={busy} />
-            {upNextNoun && !gated && !messages[messages.length - 1]?.error && (
-              <div className={s.refiners}>
-                <button type="button" className={s.chipSm} onClick={() => send(`Next: show me ${upNextNoun} options.`)}>
-                  Next: {upNextNoun} →
-                </button>
-              </div>
-            )}
-            {trip && !busy && !gated && (
-              <div className={s.refiners}>
-                {REFINERS.map((t) => (
+                {(upNextNoun ? [] : REFINERS).map((t) => (
                   <button key={t} type="button" className={s.chipSm} onClick={() => send(t)}>
                     {t}
                   </button>
                 ))}
               </div>
             )}
+          </div>
+        )}
+      </main>
+
+      <div className={s.srOnly} aria-live="polite">
+        {spoken}
+      </div>
+
+      {!empty && (
+        <div className={s.dock}>
+          <div className={s.dockInner}>
+            {undo && (
+              <div className={s.toast} role="status">
+                <span>{undo.text}</span>
+                <button type="button" onClick={undoLast}>
+                  Undo
+                </button>
+                <button type="button" onClick={() => setUndo(null)} aria-label="Dismiss">
+                  <X size={15} aria-hidden />
+                </button>
+              </div>
+            )}
+            {trip && <TripBar trip={trip} chosen={choices} current={openOffer?.step ?? upNext} action={action} slim={slim} onOpen={() => setSheet('trip')} onAction={onAction} />}
             {composer}
-            {!unlocked && !gated && userTurns > 0 ? (
+            {!unlocked && !gated && counted > 0 ? (
               <p className={s.freeLeft}>
-                {freeLeft > 0 ? `${freeLeft} free message${freeLeft === 1 ? '' : 's'} left · ` : 'Free messages used · '}
+                {freeLeft > 0 ? `${freeLeft} typed message${freeLeft === 1 ? '' : 's'} left; tapping cards is free · ` : 'Keep tapping cards for free · '}
                 <a href={signUpHref}>Sign up free for unlimited planning</a>
               </p>
             ) : (
-              <p className={s.fineprint}>
-                Fujin AI can make mistakes; prices are estimates unless marked live.{' '}
-                <span className={s.wideOnly}>
-                  New plans are shared anonymously in the <Link href="/trips">trip library</Link> — you can make yours private.
-                </span>
-              </p>
+              <p className={s.fineprint}>Fujin AI can make mistakes. Prices are estimates unless marked live.</p>
             )}
           </div>
         </div>
       )}
+
+      {(sheet === 'trip' || sheet === 'book') && trip && (
+        <Dialog label="Your trip" className={s.sheet} onClose={() => setSheet(null)}>
+          {tripView(sheet === 'book')}
+        </Dialog>
+      )}
+      {sheet === 'saved' && (
+        <Dialog label="Saved for later" className={s.sheetSmall} onClose={() => setSheet(null)}>
+          <h2 className={s.blockTitle}>Saved for later</h2>
+          <ul className={s.savedList}>
+            {saved.map((p) => (
+              <li key={p.key}>
+                <span>
+                  <b>{p.name}</b>
+                  {p.city && <small>{p.city}</small>}
+                </span>
+                <button type="button" className={s.chipSm} disabled={busy} onClick={() => send(`Add ${p.name}${p.city ? ` in ${p.city}` : ''} to my trip`)}>
+                  Add to trip
+                </button>
+                <button type="button" className={s.linklike} onClick={() => saveForLater(p)} aria-label={`Remove ${p.name}`}>
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className={s.muted}>Kept on this device only.</p>
+        </Dialog>
+      )}
     </div>
   );
+}
+
+type Recognizer = { lang: string; interimResults: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+
+/** The browser's own speech input, where it has one; otherwise no button. */
+function useVoice(onText: (t: string) => void): { can: boolean; on: boolean; toggle: () => void } {
+  const [can, setCan] = useState(false);
+  const [on, setOn] = useState(false);
+  const rec = useRef<Recognizer | null>(null);
+  const put = useRef(onText);
+  put.current = onText;
+  const maker = () => {
+    const w = window as unknown as { SpeechRecognition?: new () => Recognizer; webkitSpeechRecognition?: new () => Recognizer };
+    return w.SpeechRecognition ?? w.webkitSpeechRecognition;
+  };
+  useEffect(() => {
+    setCan(Boolean(maker()));
+    return () => rec.current?.stop();
+  }, []);
+  const toggle = () => {
+    if (on) return rec.current?.stop();
+    const Make = maker();
+    if (!Make) return;
+    const r = new Make();
+    r.lang = navigator.language || 'en-US';
+    r.interimResults = true;
+    r.onresult = (e) => put.current(Array.from(e.results, (x) => x[0].transcript).join(' ').trim());
+    r.onend = () => setOn(false);
+    r.onerror = () => setOn(false);
+    rec.current = r;
+    try {
+      r.start();
+      setOn(true);
+    } catch {
+      setOn(false);
+    }
+  };
+  return { can, on, toggle };
 }
 
 function Composer({
@@ -831,6 +973,7 @@ function Composer({
   disabled,
   big,
   placeholder,
+  rotate,
 }: {
   inputRef: RefObject<HTMLTextAreaElement>;
   value: string;
@@ -841,7 +984,15 @@ function Composer({
   disabled: boolean;
   big: boolean;
   placeholder: string;
+  rotate?: string[];
 }) {
+  const voice = useVoice(onChange);
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (!rotate || value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => setTurn((n) => n + 1), 3500);
+    return () => clearInterval(t);
+  }, [rotate, value]);
   return (
     <form
       className={`${s.composer} ${big ? s.composerBig : ''}`}
@@ -856,339 +1007,41 @@ function Composer({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             onSend();
           }
         }}
         rows={1}
-        placeholder={placeholder}
+        placeholder={rotate ? rotate[turn % rotate.length] : placeholder}
         aria-label="Message Fujin AI"
         maxLength={2000}
       />
+      {voice.can && !busy && !disabled && (
+        <button type="button" className={`${s.micBtn} ${voice.on ? s.micOn : ''}`} onClick={voice.toggle} aria-pressed={voice.on} aria-label={voice.on ? 'Stop listening' : 'Speak instead of typing'}>
+          <Mic size={18} aria-hidden />
+        </button>
+      )}
       {busy ? (
         <button type="button" className={s.sendBtn} onClick={onStop} aria-label="Stop">
-          ■
+          <Square size={14} fill="currentColor" aria-hidden />
         </button>
       ) : (
-        <button type="submit" className={s.sendBtn} disabled={!value.trim() || disabled} aria-label="Send">
-          ↑
-        </button>
+        value.trim() !== '' && (
+          <button type="submit" className={s.sendBtn} disabled={disabled} aria-label="Send">
+            <ArrowUp size={20} aria-hidden />
+          </button>
+        )
       )}
     </form>
-  );
-}
-
-// A fold-out panel: closed until the traveler opens it.
-function Fold({ icon, title, sub, children, open }: { icon: string; title: string; sub?: string; children: ReactNode; open?: boolean }) {
-  return (
-    <details className={s.fold} open={open}>
-      <summary>
-        <span className={s.foldIcon} aria-hidden>
-          {icon}
-        </span>
-        <span className={s.foldText}>
-          <b>{title}</b>
-          {sub && <small>{sub}</small>}
-        </span>
-        <span className={s.foldChevron} aria-hidden>
-          ›
-        </span>
-      </summary>
-      <div className={s.foldBody}>{children}</div>
-    </details>
-  );
-}
-
-function TripView({
-  trip,
-  flights,
-  stays,
-  openDay,
-  setOpenDay,
-  busy,
-  unlocked,
-  affiliates,
-  evidence,
-  save,
-  setSave,
-}: {
-  trip: TripPlan;
-  flights: FlightsResult | null;
-  stays: Record<string, StaysResult>;
-  activities?: Record<string, ActivitiesResult>;
-  openDay: number | null;
-  setOpenDay: (d: number | null) => void;
-  busy: boolean;
-  unlocked: boolean;
-  affiliates: AffiliateConfig;
-  evidence: Evidence;
-  save: SaveInfo;
-  setSave: (v: SaveInfo) => void;
-}) {
-  const photo = useMemo(() => leadPhotoFor(trip.stops[0]?.city ?? trip.title, trip.stops.map((x) => x.city)), [trip]);
-  const nights = tripNights(trip);
-  const dates =
-    trip.startDate && trip.endDate
-      ? `${fmtDate(trip.startDate, { month: 'short', day: 'numeric' })} – ${fmtDate(trip.endDate, { month: 'short', day: 'numeric', year: 'numeric' })}`
-      : 'Dates flexible';
-  // One honest behaviour (Dec 18, 2026): the whole plan is always shown —
-  // the chat already describes every day, so hiding days 3+ only made the
-  // page disagree with the reply. An account unlocks unlimited chat and
-  // the PDF instead.
-  const lockedCount = 0;
-  const mapTrip = trip;
-  const hasMap = trip.stops.length > 0 || trip.days.some((d) => d.activities.some((a) => a.lat !== null && a.lng !== null));
-  const live = liveSoFar(flights, stays);
-  const ladder = priceLadder(trip, live.reduce((n, p) => n + p.usd, 0));
-  // Google ratings only for the day being looked at (and only if unlocked).
-  const ratedDay = openDay !== null ? trip.days.find((d) => d.day === openDay) ?? null : null;
-  const ratings = useDayRatings(ratedDay);
-  const community = evidence.community?.trips ?? [];
-  const reviewed = community.filter((t) => t.reviewCount > 0);
-  const hasExperience = community.length > 0 || evidence.tips.some((t) => t.found) || (evidence.videos?.videos.length ?? 0) > 0;
-
-  return (
-    <section className={`${s.plan} ${s.reveal}`} aria-label="Your trip">
-      {/* 1 — the trip at a glance */}
-      <div
-        className={s.hero}
-        style={photo ? { backgroundImage: `linear-gradient(180deg,rgba(13,16,35,0) 35%,rgba(13,16,35,.78)),url(${photo})` } : undefined}
-      >
-        {busy && <div className={s.updating}>Updating…</div>}
-        <div className={s.heroText}>
-          <h2>{trip.title}</h2>
-          <div className={s.meta}>
-            <span>{dates}</span>
-            <span>
-              {nights} night{nights === 1 ? '' : 's'}
-            </span>
-            <span>{travelerLabel(trip)}</span>
-            <span className={s.capital}>{trip.pace}</span>
-          </div>
-        </div>
-      </div>
-      {trip.summary && <p className={s.summary}>{trip.summary}</p>}
-
-      {/* 2 — prices, ranked */}
-      {ladder.some((t) => t.totalUsd !== null) && (
-        <div className={`${s.block} ${s.reveal}`}>
-          <h3 className={s.blockTitle}>Same trip, three prices</h3>
-          <ol className={s.ladder}>
-            {ladder.map((t) => (
-              <li key={t.name} className={`${s.rung} ${t.pick ? s.rungPick : ''}`}>
-                <span className={s.rank}>{t.rank}</span>
-                <div className={s.rungMain}>
-                  <div className={s.rungHead}>
-                    <b>{t.name}</b>
-                    {t.pick && <span className={s.pick}>Our pick</span>}
-                  </div>
-                  {t.note && <small>{t.note}</small>}
-                  {t.belowLive && <small className={s.warnText}>Below today&apos;s live flight + hotel prices — ask Fujin to re-price this tier.</small>}
-                </div>
-                <div className={s.rungPrice}>
-                  {t.totalUsd === null ? <span className={s.unpriced}>Not priced yet</span> : formatUsd(t.totalUsd)}
-                  <small>
-                    {t.overCheapestUsd !== null && t.overCheapestUsd > 0
-                      ? `+${formatUsd(t.overCheapestUsd)} vs cheapest`
-                      : t.perPersonUsd !== null
-                        ? `≈ ${formatUsd(t.perPersonUsd)} pp`
-                        : 'whole trip'}
-                  </small>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <p className={s.note}>
-            Estimates for the whole party and whole trip.
-            {live.length > 0 && (
-              <>
-                {' '}
-                <b>Live so far:</b>{' '}
-                {live.map((p, i) => (
-                  <Fragment key={p.label}>
-                    {i > 0 && ' · '}
-                    {p.label} from {formatUsd(p.usd)} <span className={s.src}>({p.source}{p.checkedAt ? `, ${checkedLabel(p.checkedAt)}` : ''})</span>
-                  </Fragment>
-                ))}
-              </>
-            )}
-          </p>
-        </div>
-      )}
-
-      {/* 3 — the map */}
-      {hasMap && (
-        <div className={`${s.mapBox} ${s.reveal}`}>
-          <PlannerMap trip={mapTrip} focusDay={openDay} />
-        </div>
-      )}
-
-      {/* 4 — day by day */}
-      {trip.days.length > 0 && (
-        <div className={`${s.block} ${s.reveal}`}>
-          <h3 className={s.blockTitle}>Day by day</h3>
-          <div className={s.days}>
-            {trip.days.map((d) => (
-              <DayCard
-                key={d.day}
-                day={d}
-                locked={false}
-                open={openDay === d.day}
-                onToggle={() => setOpenDay(openDay === d.day ? null : d.day)}
-                ratings={openDay === d.day ? ratings : {}}
-              />
-            ))}
-          </div>
-          {ratedDay && <DayGuide trip={trip} day={ratedDay} ratings={ratings} />}
-        </div>
-      )}
-
-      {/* 4b — food: traditional dishes + named restaurants, rated */}
-      {(trip.food ?? []).length > 0 && lockedCount === 0 && (
-        <div className={`${s.block} ${s.reveal}`}>
-          <h3 className={s.blockTitle}>Eat like a local</h3>
-          <EatLikeALocal trip={trip} affiliates={affiliates} />
-        </div>
-      )}
-
-      {/* 5 — book it */}
-      <div className={`${s.block} ${s.reveal}`}>
-        <h3 className={s.blockTitle}>Book it</h3>
-        <BookIt trip={trip} flights={flights} stays={stays} affiliates={affiliates} />
-      </div>
-
-      {/* 6 — depth, folded away until opened */}
-      {lockedCount === 0 && (
-        <div className={s.folds}>
-          <LocalGuide trip={trip} tips={evidence.tips} />
-          {hasExperience && (
-            <Fold icon="🧳" title="Traveler experience" sub="Where this plan comes from: past trips, guides, videos">
-              <SourcesPanel evidence={evidence} flights={flights} stays={stays} />
-              <VideoStrip videos={evidence.videos} />
-            </Fold>
-          )}
-          <Fold
-            icon="★"
-            title="Reviews"
-            sub={reviewed.length ? `${reviewed.reduce((n, t) => n + t.reviewCount, 0)} post-trip reviews of similar trips` : 'Post-trip reviews from FujinTrip travelers'}
-          >
-            {reviewed.length ? (
-              <ul className={s.reviewTrips}>
-                {reviewed.map((t) => (
-                  <li key={t.id}>
-                    <Link href={`/trips/${t.id}#reviews`}>
-                      <b>{t.title}</b>
-                      <small>
-                        ★ {t.avgOverall} from {t.reviewCount} review{t.reviewCount === 1 ? '' : 's'}
-                        {t.avgAsPlanned !== null ? ` · went as planned ${t.avgAsPlanned}/5` : ''} →
-                      </small>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className={s.muted}>
-                No FujinTrip traveler has reviewed a trip like this yet. After you travel, you can review yours — it helps the next person. Google ratings
-                for each place appear when you open a day.
-              </p>
-            )}
-          </Fold>
-          {trip.tips.length > 0 && (
-            <Fold icon="💡" title="Good to know" sub={`${trip.tips.length} practical tip${trip.tips.length === 1 ? '' : 's'}`}>
-              <ul className={s.tipList}>
-                {trip.tips.map((t, i) => (
-                  <li key={i}>{t}</li>
-                ))}
-              </ul>
-            </Fold>
-          )}
-        </div>
-      )}
-
-      {!busy && <SaveBar trip={trip} save={save} onSaved={setSave} showPageLink={unlocked} />}
-    </section>
-  );
-}
-
-function DayCard({
-  day: d,
-  locked,
-  open,
-  onToggle,
-  ratings,
-}: {
-  day: TripDay;
-  locked: boolean;
-  open: boolean;
-  onToggle: () => void;
-  ratings: Record<string, Rating>;
-}) {
-  const preview = d.activities
-    .filter((a) => a.kind !== 'transport' && a.kind !== 'stay')
-    .slice(0, 3)
-    .map((a) => a.title)
-    .join(' · ');
-  return (
-    <article
-      className={`${s.day} ${open ? s.dayOpen : ''} ${locked ? s.locked : ''}`}
-      style={{ ['--day' as string]: dayColor(d.day) }}
-      aria-hidden={locked || undefined}
-    >
-      <button type="button" className={s.dayHead} onClick={onToggle} aria-expanded={open} disabled={locked}>
-        <span className={s.dayNum}>{d.day}</span>
-        <span className={s.dayHeadText}>
-          <span className={s.dayKicker}>
-            {d.date ? fmtDate(d.date) : `Day ${d.day}`}
-            {d.city ? ` · ${d.city}` : ''}
-          </span>
-          <b>{d.title || d.city}</b>
-          {!open && preview && <small>{preview}</small>}
-        </span>
-        <span className={s.foldChevron} aria-hidden>
-          ›
-        </span>
-      </button>
-      {open && (
-        <div className={s.dayBody}>
-          {d.summary && <p className={s.daySummary}>{d.summary}</p>}
-          <ol className={s.timeline}>
-            {d.activities.map((a, i) => (
-              <li key={i} className={s.act}>
-                <div className={s.actTime}>{a.time}</div>
-                <div className={s.actIcon} aria-hidden>
-                  {KIND_ICON[a.kind]}
-                </div>
-                <div className={s.actBody}>
-                  <div className={s.actTitle}>{a.title}</div>
-                  {a.place && (
-                    <a className={s.actPlace} href={googleMapsUrl(a.place, d.city)} target="_blank" rel="noopener noreferrer">
-                      📍 {a.place}
-                    </a>
-                  )}
-                  {a.description && <p>{a.description}</p>}
-                  <div className={s.actChips}>
-                    {a.durationMin !== null && (
-                      <span>⏱ {a.durationMin >= 60 ? `${Math.round((a.durationMin / 60) * 10) / 10} h` : `${a.durationMin} min`}</span>
-                    )}
-                    {a.estCostUsd !== null && <span>{a.estCostUsd === 0 ? 'Free' : `~${formatUsd(a.estCostUsd)} pp`}</span>}
-                    <RatingChip rating={ratings[`${d.city}|${a.place || a.title}`]} />
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-    </article>
   );
 }
 
 function SignUpCard() {
   return (
     <div className={s.gateCard}>
-      <b>You&apos;ve used your {FREE_MESSAGES} free messages ✨</b>
-      <p>Create a free account to keep planning, unlock the full day-by-day plan and save your trip. No password — we email you a magic link.</p>
+      <b>You&apos;ve used your {FREE_MESSAGES} free typed messages</b>
+      <p>Create a free account to keep chatting and download your trip as a PDF. No password: we email you a sign-in link. Your plan and choices stay here either way.</p>
       <div className={s.unlockBtns}>
         <a className={s.bookBtn} href={signUpHref}>
           Sign up free

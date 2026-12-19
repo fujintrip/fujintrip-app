@@ -52,7 +52,7 @@ test('AI planner homepage (Dec 11, 2026): / renders the planner — chat, starte
   assert.ok(html.includes('FujinTrip'), 'the landing renders the brand');
   assert.ok(html.includes('Where to next?'), 'the planner greets the traveler');
   assert.ok(html.includes('Message Fujin AI'), 'the chat composer renders');
-  assert.ok(html.includes('5 days in Lisbon on a budget'), 'starter prompts render');
+  assert.ok(html.includes('5 days in Lisbon, food first'), 'starter prompts render');
   for (const href of ['href="/trips"', 'href="/trips?tab=mine"', 'href="/search"', 'href="/flights"', 'href="/hotels"']) {
     assert.ok(html.includes(href), `the planner header links ${href}`);
   }

@@ -1,0 +1,86 @@
+'use client';
+// The trip, always in reach above the message box: route, steps done, the
+// running total and the one next action.
+import { useEffect, useRef, useState } from 'react';
+import { chosenTotal, formatUsd, type ChosenItem, type TripPlan } from '../../lib/tripPlan';
+import { STEP_SHORT, dateLine, partyLine, routeLine, tripSteps } from '../../lib/plannerUi';
+import s from './Planner.module.css';
+
+/** Counts to the new total; instantly when motion is reduced. */
+export function useTick(value: number): number {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    if (start === value) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) {
+      from.current = value;
+      return setShown(value);
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 450);
+      const now = Math.round(start + (value - start) * (1 - (1 - k) ** 3));
+      from.current = now;
+      setShown(now);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return shown;
+}
+
+const ACTION = { plan: 'See plan', book: 'Book it', pdf: 'Download PDF' } as const;
+
+export function TripBar({
+  trip,
+  chosen,
+  current,
+  action,
+  slim,
+  onOpen,
+  onAction,
+}: {
+  trip: TripPlan;
+  chosen: ChosenItem[];
+  current: string | null;
+  action: keyof typeof ACTION;
+  slim: boolean;
+  onOpen: () => void;
+  onAction: () => void;
+}) {
+  const t = chosenTotal(chosen);
+  const total = useTick(t.totalUsd);
+  const steps = tripSteps(trip, chosen, current);
+  const done = new Set(chosen.map((c) => c.step));
+  const doneCount = steps.filter((x) => done.has(x)).length;
+  return (
+    <div className={`${s.tripBar} ${slim ? s.tripBarSlim : ''}`} data-testid="trip-bar">
+      <button type="button" className={s.tripBarMain} onClick={onOpen} aria-label={`Open your trip: ${routeLine(trip)}, ${doneCount} of ${steps.length} steps chosen`}>
+        <span className={s.tripBarText}>
+          <b>{routeLine(trip)}</b>
+          <small>
+            {dateLine(trip)} · {partyLine(trip)}
+          </small>
+        </span>
+        <ol className={s.dots} aria-label="Planning steps">
+          {steps.map((k) => (
+            <li key={k} className={done.has(k) ? s.dotDone : k === current ? s.dotNow : ''} aria-current={k === current ? 'step' : undefined}>
+              <i aria-hidden />
+              <span>{STEP_SHORT[k]}</span>
+            </li>
+          ))}
+        </ol>
+      </button>
+      <div className={s.tripBarTotal}>
+        <strong className={s.total}>{t.totalUsd > 0 ? formatUsd(total) : '—'}</strong>
+        <small>{t.liveUsd > 0 && t.estimateUsd > 0 ? 'live + estimates' : t.liveUsd > 0 ? 'live prices' : t.estimateUsd > 0 ? 'estimated' : 'total so far'}</small>
+      </div>
+      <button type="button" className={s.barBtn} onClick={onAction}>
+        {ACTION[action]}
+      </button>
+    </div>
+  );
+}

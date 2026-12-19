@@ -1,4 +1,4 @@
-import { isFlowTap, isNewDestination, nextStep, offerProblem } from '../../../lib/offerGuard';
+import { countedTurns, FREE_TAPS, isFlowTap, isNewDestination, nextStep, offerProblem } from '../../../lib/offerGuard';
 import { namedNewPlace } from '../../../lib/newPlace';
 import Anthropic from '@anthropic-ai/sdk';
 import type { NextRequest } from 'next/server';
@@ -169,23 +169,27 @@ export async function POST(req: NextRequest) {
       const authConfigured = clerkReady((req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? '').split(',')[0].trim() || null);
       const userId = authConfigured ? await signedInUserId() : null;
       const free = freeMessageLimit();
-      const userTurns = history.filter((m) => m.role === 'user').length;
+      // Tapping through the steps is free (bounded); typed messages count.
+      const userTexts = history.filter((m) => m.role === 'user').map((m) => m.content);
+      const userTurns = countedTurns(userTexts, chosenIn);
+      const tap = isFlowTap(userTexts[userTexts.length - 1] ?? '', chosenIn);
       // Only anonymous requests that would otherwise pass spend the IP allowance.
       const spendsIp = !(!authConfigured || userId !== null || userTurns > free);
-      const ipAllowed = spendsIp ? rateLimitOk(`planner-anon:${ip}`, free * IP_ALLOWANCE_MULTIPLIER, 24 * 60 * 60 * 1000) : true;
+      const ipKey = tap ? `planner-tap:${ip}` : `planner-anon:${ip}`;
+      const ipAllowed = spendsIp ? rateLimitOk(ipKey, (tap ? FREE_TAPS : free) * IP_ALLOWANCE_MULTIPLIER, 24 * 60 * 60 * 1000) : true;
       if (plannerGate({ authConfigured, signedIn: userId !== null, userTurns, ipAllowed, free }) === 'signup') {
         send({ type: 'gate', free });
         return finish();
       }
       if (!rateLimitOk(`planner:${userId ?? ip}`, 60, 60 * 60 * 1000)) {
-        if (spendsIp) refundRateLimit(`planner-anon:${ip}`);
+        if (spendsIp) refundRateLimit(ipKey);
         send({ type: 'error', category: 'limit', retry: true, message: 'You have sent a lot of messages this hour. Please try again in a little while.' });
         return finish();
       }
       // A failed reply costs the traveler nothing.
       const refund = () => {
         refundRateLimit(`planner:${userId ?? ip}`);
-        if (spendsIp) refundRateLimit(`planner-anon:${ip}`);
+        if (spendsIp) refundRateLimit(ipKey);
       };
 
       const client = new Anthropic();

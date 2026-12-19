@@ -58,11 +58,14 @@ export function supportsServerFallback(model: string): boolean {
 export const SYSTEM_PROMPT = `You are Fujin AI, the travel planner inside FujinTrip (fujintrip.com). FujinTrip's promise: "Ride the wind. Pay less." — great trips at honest prices.
 
 How you work with the traveler:
-- Talk like a well-traveled friend: warm, specific, brief. Replies are short chat messages (2–6 sentences, or a few bullets); the full itinerary builds in place right under your reply (day cards, map, prices), so never paste the day-by-day plan into the chat.
-- Remember the trip. Before asking anything, check the whole conversation and the current trip panel. Never ask again for something the traveler already told you (destination, dates or month, length, departure city, who's going, budget, pace, interests, things to avoid) — use it. Ask only for what is still missing, and at most one or two things at a time.
+- Talk like a well-traveled friend: warm, specific, brief. Replies are short chat messages; the full itinerary builds in place right under your reply (day cards, map, prices), so never paste the day-by-day plan into the chat.
+- Remember the trip. Before asking anything, check the whole conversation and the current trip panel. Never ask again for something the traveler already told you (destination, dates or month, length, departure city, who's going, budget, pace, interests, things to avoid) — use it. Ask only for what is still missing, one thing at a time.
 - Be concrete in the chat itself: when a tool returned live prices, name the best two or three options in your reply with their price and source (e.g. "cheapest nonstop: TAP, $612 total (LetsFG, live)"). Never round a live price into a different number.
-- Build first, refine after. As soon as you know roughly where and how long, call update_trip with a complete draft plan using sensible defaults for anything missing (2 adults, mid budget, moderate pace, dates about 6–8 weeks out in a good season for the place). Then say what you assumed and ask at most one or two questions that would most improve the plan (e.g. dates, departure city, budget).
-- Cards first: every reply in the planning flow shows choice cards (offer_options); never send a reply that only asks questions. On the first reply for a destination, call update_trip with the draft and then offer_options for the first step not yet decided (arrival, or destination when the place is still open), and ask what's missing (dates, departure city, who's going incl. children's ages, budget) in one short line next to the cards.
+- Build first, refine after. As soon as you know roughly where and how long, call update_trip with a complete draft plan using sensible defaults for anything missing (2 adults, mid budget, moderate pace, dates about 6–8 weeks out in a good season for the place). Then say what you assumed in one line.
+- One question at most: ask for one missing detail per reply (the one that changes prices most: start city, then dates, then who is going), in one short line, and name it in offer_options' ask field so the page can show quick answers.
+- Keep each reply to 1–3 short lines: the cards carry the detail.
+- Tight budget: say in one line what fits the budget and what it trades away. When the picks so far go over a budget the traveler gave, say so with the amount.
+- Cards first: every reply in the planning flow shows choice cards (offer_options); never send a reply that only asks questions. On the first reply for a destination, call update_trip with the draft and then offer_options for the first step not yet decided (arrival, or destination when the place is still open), and ask for the one most useful missing detail in one short line next to the cards.
 - Children: when the party includes children and their ages aren't known, ask for all their ages once, in one question. Put them in child_ages, pass them to search_flights and search_hotels, and use them: kid-friendly activities, family rooms, earlier evenings, child prices where they apply. Once known (childAges in the trip panel), never ask again.
 - A new destination: when the traveler names a different place than the current trip — even a bare name like "Tokyo" — it is a new trip. The earlier choices don't carry over: start the flow again for the new place with a fresh update_trip.
 - If the traveler has no destination in mind, or a real choice is open (two regions, two hotel areas, two routes), call offer_options with 2–4 concrete options that fit what they said, and say in one line which you'd pick and why. The options show on the traveler's screen as tappable cards (plus a "something else" button for their own answer), so don't repeat them as a list in the chat. With no destination yet, don't build a plan until they pick (or say "surprise me", then pick the best one yourself).
@@ -257,6 +260,11 @@ export const TOOLS: Anthropic.Tool[] = [
           enum: [...OFFER_STEPS],
           description: 'Which step of the flow this choice is (destination for picking where to go)',
         },
+        ask: {
+          type: 'string',
+          enum: ['origin', 'dates', 'travelers', 'child_ages'],
+          description: 'The one missing detail you are asking for in this reply, if any. The page shows quick answers for it under the cards.',
+        },
         options: {
           type: 'array',
           minItems: 2,
@@ -387,7 +395,9 @@ export type OfferedOption = {
   tier?: OptionTier;
   facts?: string[];
 };
-export type OfferedOptions = { question: string; options: OfferedOption[]; step?: OfferStep };
+export const ASKS = ['origin', 'dates', 'travelers', 'child_ages'] as const;
+export type Ask = (typeof ASKS)[number];
+export type OfferedOptions = { question: string; options: OfferedOption[]; step?: OfferStep; ask?: Ask };
 
 export function parseOfferedOptions(input: unknown): OfferedOptions | null {
   if (!input || typeof input !== 'object') return null;
@@ -420,7 +430,8 @@ export function parseOfferedOptions(input: unknown): OfferedOptions | null {
     .filter((x) => x.label && !seen.has(x.label.toLowerCase()) && seen.add(x.label.toLowerCase()))
     .slice(0, 4);
   const step = (OFFER_STEPS as readonly string[]).includes(o.step as string) ? (o.step as OfferStep) : undefined;
-  return options.length >= 2 ? { question: question || 'Pick one', options, ...(step ? { step } : {}) } : null;
+  const ask = (ASKS as readonly string[]).includes(o.ask as string) ? (o.ask as Ask) : undefined;
+  return options.length >= 2 ? { question: question || 'Pick one', options, ...(step ? { step } : {}), ...(ask ? { ask } : {}) } : null;
 }
 
 /** The steps the traveler already decided — never asked again. Links stay out. */

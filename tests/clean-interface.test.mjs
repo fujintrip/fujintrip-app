@@ -9,7 +9,8 @@ import { TIER_ORDER, liveSoFar, priceLadder } from '../lib/priceLadder.ts';
 import { SYSTEM_PROMPT, TOOLS, parseOfferedOptions } from '../lib/plannerAgent.ts';
 
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const planner = src('../components/planner/Planner.tsx');
+// Dec 19, 2026: the planner page is split by part; the trip card holds the plan.
+const planner = ['Planner', 'TripCard', 'Welcome'].map((f) => src(`../components/planner/${f}.tsx`)).join('\n');
 const css = src('../components/planner/Planner.module.css');
 
 // ---- price ladder ---------------------------------------------------------

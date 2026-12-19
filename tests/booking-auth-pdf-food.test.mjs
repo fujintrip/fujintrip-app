@@ -132,12 +132,13 @@ test('Aviasales: a dashboard template makes a real search link; without it the t
   assert.equal(affiliatesFromEnv({ AVIASALES_LINK_TEMPLATE: ' https://x.example/{origin} ', TRAVELPAYOUTS_PROGRAM_AVIASALES: '4114' }).aviasalesTemplate, 'https://x.example/{origin}');
 });
 
-test('Book it UI: open by default (no fold), live prices only, gaps said plainly', () => {
+test('Book it UI: one tap from the trip bar, live prices only, gaps said plainly', () => {
   const ui = src('../components/planner/BookAndEat.tsx');
   assert.ok(!ui.includes('<details'), 'nothing folded away');
   assert.match(ui, /flights\?\.live \?/);
   assert.match(ui, /r\?\.live \?/);
-  assert.match(src('../components/planner/Planner.tsx'), /<BookIt trip=\{trip\}/);
+  assert.match(src('../components/planner/TripCard.tsx'), /<BookIt trip=\{\{ \.\.\.trip, chosen \}\}/);
+  assert.match(src('../components/planner/Planner.tsx'), /setSheet\(action === 'book' \? 'book' : 'trip'\)/);
 });
 
 // ---- dates, nights, pins --------------------------------------------------------
@@ -270,6 +271,6 @@ test('step flow: one step per reply with options + own choice, in the owner\'s o
   const p = src('../components/planner/Planner.tsx');
   assert.match(p, /onSomethingElse=\{\(\) => inputRef\.current\?\.focus\(\)\}/);
   const flow = src('../components/planner/ChoiceFlow.tsx');
-  assert.match(flow, /✎ Something else/);
-  assert.match(flow, /aria-label="Planning steps"/);
+  assert.match(flow, /Something else…/);
+  assert.match(src('../components/planner/TripBar.tsx'), /aria-label="Planning steps"/);
 });

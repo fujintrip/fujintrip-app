@@ -48,7 +48,7 @@ test('landingNav: the old homepage code is untouched — /search renders it, / r
   // rebuild), /search is the old homepage variant with its tabs, and
   // /chat keeps the previous chat as a safety net.
   const home = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
-  assert.ok(home.includes('<Planner />'), '/ renders the AI planner');
+  assert.ok(home.includes('<Planner '), '/ renders the AI planner');
   assert.ok(!home.includes('variant="home"'), '/ is not the old homepage anymore');
   const search = readFileSync(new URL('../app/search/page.tsx', import.meta.url), 'utf8');
   assert.ok(search.includes('variant="home"'), '/search renders the old homepage variant');

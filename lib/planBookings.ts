@@ -114,7 +114,7 @@ export function planBookings(
     );
     items.push(
       item('flights', 'aviasales', deep.url, `Compare flights on Aviasales ↗`, config, {
-        hint: deep.deep ? undefined : `Search ${trip.origin ? `${trip.origin} → ` : ''}${first}${trip.startDate ? ` for ${trip.startDate}` : ''} there.`,
+        hint: deep.deep ? undefined : `Search ${trip.origin ? `${trip.origin} → ` : ''}${first}${trip.startDate ? ` for ${new Date(`${trip.startDate}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}` : ''} there.`,
       })
     );
   } else if (!offers.length) missing.push({ step: 'flights', reason: 'Flight booking isn’t available yet.' });

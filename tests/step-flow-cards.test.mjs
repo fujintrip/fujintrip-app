@@ -137,7 +137,7 @@ test('tiers reconcile: never below their own flights + stays, always Cheapest 鈮
   assert.deepEqual(reconcileTiers([{ name: 'Cheapest', totalUsd: null, note: '' }]), [{ name: 'Cheapest', totalUsd: null, note: '' }]);
   const ladder = priceLadder({ tiers: t, adults: 2, children: 0 }, 1500);
   assert.deepEqual(ladder.map((l) => l.belowLive), [true, false, false], 'a tier below today鈥檚 live prices is flagged');
-  assert.match(src('../components/planner/Planner.tsx'), /Below today&apos;s live flight \+ hotel prices/);
+  assert.match(src('../components/planner/TripCard.tsx'), /Below today&apos;s live flight \+ hotel prices/);
   assert.equal(tripNights(lisbon()), 4, '5 days = 4 nights, everywhere');
 });
 
@@ -157,15 +157,15 @@ test('every pick books through a tracked link: the live fare, the named place, e
   assert.ok(!planBookings(trip, {}).missing.some((m) => /connected/.test(m.reason)), 'gap reasons carry no setup wording');
 });
 
-test('planner UI: choice cards, own/skip/best-value, reopen an earlier step, running total, reset clears all', () => {
+test('planner UI: choice cards, skip / you pick, reopen an earlier step, running total, reset clears all', () => {
   const p = src('../components/planner/Planner.tsx');
   const flow = src('../components/planner/ChoiceFlow.tsx');
-  for (const s of ['<ChoiceCards', "onOwn={() => ownOrSkip('own')}", "onSkip={() => ownOrSkip('skip')}", 'onBestValue={bestValue}', 'onReopen={reopen}', '<ChoicesBar']) assert.ok(p.includes(s), s);
-  assert.match(p, /send\(offer\.reopened \? `Change my \$\{stepLabel\} choice to: \$\{o\.label\}` : o\.label\)/);
+  for (const s of ['<ChoiceCards', 'onSkip={skip}', 'onPick={pick}', 'onReopen={reopen}', '<TripBar', '<ChosenLine']) assert.ok(p.includes(s), s);
+  assert.match(p, /send\(offer\.reopened \? `Change my \$\{stepLabel\} choice to: \$\{o\.label\}` : o\.label, undefined/);
   assert.match(p, /choices: choicesRef\.current/, 'the picks go to the server with every message');
   assert.match(p, /setChoices\(\[\]\);\n    setHistory\(\{\}\);\n    choicesRef\.current = \[\];/, '+ New trip clears the picks and step history too');
-  for (const s of ['aspect-ratio: 16 / 9', '.skeleton', '.cardFallback']) assert.ok(src('../components/planner/Planner.module.css').includes(s), s);
-  for (const s of ['AbortSignal.timeout(15_000)', 'referrerPolicy="no-referrer"', "onError={() => setState('failed')}", 'vs cheapest', 'Estimate 路 whole party', 'Live 路 ', "I&apos;ll arrange my own", 'Skip', 'You pick best value', 'rel="sponsored noopener noreferrer"']) {
+  for (const s of ['aspect-ratio: 16 / 10', '.skeleton', '.cardFallback']) assert.ok(src('../components/planner/Planner.module.css').includes(s), s);
+  for (const s of ['AbortSignal.timeout(15_000)', 'referrerPolicy="no-referrer"', "onError={() => setState('failed')}", 'vs cheapest', 'Planning estimate 路 whole party', 'Live 路 ', "I'll do my own transfer", 'Skip this step', 'You pick', 'rel="noopener noreferrer sponsored"']) {
     assert.ok(flow.includes(s), s);
   }
 });

@@ -90,8 +90,22 @@ export function nextStep(chosen: ChosenItem[], trip: TripPlan | null): string | 
   return flow.find((x) => !done.has(x)) ?? null;
 }
 
+/** Taps a visitor can make in one conversation without spending a free message. */
+export const FREE_TAPS = 14;
+
+/**
+ * How many of a conversation's messages count toward the free limit (Dec
+ * 19, 2026: no sign-up wall before the first plan). Answering a step by
+ * tapping a card, Skip or Next is free, up to FREE_TAPS; typed messages
+ * count. The route adds an hourly and a daily limit per address on top.
+ */
+export function countedTurns(userTexts: string[], chosen: ChosenItem[]): number {
+  const taps = userTexts.filter((t) => isFlowTap(t, chosen)).length;
+  return userTexts.length - Math.min(taps, FREE_TAPS);
+}
+
 /** The message is a tap on the flow (a card, Skip, own arrangement, Next) — the next cards must follow. */
 export function isFlowTap(text: string, chosen: ChosenItem[]): boolean {
   const t = text.trim();
-  return chosen.some((c) => c.label === t) || /^(Skip the .+ step\.|I'll arrange my own .+\.|Change my .+ choice to: .+|Next: show me .+ options\.)$/.test(t);
+  return chosen.some((c) => c.label === t) || /^(Skip the .+ step\.|I'll arrange my own .+\.|Change my .+ choice to: .+|Next: show me .+ options\.|Show me other .{1,40} options: .{1,40}\.|(My dates|Travelers|Kids' ages|Flying from): .{1,80})$/.test(t);
 }

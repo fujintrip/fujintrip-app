@@ -81,6 +81,9 @@ export type ChosenItem = {
   city: string | null;
   place: string | null;
   own: boolean; // "I'll arrange my own" / skipped
+  tier?: 'cheapest' | 'best' | 'premium';
+  terms?: string; // what the source says on bags / cancellation
+  why?: string; // "You pick": the reason in one line
 };
 
 export type TripPlan = {
@@ -316,6 +319,9 @@ export function sanitizeChosen(raw: unknown): ChosenItem[] {
         city: str(c.city, 80) || null,
         place: str(c.place, 100) || null,
         own: c.own === true,
+        ...(c.tier === 'cheapest' || c.tier === 'best' || c.tier === 'premium' ? { tier: c.tier } : {}),
+        ...(str(c.terms, 80) ? { terms: str(c.terms, 80) } : {}),
+        ...(str(c.why, 120) ? { why: str(c.why, 120) } : {}),
       };
     })
     .filter((c): c is ChosenItem => c !== null && !seen.has(c.step) && Boolean(seen.add(c.step)))
