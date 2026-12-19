@@ -1,9 +1,10 @@
 'use client';
 // "Tripadvisor reviews" fold-out (Dec 18, 2026). Nothing is fetched until
-// the traveler opens it — each open spends Tripadvisor entities, so never
-// on every chat message. Shown only when the server has a key; if the
-// lookup fails, hits a cap or finds no match, the block simply goes away —
-// no error, nothing invented. Content is shown as returned, in its own
+// the traveler asks for it — each lookup spends Tripadvisor entities, so
+// never on every chat message. Offered only when the server has a key. The
+// fold-out itself exists only once real content is back (Dec 19, 2026: it
+// used to open empty and then vanish); when there is nothing to show, one
+// plain line says so and nothing is invented. Content is shown as returned, in its own
 // clearly marked box, with the Tripadvisor mark and links back.
 import { useEffect, useState } from 'react';
 import s from './Planner.module.css';
@@ -31,7 +32,8 @@ export function TripadvisorFoldout({ name, city, category, planKey }: { name: st
       live = false;
     };
   }, []);
-  if (!on || state === 'gone') return null;
+  if (!on) return null;
+  if (state === 'gone') return <p className={s.taMeta}>No Tripadvisor reviews to show for this place right now.</p>;
 
   const load = () => {
     if (state !== 'idle') return;
@@ -52,11 +54,17 @@ export function TripadvisorFoldout({ name, city, category, planKey }: { name: st
       .catch(() => setState('gone'));
   };
 
+  if (state !== 'ok' || !place) {
+    return (
+      <button type="button" className={s.linklike} disabled={state === 'loading'} onClick={load}>
+        {state === 'loading' ? 'Getting Tripadvisor reviews…' : 'See Tripadvisor reviews'}
+      </button>
+    );
+  }
   return (
-    <details className={s.taFold} onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && load()}>
+    <details className={s.taFold} open>
       <summary>Tripadvisor reviews</summary>
-      {state === 'loading' && <div className={`${s.taBox} ${s.skeleton}`} style={{ minHeight: 96 }} aria-hidden />}
-      {state === 'ok' && place && (
+      {(
         <div className={s.taBox}>
           <div className={s.taHead}>
             {place.ratingImageUrl ? (

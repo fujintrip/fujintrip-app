@@ -70,7 +70,7 @@ test('offer_options carries card fields; ratings never come from the model; refs
   assert.deepEqual(o.options[2], { label: 'Bad', detail: '' });
   const schema = TOOLS.find((t) => t.name === 'offer_options').input_schema.properties.options.items.properties;
   for (const k of ['kind', 'place', 'city', 'offer_ref', 'est_usd', 'tier', 'facts']) assert.ok(schema[k], k);
-  for (const s of ['offer_ref', 'Never a rating', "I'll arrange my own", 'never restart the flow']) assert.ok(SYSTEM_PROMPT.includes(s), s);
+  for (const s of ['offer_ref', 'Never a rating', 'Each card already has Choose and its own booking button', 'never restart the flow']) assert.ok(SYSTEM_PROMPT.includes(s), s);
 });
 
 test('live offers get ids the cards point at; hotel nights × nightly = total', async () => {
@@ -105,7 +105,7 @@ test('resolveOption: live fare by id, sandbox hotel rates never price a card, el
 });
 
 // ---- running total, tiers, change an earlier choice ------------------------------
-test('choices: sanitized, one per step, live and estimate kept apart in the all-in total', () => {
+test('choices: sanitized, one per step (several activities, a stay per stop), live and estimate kept apart in the all-in total', () => {
   const chosen = sanitizeChosen([
     { step: 'flights', label: 'TAP nonstop', usd: 612, priceKind: 'live', source: 'LetsFG live fares', bookUrl: 'https://letsfg.co/b/1' },
     { step: 'stay', label: 'Alfama 3-star', usd: 800, priceKind: 'estimate', bookUrl: 'http://not-https.example' },
@@ -160,12 +160,12 @@ test('every pick books through a tracked link: the live fare, the named place, e
 test('planner UI: choice cards, skip / you pick, reopen an earlier step, running total, reset clears all', () => {
   const p = src('../components/planner/Planner.tsx');
   const flow = src('../components/planner/ChoiceFlow.tsx');
-  for (const s of ['<ChoiceCards', 'onSkip={skip}', 'onPick={pick}', 'onReopen={reopen}', '<TripBar', '<ChosenLine']) assert.ok(p.includes(s), s);
-  assert.match(p, /send\(offer\.reopened \? `Change my \$\{stepLabel\} choice to: \$\{o\.label\}` : o\.label, undefined/);
+  for (const s of ['<ChoiceCards', 'onSkip={skip}', 'onPick={pick}', 'onReopen={reopen}', 'onPrevious=', 'onBuild={build}', '<TripBar', '<ChosenLine']) assert.ok(p.includes(s), s);
+  assert.match(p, /if \(offer\.mode\) return applyHere\(/, 'a changed pick is applied on the page: no reply needed, nothing after it restarts');
   assert.match(p, /choices: choicesRef\.current/, 'the picks go to the server with every message');
   assert.match(p, /setChoices\(\[\]\);\n    setHistory\(\{\}\);\n    choicesRef\.current = \[\];/, '+ New trip clears the picks and step history too');
   for (const s of ['aspect-ratio: 16 / 10', '.skeleton', '.cardFallback']) assert.ok(src('../components/planner/Planner.module.css').includes(s), s);
-  for (const s of ['AbortSignal.timeout(15_000)', 'referrerPolicy="no-referrer"', "onError={() => setState('failed')}", 'vs cheapest', 'Planning estimate · whole party', 'Live · ', "I'll do my own transfer", 'Skip this step', 'You pick', 'rel="noopener noreferrer sponsored"']) {
+  for (const s of ['AbortSignal.timeout(15_000)', 'referrerPolicy="no-referrer"', "onError={() => setState('failed')}", 'vs cheapest', 'sourceLine(r)', 'feesLine(r)', 'priceTag(r)', "I'll do my own transfer", 'Skip this step', 'You pick', 'Change previous step', 'Just build it', 'rel="sponsored noopener noreferrer"']) {
     assert.ok(flow.includes(s), s);
   }
 });
@@ -200,7 +200,7 @@ test('card media: Commons photo with credit for a sight; a namesake article is r
   }
   const route = src('../app/api/place-cards/route.ts');
   assert.match(route, /'Cache-Control': 'no-store'/);
-  assert.match(route, /\.slice\(0, 4\)/);
+  assert.match(route, /y\.kind !== 'place'\)\.length < 4/, 'at most four lookups that can cost money');
 });
 
 test('Tripadvisor Terra fold-out: free, paid, daily and per-plan caps stop before any call; every entity counted', async () => {
@@ -293,7 +293,7 @@ test('PDF: the traveler’s choices with prices and Book links, the all-in total
   const photo = { jpeg: JPEG, caption: 'Lisbon', credit: 'Someone · CC BY-SA 4.0 · Wikimedia Commons', creditUrl: 'https://commons.wikimedia.org/wiki/File:L.jpg' };
   const bytes = planToPdf(trip, LIVE_CONFIG, { cover: photo, photos: { 'Belém Tower': photo } });
   const txt = Buffer.from(bytes).toString('latin1');
-  for (const s of ['(Your choices)', 'TAP nonstop', '$612 \\(live, LetsFG live fares, checked 2026-12-18\\)', 'Arranging my own', 'All-in for your choices: $652 \\(live $612 + estimates $40\\)', 'Photo: Lisbon']) {
+  for (const s of ['(Your choices)', 'TAP nonstop', '$612', 'Cached price from LetsFG, checked Dec 18', 'Book on LetsFG', 'arranging yourself: transfer', 'All-in for your choices: $652 \\(live $612 + estimates $40\\)', 'Photo: Lisbon']) {
     assert.ok(txt.includes(s), s);
   }
   assert.match(txt, /\/URI \(https:\/\/letsfg\.co\/b\/1\)/, 'the chosen fare is clickable in the PDF');
@@ -317,10 +317,11 @@ test('PDF photos: Wikimedia only (Google/Tripadvisor photos are never stored in 
 });
 
 // ---- shared trip page, library, download access ----------------------------------------
-test('shared trip page: same tracked Book it + food + PDF download; public plans downloadable after sign-in', () => {
+test('shared trip page: the same bookable lines + food + PDF download; public plans downloadable after sign-in', () => {
   const page = src('../app/trips/[id]/page.tsx');
-  assert.match(page, /<BookIt trip=\{plan\} flights=\{null\} stays=\{\{\}\} affiliates=\{affiliates\} \/>/);
-  assert.match(page, /<EatLikeALocal trip=\{plan\} affiliates=\{affiliates\} \/>/);
+  assert.match(page, /assemblePlan\(plan, picks, affiliatesFromEnv\(\)\)/);
+  assert.match(page, /<PlanRow key=\{l\.key\} line=\{l\} \/>/);
+  assert.match(page, /<EatLikeALocal trip=\{plan\} \/>/);
   assert.match(page, /Sign in to download the PDF \(free\)/);
   assert.deepEqual(downloadAccess({ isOwner: false, isPublic: true, authConfigured: true, signedIn: false }), { kind: 'sign_in' });
   assert.deepEqual(downloadAccess({ isOwner: false, isPublic: true, authConfigured: true, signedIn: true }), { kind: 'free' });

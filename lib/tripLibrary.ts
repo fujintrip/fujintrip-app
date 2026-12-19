@@ -116,7 +116,9 @@ export function shownAuthor(name: string): string {
 // personal detail in a plan, so it is dropped. Everything else is the
 // itinerary itself.
 export function publicPlan(plan: TripPlan): TripPlan {
-  return { ...plan, origin: null };
+  // Diet and budget are the traveler's own business, like their start city.
+  const { dietary: _diet, budgetUsd: _budget, airports, ...rest } = plan;
+  return { ...rest, origin: null, ...(airports?.to ? { airports: { from: null, to: airports.to } } : {}) };
 }
 
 // ---- reviews ----------------------------------------------------------

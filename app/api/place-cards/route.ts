@@ -4,7 +4,8 @@ import { placeCard, type CardKind } from '../../../lib/placeCards';
 
 /**
  * POST /api/place-cards — photos and ratings for the choice cards.
- * Body: { items: [{ name, city, kind }] } (at most 4).
+ * Body: { items: [{ name, city, kind }] } (at most 4; up to 12
+ * when they are all plain places, which only look up licensed photos).
  * Returns { cards: { [name]: PlaceCard } }. Keys stay on the server;
  * results are not cached (Tripadvisor and Google terms).
  */
@@ -22,7 +23,10 @@ export async function POST(req: NextRequest) {
       kind: (KINDS as string[]).includes(x.kind as string) ? (x.kind as CardKind) : 'idea',
     }))
     .filter((x) => x.name)
-    .slice(0, 4);
+    .slice(0, 12)
+    // Only plain places (free, licensed photos) may come in a longer list;
+    // anything that can spend a paid lookup stays at four.
+    .filter((x, i, all) => x.kind === 'place' || all.slice(0, i).filter((y) => y.kind !== 'place').length < 4);
   const headers = { 'Cache-Control': 'no-store' };
   if (!items.length) return NextResponse.json({ cards: {} }, { headers });
   if (!rateLimitOk(`place-cards:${clientIp(req)}`, 40, 60 * 60 * 1000)) {

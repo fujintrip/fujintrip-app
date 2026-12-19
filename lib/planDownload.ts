@@ -11,8 +11,10 @@
 import type { TripPlan } from './tripPlan';
 import { chosenTotal, formatUsd, tripNights } from './tripPlan';
 import type { AffiliateConfig } from './bookLinks';
-import { BOOK_STEP_TITLES, planBookings, type BookStep } from './planBookings';
+import { assemblePlan, type PlanLine } from './planAssembly';
+import { coverage, sourceLine } from './priceLabel';
 import { PdfDoc } from './pdf';
+import { STEP_SHORT, type StepKey } from './plannerUi';
 
 export const PAID_PLAN_DOWNLOAD = {
   priceUsd: 2.99,
@@ -53,8 +55,8 @@ export function downloadFileName(plan: TripPlan): string {
 
 /**
  * The plan as a PDF (Dec 16, 2026): route, day by day, food, every
- * "Book it" partner link clickable (the same tracked list the page
- * shows, with disclosures), price estimates and tips.
+ * booking link clickable on its own line (the same lines the page shows,
+ * with disclosures), price estimates and tips.
  */
 /** A licensed photo for the PDF, with its credit (Wikimedia Commons). */
 export type PdfPhoto = { jpeg: Uint8Array; caption: string; credit: string; creditUrl: string | null };
@@ -79,34 +81,36 @@ export function planToPdf(
   if (opts.cover && doc.image(opts.cover.jpeg, { maxHeight: 200 })) credit(opts.cover);
   if (plan.summary) doc.text(plan.summary, { gapAfter: 6 });
 
-  // The traveler's own picks, each priced and bookable, and the all-in
-  // total of what they chose (live and estimated parts kept apart).
+  // The same lines as the page: what the traveler picked, each with its
+  // price label and its own clickable tracked link.
   const chosen = plan.chosen ?? [];
-  if (chosen.length) {
-    doc.heading('Your choices');
-    const order = ['arrival', 'flights', 'stay', 'activities', 'food', 'ground'];
-    const titles: Record<string, string> = { arrival: 'Airport transfer', flights: 'Flights', stay: 'Stay', activities: 'Activities', food: 'Food', ground: 'Getting around' };
-    for (const c of [...chosen].sort((a, b) => order.indexOf(a.step) - order.indexOf(b.step))) {
-      const what = c.own ? (c.label === 'Skipped' ? 'Skipped' : 'Arranging my own') : c.label;
-      const price =
-        c.own || c.usd === null
-          ? ''
-          : ` · ${c.priceKind === 'estimate' ? '~' : ''}${formatUsd(c.usd)} ${c.priceKind === 'live' ? `(live, ${c.source ?? 'partner'}${c.checkedAt ? `, checked ${c.checkedAt.slice(0, 10)}` : ''})` : '(estimate)'}`;
-      doc.text(`${titles[c.step] ?? c.step}: ${what}${price}`, { indent: 10, gapAfter: 0 });
-      const photo = c.place ? opts.photos?.[c.place] : undefined;
-      if (photo && doc.image(photo.jpeg, { maxWidth: 220, maxHeight: 130 })) credit(photo);
-      if (c.bookUrl && !c.own) doc.link('Book this ->', c.bookUrl, { indent: 22, size: 9.5 });
-      doc.gap(3);
-    }
+  const view = assemblePlan(plan, chosen, affiliates);
+  const grey: [number, number, number] = [0.36, 0.4, 0.45];
+  if (view.fromPicks) {
     const tot = chosenTotal(chosen);
+    doc.heading('Your choices');
     if (tot.totalUsd > 0) {
       doc.text(
-        `All-in for your choices: ${formatUsd(tot.totalUsd)}${tot.liveUsd && tot.estimateUsd ? ` (live ${formatUsd(tot.liveUsd)} + estimates ${formatUsd(tot.estimateUsd)})` : tot.liveUsd ? ' (live prices)' : ' (estimates)'}${tot.unpriced ? ` · ${tot.unpriced} choice${tot.unpriced === 1 ? '' : 's'} not priced` : ''}`,
+        `All-in for your choices: ${formatUsd(tot.totalUsd)}${tot.liveUsd && tot.estimateUsd ? ` (live ${formatUsd(tot.liveUsd)} + estimates ${formatUsd(tot.estimateUsd)})` : tot.liveUsd ? ' (live prices)' : ' (estimates)'}${tot.unpriced - view.extras.length > 0 ? ` · ${tot.unpriced - view.extras.length} not priced` : ''}`,
         { bold: true, size: 11.5, gapAfter: 1 }
       );
-      doc.text('Live prices are as checked and can change; estimates are Fujin AI’s. No hidden FujinTrip fees.', { size: 9, color: [0.42, 0.46, 0.52] });
     }
+    const covers = coverage(chosen, chosen.some((c) => c.step === 'stay' && !c.own) ? nights : 0);
+    doc.text(`Covered: ${covers.covered}. Not covered: ${covers.not}.`, { size: 9.5, color: grey });
+    doc.text('Prices are as checked and can change. You book and pay on each partner’s site; FujinTrip never takes payment.', { size: 9, color: grey });
   }
+  const line = (l: PlanLine) => {
+    const c = l.item;
+    const price = c ? (c.usd === null ? (c.step === 'extras' ? '' : ' · no price yet') : ` · ${c.priceKind === 'estimate' && c.usd > 0 ? '~' : ''}${c.usd === 0 ? 'free' : formatUsd(c.usd)}`) : l.estPerPerson === null ? '' : l.estPerPerson === 0 ? ' · free' : ` · ~${formatUsd(l.estPerPerson)} pp`;
+    doc.text(`${l.time}  ${l.title}${l.place && l.place !== l.title ? ` · ${l.place}` : ''}${price}`, { indent: 10, gapAfter: 0 });
+    if (c && c.usd !== null) doc.text(`${sourceLine(c)}${c.terms ? `. ${c.terms}` : ''}`, { indent: 22, size: 9, color: grey, gapAfter: 0 });
+    if (l.description) doc.text(l.description, { indent: 22, size: 9.5, color: grey, gapAfter: 0 });
+    const photo = l.place ? opts.photos?.[l.place] : undefined;
+    if (photo && doc.image(photo.jpeg, { maxWidth: 220, maxHeight: 130 })) credit(photo);
+    if (l.link) doc.link(`${l.link.label.replace(/\s*↗$/, '')} ->`, l.link.url, { indent: 22, size: 9.5 });
+    else if (l.note) doc.text(l.note, { indent: 22, size: 9, color: grey });
+    doc.gap(3);
+  };
 
   if (plan.stops.length) {
     doc.heading('Route');
@@ -115,19 +119,22 @@ export function planToPdf(
     }
   }
 
-  if (plan.days.length) {
+  if (view.days.length) {
     doc.heading('Day by day');
-    for (const d of plan.days) {
+    for (const d of view.days) {
       doc.text(`Day ${d.day}${d.date ? ` · ${d.date}` : ''} · ${d.city}: ${d.title}`, { bold: true, size: 11.5, gapAfter: 2 });
-      if (d.summary) doc.text(d.summary, { size: 10, color: [0.36, 0.4, 0.45], gapAfter: 2 });
-      for (const a of d.activities) {
-        const cost = a.estCostUsd === null ? '' : a.estCostUsd === 0 ? ' · free' : ` · ~${formatUsd(a.estCostUsd)} pp`;
-        doc.text(`${a.time}  ${a.title}${a.place && a.place !== a.title ? ` · ${a.place}` : ''}${cost}`, { indent: 10, gapAfter: 0 });
-        if (a.description) doc.text(a.description, { indent: 22, size: 9.5, color: [0.36, 0.4, 0.45] });
-      }
+      if (d.summary) doc.text(d.summary, { size: 10, color: grey, gapAfter: 2 });
+      d.lines.forEach(line);
       doc.gap(4);
     }
+    if (view.own.length) doc.text(`You're arranging yourself: ${[...new Set(view.own.map((c) => STEP_SHORT[c.step as StepKey]?.toLowerCase() ?? c.step))].join(', ')}.`, { size: 10, color: grey });
   }
+  if (view.extras.length) {
+    doc.heading('Extras, not part of the total');
+    view.extras.forEach(line);
+  }
+  const linked = [...view.days.flatMap((d) => d.lines), ...view.extras].flatMap((l) => (l.link ? [l.link.disclosure] : []));
+  if (linked.length) for (const disc of new Set(linked)) doc.text(disc, { size: 8.5, color: [0.42, 0.46, 0.52], gapAfter: 0 });
 
   const food = plan.food ?? [];
   if (food.length) {
@@ -138,23 +145,6 @@ export function planToPdf(
       for (const r of f.restaurants) {
         doc.text(`${r.name}${r.area ? ` · ${r.area}` : ''}${r.dish ? ` · order ${r.dish}` : ''}${r.priceLevel ? ` · ${r.priceLevel}` : ''}`, { indent: 10, gapAfter: 0 });
       }
-      doc.gap(4);
-    }
-  }
-
-  const { items } = planBookings(plan, affiliates);
-  if (items.length) {
-    doc.heading('Book it');
-    doc.text('Tap a link to book. You pay on the partner’s site; FujinTrip never takes payment.', { size: 9.5, color: [0.36, 0.4, 0.45], gapAfter: 4 });
-    const steps = [...new Set(items.map((i) => i.step))] as BookStep[];
-    for (const st of steps) {
-      const here = items.filter((i) => i.step === st);
-      doc.text(BOOK_STEP_TITLES[st], { bold: true, size: 11.5, gapAfter: 1 });
-      for (const i of here) {
-        doc.link(i.label.replace(/\s*↗$/, ''), i.url, { indent: 10, gapAfter: 0 });
-        if (i.hint) doc.text(i.hint, { indent: 22, size: 9, color: [0.36, 0.4, 0.45], gapAfter: 0 });
-      }
-      for (const disc of new Set(here.map((i) => i.disclosure))) doc.text(disc, { indent: 10, size: 8.5, color: [0.42, 0.46, 0.52] });
       doc.gap(4);
     }
   }

@@ -180,11 +180,11 @@ test('planner hotels + activities + ground: sandbox labelled, Expedia + Booking,
   const agent = src('../lib/plannerAgent.ts');
   assert.match(agent, /LiteAPI SANDBOX \(test rates, not real\)/);
   assert.match(agent, /\.sort\(\(a, b\) => a\.price - b\.price\)\.slice\(0, 6\)/, 'stays cheapest first');
-  const ui = src('../components/planner/Planner.tsx') + src('../components/planner/BookAndEat.tsx') + src('../lib/planBookings.ts');
-  for (const s of ['on Booking.com ↗', 'on Expedia ↗', 'commissionDisclosure(source, config)', 'getyourguideUrl(', 'klookSearchUrl(', "travelpayoutsUrl('welcomepickups'", 'tourRadarLinksFor(', 'Book on LetsFG', 'checkedLabel(', 'flights?.live ?', 'r?.live ?']) {
+  const ui = src('../components/planner/Planner.tsx') + src('../components/planner/ChoiceFlow.tsx') + src('../lib/planBookings.ts');
+  for (const s of ['on Booking.com ↗', 'on Expedia ↗', 'commissionDisclosure(source, config)', 'getyourguideUrl(', 'klookSearchUrl(', "travelpayoutsUrl('welcomepickups'", 'tourRadarLinksFor(', '`Book on ${name} ↗`', 'sourceLine(r)', 'flights && !flights.live']) {
     assert.ok(ui.includes(s), s);
   }
-  for (const s of ['civitatisUrl', 'fareHarborUrl', 'walksDevourUrl', 'omioUrl', 'duffel']) assert.ok(!ui.includes(s), `no ${s} in the planner`);
+  for (const s of ['civitatisUrl', 'fareHarborUrl', 'walksDevourUrl', 'omioUrl', 'fetchLiveFares']) assert.ok(!ui.includes(s), `no ${s} in the planner`);
 });
 
 // ---- traveller experience ---------------------------------------------

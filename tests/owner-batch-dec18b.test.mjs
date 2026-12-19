@@ -13,7 +13,7 @@ import { placeCard } from '../lib/placeCards.ts';
 import { missingTiers, orderByTier } from '../lib/choices.ts';
 import { namedNewPlace } from '../lib/newPlace.ts';
 import { isFlowTap, nextStep, offerProblem } from '../lib/offerGuard.ts';
-import { chosenBookLink, planBookings, stepSearchLinks, tripInvolvesCruise } from '../lib/planBookings.ts';
+import { chosenBookLink, otherLinks, planBookings, tripInvolvesCruise } from '../lib/planBookings.ts';
 import { runSearchActivities, toolResultText } from '../lib/plannerAgent.ts';
 import { sanitizeTrip, staleLiveChoices } from '../lib/tripPlan.ts';
 import { __resetTripadvisor, tripadvisorEnabled, tripadvisorPlace } from '../lib/tripadvisor.ts';
@@ -32,7 +32,7 @@ const CRUISE = 'https://cruisebound.pxf.io/from-env';
 test('every partner link the app emits carries our own id, whatever the env says', () => {
   const cfg = affiliatesFromEnv({ GETYOURGUIDE_PARTNER_ID: 'Q5UDK7G', VIATOR_PID: 'P00000001', TIQETS_AFFILIATE_LINK: 'https://www.tiqets.com/?partner=car_source_llc-192442', CRUISEBOUND_AFFILIATE_LINK: CRUISE });
   const t = { ...trip('Lisbon'), chosen: [chosen('cruise', 'MSC Seaside')] };
-  const links = [...planBookings(t, cfg).items, ...stepSearchLinks('activities', 'Lisbon', cfg), ...stepSearchLinks('cruise', '', cfg)];
+  const links = [...planBookings(t, cfg).items, ...otherLinks('activities', 'Lisbon', t, cfg, null)];
   for (const [step, place] of [['activities', 'Alfama walking tour'], ['activities', 'Belém Tower'], ['food', 'Time Out Market'], ['cruise', 'MSC Seaside']]) links.push(chosenBookLink({ step, place, city: 'Lisbon' }, t, cfg));
   const of = (host) => links.map((l) => new URL(l.url)).filter((u) => u.hostname.endsWith(host));
   for (const [host, param, id] of [['viator.com', 'pid', 'P00333805'], ['getyourguide.com', 'partner_id', 'OAG9JIZ'], ['tiqets.com', 'partner', 'car_source_llc-192442']]) {
@@ -55,8 +55,8 @@ test('no other Viator pid or GetYourGuide id in the code; links are built only b
 });
 
 test('Cruisebound: nothing without the env var; a cruise trip gets it, a dinner cruise does not', () => {
-  assert.deepEqual(stepSearchLinks('cruise', 'Miami', affiliatesFromEnv({})), []);
-  assert.equal(stepSearchLinks('cruise', 'Miami', affiliatesFromEnv({ CRUISEBOUND_AFFILIATE_LINK: CRUISE }))[0].url, CRUISE);
+  assert.equal(chosenBookLink({ step: 'cruise', city: 'Miami' }, null, affiliatesFromEnv({})), null);
+  assert.equal(chosenBookLink({ step: 'cruise', city: 'Miami' }, null, affiliatesFromEnv({ CRUISEBOUND_AFFILIATE_LINK: CRUISE })).url, CRUISE);
   assert.equal(tripInvolvesCruise({ title: 'Caribbean cruise from Miami', summary: '' }), true);
   assert.equal(tripInvolvesCruise({ title: 'Paris weekend', summary: 'With a Seine river cruise and a dinner cruise.' }), false);
   assert.equal(tripInvolvesCruise({ title: 'Cruise week', summary: '', chosen: [chosen('cruise', 'Skipped', { own: true })] }), false);

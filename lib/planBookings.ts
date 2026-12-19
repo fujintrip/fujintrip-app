@@ -3,8 +3,9 @@
 // Owner rule: every plan shows Book it by default, each step of the trip
 // has a link that can earn FujinTrip a commission, every link carries its
 // disclosure, and no plain / no-income link is ever labelled "book".
-// The planner page, the chat and the PDF all read this one list, so the
-// three never disagree.
+// Since Dec 19, 2026 no page shows this list: every card and plan line
+// carries its own link (chosenBookLink below). The list stays as the check
+// that each partner is tracked.
 //
 // Steps, in trip order: airport transfer → flights → stays → activities
 // → food → between cities / car → extras. A step whose partner isn't
@@ -34,7 +35,9 @@ import {
   tiqetsSearchUrl,
   cruiseboundUrl,
 } from './bookLinks';
+import { CITY_IATA } from './duffel';
 import { slotLink } from './linkSources';
+import { omioSells, railFor, TRAIN } from './railRoutes';
 import type { TripPlan } from './tripPlan';
 import { stopDates } from './tripPlan';
 
@@ -60,6 +63,7 @@ export type BookItem = {
   url: string;
   hint?: string; // what to do on the partner's site, when it's a homepage
   offer?: string; // a partner promo, shown only inside its valid window
+  exact?: boolean; // opens that very offer; everything else is a search
   disclosure: string;
 };
 
@@ -185,25 +189,6 @@ export function tripInvolvesCruise(trip: Pick<TripPlan, 'title' | 'summary' | 'c
   return /\bcruises?\b/i.test(`${trip.title} ${trip.summary}`.replace(OUTING, ''));
 }
 
-/**
- * Tracked searches shown right under a step's cards (Dec 18, 2026):
- * activities → Viator, Tiqets, Klook, GetYourGuide for that city; cruise →
- * Cruisebound's link from CRUISEBOUND_AFFILIATE_LINK, or nothing.
- */
-export function stepSearchLinks(step: string | undefined, city: string, config: AffiliateConfig): BookItem[] {
-  if (step === 'cruise') {
-    const url = cruiseboundUrl(config);
-    return url ? [item('cruise', 'cruisebound', url, 'See cruises on Cruisebound ↗', config, { hint: 'Search your cruise line, dates and departure port there.' })] : [];
-  }
-  if (step !== 'activities' || !city) return [];
-  return [
-    item('activities', 'viator', viatorSearchUrl(city), `Tours in ${city} on Viator ↗`, config, { city }),
-    item('activities', 'tiqets', tiqetsSearchUrl(city, config), `Tickets in ${city} on Tiqets ↗`, config, { city }),
-    item('activities', 'klook', klookSearchUrl(city, config), `Activities in ${city} on Klook ↗`, config, { city }),
-    item('activities', 'getyourguide', getyourguideUrl(city, config), 'Activities on GetYourGuide ↗', config, { city, hint: `On GetYourGuide, search “${city}”.` }),
-  ];
-}
-
 /** The steps of the chat flow, in planBookings' words. */
 const STEP_TO_BOOK: Record<string, BookStep> = {
   arrival: 'transfer',
@@ -223,46 +208,149 @@ export function prefersTiqets(place: string): boolean {
   return TICKETED.test(place) && !TOURISH.test(place);
 }
 
+/** Links that open the very thing on the card: a LetsFG fare, or a Viator product with our PID. */
+export function exactLink(step: string, url: string | null | undefined): { source: BookSource; url: string } | null {
+  if (!url) return null;
+  if (step === 'flights' && /^https:\/\/([a-z0-9-]+\.)*letsfg\.co\//i.test(url)) return { source: 'letsfg', url };
+  if (step === 'activities' || step === 'food') {
+    const tracked = trackedProductUrl(url);
+    if (tracked && !/\/searchResults\//i.test(tracked)) return { source: 'viator', url: tracked };
+  }
+  return null;
+}
+
+// "Book on X" only for a link to that very offer. Every other tracked link
+// is a search (or the partner's front page), and its button says so.
+function link(step: BookStep, source: BookSource, url: string, config: AffiliateConfig, extra: Partial<BookItem> & { exact?: boolean; what?: string } = {}): BookItem {
+  const { exact = false, what, ...rest } = extra;
+  const name = BOOK_SOURCE_NAMES[source];
+  return { ...item(step, source, url, exact ? `Book on ${name} ↗` : `Search ${what ? `${what} ` : ''}on ${name} ↗`, config), exact, ...rest };
+}
+
+/** Airport codes for the trip: looked up by the server, else the built-in table. */
+export function tripAirports(trip: TripPlan): { from: string | null; to: string | null } {
+  const known = CITY_IATA as Record<string, string | undefined>;
+  const first = trip.stops[0]?.city ?? '';
+  return { from: trip.airports?.from ?? known[trip.origin ?? ''] ?? null, to: trip.airports?.to ?? known[first] ?? null };
+}
+
+function flightSearch(trip: TripPlan, config: AffiliateConfig): BookItem | null {
+  if (!linkCarriesTracking('aviasales', config)) return null;
+  const code = tripAirports(trip);
+  // Children of 2 and older (or of unknown age) need a seat.
+  const seats = trip.adults + Math.max(0, trip.children - (trip.childAges ?? []).filter((a) => a < 2).length);
+  const deep = aviasalesUrl({ origin: code.from, destination: code.to, depart: trip.startDate, ret: trip.endDate, adults: Math.min(9, seats) }, config);
+  return link('flights', 'aviasales', deep.url, config, deep.deep ? {} : { hint: 'Enter your route and dates there.' });
+}
+
+const CAR = /\b(rental car|car rental|car hire|hire car|rent a car|self-drive)\b/i;
+const ON_THE_SPOT = /\b(metro|subway|underground|tram|public (transport|transit|bus)|city bus|local bus|on my own|walk|walking|airport (bus|train|express)|train|bus|ferry|rail)\b/i;
+const PASS = /\b(pass|passes|metro card|travel ?card|metro|subway|tram|city card)\b/i;
+
+export type LinkChoice = { step: string; label?: string; place?: string | null; city?: string | null; liveUrl?: string | null };
+
 /**
- * The tracked link to book ONE choice from the chat (Dec 18, 2026): the
- * live offer's own link when it has one (LetsFG), else a tracked search
- * for that very place (Viator text search, Expedia destination search),
- * else the plan's tracked link for that step and city. Never an
- * untracked link; null when the step has no tracked partner.
+ * The tracked link for ONE choice, on its card and later on its plan line.
+ * The live offer's own page when there is one, else a tracked search for
+ * that very thing. Null when nothing is tracked for it, or when there is
+ * nothing to book (the metro from the airport): never an untracked link.
  */
-export function chosenBookLink(
-  choice: { step: string; place?: string | null; city?: string | null; liveUrl?: string | null },
-  trip: TripPlan | null,
-  config: AffiliateConfig
-): BookItem | null {
+export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config: AffiliateConfig): BookItem | null {
+  const exact = exactLink(choice.step, choice.liveUrl);
   const step = STEP_TO_BOOK[choice.step];
-  if (!step) return null;
-  if (choice.liveUrl && /^https:\/\//.test(choice.liveUrl) && step === 'flights') {
-    return item('flights', 'letsfg', choice.liveUrl, 'Book this fare on LetsFG ↗', config);
-  }
-  // A live Viator product: its own productUrl, which carries our PID.
-  if (choice.liveUrl && step === 'activities') {
-    const tracked = trackedProductUrl(choice.liveUrl);
-    if (tracked) return item('activities', 'viator', tracked, 'Book this on Viator ↗', config, { city: choice.city ?? undefined });
-  }
+  if (exact && step) return link(step, exact.source, exact.url, config, { exact: true, city: choice.city ?? undefined });
   const city = choice.city || trip?.stops[0]?.city || '';
   const place = (choice.place ?? '').trim();
-  if (step === 'cruise') {
-    const url = cruiseboundUrl(config);
-    return url ? item('cruise', 'cruisebound', url, place ? `Book ${place} on Cruisebound ↗` : 'Cruises on Cruisebound ↗', config, { hint: place ? `Search “${place}” there.` : undefined }) : null;
+  const text = `${choice.label ?? ''} ${place}`;
+  const near = (x: string) => (city && !x.toLowerCase().includes(city.toLowerCase()) ? `${x} ${city}` : x);
+  switch (choice.step) {
+    case 'arrival':
+      if (CAR.test(text)) return link('transfer', 'discovercars', discovercarsUrl(config), config, { hint: `Enter pickup in ${city} and your dates there.` });
+      if (ON_THE_SPOT.test(text) || !linkCarriesTracking('welcomepickups', config)) return null;
+      return link('transfer', 'welcomepickups', travelpayoutsUrl('welcomepickups', config), config, { city, hint: `Enter your arrival airport in ${city}, your flight and your hotel.` });
+    case 'flights':
+      return trip ? flightSearch(trip, config) : null;
+    case 'stay': {
+      const leg = trip ? stopDates(trip).find((l) => l.city === city) : undefined;
+      const where = place && city && !place.toLowerCase().includes(city.toLowerCase()) ? `${place}, ${city}` : place || city;
+      if (linkCarriesTracking('expedia', config)) return link('stays', 'expedia', expediaSearchUrl({ city: where, checkin: leg?.checkin ?? '', checkout: leg?.checkout ?? '' }, config), config, { city });
+      if (linkCarriesTracking('booking', config) && leg && trip) return link('stays', 'booking', bookingSearchUrl({ city: where, checkin: leg.checkin, checkout: leg.checkout, adults: trip.adults, childrenAges: trip.childAges }, config), config, { city });
+      return null;
+    }
+    case 'activities': {
+      const q = place || choice.label || '';
+      if (q && prefersTiqets(q)) return link('activities', 'tiqets', tiqetsSearchUrl(near(q), config), config, { city });
+      return link('activities', 'viator', viatorSearchUrl(near(q || city)), config, { city });
+    }
+    case 'food':
+      // No restaurant-booking partner yet, so this is a food tour search and says so.
+      if (TOURISH.test(text) && !/\bdinner\b/i.test(text)) return link('food', 'viator', viatorSearchUrl(near(place || choice.label || '')), config, { city });
+      return city ? link('food', 'viator', viatorSearchUrl(`${city} food tour`), config, { city, what: 'food tours' }) : null;
+    case 'ground': {
+      const rail = TRAIN.test(text) && !CAR.test(choice.label ?? '') ? railFor(trip, text) : null;
+      if (rail?.line.url) {
+        // Omio doesn't sell this line: the railway's own site, called what it is.
+        return { ...link('ground', 'rail', rail.line.url, config, { city, hint: `Enter ${rail.from} to ${rail.to} and your date there.` }), provider: `the official ${rail.line.site} site`, label: `Search on the official ${rail.line.site} site ↗`, disclosure: 'You book and pay on the railway’s official site. FujinTrip earns nothing on this link.' };
+      }
+      if (!rail && (CAR.test(text) || /\bcar\b/i.test(text))) return link('ground', 'discovercars', discovercarsUrl(config), config, { hint: `Enter pickup in ${city} and your dates there.` });
+      if (PASS.test(text)) return link('ground', 'klook', klookSearchUrl(`${city} transport pass`, config), config, { city });
+      const omio = slotLink('omio', config.slots ?? {});
+      const covered = !trip?.stops.length || trip.stops.some((x) => omioSells(x.country ?? ''));
+      if (omio && covered && linkCarriesTracking('omio', config)) {
+        const legs = rail ? `${rail.from} to ${rail.to}` : (trip?.stops ?? []).map((x) => x.city).slice(0, 2).join(' to ');
+        return link('ground', 'omio', omio, config, { hint: legs ? `Enter ${legs} and your date there.` : undefined, ...(omioPromoActive(Boolean(config.omioPromo)) ? { offer: OMIO_PROMO.text } : {}) });
+      }
+      return null;
+    }
+    case 'cruise': {
+      const url = cruiseboundUrl(config);
+      return url ? link('cruise', 'cruisebound', url, config, { hint: place ? `Search “${place}” there.` : undefined }) : null;
+    }
+    case 'extras':
+      return tripExtras(config).find((x) => x.label === choice.label)?.link ?? null;
+    default:
+      return null;
   }
-  if (place && step === 'activities' && prefersTiqets(place)) {
-    return item('activities', 'tiqets', tiqetsSearchUrl(city && !place.includes(city) ? `${place} ${city}` : place, config), `Tickets for ${place} on Tiqets ↗`, config, { city });
+}
+
+/** Other partners for the same step, folded into a card's details. */
+export function otherLinks(step: string, city: string, trip: TripPlan | null, config: AffiliateConfig, shown: BookSource | null): BookItem[] {
+  const out: BookItem[] = [];
+  if (step === 'flights' && trip) {
+    const f = flightSearch(trip, config);
+    if (f) out.push(f);
   }
-  if (place && (step === 'activities' || step === 'food')) {
-    return item(step, 'viator', viatorSearchUrl(city && !place.includes(city) ? `${place} ${city}` : place), `Find ${place} on Viator ↗`, config, { city });
+  if (step === 'stay' && city) {
+    const all = chosenBookLink({ step, city }, trip, config);
+    if (all && all.source !== shown) out.push(all);
+    const homes = slotLink('vrbo', config.slots ?? {});
+    if (homes) out.push(link('stays', 'vrbo', homes, config, { what: 'whole homes', hint: `Enter ${city} and your dates there.` }));
   }
-  if (place && step === 'stays' && linkCarriesTracking('expedia', config)) {
-    const leg = trip ? stopDates(trip).find((l) => l.city === city) : undefined;
-    const where = city && !place.includes(city) ? `${place}, ${city}` : place;
-    return item('stays', 'expedia', expediaSearchUrl({ city: where, checkin: leg?.checkin ?? '', checkout: leg?.checkout ?? '' }, config), `Book ${place} on Expedia ↗`, config, { city });
+  if (step === 'activities' && city) {
+    out.push(
+      link('activities', 'viator', viatorSearchUrl(city), config, { city }),
+      link('activities', 'tiqets', tiqetsSearchUrl(city, config), config, { city }),
+      link('activities', 'klook', klookSearchUrl(city, config), config, { city }),
+      link('activities', 'getyourguide', getyourguideUrl(city, config), config, { city, hint: `Enter “${city}” there.` })
+    );
   }
-  if (!trip) return null;
-  const all = planBookings(trip, config).items.filter((i) => i.step === step);
-  return all.find((i) => !city || !i.city || i.city === city) ?? all[0] ?? null;
+  return out.filter((l) => l.source !== shown);
+}
+
+export type Extra = { label: string; detail: string; source: BookSource; link: BookItem };
+/**
+ * Extras with a tracked link right now. A program that is still pending has
+ * no link, so its card does not exist. No price is claimed for any of them.
+ */
+export function tripExtras(config: AffiliateConfig): Extra[] {
+  const slots = config.slots ?? {};
+  const out: Extra[] = [];
+  const add = (source: BookSource, url: string | null, label: string, detail: string) => {
+    if (url) out.push({ label, detail, source, link: link('extras', source, url, config) });
+  };
+  add('airalo', linkCarriesTracking('airalo', config) ? travelpayoutsUrl('airalo', config) : null, 'Travel eSIM', 'Mobile data from the moment you land, without a new SIM card.');
+  add('safetywing', slotLink('safetywing', slots), 'Travel medical insurance', 'Read what the policy covers and excludes before you buy.');
+  add('bounce', slotLink('bounce', slots), 'Luggage storage', 'Leave your bags near the sights on your first or last day.');
+  add('prioritypass', linkCarriesTracking('prioritypass', config) && config.travelpayoutsPrograms?.prioritypass ? travelpayoutsUrl('prioritypass', config) : null, 'Airport lounge', 'A quiet seat before the flight. Check which lounges your airport has.');
+  return out;
 }

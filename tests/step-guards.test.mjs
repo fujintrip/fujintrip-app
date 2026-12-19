@@ -66,7 +66,7 @@ test('a new destination is a new trip; the same place is not', () => {
   assert.equal(isNewDestination(trip('Miami Beach'), trip('Miami')), false);
   assert.equal(isNewDestination(null, trip('Tokyo')), false);
   const route = src('../app/api/planner/route.ts');
-  assert.match(route, /isNewDestination\(latestTrip \?\? currentTrip, drafted\)/);
+  assert.match(route, /isNewDestination\(before, drafted\)/);
   assert.match(route, /chosenNow = \[\]/);
   assert.match(route, /fresh: true/);
   assert.match(route, /id: freshTrip \? null : save\.id/, 'a new trip saves as a new trip');
@@ -244,10 +244,11 @@ test('Tripadvisor: Terra search rows are { location, matched_value } — parsed,
 
 test('flight cards with no live fares: said plainly, tracked Aviasales search, never Google Flights', () => {
   const cf = src('../components/planner/ChoiceFlow.tsx');
-  assert.match(cf, /step === 'flights' && flights && !flights\.live && <NoLiveFares/);
-  assert.match(cf, /linkCarriesTracking\('aviasales', affiliates\)/);
-  const block = cf.slice(cf.indexOf('function NoLiveFares'), cf.indexOf('/** The choice cards for one step. */'));
-  assert.doesNotMatch(block, /google/i);
+  assert.match(cf, /step === 'flights' && flights && !flights\.live && <p className=\{s\.noFares\}>No live fares/);
+  const l = chosenBookLink({ step: 'flights', label: 'Nonstop' }, trip('Lisbon'), { travelpayoutsMarker: '1' });
+  assert.equal(l.source, 'aviasales');
+  assert.equal(l.label, 'Search on Aviasales ↗', 'a search is never called booking');
+  assert.doesNotMatch(cf, /google\.com\/travel/i);
 });
 
 // ---- the cards-first second turn, through the real route -------------------

@@ -11,13 +11,15 @@
 //    carry over.
 // Pure functions: the route calls them, the tests pin them.
 import type { OfferedOptions } from './plannerAgent';
-import type { ChosenItem, TripPlan } from './tripPlan';
+import { normPlace } from './normPlace';
+import { hasGround, railProblem } from './railRoutes';
+import { MULTI_STEPS, type ChosenItem, type TripPlan } from './tripPlan';
 
 export const PRICED_STEPS = new Set(['arrival', 'flights', 'stay', 'activities', 'cruise', 'food', 'ground']);
 
 /** The traveler asked to change or see more of a step they already decided. */
 export function asksToChange(text: string): boolean {
-  return /^change my\b/i.test(text.trim()) || /\b(change|another|other|different|instead|swap|switch|cheaper|pricier|upgrade|redo|more options|show me more)\b/i.test(text);
+  return /^change my\b/i.test(text.trim()) || /\b(change|add|another|other|different|instead|swap|switch|cheaper|pricier|upgrade|redo|more options|show me more)\b/i.test(text);
 }
 
 export type OfferCheck = {
@@ -28,6 +30,10 @@ export type OfferCheck = {
   // offer_refs that carry a live USD price in this reply. A ref to a test
   // rate (or to nothing) has no price, so its card would show none.
   liveRefs?: Set<string>;
+  // The plan these cards are for: cards for another place wait for its plan.
+  trip?: TripPlan | null;
+  misplaced?: number; // how often this reply was sent back for that
+  railRetries?: number; // how often it was sent back for a missing train
 };
 
 /** Why these cards must not be shown (sent back to the model), or null. */
@@ -37,14 +43,34 @@ export function offerProblem(offered: OfferedOptions, check: OfferCheck): string
   if (check.shownSteps.has(step)) {
     return `The ${step} cards are already on screen in this reply. Don't offer that step again; wait for the traveler's pick.`;
   }
-  const decided = check.chosen.find((c) => c.step === step);
+  if (check.trip?.stops.length && !check.misplaced) {
+    const named = offered.options.map((o) => normPlace(o.city ?? '')).filter(Boolean);
+    const here = [...cities(check.trip), normPlace(check.trip.origin ?? '')].filter(Boolean);
+    if (named.length && named.every((n) => !here.some((h) => h.includes(n) || n.includes(h)))) {
+      return `Wrong trip: these cards are for ${offered.options.find((o) => o.city)?.city}, but the plan on screen is ${check.trip.stops.map((s) => s.city).join(', ')}. If the traveler asked for the new place, call update_trip for it first; a day trip keeps the overnight city in the city field.`;
+    }
+  }
+  // A stay is decided per stop: cards for a stop without one are welcome.
+  const offeredCity = offered.options.find((o) => o.city)?.city;
+  const openStay = step === 'stay' && check.trip ? openStays(check.trip, check.chosen) : [];
+  if (openStay.length && (!offeredCity || openStay.some((c) => samePlace(c, offeredCity)))) return priceProblem(offered, check);
+  const decided = check.chosen.find((c) => c.step === step && (step !== 'stay' || !c.city || !offeredCity || samePlace(c.city, offeredCity))) ?? (step === 'stay' ? check.chosen.find((c) => c.step === step) : undefined);
   // Tapping a card is a pick, even when its label says "another" or "upgrade".
   const tapped = check.chosen.some((c) => c.label === check.lastUser.trim());
   if (decided && (tapped || !asksToChange(check.lastUser))) {
     const what = decided.own ? (decided.label === 'Skipped' ? 'skipped it' : 'is arranging it themselves') : `picked "${decided.label}"`;
     return `The traveler already decided the ${step} step (${what}). Don't offer it again: build that choice into the plan and move on to the next step not yet decided.`;
   }
-  if (PRICED_STEPS.has(step) && check.pricedRetries < 1) {
+  return priceProblem(offered, check);
+}
+
+function priceProblem(offered: OfferedOptions, check: OfferCheck): string | null {
+  // A real train is always among the ways to get around.
+  if (offered.step === 'ground' && check.trip && !check.railRetries) {
+    const missing = railProblem(offered.options, check.trip);
+    if (missing) return missing;
+  }
+  if (offered.step && PRICED_STEPS.has(offered.step) && check.pricedRetries < 1) {
     const priced = offered.options.filter((o) => (o.ref ? !check.liveRefs || check.liveRefs.has(o.ref) : typeof o.estUsd === 'number')).length;
     if (priced < 3) {
       return 'Not shown: a priced step needs at least three options with a price — one cheapest, one best, one premium — each with offer_ref (only an id a live search returned in this reply) or est_usd (your planning estimate, whole party). Call offer_options again with three priced options.';
@@ -53,17 +79,24 @@ export function offerProblem(offered: OfferedOptions, check: OfferCheck): string
   return null;
 }
 
-export const normPlace = (c: string) =>
-  c
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+export { normPlace };
 
+export const samePlace = (a: string, b: string) => {
+  const x = normPlace(a);
+  const y = normPlace(b);
+  return Boolean(x && y && (x === y || x.includes(y) || y.includes(x)));
+};
+
+/**
+ * The places a trip is about: its overnight stops (its days' cities when it
+ * has none), never the city it starts from. A travel day listed under "New
+ * York" in two plans made Riyadh → Florida look like the same trip, and
+ * Florida inherited Saudi Arabia's choices and total (Dec 19, 2026).
+ */
 function cities(t: TripPlan): Set<string> {
-  const list = [...t.stops.map((s) => s.city), ...t.days.map((d) => d.city)].map(normPlace).filter(Boolean);
-  return new Set(list);
+  const home = normPlace(t.origin ?? '');
+  const stops = t.stops.map((s) => normPlace(s.city)).filter((c) => c && c !== home);
+  return new Set(stops.length ? stops : t.days.map((d) => normPlace(d.city)).filter((c) => c && c !== home));
 }
 
 /**
@@ -83,15 +116,54 @@ export function isNewDestination(current: TripPlan | null, next: TripPlan): bool
 
 const FLOW = ['arrival', 'flights', 'stay', 'activities', 'food'];
 
+/** Overnight stops that have no stay yet, in trip order. */
+export function openStays(trip: TripPlan, chosen: ChosenItem[]): string[] {
+  const stays = chosen.filter((c) => c.step === 'stay');
+  // Skipped without naming a stop: the traveler arranges all of them.
+  if (stays.some((c) => c.own && !c.city)) return [];
+  const open = trip.stops.filter((s) => s.nights > 0).map((s) => s.city);
+  if (open.length <= 1) return stays.length ? [] : open;
+  const loose: ChosenItem[] = [];
+  for (const c of stays) {
+    const i = c.city ? open.findIndex((o) => samePlace(o, c.city as string)) : -1;
+    if (i >= 0) open.splice(i, 1);
+    else if (!c.city || !trip.stops.some((s) => samePlace(s.city, c.city as string))) loose.push(c);
+  }
+  return open.slice(loose.length);
+}
+
+/** The stop a stay pick is for: the one it names, else the next without one. */
+export function stayCity(trip: TripPlan | null, chosen: ChosenItem[], named: string | null): string | null {
+  if (!trip?.stops.length) return named;
+  return trip.stops.find((s) => named && samePlace(s.city, named))?.city ?? openStays(trip, chosen)[0] ?? named ?? trip.stops[0].city;
+}
+
+/**
+ * Picks for a stop that is no longer on the trip go with it; the rest stay.
+ * Places near a kept stop (a day trip) are kept.
+ */
+export function pruneChoices(trip: TripPlan, prev: TripPlan | null, chosen: ChosenItem[]): { kept: ChosenItem[]; dropped: ChosenItem[] } {
+  const gone = (prev?.stops ?? []).map((s) => s.city).filter((c) => !trip.stops.some((s) => samePlace(s.city, c)));
+  if (!gone.length || !trip.stops.length) return { kept: chosen, dropped: [] };
+  const lost = (c: ChosenItem) => Boolean(c.city) && (c.step === 'stay' || MULTI_STEPS.has(c.step)) && gone.some((g) => samePlace(g, c.city as string));
+  return { kept: chosen.filter((c) => !lost(c)), dropped: chosen.filter(lost) };
+}
+
 /** The first step still open, in flow order; null when every step is decided. */
 export function nextStep(chosen: ChosenItem[], trip: TripPlan | null): string | null {
   const done = new Set(chosen.map((c) => c.step));
-  const flow = trip && trip.stops.length > 1 ? [...FLOW, 'ground'] : FLOW;
+  if (trip && done.has('stay') && openStays(trip, chosen).length) done.delete('stay');
+  const flow = trip && hasGround(trip) ? [...FLOW, 'ground'] : FLOW;
   return flow.find((x) => !done.has(x)) ?? null;
 }
 
 /** Taps a visitor can make in one conversation without spending a free message. */
-export const FREE_TAPS = 14;
+export const FREE_TAPS = 20;
+
+/** "Just build it": the traveler wants the whole plan now, without choosing. */
+export function wantsBuild(text: string): boolean {
+  return /\b(just (build|plan|make|do) (it|the (trip|plan)|my (trip|plan)|everything)|skip (the |all )?(choices|choosing|steps)|do everything|build (me )?(my|the|a) (whole|full|complete) (plan|trip)|pick everything|choose everything)\b/i.test(text) || /^you pick the best value for every step/i.test(text.trim());
+}
 
 /**
  * How many of a conversation's messages count toward the free limit (Dec
@@ -107,5 +179,5 @@ export function countedTurns(userTexts: string[], chosen: ChosenItem[]): number 
 /** The message is a tap on the flow (a card, Skip, own arrangement, Next) — the next cards must follow. */
 export function isFlowTap(text: string, chosen: ChosenItem[]): boolean {
   const t = text.trim();
-  return chosen.some((c) => c.label === t) || /^(Skip the .+ step\.|I'll arrange my own .+\.|Change my .+ choice to: .+|Next: show me .+ options\.|Show me other .{1,40} options: .{1,40}\.|(My dates|Travelers|Kids' ages|Flying from): .{1,80})$/.test(t);
+  return chosen.some((c) => c.label === t) || /^(Just build it\.( .{1,60})?|Skip the .+ step\.|I'll arrange my own .+\.|Change my .+ choice to: .+|Next: show me .+ options\.|Show me other .{1,40} options: .{1,40}\.|(My dates|Travelers|Kids' ages|Flying from): .{1,80})$/.test(t);
 }

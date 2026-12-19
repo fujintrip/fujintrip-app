@@ -1,44 +1,38 @@
 'use client';
 // The trip card (Dec 19, 2026): the one object the traveler is building.
-// Photo, route, four facts, the total, the map, then one folded line per
-// step and per day. Opened from the trip bar at any time, and shown in the
+// Photo, route, four facts, what is covered, the total, the map, then the
+// days with one bookable line per pick. Opened from the trip bar at any time, and shown in the
 // chat itself once the steps are done. Printing opens everything.
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Maximize2 } from 'lucide-react';
-import { chosenTotal, formatUsd, googleMapsUrl, tripNights, type ActivityKind, type ChosenItem, type TripDay, type TripPlan } from '../../lib/tripPlan';
+import { chosenTotal, formatUsd, slotOf, tripNights, type ChosenItem, type TripPlan } from '../../lib/tripPlan';
 import type { FlightsResult, StaysResult } from '../../lib/plannerAgent';
 import type { AffiliateConfig } from '../../lib/bookLinks';
 import { checkedLabel } from '../../lib/checkedLabel';
 import { liveSoFar, priceLadder } from '../../lib/priceLadder';
 import { leadPhotoFor } from '../../lib/data';
-import { STEP_SHORT, atAGlance, dateLine, partyLine, partySize, providerOf, routeLine, tripSteps } from '../../lib/plannerUi';
+import { STEP_SHORT, atAGlance, dateLine, overBudget, partyLine, partySize, routeLine, type StepKey } from '../../lib/plannerUi';
+import { assemblePlan, mapTrip, type Idea } from '../../lib/planAssembly';
+import { coverage } from '../../lib/priceLabel';
 import ShareMenu from '../ShareMenu';
-import { BookIt, EatLikeALocal } from './BookAndEat';
-import { TIER_LABEL, type Offer } from './ChoiceFlow';
+import { EatLikeALocal } from './BookAndEat';
+import { Disclosure } from './ChoiceFlow';
+import { PhotoCredits, PlanDays, useLinePhotos, useTripWeather } from './PlanDays';
 import { DayGuide } from './DayGuide';
 import { photoCredit } from './Discover';
 import { Dialog } from './Dialog';
-import { KindIcon, STEP_KIND } from './kinds';
+import { KindIcon } from './kinds';
 import type { Focus } from './PlannerMap';
-import { LocalGuide, RatingChip, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type Rating, type SaveInfo } from './TripExtras';
+import { LocalGuide, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type SaveInfo } from './TripExtras';
 import { useTick } from './TripBar';
-import { dayColor } from './dayColors';
 import s from './Planner.module.css';
 
 const PlannerMap = dynamic(() => import('./PlannerMap'), {
   ssr: false,
   loading: () => <div className={`${s.mapLoading} ${s.skeleton}`}>Drawing your map…</div>,
 });
-
-const ACT_KIND: Record<ActivityKind, string> = { sight: 'place', food: 'restaurant', activity: 'activity', nature: 'place', shopping: 'place', nightlife: 'activity', transport: 'ground', stay: 'stay' };
-
-function fmtDate(iso: string | null, opts: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric' }) {
-  if (!iso) return '';
-  const d = new Date(`${iso}T12:00:00Z`);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' });
-}
 
 // A fold-out panel: closed until the traveler opens it.
 function Fold({ icon, title, sub, children, open }: { icon: ReactNode; title: string; sub?: string; children: ReactNode; open?: boolean }) {
@@ -63,10 +57,10 @@ function Fold({ icon, title, sub, children, open }: { icon: ReactNode; title: st
 
 
 /** A fold whose content (and its lookups) starts only when opened. */
-function LazyFold({ title, sub, children }: { title: string; sub?: string; children: () => ReactNode }) {
+function LazyFold({ title, sub, onOpen, children }: { title: string; sub?: string; onOpen?: () => void; children: () => ReactNode }) {
   const [seen, setSeen] = useState(false);
   return (
-    <details className={s.lazyFold} onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && setSeen(true)}>
+    <details className={s.lazyFold} onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && (setSeen(true), onOpen?.())}>
       <summary>
         <b>{title}</b>
         {sub && <small>{sub}</small>}
@@ -76,51 +70,9 @@ function LazyFold({ title, sub, children }: { title: string; sub?: string; child
   );
 }
 
-function StepLine({ step, item, offer, busy, onReopen, onBooked }: { step: string; item: ChosenItem | null; offer: Offer | undefined; busy: boolean; onReopen: (step: string) => void; onBooked: () => void }) {
-  const short = STEP_SHORT[step as keyof typeof STEP_SHORT] ?? step;
-  const provider = item ? providerOf(item.bookUrl) : null;
-  const others = (offer?.options ?? []).filter((o) => o.label !== item?.label);
-  return (
-    <li className={s.stepLine} data-step={step}>
-      <details>
-        <summary>
-          <span className={s.foldIcon}>
-            <KindIcon kind={STEP_KIND[step] ?? 'idea'} />
-          </span>
-          <span className={s.foldText}>
-            <b>{short}{item && !item.own && item.tier ? ` · ${TIER_LABEL[item.tier]}` : ''}</b>
-            <small>{item ? (item.own ? "I'll do this myself" : item.label) : 'Not chosen yet'}</small>
-          </span>
-          <span className={s.num}>{item?.own ? '$0' : item?.usd != null ? `${item.priceKind === 'estimate' ? '~' : ''}${formatUsd(item.usd)}` : ''}</span>
-        </summary>
-        <div className={s.stepMore}>
-          {item && !item.own && (
-            <p>
-              {item.priceKind === 'live' ? `Live price, ${item.source ?? 'supplier'}${item.checkedAt ? `, ${checkedLabel(item.checkedAt)}` : ''}.` : item.priceKind === 'estimate' ? `Planning estimate${item.source && !/estimate/i.test(item.source) ? `. ${item.source}` : ''}.` : 'No price yet.'}{' '}
-              {item.terms ? `${item.terms}.` : 'Bags, taxes and cancellation: not provided by source.'}
-            </p>
-          )}
-          {others.length > 0 && <p>Also offered: {others.map((o) => `${o.label}${typeof o.estUsd === 'number' ? ` (~${formatUsd(o.estUsd)})` : ''}`).join(' · ')}</p>}
-          {offer && (
-            <button type="button" className={s.chipSm} disabled={busy} onClick={() => onReopen(step)}>
-              {item ? 'Change' : 'Choose now'}
-            </button>
-          )}
-        </div>
-      </details>
-      {item && !item.own && item.bookUrl && (
-        <a className={s.lineBook} href={item.bookUrl} target="_blank" rel="sponsored noopener noreferrer" onClick={onBooked} title="FujinTrip may earn a commission. It costs you nothing extra.">
-          Book{provider ? ` on ${provider}` : ''}
-        </a>
-      )}
-    </li>
-  );
-}
-
 export function TripView({
   trip,
   chosen,
-  history,
   flights,
   stays,
   busy,
@@ -132,12 +84,14 @@ export function TripView({
   setSave,
   toBooking = false,
   onReopen,
-  onSend,
+  onAddIdea,
+  onRemove,
+  onStep,
+  onBuild,
   onBooked,
 }: {
   trip: TripPlan;
   chosen: ChosenItem[];
-  history: Record<string, Offer>;
   flights: FlightsResult | null;
   stays: Record<string, StaysResult>;
   busy: boolean;
@@ -148,27 +102,37 @@ export function TripView({
   save: SaveInfo;
   setSave: (v: SaveInfo) => void;
   toBooking?: boolean;
-  onReopen: (step: string) => void;
-  onSend: (text: string) => void;
+  onReopen: (item: ChosenItem) => void;
+  onAddIdea: (idea: Idea) => void;
+  onRemove: (item: ChosenItem) => void;
+  onStep: (step: string) => void;
+  onBuild: () => void;
   onBooked: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const bookRef = useRef<HTMLDetailsElement>(null);
+  const daysRef = useRef<HTMLDivElement>(null);
   const photo = useMemo(() => leadPhotoFor(trip.stops[0]?.city ?? trip.title, trip.stops.map((x) => x.city)), [trip]);
   const credit = photo ? photoCredit(photo) : null;
-  // Day 1 is open to read at once; ratings are looked up only for a day
-  // the traveler opens (each lookup is billed).
-  const [openDay, setOpenDay] = useState<number | null>(trip.days[0]?.day ?? null);
+  // Every line is a pick with its own link; the map shows the same lines.
+  const plan = useMemo(() => assemblePlan(trip, chosen, affiliates), [trip, chosen, affiliates]);
+  const onMap = useMemo(() => ({ ...mapTrip(trip, plan), chosen }), [trip, plan, chosen]);
+  const lines = useMemo(() => plan.days.flatMap((d) => d.lines), [plan]);
+  const photos = useLinePhotos(lines);
+  const weather = useTripWeather(trip);
+  const covers = coverage(chosen, chosen.some((c) => c.step === 'stay' && !c.own) ? tripNights(trip) : 0);
+  const links = [...lines, ...plan.extras].flatMap((l) => (l.link ? [l.link] : []));
+  // Ratings are looked up only for a day whose guide the traveler opens
+  // (each lookup is billed).
   const [asked, setAsked] = useState<number | null>(null);
   const [printing, setPrinting] = useState(false);
   const [mapDay, setMapDay] = useState<number | null>(null);
   const [focus, setFocus] = useState<Focus>(null);
   const [fullMap, setFullMap] = useState(false);
-  const hasMap = trip.stops.length > 0 || trip.days.some((d) => d.activities.some((a) => a.lat !== null && a.lng !== null));
+  const hasMap = trip.stops.length > 0 || onMap.days.some((d) => d.activities.some((a) => a.lat !== null && a.lng !== null));
   const live = liveSoFar(flights, stays);
   const ladder = priceLadder(trip, live.reduce((n, p) => n + p.usd, 0));
   const priced = ladder.filter((t) => t.totalUsd !== null).map((t) => t.totalUsd as number);
-  const ratedDay = asked !== null ? trip.days.find((d) => d.day === asked) ?? null : null;
+  const ratedDay = asked !== null ? onMap.days.find((d) => d.day === asked) ?? null : null;
   const ratings = useDayRatings(ratedDay);
   const community = evidence.community?.trips ?? [];
   const reviewed = community.filter((t) => t.reviewCount > 0);
@@ -176,8 +140,6 @@ export function TripView({
   const sum = chosenTotal(chosen);
   const total = useTick(sum.totalUsd);
   const people = partySize(trip);
-  const steps = tripSteps(trip, chosen);
-  const open = steps.filter((x) => !chosen.some((c) => c.step === x));
   const nights = tripNights(trip);
 
   useEffect(() => {
@@ -194,24 +156,27 @@ export function TripView({
     };
   }, []);
   useEffect(() => {
-    if (toBooking && bookRef.current) {
-      bookRef.current.open = true;
-      bookRef.current.scrollIntoView({ block: 'start' });
-    }
+    if (toBooking) daysRef.current?.scrollIntoView({ block: 'start' });
   }, [toBooking]);
 
   // Card → pin: pointing pulses the pin, tapping glides there.
-  const point = useCallback((key: string | null, tapped: boolean) => setFocus((f) => (key ? { key, glide: tapped } : f?.glide ? f : null)), []);
-  // Pin → card: a tapped pin opens its day and marks its line.
+  // A tapped pin scrolls the page; lines passing under the pointer then must not take its mark.
+  const held = useRef(0);
+  const point = useCallback((key: string | null, tapped: boolean) => (tapped || Date.now() > held.current) && setFocus((f) => (key ? { key, glide: tapped } : f?.glide ? f : null)), []);
+  // Pin → card: a tapped pin marks its line and brings it into view.
   const pinned = useCallback((key: string | null, tapped: boolean) => {
     setFocus((f) => (key ? { key, glide: false } : f));
     if (!key || !tapped) return;
-    setOpenDay(Number(key.split(':')[0]));
+    held.current = Date.now() + 1200;
     requestAnimationFrame(() => root.current?.querySelector(`[data-pin="${key}"]`)?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   }, []);
+  const lineOf = useCallback((key: string) => {
+    const [d, i] = key.split(':').map(Number);
+    return plan.days.find((x) => x.day === d)?.lines[i] ?? null;
+  }, [plan]);
   const map = (full: boolean) => (
     <>
-      <PlannerMap trip={{ ...trip, chosen }} day={mapDay} focus={focus} dark={dark} wheel={full} affiliates={affiliates} onPin={pinned} onSwap={busy ? undefined : onSend} />
+      <PlannerMap trip={onMap} day={mapDay} focus={focus} dark={dark} wheel={full} lineOf={lineOf} onPin={pinned} onSwap={busy ? undefined : onReopen} onBooked={onBooked} />
       {trip.days.length > 1 && (
         <div className={s.mapDays} role="group" aria-label="Show on the map">
           {[null, ...trip.days.map((d) => d.day)].map((d) => (
@@ -250,7 +215,13 @@ export function TripView({
           </div>
         ))}
       </dl>
-      <p className={s.permission}>Everything&apos;s a suggestion. Swap anything and I&apos;ll rebuild around you.</p>
+      {plan.fromPicks ? (
+        <p className={s.permission}>
+          <b>Covered:</b> {covers.covered}. <b>Not covered:</b> {covers.not}.
+        </p>
+      ) : (
+        <p className={s.permission}>A ready-made plan. Nothing in it is chosen or priced for you yet: tell me your dates and start city to make it yours.</p>
+      )}
 
       {sum.totalUsd > 0 && (
         <div className={s.totalBlock}>
@@ -265,7 +236,7 @@ export function TripView({
           <small>
             {[sum.liveUsd > 0 && `${formatUsd(sum.liveUsd)} live`, sum.estimateUsd > 0 && `${formatUsd(sum.estimateUsd)} estimated`, sum.unpriced > 0 && `${sum.unpriced} not priced`].filter(Boolean).join(' · ')}
             <br />
-            FujinTrip may earn a commission on Book links.
+            {overBudget(trip, chosen) ?? (plan.extras.length ? 'Extras are not included.' : 'Nothing hidden: this is the sum of the lines below.')}
           </small>
         </div>
       )}
@@ -284,72 +255,52 @@ export function TripView({
         </Dialog>
       )}
 
-      {chosen.length + Object.keys(history).length > 0 && (
+      {plan.fromPicks && plan.open.length > 0 && (
         <div className={s.block}>
-          <h3 className={s.blockTitle}>Your choices</h3>
-          <ul className={s.stepLines}>
-            {steps.map((k) => (
-              <StepLine key={k} step={k} item={chosen.find((c) => c.step === k) ?? null} offer={history[k]} busy={busy} onReopen={onReopen} onBooked={onBooked} />
+          <h3 className={s.blockTitle}>Still to choose</h3>
+          <div className={s.choiceActions}>
+            {plan.open.map((k) => (
+              <button key={k} type="button" className={s.chipSm} disabled={busy} onClick={() => onStep(k)}>
+                {STEP_SHORT[k as StepKey] ?? k}
+              </button>
             ))}
-          </ul>
-          {open.length > 0 && chosen.length > 0 && (
-            <button type="button" className={`${s.chipSm} ${s.alignStart}`} disabled={busy} onClick={() => onSend('You pick the best value for every step that is left, and build my full plan.')}>
+            <button type="button" className={s.chipSm} disabled={busy} onClick={onBuild}>
               Let Fujin pick the rest
             </button>
-          )}
-        </div>
-      )}
-
-      {trip.days.length > 0 && (
-        <div className={s.block}>
-          <h3 className={s.blockTitle}>Day by day</h3>
-          {trip.summary && <p className={s.muted}>{trip.summary}</p>}
-          <div className={s.days}>
-            {trip.days.map((d) => (
-              <DayCard
-                key={d.day}
-                day={d}
-                locked={false}
-                open={printing || openDay === d.day}
-                onToggle={() => {
-                  const next = openDay === d.day ? null : d.day;
-                  setOpenDay(next);
-                  setAsked(next);
-                  setMapDay(next);
-                }}
-                ratings={asked === d.day ? ratings : {}}
-                focusKey={focus?.key ?? null}
-                onPoint={point}
-              >
-                {!printing && (
-                  <LazyFold title="More for this day" sub="Weather, opening hours, food nearby">
-                    {() => <DayGuide trip={trip} day={d} ratings={ratings} />}
-                  </LazyFold>
-                )}
-              </DayCard>
-            ))}
           </div>
         </div>
       )}
+
+      <div className={s.block} ref={daysRef}>
+        <h3 className={s.blockTitle}>Day by day</h3>
+        {plan.own.length > 0 && <p className={s.muted}>You&apos;re sorting out yourself: {[...new Set(plan.own.map((c) => STEP_SHORT[c.step as StepKey]?.toLowerCase() ?? c.step))].join(', ')}.{' '}
+          {plan.own.map((c) => (
+            <button key={slotOf(c)} type="button" className={s.linklike} disabled={busy} onClick={() => onReopen(c)}>
+              Choose {(STEP_SHORT[c.step as StepKey] ?? c.step).toLowerCase()}
+            </button>
+          ))}
+        </p>}
+        <PlanDays
+          plan={plan}
+          photos={photos}
+          weather={weather}
+          focusKey={focus?.key ?? null}
+          onPoint={point}
+          act={{ busy, onChange: onReopen, onRemove, onAddIdea, onBooked }}
+          more={(d) => {
+            const day = onMap.days.find((x) => x.day === d.day);
+            return !printing && day && d.lines.length > 0 ? (
+              <LazyFold title="More for this day" sub="Weather, opening hours, food nearby" onOpen={() => setAsked(d.day)}>
+                {() => <DayGuide trip={onMap} day={day} ratings={asked === d.day ? ratings : {}} />}
+              </LazyFold>
+            ) : null;
+          }}
+        />
+        <Disclosure links={links} />
+        <PhotoCredits plan={plan} photos={photos} />
+      </div>
 
       <div className={s.folds}>
-        <details className={s.fold} ref={bookRef} onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && onBooked()}>
-          <summary>
-            <span className={s.foldIcon}>
-              <KindIcon kind="activity" />
-            </span>
-            <span className={s.foldText}>
-              <b>Book it</b>
-              <small>Every part, on the site that sells it</small>
-            </span>
-            <span className={s.foldChevron} aria-hidden>
-              ›
-            </span>
-          </summary>
-          <div className={s.foldBody}>
-            <BookIt trip={{ ...trip, chosen }} flights={flights} stays={stays} affiliates={affiliates} />
-          </div>
-        </details>
         {ladder.some((t) => t.totalUsd !== null) && (
           <Fold icon={<KindIcon kind="idea" />} title="Same trip, three prices" sub={priced.length > 1 ? `${formatUsd(Math.min(...priced))} to ${formatUsd(Math.max(...priced))}, estimated` : 'Estimates for the whole party'}>
             <ol className={s.ladder}>
@@ -396,7 +347,7 @@ export function TripView({
         )}
         {(trip.food ?? []).length > 0 && (
           <Fold icon={<KindIcon kind="restaurant" />} title="Eat like a local" sub="Traditional dishes and where to have them">
-            <EatLikeALocal trip={trip} affiliates={affiliates} />
+            <EatLikeALocal trip={trip} />
           </Fold>
         )}
         <LocalGuide trip={trip} tips={evidence.tips} />
@@ -452,94 +403,3 @@ export function TripView({
     </div>
   );
 }
-
-function DayCard({
-  day: d,
-  locked,
-  open,
-  onToggle,
-  ratings,
-  focusKey,
-  onPoint,
-  children,
-}: {
-  day: TripDay;
-  locked: boolean;
-  open: boolean;
-  onToggle: () => void;
-  ratings: Record<string, Rating>;
-  focusKey: string | null;
-  onPoint: (key: string | null, tapped: boolean) => void;
-  children?: ReactNode;
-}) {
-  const things = d.activities.filter((a) => a.kind !== 'transport' && a.kind !== 'stay');
-  const preview = things.length ? `${things.length} experience${things.length === 1 ? '' : 's'} · ${things[0].title}` : '';
-  return (
-    <article
-      className={`${s.day} ${open ? s.dayOpen : ''} ${locked ? s.locked : ''}`}
-      style={{ ['--day' as string]: dayColor(d.day) }}
-      aria-hidden={locked || undefined}
-    >
-      <button type="button" className={s.dayHead} onClick={onToggle} aria-expanded={open} disabled={locked}>
-        <span className={s.dayNum}>{d.day}</span>
-        <span className={s.dayHeadText}>
-          <span className={s.dayKicker}>
-            Day {d.day}
-            {d.date ? ` · ${fmtDate(d.date, { month: 'short', day: 'numeric' })}` : ''}
-            {d.city ? ` · ${d.city}` : ''}
-          </span>
-          <b>{d.title || d.city}</b>
-          {!open && preview && <small>{preview}</small>}
-        </span>
-        <span className={s.foldChevron} aria-hidden>
-          ›
-        </span>
-      </button>
-      {open && (
-        <div className={s.dayBody}>
-          {d.summary && <p className={s.daySummary}>{d.summary}</p>}
-          <ol className={s.timeline}>
-            {d.activities.map((a, i) => (
-              <li
-                key={i}
-                data-pin={`${d.day}:${i}`}
-                className={`${s.act} ${focusKey === `${d.day}:${i}` ? s.actOn : ''}`}
-                onMouseEnter={() => onPoint(`${d.day}:${i}`, false)}
-                onMouseLeave={() => onPoint(null, false)}
-              >
-                <div className={s.actTime}>{a.time}</div>
-                <div className={s.actIcon} aria-hidden>
-                  <KindIcon kind={ACT_KIND[a.kind]} size={17} />
-                </div>
-                <div className={s.actBody}>
-                  {a.lat !== null && a.lng !== null ? (
-                    <button type="button" className={s.actTitle} onClick={() => onPoint(`${d.day}:${i}`, true)} aria-label={`Show ${a.title} on the map`}>
-                      {a.title}
-                    </button>
-                  ) : (
-                    <div className={s.actTitle}>{a.title}</div>
-                  )}
-                  {a.place && (
-                    <a className={s.actPlace} href={googleMapsUrl(a.place, d.city)} target="_blank" rel="noopener noreferrer">
-                      {a.place}
-                    </a>
-                  )}
-                  {a.description && <p>{a.description}</p>}
-                  <div className={s.actChips}>
-                    {a.durationMin !== null && (
-                      <span>{a.durationMin >= 60 ? `${Math.round((a.durationMin / 60) * 10) / 10} h` : `${a.durationMin} min`}</span>
-                    )}
-                    {a.estCostUsd !== null && <span>{a.estCostUsd === 0 ? 'Free' : `~${formatUsd(a.estCostUsd)} pp`}</span>}
-                    <RatingChip rating={ratings[`${d.city}|${a.place || a.title}`]} />
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
-          {children}
-        </div>
-      )}
-    </article>
-  );
-}
-

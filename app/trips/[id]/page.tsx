@@ -9,12 +9,15 @@ import s from '../../../components/library/Library.module.css';
 import { getTrip, reviewOf, reviewsForRoots } from '../../../lib/tripStore';
 import { authConfigured, currentOwner, signedInUserId } from '../../../lib/owner';
 import { affiliatesFromEnv } from '../../../lib/affiliateEnv';
-import { BookIt, EatLikeALocal } from '../../../components/planner/BookAndEat';
+import { EatLikeALocal } from '../../../components/planner/BookAndEat';
 import { CLERK_SIGN_IN_URL } from '../../../lib/auth';
 import { destinationSlug, isIndexable, isPublicReview, isReviewDue, isTripId, publicPlan, reviewStats, shownAuthor } from '../../../lib/tripLibrary';
 import { SITE_URL } from '../../../lib/routePages';
 import { formatUsd, googleMapsUrl, travelerLabel, tripNights } from '../../../lib/tripPlan';
 import { leadPhotoFor } from '../../../lib/data';
+import { assemblePlan, type PlanLine } from '../../../lib/planAssembly';
+import { coverage, priceTag, sourceLine } from '../../../lib/priceLabel';
+import { chosenTotal } from '../../../lib/tripPlan';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +54,43 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 
 const BUDGET_TEXT = { under: 'Spent less than planned', on: 'Budget about right', over: 'Spent more than planned' } as const;
 
+/** One line of the plan: what, its price label, and its own booking link. */
+function PlanRow({ line: l }: { line: PlanLine }) {
+  const tag = l.item ? priceTag(l.item) : null;
+  return (
+    <li>
+      <time>{l.time}</time>
+      <div>
+        <b>{l.title}</b>
+        {l.place && (
+          <>
+            {' '}
+            <a href={googleMapsUrl(l.place, l.city)} target="_blank" rel="noopener noreferrer">
+              📍 {l.place}
+            </a>
+          </>
+        )}
+        {l.description && <p>{l.description}</p>}
+        <p>
+          {l.item && tag && (
+            <>
+              <b>{l.item.usd === 0 ? 'Free' : formatUsd(l.item.usd)}</b> · {sourceLine(l.item)}{' '}
+            </>
+          )}
+          {!l.item && l.estPerPerson !== null && <>{l.estPerPerson === 0 ? 'Free' : `~${formatUsd(l.estPerPerson)} per person, estimate`} </>}
+          {l.link ? (
+            <a className={s.lineLink} href={l.link.url} target="_blank" rel="sponsored noopener noreferrer" data-source={l.link.source} title={[l.link.hint, l.link.disclosure].filter(Boolean).join(' ')}>
+              {l.link.label}
+            </a>
+          ) : (
+            l.note
+          )}
+        </p>
+      </div>
+    </li>
+  );
+}
+
 export default async function TripPage({ params }: { params: { id: string } }) {
   const data = await load(params.id);
   if (!data) notFound();
@@ -60,8 +100,12 @@ export default async function TripPage({ params }: { params: { id: string } }) {
   const photo = leadPhotoFor(plan.stops[0]?.city ?? plan.title, plan.stops.map((x) => x.city));
   const due = isOwner && isReviewDue(plan);
   const nights = tripNights(plan);
-  // The same tracked "Book it" links and PDF as the planner (Dec 18, 2026).
-  const affiliates = affiliatesFromEnv();
+  // The same picks, lines and tracked links as the planner and the PDF.
+  const picks = plan.chosen ?? [];
+  const view = assemblePlan(plan, picks, affiliatesFromEnv());
+  const total = chosenTotal(picks);
+  const covers = coverage(picks, picks.some((c) => c.step === 'stay' && !c.own) ? nights : 0);
+  const lines = [...view.days.flatMap((d) => d.lines), ...view.extras];
   const auth = authConfigured();
   const signedIn = auth ? Boolean(await signedInUserId()) : true;
   const downloadHref = signedIn ? `/api/trips/${trip.id}/download` : `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent(`/trips/${trip.id}`)}`;
@@ -128,45 +172,52 @@ export default async function TripPage({ params }: { params: { id: string } }) {
                 </div>
               ))}
             </div>
-            {plan.days.map((d) => (
+            {view.fromPicks && (
+              <section className={s.box}>
+                {total.totalUsd > 0 && (
+                  <p>
+                    <b>{formatUsd(total.totalUsd)}</b> for {travelerLabel(plan)}: {[total.liveUsd > 0 && `${formatUsd(total.liveUsd)} from live prices`, total.estimateUsd > 0 && `${formatUsd(total.estimateUsd)} estimated`, total.unpriced > 0 && `${total.unpriced} not priced`].filter(Boolean).join(', ')}.
+                  </p>
+                )}
+                <p className={s.muted}>
+                  Covered: {covers.covered}. Not covered: {covers.not}.
+                </p>
+              </section>
+            )}
+            {view.days.map((d) => (
               <section key={d.day} className={s.day}>
                 <div className={s.kicker}>
                   Day {d.day}
                   {d.city ? ` · ${d.city}` : ''}
                 </div>
-                <h3>{d.title || d.city}</h3>
+                <h3>{d.title}</h3>
                 {d.summary && <p className={s.muted}>{d.summary}</p>}
                 <ol className={s.acts}>
-                  {d.activities.map((a, i) => (
-                    <li key={i}>
-                      <time>{a.time}</time>
-                      <div>
-                        <b>{a.title}</b>
-                        {a.place && (
-                          <>
-                            {' '}
-                            <a href={googleMapsUrl(a.place, d.city)} target="_blank" rel="noopener noreferrer">
-                              📍 {a.place}
-                            </a>
-                          </>
-                        )}
-                        {a.description && <p>{a.description}</p>}
-                      </div>
-                    </li>
+                  {d.lines.map((l) => (
+                    <PlanRow key={l.key} line={l} />
                   ))}
                 </ol>
               </section>
             ))}
+            {view.extras.length > 0 && (
+              <section className={s.day}>
+                <h3>Extras, not part of the total</h3>
+                <ol className={s.acts}>
+                  {view.extras.map((l) => (
+                    <PlanRow key={l.key} line={l} />
+                  ))}
+                </ol>
+              </section>
+            )}
+            {lines.some((l) => l.link) && <p className={s.muted}>You book and pay on each partner&apos;s site. FujinTrip may earn a commission on these links. It costs you nothing extra.</p>}
             {(plan.food ?? []).length > 0 && (
               <section className={s.box}>
                 <h2>Eat like a local</h2>
-                <EatLikeALocal trip={plan} affiliates={affiliates} />
+                <EatLikeALocal trip={plan} />
               </section>
             )}
-            <section className={s.box} id="book">
-              <h2>Book it</h2>
-              <BookIt trip={plan} flights={null} stays={{}} affiliates={affiliates} />
-              <p style={{ marginTop: 14 }}>
+            <section className={s.box}>
+              <p>
                 <a className={s.cta} href={downloadHref}>
                   {signedIn ? '⬇ Download PDF (free)' : '🔒 Sign in to download the PDF (free)'}
                 </a>

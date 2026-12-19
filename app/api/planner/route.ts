@@ -1,4 +1,4 @@
-import { countedTurns, FREE_TAPS, isFlowTap, isNewDestination, nextStep, offerProblem } from '../../../lib/offerGuard';
+import { countedTurns, FREE_TAPS, isFlowTap, isNewDestination, nextStep, offerProblem, openStays, pruneChoices, wantsBuild } from '../../../lib/offerGuard';
 import { namedNewPlace } from '../../../lib/newPlace';
 import Anthropic from '@anthropic-ai/sdk';
 import type { NextRequest } from 'next/server';
@@ -9,6 +9,7 @@ import {
   SYSTEM_PROMPT,
   TOOLS,
   parseOfferedOptions,
+  parseSettled,
   runFindCommunityTrips,
   runFindTravelVideos,
   runGetLocalTips,
@@ -16,8 +17,11 @@ import {
   runSearchHotels,
   runSearchActivities,
   toolResultText,
+  type ActivitiesResult,
+  type FlightsResult,
+  type StaysResult,
 } from '../../../lib/plannerAgent';
-import { sanitizeChosen, sanitizeTrip, staleLiveChoices, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
+import { carryDetails, sanitizeChosen, sanitizeTrip, staleLiveChoices, withChoice, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
 import { clientIp, rateLimitOk, refundRateLimit } from '../../../lib/serverStore';
 import { classifyPlannerError } from '../../../lib/plannerErrors';
 import { IP_ALLOWANCE_MULTIPLIER, freeMessageLimit, plannerGate } from '../../../lib/plannerGate';
@@ -25,6 +29,11 @@ import { authConfigured as clerkReady, currentOwner, signedInUserId } from '../.
 import { NotOwnerError, saveTrip } from '../../../lib/tripStore';
 import { chosenNote } from '../../../lib/plannerAgent';
 import { isTripId } from '../../../lib/tripLibrary';
+import { resolveAirportCode } from '../../../lib/airportCodes';
+import { chosenFrom, resolveOption } from '../../../lib/choices';
+import { settleFromDraft } from '../../../lib/planAssembly';
+import { withRail } from '../../../lib/railRoutes';
+import { termsOf } from '../../../lib/plannerUi';
 
 /**
  * POST /api/planner — Fujin AI planner (Dec 11, 2026 rebuild).
@@ -34,6 +43,7 @@ import { isTripId } from '../../../lib/tripLibrary';
  *   { type: 'text', delta }            reply text as it is written
  *   { type: 'status', label }          "Searching flights…" etc.
  *   { type: 'trip', trip }             the full, sanitized plan
+ *   { type: 'picks', chosen }          "Just build it": every step now decided
  *   { type: 'flights', result }        live fare results
  *   { type: 'stays', result }          live hotel results
  *   { type: 'community', result }      earlier travelers' published trips
@@ -97,18 +107,27 @@ function parseHistory(v: unknown): ChatTurn[] {
   return merged;
 }
 
+/** Airport codes for the plan's links, looked up here so the browser never guesses. */
+function withAirports(trip: TripPlan): TripPlan {
+  const from = trip.origin ? resolveAirportCode(trip.origin) : null;
+  const to = trip.stops[0] ? resolveAirportCode(trip.stops[0].city) : null;
+  return from || to ? { ...trip, airports: { from, to } } : trip;
+}
+
 function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: string | null): string {
   const today = new Date().toISOString().slice(0, 10);
   return [
     `Today is ${today}.`,
     trip
-      ? `Current trip (JSON, edit it with update_trip). Treat origin, dates, travelers, budget and pace here as already settled unless the conversation shows they were only your defaults:\n${JSON.stringify({ ...trip, chosen: undefined })}`
+      ? `Current trip (JSON, edit it with update_trip). Treat origin, dates, travelers, budget and pace here as already settled unless the conversation shows they were only your defaults:\n${JSON.stringify({ ...trip, chosen: undefined, airports: undefined })}`
       : 'The trip panel is empty — no plan yet.',
     ...(trip?.childAges?.length ? [`Children's ages are known (${trip.childAges.join(', ')}): never ask for them again; pass them to every search.`] : []),
+    ...(trip?.dietary ? [`Dietary needs are known (${trip.dietary}): every food option must suit them; never ask again.`] : []),
+    ...(trip?.budgetUsd ? [`The traveler's budget is $${trip.budgetUsd} for the whole party and trip. Their picks so far come to $${chosen.reduce((n, c) => n + (c.usd ?? 0), 0)}.`] : []),
     ...(newPlace
       ? [`The traveler just named a different destination: ${newPlace}. That is a NEW trip. Call update_trip with a fresh draft for ${newPlace} (keep only origin, party and budget), say in one line that you started a new trip, then offer its first step.`]
       : chosen.length
-        ? [chosenNote(chosen)]
+        ? [chosenNote(chosen), ...(trip && chosen.some((c) => c.step === 'stay') && openStays(trip, chosen).length ? [`Stops still without a stay: ${openStays(trip, chosen).join(', ')}.`] : [])]
         : []),
   ].join('\n');
 }
@@ -210,7 +229,13 @@ export async function POST(req: NextRequest) {
       const shownSteps = new Set<string>();
       let offeredThisReply = false;
       let pricedRetries = 0;
+      let misplaced = 0;
+      let railRetries = 0;
       let nudged = false;
+      // "Just build it": no cards; every open step gets a pick instead.
+      const build = wantsBuild(lastUser);
+      const found: { flights: FlightsResult | null; stays: Record<string, StaysResult>; activities: Record<string, ActivitiesResult> } = { flights: null, stays: {}, activities: {} };
+      const told = userTexts.join('\n');
       const startedAt = Date.now();
       try {
         let retried = false;
@@ -246,6 +271,7 @@ export async function POST(req: NextRequest) {
                 const labels: Record<string, string> = {
                   update_trip: 'Building your itinerary…',
                   offer_options: 'Lining up options…',
+                  settle_steps: 'Picking the rest for you…',
                   search_flights: 'Checking live flight prices…',
                   search_hotels: 'Checking hotel rates…',
                   search_activities: 'Finding tours and tickets…',
@@ -284,15 +310,22 @@ export async function POST(req: NextRequest) {
             // So does a reply to a pick that stops before the next step (Saudi
             // Arabia stalled after the flight choice).
             const open = nextStep(chosenNow, latestTrip ?? currentTrip);
-            const stalled = Boolean(open) && isFlowTap(lastUser, chosenNow);
-            if (!offeredThisReply && !nudged && (!chosenNow.length || stalled) && !wrapUp && message.stop_reason === 'end_turn' && process.env.PLANNER_CARDS_NUDGE !== 'off') {
+            const stalled = !build && Boolean(open) && isFlowTap(lastUser, chosenNow);
+            const nextCity = open === 'stay' && (latestTrip ?? currentTrip) ? openStays((latestTrip ?? currentTrip) as TripPlan, chosenNow)[0] : undefined;
+            if (build && !nudged && !latestTrip && !currentTrip && !wrapUp && message.stop_reason === 'end_turn') {
+              nudged = true;
+              messages.push({ role: 'assistant', content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
+              messages.push({ role: 'system', content: 'The traveler asked for the whole plan at once. If the destination is known, call update_trip with the complete draft now, then settle_steps. If no destination is known, offer destination options.' } as unknown as Anthropic.Beta.BetaMessageParam);
+              continue;
+            }
+            if (!build && !offeredThisReply && !nudged && (!chosenNow.length || stalled) && !wrapUp && message.stop_reason === 'end_turn' && process.env.PLANNER_CARDS_NUDGE !== 'off') {
               nudged = true;
               messages.push({ role: 'assistant', content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
               messages.push({
                 role: 'system',
                 content:
                   stalled && open
-                    ? `No choice cards were shown. The next step is ${open}: now call offer_options for ${open}${open === 'flights' || open === 'stay' || open === 'activities' ? ' (search live first; with no live results use est_usd)' : ''}. Write at most one short line of text.`
+                    ? `No choice cards were shown. The next step is ${open}${nextCity ? ` in ${nextCity}` : ''}: now call offer_options for ${open}${open === 'flights' || open === 'stay' || open === 'activities' ? ' (search live first; with no live results use est_usd)' : ''}. Write at most one short line of text.`
                     : 'No choice cards were shown. Now call offer_options for the first step not yet decided (if the destination is known and there is no plan yet, call update_trip with a draft first; with no destination yet, offer destination options). Write at most one short line of text.',
               } as unknown as Anthropic.Beta.BetaMessageParam);
               continue;
@@ -310,16 +343,20 @@ export async function POST(req: NextRequest) {
               if (ages?.length && tu.name.startsWith('search_') && !(Array.isArray(input.child_ages) && input.child_ages.length)) input.child_ages = ages;
               try {
                 if (tu.name === 'update_trip') {
-                  const drafted = sanitizeTrip(input);
+                  const before = latestTrip ?? currentTrip;
+                  const raw = sanitizeTrip(input);
+                  const drafted = raw ? withAirports(carryDetails(before, raw)) : null;
                   // A different destination is a new trip: the earlier
                   // picks (prices, links) don't carry over.
-                  if (drafted && !freshTrip && isNewDestination(latestTrip ?? currentTrip, drafted)) {
+                  if (drafted && !freshTrip && isNewDestination(before, drafted)) {
                     freshTrip = true;
                     chosenNow = [];
                   } else if (drafted && !freshTrip) {
                     // Same trip after all: the picks stay, but a live price
                     // for other dates or another party no longer counts as live.
-                    chosenNow = staleLiveChoices(latestTrip ?? currentTrip, drafted, chosenNow.length ? chosenNow : chosenIn);
+                    chosenNow = staleLiveChoices(before, drafted, chosenNow.length ? chosenNow : chosenIn);
+                    // A stop that left the trip takes its stay and activities with it.
+                    chosenNow = pruneChoices(drafted, before, chosenNow).kept;
                   }
                   // The traveler's step-by-step picks (with their live
                   // prices and tracked links) ride along with every plan.
@@ -332,33 +369,57 @@ export async function POST(req: NextRequest) {
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Trip panel updated.' };
                 }
                 if (tu.name === 'offer_options') {
+                  if (build && (latestTrip ?? currentTrip)) {
+                    return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Not shown: the traveler asked you to build the plan without choosing. Call settle_steps with your Best value pick for each open step instead.' };
+                  }
                   const offered = parseOfferedOptions(input);
-                  if (!offered) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Give 2–4 options, each with a label and a one-line detail.' };
-                  const problem = offerProblem(offered, { chosen: chosenNow, lastUser, shownSteps, pricedRetries, liveRefs });
+                  if (!offered) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Give 2–3 options, each with a label and a one-line detail.' };
+                  // Never ask for what the traveler already said.
+                  const known = latestTrip ?? currentTrip;
+                  if ((offered.ask === 'origin' && known?.origin) || (offered.ask === 'child_ages' && known?.childAges?.length) || (offered.ask === 'dates' && /^My dates: /m.test(told)) || (offered.ask === 'travelers' && /^Travelers: /m.test(told))) delete offered.ask;
+                  const problem = offerProblem(offered, { chosen: chosenNow, lastUser, shownSteps, pricedRetries, liveRefs, trip: known, misplaced, railRetries });
                   if (problem) {
                     if (problem.startsWith('Not shown')) pricedRetries++;
+                    if (problem.startsWith('Wrong trip')) misplaced++;
+                    if (problem.startsWith('No train card')) railRetries++;
                     return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: problem };
                   }
                   if (offered.step) shownSteps.add(offered.step);
                   offeredThisReply = true;
+                  if (offered.step === 'ground') offered.options = withRail(offered.options, known);
                   send({ type: 'options', result: offered });
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Options shown to the traveler as cards. Wait for their pick.' };
+                }
+                if (tu.name === 'settle_steps') {
+                  const plan = latestTrip ?? currentTrip;
+                  if (!build) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'The traveler wants to choose. Show the next step with offer_options.' };
+                  if (!plan) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Call update_trip with the complete draft first.' };
+                  for (const { step, option } of parseSettled(input)) {
+                    const open = step === 'stay' ? openStays(plan, chosenNow).length > 0 : !chosenNow.some((c) => c.step === step);
+                    if (!open) continue; // the traveler decided this one
+                    const r = resolveOption(option, found.flights, found.stays, found.activities);
+                    chosenNow = withChoice(chosenNow, chosenFrom(step, r, { why: 'it at Best value', terms: termsOf(r) }));
+                  }
+                  return { type: 'tool_result', tool_use_id: tu.id, content: 'Recorded. The page now shows the finished plan with a booking link on each line.' };
                 }
                 if (tu.name === 'search_flights') {
                   const r = await withDeadline(runSearchFlights(input), TOOL_DEADLINE_MS);
                   if (r.live) r.offers.forEach((o) => o.id && o.currency === 'USD' && liveRefs.add(o.id));
+                  found.flights = r;
                   send({ type: 'flights', result: r });
                   return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
                 }
                 if (tu.name === 'search_hotels') {
                   const r = await withDeadline(runSearchHotels(input), TOOL_DEADLINE_MS);
                   if (r.live) r.stays.forEach((h) => h.id && h.currency === 'USD' && liveRefs.add(h.id));
+                  found.stays[r.city] = r;
                   send({ type: 'stays', result: r });
                   return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
                 }
                 if (tu.name === 'search_activities') {
                   const r = await withDeadline(runSearchActivities(input), TOOL_DEADLINE_MS);
                   if (r.live) r.activities.forEach((a) => a.fromPriceUsd !== null && liveRefs.add(a.id));
+                  found.activities[r.city] = r;
                   send({ type: 'activities', result: r });
                   return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
                 }
@@ -388,6 +449,13 @@ export async function POST(req: NextRequest) {
             })
           );
           messages.push({ role: 'user', content: results });
+        }
+        // Whatever the model left open, the draft itself fills in.
+        const plan = latestTrip ?? currentTrip;
+        if (build && plan) {
+          chosenNow = settleFromDraft(plan, chosenNow);
+          latestTrip = { ...plan, chosen: chosenNow };
+          send({ type: 'picks', chosen: chosenNow });
         }
       } catch (e) {
         if (req.signal.aborted) {

@@ -115,7 +115,8 @@ test('planner: search_activities tool, a1… ids, model text without links, card
   assert.match(link.url, /pid=P00333805&medium=api/);
   const planner = src('../components/planner/Planner.tsx');
   assert.match(planner, /case 'activities'/);
-  assert.match(planner, /r\.activity\?\.bookUrl/);
+  assert.match(src('../components/planner/ChoiceFlow.tsx'), /liveUrl: r\.flight\?\.bookUrl \?\? r\.activity\?\.bookUrl/);
+  assert.equal(link.label, 'Book on Viator ↗');
   assert.match(src('../app/api/planner/route.ts'), /tu\.name === 'search_activities'/);
 });
 
@@ -145,9 +146,10 @@ test('Tripadvisor: never on card lookups or the food list; reviews as returned, 
   assert.equal(parseReviews({ data: [{ ...rows[1], url: 'https://evil.example/' }] }).length, 0, 'every review links back to Tripadvisor');
 
   const fold = src('../components/planner/TripadvisorFoldout.tsx');
-  assert.match(fold, /onToggle=/, 'fetched only when opened');
+  assert.match(fold, /onClick=\{load\}/, 'fetched only when asked for');
+  assert.ok(fold.indexOf("state !== 'ok' || !place") < fold.indexOf('<details'), 'no fold-out until there is content to put in it');
   assert.match(fold, /read the full review on Tripadvisor/);
-  assert.match(fold, /state === 'gone'\) return null/, 'failure or cap: the block is simply absent');
+  assert.match(fold, /No Tripadvisor reviews to show for this place right now/, 'failure or cap: one plain line, not an empty box');
   const route = src('../app/api/tripadvisor/route.ts');
   assert.match(route, /'Cache-Control': 'no-store'/);
   assert.doesNotMatch(route, /TRIPADVISOR_API_KEY/);

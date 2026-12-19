@@ -89,5 +89,5 @@ test('resources car card and planner use the tracked link, never a guessed slug'
   const plan = src('../lib/planBookings.ts');
   assert.match(plan, /tripInvolvesDriving\(trip\)/);
   assert.match(plan, /discovercarsUrl\(config\)/);
-  assert.match(src('../components/planner/BookAndEat.tsx'), /rel="noopener noreferrer sponsored"/);
+  assert.match(src('../components/planner/ChoiceFlow.tsx'), /rel="sponsored noopener noreferrer"/);
 });

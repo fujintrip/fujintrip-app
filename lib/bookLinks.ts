@@ -93,7 +93,11 @@ export type BookSource =
   | 'prioritypass'
   | 'aviasales'
   | 'tiqets'
-  | 'cruisebound';
+  | 'cruisebound'
+  | 'safetywing'
+  | 'vrbo'
+  | 'bounce'
+  | 'rail'; // a railway's own site: no commission
 
 export const VIATOR_AFFILIATE_PID = 'P00333805';
 
@@ -127,6 +131,10 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   aviasales: 'Aviasales',
   tiqets: 'Tiqets',
   cruisebound: 'Cruisebound',
+  safetywing: 'SafetyWing',
+  vrbo: 'Vrbo',
+  bounce: 'Bounce',
+  rail: 'the railway',
 };
 
 // Public affiliate configuration. Every field is optional; unset
@@ -195,6 +203,13 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
     case 'omio':
       // Approved via Impact: tracked only when the Impact link is in the slot.
       return isLinkTemplate(config.slots?.OMIO_AFFILIATE_LINK);
+    // Pending programs: a link exists only once the owner pastes the tracked one.
+    case 'safetywing':
+      return isLinkTemplate(config.slots?.SAFETYWING_AFFILIATE_LINK);
+    case 'vrbo':
+      return isLinkTemplate(config.slots?.VRBO_AFFILIATE_LINK);
+    case 'bounce':
+      return isLinkTemplate(config.slots?.BOUNCE_AFFILIATE_LINK);
     case 'walksdevour':
       return isLinkTemplate(config.walksDevourLink);
     case 'tiqets':

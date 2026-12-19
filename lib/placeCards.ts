@@ -10,7 +10,7 @@
 // Nothing found → no photo and no rating; the card shows its designed
 // fallback. A rating is never invented and nothing is scraped.
 import { fetchPlaceDetails, fetchPlaceRating } from './googlePlaces';
-import { landmarkInfo } from './wikipedia';
+import { landmarkGallery, landmarkInfo, type WikiPhoto } from './wikipedia';
 import { sameName } from './tripadvisor';
 
 export type CardKind = 'flight' | 'stay' | 'activity' | 'restaurant' | 'transfer' | 'ground' | 'cruise' | 'place' | 'idea';
@@ -31,15 +31,31 @@ export type CardRating = {
   url: string | null;
   imageUrl: string | null;
 };
-export type PlaceCard = { photo: CardPhoto | null; rating: CardRating | null; priceLevel: string | null; checkedAt: string };
+export type PlaceCard = { photo: CardPhoto | null; photos?: CardPhoto[]; rating: CardRating | null; priceLevel: string | null; checkedAt: string };
 export type CardInput = { name: string; city: string; kind: CardKind };
 
 export type CardDeps = {
   fetch?: typeof fetch;
   wiki?: typeof landmarkInfo;
+  gallery?: typeof landmarkGallery;
 };
 
 const NOT_A_PHOTO = /\.svg\b|\b(locator|location map|map|flag of|coat of arms|logo)\b/i;
+
+const MAX_PHOTOS = 4;
+const isPhoto = (p: WikiPhoto) => !NOT_A_PHOTO.test(p.fileUrl.replace(/[_-]|%20/g, ' '));
+const toCard = (p: WikiPhoto): CardPhoto => ({ url: p.url, source: 'Wikimedia Commons', credit: p.author, creditUrl: p.fileUrl, license: p.license });
+
+/** The card's photo plus more from the same article, for the carousel. */
+async function withMore(card: PlaceCard, name: string, deps: CardDeps): Promise<PlaceCard> {
+  // With a stand-in article source, only a stand-in gallery: no surprise calls.
+  const gallery = deps.gallery ?? (deps.wiki ? null : landmarkGallery);
+  if (!gallery || card.photo?.source !== 'Wikimedia Commons' || card.photo.area) return card;
+  const more = await gallery(name, deps.fetch ?? fetch).catch(() => []);
+  const first = card.photo;
+  const photos = [first, ...more.filter((p) => isPhoto(p) && p.fileUrl !== first.creditUrl).map(toCard)].slice(0, MAX_PHOTOS);
+  return photos.length > 1 ? { ...card, photos } : card;
+}
 
 async function wikiPhoto(name: string, deps: CardDeps): Promise<CardPhoto | null> {
   const info = await (deps.wiki ?? landmarkInfo)(name, deps.fetch ?? fetch).catch(() => null);
@@ -64,14 +80,14 @@ export async function placeCard(input: CardInput, deps: CardDeps = {}): Promise<
   if (!name || input.kind === 'flight' || input.kind === 'idea' || input.kind === 'transfer' || input.kind === 'ground') return empty;
 
   // A city, region or neighborhood: a licensed photo, no rating.
-  if (input.kind === 'place') return { ...empty, photo: await wikiPhoto(name, deps) };
+  if (input.kind === 'place') return withMore({ ...empty, photo: await wikiPhoto(name, deps) }, name, deps);
   // A stay card that names only its city: the city's photo, as an area photo.
   if (input.kind === 'stay' && city && name.toLowerCase() === city.toLowerCase()) {
     const p = await wikiPhoto(city, deps);
     return { ...empty, photo: p ? { ...p, area: city } : null };
   }
   // A cruise ship or line: its Commons photo, no rating.
-  if (input.kind === 'cruise') return { ...empty, photo: await wikiPhoto(name, deps) };
+  if (input.kind === 'cruise') return withMore({ ...empty, photo: await wikiPhoto(name, deps) }, name, deps);
 
   // Sights and tours: the Commons photo first (free, licensed).
   const wiki = input.kind === 'activity' ? await wikiPhoto(name, deps) : null;
@@ -105,5 +121,5 @@ export async function placeCard(input: CardInput, deps: CardDeps = {}): Promise<
       if (area) card.photo = { ...area, area: city };
     }
   }
-  return card;
+  return withMore(card, name, deps);
 }

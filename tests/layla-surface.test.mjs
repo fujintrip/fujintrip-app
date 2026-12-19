@@ -148,7 +148,8 @@ test('card anatomy: photo or designed picture, tier, price label, one main actio
 
 test('undo puts everything back, including the saved copy behind the PDF', () => {
   const u = planner.slice(planner.indexOf('const undoLast'), planner.indexOf('// Scrolling down'));
-  for (const x of ['setMessages(b.messages)', 'setTrip(b.trip)', 'setChoices(b.choices ?? [])', 'setHistory(b.history ?? {})', 'setOffer(b.offer ?? null)', "fetch('/api/trips'"]) assert.ok(u.includes(x), x);
+  for (const x of ['setMessages(b.messages)', 'setTrip(b.trip)', 'setChoices(b.choices ?? [])', 'setHistory(b.history ?? {})', 'setOffer(b.offer ?? null)', 'setPlanShown(b.planShown === true)']) assert.ok(u.includes(x), x);
+  assert.match(planner, /plan: \{ \.\.\.trip, chosen: choices \}[\s\S]{0,420}fetch\('\/api\/trips'/, 'the saved copy follows every pick and every undo');
   assert.match(planner, /const UNDO_MS = 8000/);
 });
 

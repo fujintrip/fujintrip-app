@@ -2,36 +2,51 @@
 // The step-by-step flow in the chat (owner, Dec 18; rebuilt Dec 19,
 // 2026): one decision at a time, as photo-first cards — photo, one title,
 // one subtitle, rating with its source, the whole party's price with its
-// label (live + source + checked time, or "estimate"), Choose. Under them
-// three quiet chips: skip, you pick, something else. A chosen step folds
-// to one line with Change, so any choice can be redone without
-// restarting.
+// label (live, cached or estimate, with source and checked time), and two
+// actions: Choose, and the tracked link to book or search that very thing.
+// Booking never needs choosing. Under them quiet chips: skip, you pick,
+// change the previous step, something else. A chosen step folds to one
+// line with Change and Book, so any choice can be redone or booked
+// without restarting.
 //
 // Media comes from /api/place-cards (Wikimedia Commons with author and
 // licence, Google — never scraped, never stored) and live Viator activities
 // (their own photo and rating); Tripadvisor only in the card's fold-out. The image
 // box has a fixed ratio and a skeleton, so nothing shifts while cards
 // load, and a designed fallback when there is no licensed photo.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Heart } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Heart } from 'lucide-react';
 import type { ActivitiesResult, ActivityCard, FlightCard, FlightsResult, OfferedOption, OfferedOptions, StayCard, StaysResult } from '../../lib/plannerAgent';
-import { missingTiers, orderByTier, resolveOption, type ResolvedOption } from '../../lib/choices';
-import { bestPick, partyLine, partySize } from '../../lib/plannerUi';
-import { aviasalesUrl, commissionDisclosure, linkCarriesTracking, type AffiliateConfig } from '../../lib/bookLinks';
+import { missingTiers, orderByTier, resolveOption, topThree, type ResolvedOption } from '../../lib/choices';
+import { bestPick, partyLine, partySize, termsOf } from '../../lib/plannerUi';
+import type { AffiliateConfig } from '../../lib/bookLinks';
 import { PRICED_STEPS } from '../../lib/offerGuard';
-import { stepSearchLinks } from '../../lib/planBookings';
-import { CITY_IATA } from '../../lib/duffel';
+import { chosenBookLink, otherLinks, type BookItem, type Extra } from '../../lib/planBookings';
+import { isRailLook } from '../../lib/railRoutes';
+import { centreDistance } from '../../lib/planAssembly';
+import { feesLine, priceTag, sourceLine } from '../../lib/priceLabel';
+import { tourRadarLinksFor } from '../../lib/tourRadarLinks';
 import { TripadvisorFoldout } from './TripadvisorFoldout';
 export type { ResolvedOption };
 import type { CardPhoto, CardRating, PlaceCard } from '../../lib/placeCards';
-import { formatUsd, type ChosenItem, type TripPlan } from '../../lib/tripPlan';
-import { KindIcon, STEP_KIND } from './kinds';
+import { MULTI_STEPS, formatUsd, keptPhoto, type ChosenItem, type KeptPhoto, type TripPlan } from '../../lib/tripPlan';
+import { drawnAs, KindIcon, STEP_KIND } from './kinds';
 import { QuickAnswers } from './QuickAnswers';
 import { checkedLabel } from '../../lib/checkedLabel';
 import { AirlineLogo } from '../AirlineLogo';
 import s from './Planner.module.css';
 
-export type Offer = OfferedOptions & { at: string; picked?: string; reopened?: boolean };
+export type Offer = OfferedOptions & {
+  at: string;
+  picked?: string;
+  reopened?: boolean;
+  // Changing one pick or adding another: applied on the page at once, then
+  // the cards that were open come back.
+  mode?: 'change' | 'add';
+  slot?: string;
+  keep?: string; // the label being changed ("Keep Alfama")
+  resume?: Offer | null;
+};
 
 export const FLOW_STEPS: { key: string; label: string; noun: string }[] = [
   { key: 'arrival', label: 'Transfer', noun: 'airport transfer' },
@@ -41,6 +56,7 @@ export const FLOW_STEPS: { key: string; label: string; noun: string }[] = [
   { key: 'cruise', label: 'Cruise', noun: 'cruise' },
   { key: 'food', label: 'Food', noun: 'food' },
   { key: 'ground', label: 'Getting around', noun: 'ground transport' },
+  { key: 'extras', label: 'Extras', noun: 'extras' },
   { key: 'plan', label: 'Your plan', noun: 'plan' },
 ];
 const STEP = Object.fromEntries(FLOW_STEPS.map((x) => [x.key, x]));
@@ -57,8 +73,8 @@ function useCardMedia(options: OfferedOption[]): { cards: Record<string, PlaceCa
   const items = useMemo(
     () =>
       options
-        .filter((o) => (o.place || (o.kind === 'stay' && o.city)) && o.kind && ['stay', 'activity', 'restaurant', 'place', 'cruise'].includes(o.kind))
-        .map((o) => ({ name: mediaKey(o), city: o.city ?? '', kind: o.kind as string })),
+        .filter((o) => (o.place || (o.kind === 'stay' && o.city)) && o.kind && (['stay', 'activity', 'restaurant', 'place', 'cruise'].includes(o.kind) || isRailLook(o.place)))
+        .map((o) => ({ name: mediaKey(o), city: o.city ?? '', kind: isRailLook(o.place) ? 'place' : (o.kind as string) })),
     [options]
   );
   const key = JSON.stringify(items);
@@ -142,6 +158,33 @@ export function Photo({ photo, loading, kind, name, airline }: { photo: CardPhot
   );
 }
 
+/** One photo, or a small carousel when the place has several of its own. */
+function Photos({ photos, ...rest }: { photos: CardPhoto[]; loading: boolean; kind: string; name: string }) {
+  const [at, setAt] = useState(0);
+  const n = photos.length;
+  const i = n ? at % n : 0;
+  return (
+    <div className={s.carousel} data-photos={n}>
+      <Photo key={photos[i]?.url ?? 'none'} photo={photos[i] ?? null} {...rest} />
+      {n > 1 && (
+        <>
+          <button type="button" className={s.carPrev} onClick={() => setAt((i + n - 1) % n)} aria-label={`Previous photo of ${rest.name}`}>
+            <ChevronLeft size={18} aria-hidden />
+          </button>
+          <button type="button" className={s.carNext} onClick={() => setAt((i + 1) % n)} aria-label={`Next photo of ${rest.name}`}>
+            <ChevronRight size={18} aria-hidden />
+          </button>
+          <span className={s.carDots} aria-hidden>
+            {photos.map((p, k) => (
+              <i key={p.url} className={k === i ? s.carDotOn : ''} />
+            ))}
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
 function RatingLine({ rating }: { rating: CardRating | null }) {
   if (!rating) return null;
   return (
@@ -161,17 +204,39 @@ function RatingLine({ rating }: { rating: CardRating | null }) {
   );
 }
 
-const usdCents = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
-
-function priceLine(r: ResolvedOption): string {
-  if (r.priceKind === 'live' && r.activity && r.activitiesSource) {
-    const n = r.activitiesSource.travelers;
-    return `Live · Viator from ${usdCents(r.activity.fromPriceUsd ?? 0)} pp${n > 1 ? ` × ${n}` : ''}${r.activitiesSource.childAges?.length ? ' (child prices may differ)' : ''}${r.checkedAt ? ` · ${checkedLabel(r.checkedAt)}` : ''}`;
-  }
-  if (r.priceKind === 'live') return `Live · ${r.source?.replace(/ live (fares|rates)$/i, '') ?? ''}${r.checkedAt ? ` · ${checkedLabel(r.checkedAt)}` : ''}`;
-  if (r.priceKind === 'estimate') return 'Planning estimate · whole party';
-  return '';
+/** The tracked link of a card or a line: "Book on X" or "Search on X". */
+export function BookButton({ link, what, className, onBooked }: { link: BookItem; what: string; className?: string; onBooked?: () => void }) {
+  return (
+    <a
+      className={className ?? s.cardBook}
+      href={link.url}
+      target="_blank"
+      rel={link.source === 'rail' ? 'noopener noreferrer' : 'sponsored noopener noreferrer'}
+      data-source={link.source}
+      data-exact={link.exact ? 'yes' : 'no'}
+      title={[link.hint, link.offer, link.disclosure].filter(Boolean).join(' ')}
+      aria-label={`${link.label.replace(/\s*↗$/, '')}: ${what} (opens a new tab)`}
+      onClick={onBooked}
+    >
+      {link.label.replace(/ ↗$/, '\u00a0↗')}
+    </a>
+  );
 }
+
+/** One disclosure for the links shown together. LetsFG makes no commission claim. */
+export function Disclosure({ links }: { links: BookItem[] }) {
+  if (!links.length) return null;
+  const names = [...new Set(links.map((l) => l.provider))];
+  const earning = links.some((l) => l.source !== 'letsfg' && l.source !== 'rail');
+  const official = links.some((l) => l.source === 'rail');
+  return (
+    <p className={s.disclosure}>
+      You book and pay on {names.join(', ')}.{earning ? ' FujinTrip may earn a commission on these links. It costs you nothing extra.' : ''}{official ? ' FujinTrip earns nothing on the official railway link.' : ''}
+    </p>
+  );
+}
+
+const usdCents = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 function flightFacts(f: FlightCard): string[] {
   const out: string[] = [];
@@ -199,54 +264,25 @@ function activityFacts(a: ActivityCard): string[] {
 
 const TA_CATEGORY: Record<string, 'RESTAURANT' | 'ATTRACTION' | 'HOTEL'> = { restaurant: 'RESTAURANT', activity: 'ATTRACTION', place: 'ATTRACTION', stay: 'HOTEL' };
 
-/** No live fares: said plainly, with a tracked Aviasales search (never Google Flights). */
-function NoLiveFares({ flights, affiliates }: { flights: FlightsResult; affiliates: AffiliateConfig }) {
-  if (!linkCarriesTracking('aviasales', affiliates)) {
-    return <p className={s.noFares}>No live fares for this route right now — the prices on these cards are planning estimates.</p>;
-  }
-  const iata = (c: string) => (CITY_IATA as Record<string, string | undefined>)[c] ?? (/^[A-Z]{3}$/.test(c) ? c : null);
-  const link = aviasalesUrl({ origin: iata(flights.from), destination: iata(flights.to), depart: flights.departDate || null, ret: flights.returnDate, adults: flights.adults + (flights.childSeats ?? 0) }, affiliates);
+/** Other partners for the same thing, inside a card's details. */
+function OtherPlaces({ links, trip, step }: { links: BookItem[]; trip: TripPlan | null; step: string }) {
+  const tours = step === 'activities' && trip ? tourRadarLinksFor([...trip.stops.map((x) => x.city), ...trip.stops.map((x) => x.country)]).slice(0, 1) : [];
+  if (!links.length && !tours.length) return null;
   return (
-    <p className={s.noFares}>
-      No live fares for this route right now — the prices on these cards are planning estimates.{' '}
-      <a href={link.url} target="_blank" rel="noopener noreferrer sponsored" data-source="aviasales">
-        Search {flights.from} → {flights.to} on Aviasales ↗
-      </a>
-      {!link.deep && <small> Enter your route and dates there.</small>}
-      <small> {commissionDisclosure('aviasales', affiliates)}</small>
-    </p>
-  );
-}
-
-/** Tracked searches for the step under its cards, each with its disclosure. */
-function StepLinks({ step, city, live, affiliates }: { step?: string; city: string; live: boolean; affiliates: AffiliateConfig }) {
-  const links = stepSearchLinks(step, city, affiliates);
-  if (!links.length) return null;
-  const lead =
-    step === 'activities'
-      ? live
-        ? 'More to book on partner sites'
-        : 'No live activity prices right now. These are estimates — search partner sites'
-      : 'Cruise prices here are planning estimates. Search the partner site';
-  return (
-    <details className={s.stepLinks}>
-      <summary>
-        {lead} <ChevronDown size={14} aria-hidden />
-      </summary>
-      <ul>
-        {links.map((l) => (
-          <li key={l.source}>
-            <a href={l.url} target="_blank" rel="noopener noreferrer sponsored" data-source={l.source}>
-              {l.label}
-            </a>
-            {l.hint && <small> {l.hint}</small>}
-          </li>
-        ))}
-      </ul>
-      <small>
-        You book and pay on {links.map((l) => l.provider).join(', ')}. FujinTrip may earn a commission if you book through these links — it costs you nothing extra.
-      </small>
-    </details>
+    <div className={s.others}>
+      <small>Compare on other sites</small>
+      {links.map((l) => (
+        <a key={l.source} href={l.url} target="_blank" rel="sponsored noopener noreferrer" data-source={l.source} title={[l.hint, l.disclosure].filter(Boolean).join(' ')}>
+          {l.label}
+        </a>
+      ))}
+      {tours.map((t) => (
+        <a key={t.url} href={t.url} target="_blank" rel="sponsored noopener noreferrer" data-source="tourradar" title="You book and pay on TourRadar. FujinTrip may earn a commission. It costs you nothing extra.">
+          {t.title}
+          {t.days ? `, ${t.days} days` : ''} on TourRadar ↗
+        </a>
+      ))}
+    </div>
   );
 }
 
@@ -276,25 +312,96 @@ function FlightVisual({ flight, from, to }: { flight: FlightCard | null; from: s
   );
 }
 
-/** A decided step, folded to one line: "Flights · Best value · $620 · Change". */
-export function ChosenLine({ item, onReopen, canReopen, busy }: { item: ChosenItem; onReopen: (step: string) => void; canReopen: boolean; busy: boolean }) {
+/** A small picture for a chosen line. A licensed photo links to its author and licence. */
+export function Thumb({ photo, kind, name }: { photo: KeptPhoto | null | undefined; kind: string; name: string }) {
+  const [bad, setBad] = useState(false);
+  if (!photo || bad) {
+    return (
+      <span className={s.thumb} data-kind={kind} aria-hidden>
+        <KindIcon kind={kind} size={18} />
+      </span>
+    );
+  }
+  const credit = `Photo of ${name}: ${[photo.credit, photo.license, photo.source].filter(Boolean).join(', ')}`;
+  // eslint-disable-next-line @next/next/no-img-element
+  const img = <img src={photo.url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} />;
+  return photo.creditUrl ? (
+    <a className={s.thumb} href={photo.creditUrl} target="_blank" rel="noopener noreferrer" title={credit} aria-label={credit}>
+      {img}
+    </a>
+  ) : (
+    <span className={s.thumb} title={credit}>
+      {img}
+    </span>
+  );
+}
+
+/** "~$620 · Estimate": a price never stands without its label. */
+export function PriceMark({ item }: { item: Pick<ChosenItem, 'usd' | 'priceKind' | 'source' | 'checkedAt' | 'own'> }) {
+  if (item.own) return <span className={s.num}>$0</span>;
+  const tag = priceTag(item);
+  if (!tag || item.usd === null) return <small className={s.muted}>No price yet</small>;
+  return (
+    <span className={s.priceMark} title={sourceLine(item)}>
+      <span className={s.num}>
+        {tag === 'Estimate' && item.usd > 0 ? '~' : ''}
+        {item.usd === 0 ? 'Free' : formatUsd(item.usd)}
+      </span>
+      <span className={tag === 'Live' ? s.liveTag : s.estTag}>{tag}</span>
+    </span>
+  );
+}
+
+/** A decided step, folded to one line: photo, name, price, Change, Book. */
+export function ChosenLine({
+  item,
+  trip,
+  affiliates,
+  onReopen,
+  onAdd,
+  onBooked,
+  busy,
+}: {
+  item: ChosenItem;
+  trip: TripPlan | null;
+  affiliates: AffiliateConfig;
+  onReopen: (item: ChosenItem) => void;
+  onAdd?: () => void;
+  onBooked?: () => void;
+  busy: boolean;
+}) {
   const meta = STEP[item.step];
+  const link = item.own ? null : chosenBookLink({ step: item.step, label: item.label, place: item.place, city: item.city, liveUrl: item.bookUrl }, trip, affiliates);
+  const where = item.step === 'stay' && item.city && (trip?.stops.length ?? 0) > 1 ? ` in ${item.city}` : '';
   return (
     <div className={s.chosenLine} data-step={item.step}>
-      <span className={s.chosenCheck} aria-hidden>
-        <Check size={14} strokeWidth={3} />
-      </span>
+      {item.own ? (
+        <span className={s.chosenCheck} aria-hidden>
+          <Check size={14} strokeWidth={3} />
+        </span>
+      ) : (
+        <Thumb photo={item.photo} kind={drawnAs(item.kind && item.kind !== 'idea' ? item.kind : STEP_KIND[item.step] ?? 'idea', item.label)} name={item.place || item.label} />
+      )}
       <span className={s.chosenText}>
-        <b>{meta?.label ?? item.step}</b>
+        <b>
+          {meta?.label ?? item.step}
+          {where}
+        </b>
         <span>{item.own ? (item.label === 'Skipped' ? "Skipped. I'll do this myself" : "I'll do this myself") : [item.tier && TIER_LABEL[item.tier], item.label].filter(Boolean).join(' · ')}</span>
         {item.why && <small>Fujin picked {item.why}.</small>}
       </span>
-      <span className={s.num}>{item.own ? '$0' : item.usd !== null ? `${item.priceKind === 'estimate' ? '~' : ''}${formatUsd(item.usd)}` : ''}</span>
-      {canReopen && (
-        <button type="button" className={s.linklike} disabled={busy} onClick={() => onReopen(item.step)} aria-label={`Change your ${meta?.noun ?? item.step} choice`}>
+      <PriceMark item={item} />
+      <span className={s.chosenActs}>
+        {onAdd && (
+          <button type="button" className={s.linklike} disabled={busy} onClick={onAdd}>
+            Add another
+          </button>
+        )}
+        <button type="button" className={s.linklike} disabled={busy} onClick={() => onReopen(item)} aria-label={`Change your ${meta?.noun ?? item.step} choice: ${item.own ? 'skipped' : item.label}`}>
           Change
         </button>
-      )}
+        {link && <BookButton link={link} what={item.label} className={s.lineBook} onBooked={onBooked} />}
+      </span>
     </div>
   );
 }
@@ -332,13 +439,15 @@ const FILTERS: Record<string, string[]> = {
 };
 const FILTER_NOUN: Record<string, string> = { flights: 'flight', stay: 'stay', activities: 'activity' };
 
+/** Said where a card has nothing to book ahead. */
+const PAID_LATER: Record<string, string> = { arrival: 'Pay on the spot, nothing to book', ground: 'Buy tickets from the local operator', food: 'Ask the restaurant for a table', cruise: 'No booking partner for this yet', stay: 'No booking partner for this yet', flights: 'No booking partner for this yet' };
+
 const still = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The choice cards for one step. */
 export function ChoiceCards({
   offer,
   trip,
-  chosen,
   flights,
   stays,
   activities = {},
@@ -347,16 +456,21 @@ export function ChoiceCards({
   saved,
   onSave,
   busy,
+  foldedLine,
+  previous,
+  canBuild,
   onPick,
   onSkip,
+  onKeep,
+  onPrevious,
+  onBuild,
   onSomethingElse,
   onFilter,
   onAnswer,
-  onReopen,
+  onBooked,
 }: {
   offer: Offer;
   trip: TripPlan | null;
-  chosen: ChosenItem | null;
   flights: FlightsResult | null;
   stays: Record<string, StaysResult>;
   activities?: Record<string, ActivitiesResult>;
@@ -365,15 +479,21 @@ export function ChoiceCards({
   saved: Set<string>;
   onSave: (item: { name: string; city: string; kind: string }) => void;
   busy: boolean;
-  onPick: (r: ResolvedOption, why?: string) => void;
+  foldedLine: ReactNode; // what the step becomes once it is decided
+  previous: string | null; // the last decided step, in words
+  canBuild: boolean;
+  onPick: (r: ResolvedOption, opts: { why?: string; photo?: KeptPhoto }) => void;
   onSkip: () => void;
+  onKeep: () => void;
+  onPrevious: () => void;
+  onBuild: () => void;
   onSomethingElse: () => void;
   onFilter: (text: string) => void;
   onAnswer: (text: string) => void;
-  onReopen: (step: string) => void;
+  onBooked?: () => void;
 }) {
   // Cheapest → Best value → Premium, the tier badges set by price.
-  const resolved = useMemo(() => orderByTier(offer.options.map((o) => resolveOption(o, flights, stays, activities))), [offer, flights, stays, activities]);
+  const resolved = useMemo(() => topThree(orderByTier(offer.options.map((o) => resolveOption(o, flights, stays, activities)))), [offer, flights, stays, activities]);
   const { cards, loading } = useCardMedia(offer.options);
   const heading = useRef<HTMLHeadingElement>(null);
   // A pick shows its check for a moment, then the step folds to one line.
@@ -392,8 +512,7 @@ export function ChoiceCards({
     if (!offer.picked && !typing) heading.current?.focus({ preventScroll: true });
   }, [offer.step, offer.at, offer.picked]);
 
-  if (folded && chosen) return <ChosenLine item={chosen} busy={busy} canReopen onReopen={onReopen} />;
-  if (folded) return null;
+  if (folded) return <>{foldedLine}</>;
 
   const step = offer.step ?? '';
   const priced = resolved.filter((r) => r.usd !== null).map((r) => r.usd as number);
@@ -405,13 +524,27 @@ export function ChoiceCards({
   const people = trip ? partySize(trip) : 0;
   const ask = offer.ask ?? (trip && trip.children > 0 && !trip.childAges?.length ? 'child_ages' : undefined);
   const off = busy || answered;
+  const mediaOf = (r: ResolvedOption): PlaceCard | null => {
+    const a = r.activity;
+    // A live Viator activity brings its own photos and rating.
+    if (a) {
+      const photos = (a.imageUrls ?? (a.imageUrl ? [a.imageUrl] : [])).map((url): CardPhoto => ({ url, source: 'Viator', credit: null, creditUrl: a.bookUrl, license: null }));
+      return { photo: photos[0] ?? null, photos, rating: a.rating !== null ? { value: a.rating, count: a.reviewCount, source: 'Viator', url: a.bookUrl, imageUrl: null } : null, priceLevel: null, checkedAt: r.checkedAt ?? '' };
+    }
+    return mediaKey(r.option) ? cards[mediaKey(r.option)] ?? null : null;
+  };
+  const linkOf = (r: ResolvedOption) => chosenBookLink({ step, label: r.option.label, place: r.option.place ?? r.activity?.title, city: r.option.city ?? stepCity, liveUrl: r.flight?.bookUrl ?? r.activity?.bookUrl ?? null }, trip, affiliates);
+  // An area photo shows the neighborhood, so it is not kept as the pick's own.
+  const keep = (r: ResolvedOption) => { const p = mediaOf(r)?.photo; return p && !p.area ? keptPhoto(p) : undefined; };
+  const links = resolved.map(linkOf);
+  const testRates = step === 'stay' && Object.values(stays).some((x) => !x.live && /sandbox|test/i.test(x.source));
   return (
     <div className={s.options} role="region" aria-label={offer.question}>
       <h3 ref={heading} tabIndex={-1}>
-        {offer.reopened && <span className={s.changing}>Changing · </span>}
+        {offer.mode && <span className={s.changing}>{offer.mode === 'add' ? 'Adding · ' : 'Changing · '}</span>}
         {offer.question}
       </h3>
-      {FILTERS[step] && !offer.reopened && (
+      {FILTERS[step] && !offer.mode && (
         <div className={s.filterRow} role="group" aria-label={`Show other ${noun}`}>
           {FILTERS[step].map((f) => (
             <button key={f} type="button" className={s.chipQuiet} disabled={off} onClick={() => onFilter(`Show me other ${FILTER_NOUN[step]} options: ${f.toLowerCase()}.`)}>
@@ -420,21 +553,12 @@ export function ChoiceCards({
           ))}
         </div>
       )}
+      {step === 'food' && trip?.dietary && <p className={s.quietLine}>For your diet ({trip.dietary}). Please confirm with the kitchen.</p>}
       <div className={s.cardRow} data-count={resolved.length}>
         {resolved.map((r, i) => {
           const o = r.option;
           const a = r.activity;
-          // A live Viator activity brings its own photo and rating.
-          const media: PlaceCard | null = a
-            ? {
-                photo: a.imageUrl ? { url: a.imageUrl, source: 'Viator', credit: null, creditUrl: a.bookUrl, license: null } : null,
-                rating: a.rating !== null ? { value: a.rating, count: a.reviewCount, source: 'Viator', url: a.bookUrl, imageUrl: null } : null,
-                priceLevel: null,
-                checkedAt: r.checkedAt ?? '',
-              }
-            : mediaKey(o)
-              ? cards[mediaKey(o)] ?? null
-              : null;
+          const media = mediaOf(r);
           const kind = o.kind ?? (r.flight ? 'flight' : r.stay ? 'stay' : a ? 'activity' : STEP_KIND[step] ?? 'idea');
           const facts = r.flight
             ? flightFacts(r.flight)
@@ -443,6 +567,12 @@ export function ChoiceCards({
               : a
                 ? [...activityFacts(a), ...(o.facts ?? [])]
                 : o.facts ?? [];
+          const distance = ['stay', 'activities', 'food'].includes(step) ? centreDistance(trip, o.city ?? null, o.lat, o.lng) : null;
+          const subline = [...(distance && !facts.some((f) => /\bkm\b|centr/i.test(f)) ? [distance] : []), ...facts].slice(0, 3);
+          const link = links[i];
+          const tag = priceTag(r);
+          const terms = termsOf(r);
+          const others = otherLinks(step, o.city ?? stepCity, trip, affiliates, link?.source ?? null);
           const name = o.place || a?.title || o.label;
           const taName = o.place || a?.title || '';
           const picked = offer.picked === o.label;
@@ -454,11 +584,11 @@ export function ChoiceCards({
               {kind === 'flight' ? (
                 <FlightVisual flight={r.flight} from={flights?.from || trip?.origin || 'Home'} to={flights?.to || trip?.stops[0]?.city || o.city || 'There'} />
               ) : (
-                <Photo
+                <Photos
                   key={media?.photo?.url ?? 'none'}
-                  photo={media?.photo ?? null}
+                  photos={media?.photos?.length ? media.photos : media?.photo ? [media.photo] : []}
                   loading={!a && loading && Boolean(mediaKey(o)) && media === null && !(mediaKey(o) in cards)}
-                  kind={kind}
+                  kind={drawnAs(kind, o.label)}
                   name={name}
                 />
               )}
@@ -475,7 +605,7 @@ export function ChoiceCards({
               )}
               <div className={s.cardBody}>
                 <b className={s.cardTitle}>{o.label}</b>
-                <p className={s.cardSub}>{facts.slice(0, 3).join(' · ') || o.detail}</p>
+                <p className={s.cardSub}>{o.day && MULTI_STEPS.has(step) ? `Day ${o.day} · ` : ''}{subline.join(' · ') || o.detail}</p>
                 <RatingLine rating={media?.rating ?? null} />
                 <div className={s.cardPrice}>
                   {r.usd !== null ? (
@@ -485,30 +615,45 @@ export function ChoiceCards({
                           {r.priceKind === 'estimate' ? '~' : ''}
                           {formatUsd(r.usd)}
                         </strong>
-                        <span className={r.priceKind === 'live' ? s.liveTag : s.estTag}>{r.priceKind === 'live' ? (kind === 'flight' ? 'Live fare' : 'Live price') : 'Estimate'}</span>
+                        <span className={tag === 'Live' ? s.liveTag : s.estTag}>{tag}</span>
                       </span>
                       <small>
                         {trip ? `for ${partyLine(trip)}` : 'whole party'}
                         {people > 1 ? ` · ${formatUsd(Math.round(r.usd / people))} each` : ''}
+                        {cheapest !== null ? ` · ${over > 0 ? `+${formatUsd(over)} vs cheapest` : 'lowest here'}` : ''}
                       </small>
-                      {cheapest !== null && <small>{over > 0 ? `+${formatUsd(over)} vs cheapest` : 'Lowest price here'}</small>}
+                      <small>
+                        {sourceLine(r)}. {feesLine(r)}.
+                      </small>
                     </>
                   ) : (
                     <small>{media?.priceLevel ? `Price level ${media.priceLevel}` : 'No price yet'}</small>
                   )}
+                  {terms && <small>{terms}</small>}
                 </div>
-                <button type="button" className={s.selectBtn} disabled={off} onClick={() => onPick(r)} aria-pressed={picked} aria-label={`Choose ${o.label}`}>
-                  {picked ? 'Chosen' : 'Choose'}
-                </button>
+                <div className={s.cardActs}>
+                  <button type="button" className={s.selectBtn} disabled={off} onClick={() => onPick(r, { photo: keep(r) })} aria-pressed={picked} aria-label={`Choose ${o.label}`}>
+                    {picked ? 'Chosen' : 'Choose'}
+                  </button>
+                  {link ? <BookButton link={link} what={o.label} onBooked={onBooked} /> : step in PAID_LATER && <small className={s.noBook}>{PAID_LATER[step]}</small>}
+                </div>
                 <details className={s.cardMore}>
                   <summary>
                     Details <ChevronDown size={14} aria-hidden />
                   </summary>
                   {o.detail && <p>{o.detail}</p>}
-                  {r.usd !== null && <p>{priceLine(r)}</p>}
+                  {r.activity && r.activitiesSource && r.usd !== null && (
+                    <p>
+                      Viator&apos;s lowest price is {usdCents(r.activity.fromPriceUsd ?? 0)} per person, times {r.activitiesSource.travelers}
+                      {r.activitiesSource.childAges?.length ? '. Child prices may differ' : ''}.
+                    </p>
+                  )}
+                  {link?.hint && <p>{link.hint}</p>}
+                  {link?.offer && <p>{link.offer}</p>}
                   {taName && TA_CATEGORY[kind] && (
                     <TripadvisorFoldout name={taName} city={o.city ?? r.activitiesSource?.city ?? ''} category={TA_CATEGORY[kind]} planKey={planKey} />
                   )}
+                  <OtherPlaces links={others} trip={trip} step={step} />
                 </details>
               </div>
             </article>
@@ -520,26 +665,90 @@ export function ChoiceCards({
           No {noTier.join(' or ')} option came back for this step{trip?.startDate ? ' and these dates' : ''}.
         </p>
       )}
-      {step === 'flights' && flights && !flights.live && <NoLiveFares flights={flights} affiliates={affiliates} />}
-      {step !== 'flights' && <StepLinks step={offer.step} city={stepCity} live={resolved.some((r) => r.activity)} affiliates={affiliates} />}
+      {step === 'flights' && flights && !flights.live && <p className={s.noFares}>No live fares for this route right now. These are planning estimates; the search button on each card shows real fares.</p>}
+      {testRates && !resolved.some((r) => r.priceKind === 'live') && <p className={s.noFares}>Live hotel prices aren&apos;t on yet (test data only, so we don&apos;t show it). These are planning estimates.</p>}
+      <Disclosure links={links.filter((l): l is BookItem => Boolean(l))} />
       <div className={s.choiceActions}>
-        {OWNABLE.has(step) && (
+        {offer.mode && (
+          <button type="button" className={s.chipSm} disabled={off} onClick={onKeep}>
+            {offer.mode === 'add' ? 'Done adding' : offer.keep ? `Keep ${offer.keep}` : 'Keep it as it was'}
+          </button>
+        )}
+        {OWNABLE.has(step) && offer.mode !== 'add' && (
           <button type="button" className={s.chipSm} disabled={off} onClick={onSkip}>
-            {step === 'arrival' ? "I'll do my own transfer" : 'Skip this step'}
+            {offer.mode === 'change' && MULTI_STEPS.has(step) ? 'Remove it' : step === 'arrival' ? "I'll do my own transfer" : 'Skip this step'}
           </button>
         )}
         {best && (
-          <button type="button" className={s.chipSm} disabled={off} onClick={() => onPick(best.pick, best.why)}>
+          <button type="button" className={s.chipSm} disabled={off} onClick={() => onPick(best.pick, { why: best.why, photo: keep(best.pick) })}>
             You pick
+          </button>
+        )}
+        {previous && !offer.mode && (
+          <button type="button" className={s.chipSm} disabled={off} onClick={onPrevious} aria-label={`Change previous step: ${previous}`}>
+            Change previous step
           </button>
         )}
         <button type="button" className={s.chipSm} disabled={off} onClick={onSomethingElse}>
           Something else…
         </button>
+        {canBuild && !offer.mode && (
+          <button type="button" className={s.chipSm} disabled={off} onClick={onBuild}>
+            Just build it
+          </button>
+        )}
       </div>
       {ask && !answered && (
         <QuickAnswers key={`${ask}-${trip?.children ?? 0}`} ask={ask} adults={trip?.adults ?? 2} children={trip?.children ?? 0} busy={busy} onAnswer={onAnswer} />
       )}
+    </div>
+  );
+}
+
+/**
+ * The last step: extras that have a tracked link right now. No price is
+ * known for them, so none is shown and none joins the total.
+ */
+export function ExtrasStep({ extras, chosen, busy, onToggle, onDone, onBooked }: { extras: Extra[]; chosen: Set<string>; busy: boolean; onToggle: (x: Extra) => void; onDone: () => void; onBooked?: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const el = document.activeElement;
+    if (!(el instanceof HTMLTextAreaElement && el.value.trim())) heading.current?.focus({ preventScroll: true });
+  }, []);
+  const n = extras.filter((x) => chosen.has(x.label)).length;
+  return (
+    <div className={s.options} role="region" aria-label="Anything extra for the trip?">
+      <h3 ref={heading} tabIndex={-1}>
+        Anything extra for the trip?
+      </h3>
+      <div className={s.cardRow} data-count={extras.length}>
+        {extras.map((x, i) => {
+          const on = chosen.has(x.label);
+          return (
+            <article key={x.label} className={`${s.choiceCard} ${on ? s.choiceOn : ''}`} style={{ ['--i' as string]: i }}>
+              <div className={s.cardBody}>
+                <b className={s.cardTitle}>{x.label}</b>
+                <p className={s.cardSub}>{x.detail}</p>
+                <div className={s.cardPrice}>
+                  <small>Price on {x.link.provider}. Not part of your total.</small>
+                </div>
+                <div className={s.cardActs}>
+                  <button type="button" className={s.selectBtn} disabled={busy} aria-pressed={on} aria-label={`${on ? 'Remove' : 'Choose'} ${x.label}`} onClick={() => onToggle(x)}>
+                    {on ? 'Added' : 'Choose'}
+                  </button>
+                  <BookButton link={x.link} what={x.label} onBooked={onBooked} />
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <Disclosure links={extras.map((x) => x.link)} />
+      <div className={s.choiceActions}>
+        <button type="button" className={s.smallBtn} disabled={busy} onClick={onDone}>
+          {n ? 'Show my final plan' : 'No extras, show my final plan'}
+        </button>
+      </div>
     </div>
   );
 }

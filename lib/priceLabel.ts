@@ -1,0 +1,58 @@
+// The words next to a price (Dec 19, 2026): Live, Cached or Estimate, where
+// it came from, what it includes and what the source says about
+// cancelling. Silence from the source is said as silence.
+import { checkedLabel } from './checkedLabel';
+import type { ChosenItem } from './tripPlan';
+
+/** A live price older than this is shown as Cached until it is checked again. */
+export const LIVE_FOR_MS = 30 * 60 * 1000;
+
+type Priced = { usd: number | null; priceKind: ChosenItem['priceKind']; source: string | null; checkedAt: string | null };
+export type PriceTag = 'Live' | 'Cached' | 'Estimate';
+
+export function priceTag(p: Priced, now = Date.now()): PriceTag | null {
+  if (p.usd === null || p.priceKind === 'none') return null;
+  if (p.priceKind === 'estimate') return 'Estimate';
+  const at = p.checkedAt ? Date.parse(p.checkedAt) : NaN;
+  return Number.isFinite(at) && now - at <= LIVE_FOR_MS ? 'Live' : 'Cached';
+}
+
+/** "Live · LetsFG live fares, checked today 10:02" / "Estimate · Fujin AI" */
+export function sourceLine(p: Priced, now = Date.now()): string {
+  const tag = priceTag(p, now);
+  if (!tag) return 'No price yet';
+  if (tag === 'Estimate') return p.source && !/estimate/i.test(p.source) ? `Estimate. ${p.source}` : 'Estimate by Fujin AI, not a quote';
+  return `${tag} price from ${(p.source ?? 'the partner').replace(/ live (fares|rates)$/i, '')}${p.checkedAt ? `, ${checkedLabel(p.checkedAt)}` : ''}`;
+}
+
+export function feesLine(p: Priced): string {
+  if (p.usd === null) return '';
+  return p.priceKind === 'estimate' ? 'Taxes and fees may be extra' : 'Taxes and fees: not stated by source';
+}
+
+/** What the picks cover and what they leave out: shown before the plan. */
+export function coverage(chosen: ChosenItem[], nights: number): { covered: string; not: string } {
+  const real = chosen.filter((c) => !c.own && c.step !== 'extras');
+  const n = (step: string) => real.filter((c) => c.step === step).length;
+  const many = (count: number, one: string, more = `${one}s`) => (count ? `${count} ${count === 1 ? one : more}` : '');
+  const covered = [
+    n('arrival') && 'airport transfer',
+    n('flights') && 'flights',
+    n('stay') && (nights ? many(nights, 'night') : 'your stay'),
+    many(n('activities'), 'activity', 'activities'),
+    n('cruise') && 'cruise',
+    many(n('food'), 'meal or food stop', 'meals or food stops'),
+    n('ground') && 'travel between places',
+  ].filter(Boolean) as string[];
+  const not = [
+    !n('arrival') && 'airport transfer',
+    !n('flights') && 'flights',
+    !n('stay') && 'stays',
+    n('food') ? 'other meals' : 'meals',
+    'city transport and tips',
+    'checked bags unless the airline says so',
+    'travel insurance and visas',
+  ].filter(Boolean) as string[];
+  const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  return { covered: covered.length ? list(covered) : 'nothing yet', not: list(not) };
+}

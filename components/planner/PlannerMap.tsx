@@ -8,8 +8,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, ZoomControl, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { formatUsd, plausiblePin, type TripPlan } from '../../lib/tripPlan';
-import { commissionDisclosure, viatorSearchUrl, type AffiliateConfig } from '../../lib/bookLinks';
+import { formatUsd, plausiblePin, type ChosenItem, type TripPlan } from '../../lib/tripPlan';
+import type { PlanLine } from '../../lib/planAssembly';
+import { BookButton, PriceMark } from './ChoiceFlow';
 import type { PlaceCard } from '../../lib/placeCards';
 import { dayColor } from './dayColors';
 import s from './Planner.module.css';
@@ -80,7 +81,7 @@ function Fit({ points, focus, pins }: { points: [number, number][]; focus: Focus
 }
 
 /** A tapped pin: photo and rating from their own sources, and what to do next. */
-function PlaceMini({ pin, affiliates, onSwap }: { pin: Pin; affiliates: AffiliateConfig; onSwap?: (text: string) => void }) {
+function PlaceMini({ pin, line, onSwap, onBooked }: { pin: Pin; line: PlanLine | null; onSwap?: (item: ChosenItem) => void; onBooked?: () => void }) {
   const [card, setCard] = useState<PlaceCard | null>(null);
   const name = pin.place || pin.title;
   useEffect(() => {
@@ -122,16 +123,15 @@ function PlaceMini({ pin, affiliates, onSwap }: { pin: Pin; affiliates: Affiliat
         </small>
       )}
       <div className={s.miniActs}>
-        <a href={viatorSearchUrl(`${name}${pin.city && !name.includes(pin.city) ? ` ${pin.city}` : ''}`)} target="_blank" rel="noopener noreferrer sponsored" data-source="viator" title={commissionDisclosure('viator', affiliates)}>
-          Find tickets on Viator
-        </a>
-        {onSwap && (
-          <button type="button" onClick={() => onSwap(`Swap ${pin.title} on day ${pin.day} for something else`)}>
-            Swap it
+        {line?.item && <PriceMark item={line.item} />}
+        {line?.link && <BookButton link={line.link} what={pin.title} className={s.miniBook} onBooked={onBooked} />}
+        {onSwap && line?.item && (
+          <button type="button" onClick={() => line.item && onSwap(line.item)}>
+            Change
           </button>
         )}
       </div>
-      <small>We may earn a commission. It costs you nothing extra.</small>
+      {line?.link && <small>{line.link.disclosure}</small>}
     </div>
   );
 }
@@ -142,23 +142,26 @@ export default function PlannerMap({
   focus,
   dark,
   wheel = false,
-  affiliates = {},
+  lineOf,
   onPin,
   onSwap,
+  onBooked,
 }: {
   trip: TripPlan;
   day: number | null;
   focus: Focus;
   dark: boolean;
   wheel?: boolean;
-  affiliates?: AffiliateConfig;
+  lineOf: (key: PinKey) => PlanLine | null;
   onPin?: (key: PinKey | null, tapped: boolean) => void;
-  onSwap?: (text: string) => void;
+  onSwap?: (item: ChosenItem) => void;
+  onBooked?: () => void;
 }) {
   const pins = useMemo(() => {
     const out: Pin[] = [];
     for (const d of trip.days) {
       let n = 0;
+      // The number on a pin is its place in the day's list.
       for (const [i, a] of d.activities.entries()) {
         if (a.lat === null || a.lng === null) continue;
         if (!plausiblePin(trip, { lat: a.lat, lng: a.lng })) continue; // a coordinate slip, not a place
@@ -172,8 +175,9 @@ export default function PlannerMap({
   const visible = day ? pins.filter((p) => p.day === day) : pins;
   const fitPoints: [number, number][] = visible.length ? visible.map((p) => [p.lat, p.lng]) : trip.stops.map((x) => [x.lat, x.lng]);
   const days = Array.from(new Set(pins.map((p) => p.day)));
-  const stay = (trip.chosen ?? []).find((c) => c.step === 'stay' && !c.own && c.usd !== null);
-  const stayStop = stay ? trip.stops.find((x) => x.city === stay.city) ?? trip.stops[0] : undefined;
+  const stays = (trip.chosen ?? [])
+    .filter((c) => c.step === 'stay' && !c.own && c.usd !== null)
+    .map((c) => ({ c, stop: trip.stops.find((x) => x.city === c.city) ?? (trip.stops.length === 1 ? trip.stops[0] : undefined) }));
 
   return (
     <MapContainer center={[20, 0]} zoom={2} zoomControl={false} style={{ height: '100%', width: '100%' }} scrollWheelZoom={wheel}>
@@ -193,12 +197,15 @@ export default function PlannerMap({
             <Popup>{x.city}</Popup>
           </Marker>
         ))}
-      {stay && stayStop && (
-        <Marker
-          position={[stayStop.lat, stayStop.lng]}
-          interactive={false}
-          icon={L.divIcon({ className: '', html: `<span class="${s.priceTag}">Stay ${stay.priceKind === 'estimate' ? '~' : ''}${formatUsd(stay.usd)}</span>`, iconSize: [0, 0], iconAnchor: [0, 48] })}
-        />
+      {stays.map(({ c, stop }) =>
+        stop ? (
+          <Marker
+            key={`stay-${stop.city}`}
+            position={[stop.lat, stop.lng]}
+            interactive={false}
+            icon={L.divIcon({ className: '', html: `<span class="${s.priceTag}">Stay ${c.priceKind === 'estimate' ? '~' : ''}${formatUsd(c.usd)}</span>`, iconSize: [0, 0], iconAnchor: [0, 48] })}
+          />
+        ) : null
       )}
       {days.map((d) => {
         const line = pins.filter((p) => p.day === d).map((p) => [p.lat, p.lng] as [number, number]);
@@ -218,7 +225,7 @@ export default function PlannerMap({
             eventHandlers={{ click: () => onPin?.(p.key, true), mouseover: () => onPin?.(p.key, false), mouseout: () => onPin?.(null, false) }}
           >
             <Popup minWidth={200} maxWidth={220}>
-              <PlaceMini pin={p} affiliates={affiliates} onSwap={onSwap} />
+              <PlaceMini pin={p} line={lineOf(p.key)} onSwap={onSwap} onBooked={onBooked} />
             </Popup>
           </Marker>
         );

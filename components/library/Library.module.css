@@ -114,3 +114,6 @@
 .sortRow button { border: 1px solid var(--line); background: var(--card); color: var(--ink); font-weight: 700; font-size: 13px; padding: 6px 13px; border-radius: 999px; cursor: pointer; }
 .sortRow button:hover { border-color: var(--ink); }
 .sortRow .sortOn { background: var(--ink); color: var(--card); border-color: var(--ink); }
+
+/* a plan line's own booking link (Dec 19, 2026) */
+.lineLink { display: inline-flex; align-items: center; min-height: 36px; font-weight: 700; }

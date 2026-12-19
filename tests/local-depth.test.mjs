@@ -340,7 +340,7 @@ test('day guide wiring: route + component + privacy', () => {
   for (const s of ['Wikimedia Commons', '(CC BY-SA)', 'Ticketmaster ·', 'not rated here', 'estimates from straight-line distance', 'Google Maps', 'checkedLabel(']) {
     assert.ok(ui.includes(s), s);
   }
-  assert.match(src('../components/planner/TripCard.tsx'), /<DayGuide trip=\{trip\} day=\{d\}/);
+  assert.match(src('../components/planner/TripCard.tsx'), /<DayGuide trip=\{onMap\} day=\{day\}/);
   const privacy = src('../app/privacy/page.tsx');
   assert.match(privacy, /Open-Meteo, Ticketmaster, Foursquare and OpenStreetMap/);
 });

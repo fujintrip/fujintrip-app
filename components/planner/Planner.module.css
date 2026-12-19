@@ -170,31 +170,17 @@
 
 /* day cards — collapsed to a line, open on tap */
 .days { display: flex; flex-direction: column; gap: 8px; }
-.day { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; transition: box-shadow .2s, border-color .2s; }
-.dayOpen { border-color: var(--day); box-shadow: 0 12px 30px -20px rgba(25, 30, 59, .5); }
-.dayHead { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; border: 0; background: transparent; color: var(--ink); font: inherit; padding: 14px 16px; cursor: pointer; }
-.dayHead:disabled { cursor: default; }
 .dayNum { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 11px; background: var(--day); color: #fff; font: 800 15px var(--font-display), system-ui; }
 .dayHeadText { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .dayKicker { font-size: 12px; color: var(--muted); font-weight: 600; }
 .dayHeadText b { font: 700 16px/1.3 var(--font-display), system-ui; letter-spacing: -.01em; }
 .dayHeadText small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
-.dayBody { padding: 0 16px 10px; animation: rise .3s ease-out both; }
 .daySummary { margin: 0 0 4px; color: var(--muted); font-size: 14.5px; }
-.timeline { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
-.act { display: grid; grid-template-columns: 58px 34px 1fr; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line-soft); }
-.actTime { font-size: 13px; font-weight: 700; color: var(--muted); padding-top: 6px; font-variant-numeric: tabular-nums; }
-.actIcon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--surface); font-size: 16px; }
-.actBody { min-width: 0; }
 .actPlace { display: inline-block; font-size: 13px; color: var(--link); text-decoration: none; margin-top: 1px; }
 .actPlace:hover { text-decoration: underline; }
-.actBody p { margin: 4px 0 0; font-size: 14px; color: var(--ink); opacity: .85; }
-.actChips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.actChips span { font-size: 12px; font-weight: 600; background: var(--surface); color: var(--muted); padding: 2px 8px; border-radius: 999px; }
-.actChips:empty { display: none; }
 
 /* fold-out panels (closed until opened) */
-.folds, .bookList { display: flex; flex-direction: column; gap: 8px; }
+.folds { display: flex; flex-direction: column; gap: 8px; }
 .fold, .guide.guide { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 0; }
 .fold > summary, .guide.guide > summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; }
 .fold > summary::-webkit-details-marker { display: none; }
@@ -203,7 +189,7 @@
 .foldText b { font: 700 15.5px var(--font-display), system-ui; }
 .foldText small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .foldChevron { flex-shrink: 0; color: var(--muted); font-size: 22px; line-height: 1; transition: transform .2s; }
-.fold[open] > summary .foldChevron, .guide[open] > summary .foldChevron, .dayOpen .dayHead .foldChevron { transform: rotate(90deg); }
+.fold[open] > summary .foldChevron, .guide[open] > summary .foldChevron { transform: rotate(90deg); }
 .foldBody { padding: 2px 16px 16px; display: flex; flex-direction: column; gap: 12px; animation: rise .3s ease-out both; }
 .foldBody > * { margin-top: 0; margin-bottom: 0; }
 .guide.guide > :not(summary) { padding-left: 16px; padding-right: 16px; }
@@ -217,7 +203,6 @@
 .reviewTrips small { color: var(--muted); font-size: 12.5px; }
 
 /* booking */
-.bookMeta { margin: 0; color: var(--muted); font-size: 13.5px; }
 .liveTag, .testTag { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
 .liveTag { background: var(--success-soft); color: var(--success); }
 .testTag { background: var(--warn-bg); color: var(--warn-ink); }
@@ -227,7 +212,6 @@
 .offerList small { color: var(--muted); font-size: 12.5px; }
 .offerPrice { text-align: right; font: 800 17px var(--font-display), system-ui; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .offerPrice small { display: block; font: 500 11.5px var(--font-body), system-ui; }
-.offerNone { display: block; margin-top: 4px; font: 500 11.5px var(--font-body), system-ui; color: var(--muted); }
 .bookBtn { display: inline-block; background: var(--brand); color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 10px 16px; border-radius: 999px; }
 .bookBtn:hover { background: var(--brand-hover); }
 
@@ -346,7 +330,7 @@
 .dgSocial figure { margin: 0; }
 
 /* clean-interface round: panels inside fold-outs */
-.foldBody .fineprint, .bookList .fineprint { text-align: left; margin: 0; }
+.foldBody .fineprint { text-align: left; margin: 0; }
 .foldBody .sources, .foldBody .videos { gap: 8px; }
 .dayGuide.dayGuide { margin: 4px 0 0; border-radius: 18px; }
 .unlockCard { margin-top: 4px; }
@@ -362,12 +346,6 @@
 .quietLinks a:hover { color: var(--ink); }
 
 /* Book it + Eat like a local (Dec 16, 2026) */
-.bookIntro { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
-.bookStep { border-top: 1px solid var(--line); padding: 12px 0 4px; }
-.bookStep:first-of-type { border-top: 0; }
-.bookCity + .bookCity { margin-top: 12px; }
-.bookHints { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
-.bookMissing { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 .eatList { display: grid; gap: 14px; }
 .eatCity { border-top: 1px solid var(--line); padding-top: 10px; }
 .eatCity:first-child { border-top: 0; padding-top: 0; }
@@ -456,27 +434,48 @@
 .cardPrice .num { font-size: 19px; }
 .estTag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--est-soft); color: var(--est); font-size: 11.5px; font-weight: 600; }
 .priceTop .liveTag { padding: 2px 8px; font-size: 11.5px; }
-.selectBtn { width: 100%; min-height: 44px; margin-top: 4px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--brand); color: #fff; font: 700 14px var(--font-body), system-ui; cursor: pointer; transition: background .15s, transform .12s; }
+.cardActs { display: grid; gap: 8px; margin-top: 4px; }
+.cardBook { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px 14px; border: 1.5px solid var(--line); border-radius: 999px; color: var(--link); font-size: 14px; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; }
+.cardBook:hover { border-color: var(--link); }
+.noBook { display: grid; place-items: center; min-height: 44px; color: var(--muted); font-size: 12.5px; text-align: center; }
+.disclosure { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.others { display: grid; gap: 0; margin: 4px 0 8px; }
+.others a { display: inline-flex; align-items: center; min-height: 36px; color: var(--link); font-weight: 600; text-decoration: none; }
+.others a:hover { text-decoration: underline; }
+.carousel { position: relative; }
+.carPrev, .carNext { position: absolute; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: #1f1a17; cursor: pointer; }
+.carPrev { left: 0; }
+.carNext { right: 0; }
+.carPrev::before, .carNext::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: rgba(255, 252, 247, .9); }
+.carPrev svg, .carNext svg { position: relative; }
+.carDots { position: absolute; left: 12px; bottom: 11px; display: flex; gap: 4px; }
+.carDots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .55); box-shadow: 0 0 2px rgba(0, 0, 0, .5); }
+.carDots .carDotOn { background: #fff; }
+.carousel[data-photos='0'] .cardMedia figcaption, .carousel[data-photos='1'] .cardMedia figcaption { max-width: calc(100% - 12px); }
+.carousel .cardMedia figcaption { max-width: 62%; }
+.selectBtn { width: 100%; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--brand); color: #fff; font: 700 14px var(--font-body), system-ui; cursor: pointer; transition: background .15s, transform .12s; }
 .selectBtn:hover:not(:disabled) { background: var(--brand-hover); }
 .cardMore { font-size: 13px; color: var(--muted); }
 .cardMore summary { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; cursor: pointer; list-style: none; font-weight: 600; }
-.cardMore summary::-webkit-details-marker, .stepLinks summary::-webkit-details-marker, .stepLine summary::-webkit-details-marker, .lazyFold summary::-webkit-details-marker, .quickMore summary::-webkit-details-marker { display: none; }
-.cardMore[open] summary svg, .stepLinks[open] summary svg { transform: rotate(180deg); }
+.cardMore summary::-webkit-details-marker, .lazyFold summary::-webkit-details-marker, .quickMore summary::-webkit-details-marker { display: none; }
+.cardMore[open] summary svg { transform: rotate(180deg); }
 .cardMore p { margin: 0 0 6px; line-height: 1.45; }
 .choiceActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .quietLine, .noFares { margin: 12px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .noFares a { color: var(--link); font-weight: 600; }
-.stepLinks { margin-top: 12px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
-.stepLinks summary { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; cursor: pointer; list-style: none; }
-.stepLinks ul { margin: 2px 0 8px; padding: 0; list-style: none; }
-.stepLinks li a { display: inline-flex; align-items: center; min-height: 36px; color: var(--link); font-weight: 600; }
 .searching { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; color: var(--muted); font-size: 14.5px; }
 .ghostCard { pointer-events: none; }
 .bone { display: block; height: 14px; border-radius: 7px; }
 .boneShort { width: 60%; }
 .bonePrice { width: 45%; height: 22px; margin-top: 12px; }
 
-.chosenLine { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 16px 6px 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); font-size: 14.5px; animation: rise .25s ease-out both; }
+.chosenLine { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 14px 8px 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); font-size: 14.5px; animation: rise .25s ease-out both; }
+.chosenActs { display: flex; align-items: center; gap: 4px 12px; flex-shrink: 0; }
+.chosenActs .lineBook { margin: 0; }
+.thumb { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; background: var(--accent-soft); color: var(--accent-text); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.priceMark { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; }
+.priceMark .liveTag, .priceMark .estTag { padding: 1px 7px; font-size: 11px; }
 .chosenCheck { flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--success-soft); color: var(--success); }
 .chosenText { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
 .chosenText b { font-weight: 600; }
@@ -534,19 +533,10 @@
 .mini small { color: #6a6058; font-size: 12px; }
 .miniActs { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .miniActs a, .miniActs button { min-height: 36px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: #b23a0b !important; font: 600 13px var(--font-body), system-ui; text-decoration: none; cursor: pointer; }
-.stepLines { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.stepLine { display: flex; align-items: flex-start; gap: 10px; border-bottom: 1px solid var(--line); }
-.stepLine details { flex: 1; min-width: 0; }
-.stepLine summary { display: flex; align-items: center; gap: 12px; min-height: 64px; cursor: pointer; list-style: none; }
-.stepMore { padding: 0 0 14px 46px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
-.stepMore p { margin: 0 0 8px; }
 .lineBook { flex-shrink: 0; display: inline-flex; align-items: center; min-height: 44px; margin: 10px 0; padding: 0 14px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 13.5px; font-weight: 700; text-decoration: none; }
-.alignStart { align-self: flex-start; }
-.act { border-radius: 10px; transition: background .2s; }
 .actOn { background: var(--accent-soft); }
 .actTitle { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; font: 600 15px/1.4 var(--font-body), system-ui; }
 button.actTitle { cursor: pointer; }
-.actIcon { color: var(--muted); }
 .lazyFold { margin-top: 8px; border-top: 1px solid var(--line-soft); }
 .lazyFold summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 44px; cursor: pointer; list-style: none; font-size: 14px; color: var(--link); }
 .lazyFold summary small { color: var(--muted); font-size: 12.5px; }
@@ -579,6 +569,28 @@ button.actTitle { cursor: pointer; }
   .choiceCard:hover { transform: translateY(-2px); box-shadow: var(--sh-lift); }
   .choiceCard:hover .cardMedia img, .readyCard:hover .readyPhoto img { transform: scale(1.03); }
 }
+.warnText { color: var(--danger) !important; font-weight: 600; }
+/* the plan made of picks: one bookable line each */
+.planDay { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); }
+.planDayHead { display: flex; align-items: center; gap: 12px; }
+.planDay .dayNum { background: var(--day); color: #fff; }
+.dayWeather { margin-left: auto; text-align: right; font-size: 13.5px; font-weight: 600; }
+.dayWeather small { display: block; color: var(--muted); font-weight: 400; }
+.planLines { margin: 0; padding: 0; list-style: none; }
+.planLine { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; padding: 12px 6px; border-top: 1px solid var(--line-soft); border-radius: 10px; transition: background .2s; }
+.lineMain { min-width: 0; }
+.lineMain p { margin: 2px 0; font-size: 13.5px; line-height: 1.45; }
+.lineMain small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.lineMain .lineTime { color: var(--accent-text); font-weight: 600; }
+.lineSide { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 220px; text-align: right; }
+.lineSide .lineBook { margin: 2px 0 0; }
+.lineSide small { color: var(--muted); font-size: 12.5px; }
+.lineEdits { display: flex; gap: 14px; }
+.ideaList { margin: 0; padding: 0; list-style: none; }
+.ideaList li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.ideaList small { display: block; color: var(--muted); font-size: 12.5px; }
+.miniActs .miniBook { font-weight: 700; }
+
 @media (max-width: 760px) {
   .readyGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px; }
   .how, .whyList { grid-template-columns: 1fr; gap: 14px; }
@@ -601,7 +613,7 @@ button.actTitle { cursor: pointer; }
   .tripBarMain { flex: 1 1 100%; order: 0; padding: 4px 6px 0 0; }
   .dots { gap: 0; justify-content: space-between; font-size: 11px; }
   .tripBarTotal { flex: 1; text-align: left; display: flex; align-items: baseline; gap: 7px; }
-  .tripBarSlim .tripBarMain { display: none; }
+  .tripBarSlim .tripBarMain small, .tripBarSlim .dots { display: none; }
   .tripBarSlim .barBtn { min-height: 44px; }
   .dock .fineprint { font-size: 11px; }
   .hero { min-height: 220px; padding: 18px; }
@@ -609,7 +621,6 @@ button.actTitle { cursor: pointer; }
   .mapBox { height: 300px; }
   .rung { gap: 10px; padding: 12px 13px; }
   .rungPick { padding: 11px 12px; }
-  .act { grid-template-columns: 46px 30px 1fr; gap: 8px; }
   button.actTitle { min-height: 44px; margin: -11px 0 -4px; }
   .linkBtnBtn, .linkBtn { min-height: 44px; }
   .userMsg { max-width: 88%; }
@@ -618,9 +629,14 @@ button.actTitle { cursor: pointer; }
   .sheetSmall { height: auto; }
   .mapDialog { height: 100dvh; border-radius: 0; }
   .mapDialog .dialogIn { padding: 0; }
-  .chosenLine { gap: 9px; padding: 6px 10px; }
-  .stepLine { flex-wrap: wrap; gap: 0; }
-  .stepLine details { flex: 1 1 100%; }
+  .chosenLine { flex-wrap: wrap; gap: 6px 10px; padding: 8px 10px; }
+  .chosenActs { flex: 1 1 100%; justify-content: flex-end; }
+  .planDay { padding: 14px 12px; }
+  .planLine { grid-template-columns: 44px minmax(0, 1fr); padding: 12px 2px; }
+  .planLine .thumb { width: 44px; height: 44px; }
+  .lineSide { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; max-width: none; text-align: left; gap: 2px 12px; }
+  .planLine .priceMark { flex-direction: row; align-items: center; gap: 6px; }
+  .tripBarTotal { flex-wrap: wrap; row-gap: 0; }
   .lineBook { margin: 0 0 12px 46px; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -3,6 +3,7 @@
 // AI's planning estimate, or no price. Sandbox / test rates never price a
 // choice, and non-USD amounts are never shown as dollars.
 import type { ActivitiesResult, ActivityCard, FlightCard, FlightsResult, OfferedOption, StayCard, StaysResult } from './plannerAgent';
+import type { ChosenItem, KeptPhoto } from './tripPlan';
 
 /** What a card resolves to: the live offer behind it, or the AI's estimate. */
 export type ResolvedOption = {
@@ -98,4 +99,39 @@ export function missingTiers(ordered: ResolvedOption[]): string[] {
   )
     .filter(([k]) => !have.has(k))
     .map(([, name]) => name);
+}
+
+/** Three cards: when a fourth came, the cheapest, the Best value one and the dearest stay. */
+export function topThree(ordered: ResolvedOption[]): ResolvedOption[] {
+  if (ordered.length <= 3) return ordered;
+  const pick = (t: OfferedOption['tier']) => ordered.find((r) => r.option.tier === t);
+  const named = [pick('cheapest'), pick('best'), pick('premium')].filter((r): r is ResolvedOption => Boolean(r));
+  const rest = ordered.filter((r) => !named.includes(r));
+  const keep = new Set([...named, ...rest].slice(0, 3));
+  return ordered.filter((r) => keep.has(r));
+}
+
+/** The pick a card becomes: label, price, source and the live offer's own link. */
+export function chosenFrom(step: string, r: ResolvedOption, extra: { why?: string; city?: string | null; photo?: KeptPhoto; terms?: string } = {}): ChosenItem {
+  const o = r.option;
+  return {
+    step,
+    label: o.label,
+    usd: r.usd,
+    priceKind: r.priceKind,
+    source: r.source,
+    checkedAt: r.checkedAt,
+    bookUrl: r.flight?.bookUrl ?? r.activity?.bookUrl ?? null,
+    city: extra.city ?? o.city ?? null,
+    place: o.place ?? null,
+    own: false,
+    ...(o.kind ? { kind: o.kind } : {}),
+    ...(o.tier ? { tier: o.tier } : {}),
+    ...(o.day ? { day: o.day } : {}),
+    ...(typeof o.lat === 'number' && typeof o.lng === 'number' ? { lat: o.lat, lng: o.lng } : {}),
+    ...(o.facts?.length ? { facts: o.facts } : {}),
+    ...(extra.terms ? { terms: extra.terms } : {}),
+    ...(extra.why ? { why: extra.why } : {}),
+    ...(extra.photo ? { photo: extra.photo } : {}),
+  };
 }

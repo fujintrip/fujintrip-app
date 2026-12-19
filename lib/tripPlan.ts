@@ -84,7 +84,48 @@ export type ChosenItem = {
   tier?: 'cheapest' | 'best' | 'premium';
   terms?: string; // what the source says on bags / cancellation
   why?: string; // "You pick": the reason in one line
+  kind?: string; // card kind (stay, activity, restaurant…): its icon and photo lookup
+  day?: number; // the plan day it belongs to, when known
+  lat?: number;
+  lng?: number;
+  facts?: string[];
+  // Only photos we may keep: Wikimedia Commons or the Viator product's own.
+  photo?: KeptPhoto;
 };
+export type KeptPhoto = { url: string; source: 'Wikimedia Commons' | 'Viator'; credit: string | null; creditUrl: string | null; license: string | null };
+
+/** Steps where the traveler can choose more than one thing. */
+export const MULTI_STEPS = new Set(['activities', 'food', 'extras']);
+const low = (v: string | null | undefined) => (v ?? '').trim().toLowerCase();
+/**
+ * What one choice answers: one transfer, one set of flights, one stay per
+ * stop, any number of activities, meals and extras.
+ */
+export function slotOf(c: Pick<ChosenItem, 'step' | 'label' | 'city' | 'own'>): string {
+  if (c.step === 'stay') return `stay|${low(c.city)}`;
+  if (MULTI_STEPS.has(c.step) && !c.own) return `${c.step}|${low(c.label)}`;
+  return c.step;
+}
+
+/**
+ * Record a choice. It replaces what answered the same slot (or the given
+ * one, when the traveler is changing it); skipping a step clears its picks,
+ * and a pick clears an earlier skip.
+ */
+export function withChoice(chosen: ChosenItem[], item: ChosenItem, replacing?: string): ChosenItem[] {
+  const slot = slotOf(item);
+  const drop = (c: ChosenItem) => {
+    const s = slotOf(c);
+    if (s === slot || s === replacing) return true;
+    if (c.step !== item.step || !MULTI_STEPS.has(item.step)) return false;
+    return item.own || c.own;
+  };
+  const at = chosen.findIndex((c) => slotOf(c) === (replacing ?? slot));
+  const kept = chosen.filter((c) => !drop(c));
+  if (at < 0) return [...kept, item];
+  const before = chosen.slice(0, at).filter((c) => !drop(c)).length;
+  return [...kept.slice(0, before), item, ...kept.slice(before)];
+}
 
 export type TripPlan = {
   title: string;
@@ -97,6 +138,12 @@ export type TripPlan = {
   /** Each child's age (0–17), once the traveler said them; [] until then. */
   childAges?: number[];
   budget: BudgetLevel;
+  /** A budget the traveler named, whole party, USD. */
+  budgetUsd?: number;
+  /** Diets and allergies the traveler named ("vegetarian, no nuts"). */
+  dietary?: string;
+  /** Airport codes of the start and first city, looked up by the server. */
+  airports?: { from: string | null; to: string | null };
   pace: PaceLevel;
   stops: TripStop[];
   days: TripDay[];
@@ -253,6 +300,7 @@ export function sanitizeTrip(v: unknown): TripPlan | null {
     children: intIn(t.children, 0, 8, 0),
     ...childAgesOf(t),
     budget: oneOf(t.budget, BUDGET_LEVELS, 'mid'),
+    ...knownDetails(t),
     pace: oneOf(t.pace, PACE_LEVELS, 'moderate'),
     stops,
     days,
@@ -261,6 +309,30 @@ export function sanitizeTrip(v: unknown): TripPlan | null {
     food,
     ...(Array.isArray(t.chosen) ? { chosen: sanitizeChosen(t.chosen) } : {}),
   });
+}
+
+const IATA = /^[A-Z]{3}$/;
+// The budget, diet and airport codes: from update_trip or a stored plan.
+function knownDetails(t: Record<string, unknown>): Pick<TripPlan, 'budgetUsd' | 'dietary' | 'airports'> {
+  const usd = money(t.budget_usd ?? t.budgetUsd);
+  const diet = str(t.dietary, 120);
+  const a = obj(t.airports);
+  const code = (v: unknown) => (IATA.test(str(v, 3)) ? str(v, 3) : null);
+  const airports = { from: code(a.from), to: code(a.to) };
+  return { ...(usd ? { budgetUsd: usd } : {}), ...(diet ? { dietary: diet } : {}), ...(airports.from || airports.to ? { airports } : {}) };
+}
+
+/**
+ * What the traveler told us once is never lost because a later plan left it
+ * out: kids' ages, diet and budget ride along (a new trip keeps the party).
+ */
+export function carryDetails(prev: TripPlan | null, next: TripPlan): TripPlan {
+  if (!prev) return next;
+  const out = { ...next };
+  if (!out.childAges?.length && prev.childAges?.length && out.children === prev.children) out.childAges = prev.childAges;
+  if (!out.dietary && prev.dietary) out.dietary = prev.dietary;
+  if (!out.budgetUsd && prev.budgetUsd) out.budgetUsd = prev.budgetUsd;
+  return out;
 }
 
 // Children's ages from update_trip (child_ages) or a stored plan
@@ -297,6 +369,16 @@ export function reconcileTiers(tiers: TripTier[]): TripTier[] {
 }
 
 const PRICE_KINDS = ['live', 'estimate', 'none'] as const;
+const KEPT_PHOTO_HOST = /^https:\/\/([a-z0-9.-]+[.-])?(wikimedia\.org|viator\.com|tacdn\.com|media-cdn\.tripadvisor\.com)\//i;
+/** Google and Tripadvisor photos are never kept, whatever is sent. */
+export function keptPhoto(v: unknown): KeptPhoto | undefined {
+  const p = obj(v);
+  const url = str(p.url, 600);
+  if ((p.source !== 'Wikimedia Commons' && p.source !== 'Viator') || !KEPT_PHOTO_HOST.test(url)) return undefined;
+  const link = str(p.creditUrl, 600);
+  return { url, source: p.source, credit: str(p.credit, 160) || null, creditUrl: /^https:\/\//.test(link) ? link : null, license: str(p.license, 60) || null };
+}
+const MAX_CHOSEN = 80;
 export function sanitizeChosen(raw: unknown): ChosenItem[] {
   const seen = new Set<string>();
   return (Array.isArray(raw) ? raw : [])
@@ -322,10 +404,15 @@ export function sanitizeChosen(raw: unknown): ChosenItem[] {
         ...(c.tier === 'cheapest' || c.tier === 'best' || c.tier === 'premium' ? { tier: c.tier } : {}),
         ...(str(c.terms, 80) ? { terms: str(c.terms, 80) } : {}),
         ...(str(c.why, 120) ? { why: str(c.why, 120) } : {}),
+        ...(str(c.kind, 20) ? { kind: str(c.kind, 20) } : {}),
+        ...(typeof c.day === 'number' && c.day >= 1 && c.day <= 60 ? { day: Math.round(c.day) } : {}),
+        ...(lat(c.lat) !== null && lng(c.lng) !== null ? { lat: lat(c.lat) as number, lng: lng(c.lng) as number } : {}),
+        ...(Array.isArray(c.facts) && c.facts.some((f) => str(f, 60)) ? { facts: c.facts.map((f) => str(f, 60)).filter(Boolean).slice(0, 3) } : {}),
+        ...(keptPhoto(c.photo) ? { photo: keptPhoto(c.photo) } : {}),
       };
     })
-    .filter((c): c is ChosenItem => c !== null && !seen.has(c.step) && Boolean(seen.add(c.step)))
-    .slice(0, 12);
+    .filter((c): c is ChosenItem => c !== null && !seen.has(slotOf(c)) && Boolean(seen.add(slotOf(c))))
+    .slice(0, MAX_CHOSEN);
 }
 
 /**

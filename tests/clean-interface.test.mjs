@@ -61,7 +61,7 @@ test('live so far: only live, USD results — sandbox rates and other currencies
 test('agent prompt: remembers the trip, never re-asks answered slots, names real prices in the reply', () => {
   assert.match(SYSTEM_PROMPT, /Never ask again for something the traveler already told you/);
   assert.match(SYSTEM_PROMPT, /name the best two or three options in your reply with their price and source/);
-  assert.match(SYSTEM_PROMPT, /builds in place right under your reply/);
+  assert.match(SYSTEM_PROMPT, /put together by the page from what the traveler picked/);
   assert.doesNotMatch(SYSTEM_PROMPT, /trip panel beside the chat/, 'no split-screen language left');
   assert.match(src('../app/api/planner/route.ts'), /already settled unless the conversation shows they were only your defaults/);
 });
@@ -97,7 +97,7 @@ test('layout: one column, no split screen, no tabs, no mobile chat/trip switch',
 test('progressive reveal: blocks render only when their data exists, and fade in', () => {
   assert.match(planner, /ladder\.some\(\(t\) => t\.totalUsd !== null\) &&/);
   assert.match(planner, /\{hasMap && \(/);
-  assert.match(planner, /trip\.days\.length > 0 && \(/);
+  assert.match(planner, /plan\.fromPicks && plan\.open\.length > 0 && \(/);
   assert.match(planner, /\{hasExperience && \(/);
   assert.match(planner, /trip && m\.id === planAnchor && \(/, 'plan sits under the reply that built it');
   assert.match(css, /@keyframes rise/);
@@ -124,9 +124,8 @@ test('Fujin artwork: local public-domain Kōrin Wind God, credited on the page',
 // ---- honesty kept -------------------------------------------------------------
 
 test('book buttons: real links or an honest unavailable line', () => {
-  const book = src('../components/planner/BookAndEat.tsx');
-  assert.match(book, /No direct link — compare below/, 'offer without its own link says so');
-  assert.match(book, /\{o\.bookUrl \? \(/);
-  assert.match(book, /missing\.map\(\(m\) => m\.reason\)/, 'a step with no tracked partner says so');
+  const cards = src('../components/planner/ChoiceFlow.tsx');
+  assert.match(cards, /\{link \? <BookButton link=\{link\}/);
+  assert.match(cards, /PAID_LATER\[step\]/, 'a card with nothing to book says so');
   assert.ok(!planner.includes('href="#"'), 'no dead links');
 });

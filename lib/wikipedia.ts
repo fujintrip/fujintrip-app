@@ -82,6 +82,13 @@ export function parseCommonsImage(payload: unknown): WikiPhoto | null {
   return { url, author, license, licenseUrl: /^https?:\/\//.test(licenseUrl) ? licenseUrl : null, fileUrl };
 }
 
+/** JPEG files of an article, its lead picture first (REST media-list). */
+export function parseMediaList(payload: unknown, max = 8): string[] {
+  const items = rec(payload).items;
+  const list = (Array.isArray(items) ? items : []).map(rec).filter((i) => str(i.type) === 'image' && i.showInGallery !== false && /\.jpe?g$/i.test(str(i.title)));
+  return [...list.filter((i) => i.leadImage === true), ...list.filter((i) => i.leadImage !== true)].map((i) => str(i.title)).slice(0, max);
+}
+
 export function parseGeosearch(payload: unknown): NearbyLandmark[] {
   const list = rec(rec(payload).query).geosearch;
   if (!Array.isArray(list)) return [];
@@ -140,6 +147,23 @@ export async function landmarkInfo(name: string, fetchImpl: FetchImpl = fetch): 
       );
     }
     return { ...summary, photo, checkedAt: new Date().toISOString() };
+  });
+}
+
+/** More licensed photos from a place's own article, each with author and licence. */
+export async function landmarkGallery(title: string, fetchImpl: FetchImpl = fetch): Promise<WikiPhoto[]> {
+  const name = title.trim().slice(0, 120);
+  if (!name) return [];
+  return cached(`gal|${name.toLowerCase()}`, async () => {
+    const files = parseMediaList(await getJson(`${WIKI}/api/rest_v1/page/media-list/${encodeURIComponent(name.replace(/ /g, '_'))}`, fetchImpl));
+    if (!files.length) return [];
+    const r = await getJson(`${COMMONS}?action=query&prop=imageinfo&iiprop=extmetadata%7Curl&iiurlwidth=480&format=json&formatversion=2&titles=${encodeURIComponent(files.join('|'))}`, fetchImpl);
+    const pages = rec(rec(r).query).pages;
+    const byTitle = new Map((Array.isArray(pages) ? pages : []).map((p) => [str(rec(p).title).replace(/_/g, ' '), p]));
+    return files
+      .map((f) => byTitle.get(f.replace(/_/g, ' ')))
+      .map((p) => (p ? parseCommonsImage({ query: { pages: [p] } }) : null))
+      .filter((p): p is WikiPhoto => p !== null);
   });
 }
 

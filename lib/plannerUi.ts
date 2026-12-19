@@ -5,9 +5,10 @@
 import { BOOK_SOURCE_NAMES, type BookSource } from './bookLinks';
 import type { ResolvedOption } from './choices';
 import { nextStep } from './offerGuard';
+import { hasGround } from './railRoutes';
 import { chosenTotal, tripNights, type ChosenItem, type TripPlan } from './tripPlan';
 
-export type StepKey = 'arrival' | 'flights' | 'stay' | 'activities' | 'cruise' | 'food' | 'ground';
+export type StepKey = 'arrival' | 'flights' | 'stay' | 'activities' | 'cruise' | 'food' | 'ground' | 'extras';
 export const STEP_SHORT: Record<StepKey, string> = {
   arrival: 'Transfer',
   flights: 'Flights',
@@ -16,15 +17,16 @@ export const STEP_SHORT: Record<StepKey, string> = {
   cruise: 'Cruise',
   food: 'Eat',
   ground: 'Ground',
+  extras: 'Extras',
 };
 const STEP_ORDER = Object.keys(STEP_SHORT) as StepKey[];
 
-/** The steps this trip really has: ground only with two or more stops, cruise only once offered. */
+/** The steps this trip really has: ground only with two or more stops or a train onwards, cruise only once offered. */
 export function tripSteps(trip: TripPlan | null, chosen: ChosenItem[], offered: string | null = null): StepKey[] {
   const seen = new Set([...chosen.map((c) => c.step), offered]);
   return STEP_ORDER.filter((k) => {
-    if (k === 'cruise') return seen.has('cruise');
-    if (k === 'ground') return seen.has('ground') || (trip?.stops.length ?? 0) > 1;
+    if (k === 'cruise' || k === 'extras') return seen.has(k);
+    if (k === 'ground') return seen.has('ground') || hasGround(trip);
     return true;
   });
 }
@@ -100,7 +102,7 @@ export function termsOf(r: ResolvedOption): string {
   return '';
 }
 
-const STEP_WORD: Record<string, string> = { arrival: 'transfer', flights: 'flights', stay: 'stay', activities: 'activities', cruise: 'cruise', food: 'food', ground: 'ground transport' };
+const STEP_WORD: Record<string, string> = { arrival: 'transfer', flights: 'flights', stay: 'stay', activities: 'activities', cruise: 'cruise', food: 'food', ground: 'ground transport', extras: 'extras' };
 
 /**
  * One line on what a change did: "New dates. Flights and stay need a fresh
@@ -118,12 +120,29 @@ export function changeNote(prev: TripPlan | null, next: TripPlan, chosen: Chosen
   const reprice = picked.filter(hit).map((c) => c.step);
   const kept = picked.filter((c) => !hit(c)).map((c) => c.step);
   const what = [dates && 'dates', party && 'travelers', origin && 'start city'].filter(Boolean) as string[];
-  const words = (xs: string[]) => list(xs.map((x) => STEP_WORD[x] ?? x));
+  const words = (xs: string[]) => list([...new Set(xs)].map((x) => STEP_WORD[x] ?? x));
   const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
   const parts = [`New ${list(what)}`];
   if (reprice.length) parts.push(`${cap(words(reprice))} may cost more or less now`);
   if (kept.length) parts.push(`${cap(words(kept))} kept`);
-  return { text: `${parts.join('. ')}.`, reprice };
+  return { text: `${parts.join('. ')}.`, reprice: [...new Set(reprice)] };
+}
+
+/** What swapping or adding one pick did, in the traveler's words. */
+export function pickNote(before: ChosenItem[], after: ChosenItem[], item: ChosenItem, adding: boolean): string {
+  const diff = chosenTotal(after).totalUsd - chosenTotal(before).totalUsd;
+  const what = STEP_WORD[item.step] ?? item.step;
+  const lead = item.own ? `You'll sort out the ${what} yourself.` : adding ? `Added ${item.label}.` : `Changed your ${what} to ${item.label}.`;
+  const money = diff === 0 ? 'Same total.' : `$${Math.abs(diff).toLocaleString('en-US')} ${diff > 0 ? 'more' : 'less'}.`;
+  const rest = after.filter((c) => !c.own && c.step !== item.step).map((c) => c.step);
+  return `${lead} ${money}${rest.length ? ' Everything else is kept.' : ''}`;
+}
+
+/** Over a budget the traveler named: said with the amount. Null when it fits. */
+export function overBudget(trip: TripPlan | null, chosen: ChosenItem[]): string | null {
+  if (!trip?.budgetUsd) return null;
+  const over = chosenTotal(chosen).totalUsd - trip.budgetUsd;
+  return over > 0 ? `$${over.toLocaleString('en-US')} over your $${trip.budgetUsd.toLocaleString('en-US')} budget` : null;
 }
 
 const HOSTS: [RegExp, BookSource][] = [

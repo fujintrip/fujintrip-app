@@ -35,6 +35,7 @@ export type ViatorActivity = {
   productCode: string;
   title: string;
   imageUrl: string | null;
+  imageUrls?: string[]; // the product's own photos, cover first (carousel)
   rating: number | null;
   reviewCount: number | null;
   fromPriceUsd: number | null; // per person
@@ -145,6 +146,13 @@ export function pickImage(images: unknown): string | null {
   return str([...variants].sort((a, b) => score(a) - score(b))[0].url);
 }
 
+/** Up to `max` of the product's photos, cover first. */
+export function pickImages(images: unknown, max = 5): string[] {
+  const list = Array.isArray(images) ? images.map(rec) : [];
+  const ordered = [...list.filter((i) => i.isCover === true), ...list.filter((i) => i.isCover !== true)];
+  return [...new Set(ordered.map((i) => pickImage([i])).filter((u): u is string => Boolean(u)))].slice(0, max);
+}
+
 function durationOf(d: Record<string, unknown>): { minutes: number | null; text: string | null } {
   const fixed = num(d.fixedDurationInMinutes);
   const from = num(d.variableDurationFromMinutes);
@@ -183,6 +191,7 @@ export function parseProduct(raw: unknown): ViatorActivity | null {
     productCode: code,
     title: title.slice(0, 140),
     imageUrl: pickImage(p.images),
+    ...(pickImages(p.images).length > 1 ? { imageUrls: pickImages(p.images) } : {}),
     rating: rating !== null && rating > 0 && rating <= 5 && count ? rating : null,
     reviewCount: count !== null && count > 0 ? Math.round(count) : null,
     // Only USD prices are shown as dollars (we ask for USD).

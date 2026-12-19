@@ -11,9 +11,14 @@ import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   sanitizeTrip,
+  MULTI_STEPS,
+  sanitizeChosen,
+  slotOf,
   staleLiveChoices,
+  withChoice,
   formatUsd,
   chosenTotal,
+  type KeptPhoto,
   type ChosenItem,
   type TripPlan,
 } from '../../lib/tripPlan';
@@ -22,16 +27,18 @@ import type { VideosResult } from '../../lib/youtube';
 import type { LibraryCard } from '../../lib/tripLibrary';
 import { EMPTY_EVIDENCE, ReadyPlans, type Evidence, type SaveInfo } from './TripExtras';
 import type { AffiliateConfig } from '../../lib/bookLinks';
-import { ChoiceCards, ChosenLine, FLOW_STEPS, SearchingCards, type Offer, type ResolvedOption } from './ChoiceFlow';
+import { ChoiceCards, ChosenLine, ExtrasStep, FLOW_STEPS, SearchingCards, type Offer, type ResolvedOption } from './ChoiceFlow';
 import { Dialog } from './Dialog';
 import { TripBar } from './TripBar';
 import { FUJIN_ART, ROTATING, Welcome } from './Welcome';
 import type { ReadyTrip } from './Discover';
 import { readSaved, toggleSaved, writeSaved, type SavedPlace } from './saved';
 import { plannerFonts } from './fonts';
-import { changeNote, termsOf, tripAction, waitLine } from '../../lib/plannerUi';
-import { chosenBookLink } from '../../lib/planBookings';
-import { countedTurns, nextStep } from '../../lib/offerGuard';
+import { changeNote, pickNote, termsOf, tripAction, waitLine } from '../../lib/plannerUi';
+import { chosenFrom } from '../../lib/choices';
+import { tripExtras, type Extra } from '../../lib/planBookings';
+import { draftPick, type Idea } from '../../lib/planAssembly';
+import { countedTurns, nextStep, pruneChoices, samePlace, stayCity } from '../../lib/offerGuard';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
 import { useAccount } from '../AccountGate';
 import { ArrowUp, Heart, Mic, Moon, Plus, Square, Sun, X } from 'lucide-react';
@@ -64,6 +71,7 @@ type Saved = {
   tripAt?: string | null;
   choices?: ChosenItem[];
   history?: Record<string, Offer>;
+  planShown?: boolean;
 };
 /** Everything a change can touch, so Undo can put it all back. */
 type Snapshot = Omit<Saved, 'v'>;
@@ -97,6 +105,13 @@ const STORE_KEY = 'fujin-planner-v1';
 const FREE_MESSAGES = 2;
 const signUpHref = `${CLERK_SIGN_UP_URL}?redirect_url=${encodeURIComponent('/')}`;
 const signInHref = `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent('/')}`;
+
+const BUILD = 'Just build it.';
+const isStep = (step?: string): step is string => Boolean(step && step !== 'plan' && step !== 'destination');
+/** Where a step's cards are remembered: one set per step, one per stop for stays. */
+const histKey = (step: string, city?: string | null) => (step === 'stay' && city ? `stay|${city.trim().toLowerCase()}` : step);
+const cardsFor = (history: Record<string, Offer>, c: Pick<ChosenItem, 'step' | 'city'>) => history[histKey(c.step, c.city)] ?? (c.step === 'stay' ? undefined : history[c.step]);
+const nounOf = (step: string) => FLOW_STEPS.find((x) => x.key === step)?.noun ?? step;
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -163,6 +178,12 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const [history, setHistory] = useState<Record<string, Offer>>({});
   const choicesRef = useRef<ChosenItem[]>([]);
   choicesRef.current = choices;
+  // The finished plan is on screen: after the extras, after "Just build it",
+  // or because a ready-made trip was opened.
+  const [planShown, setPlanShown] = useState(false);
+  // The pick a "show me others" message is about, until its cards arrive.
+  const changing = useRef<string | null>(null);
+  const synced = useRef('');
   const [undo, setUndo] = useState<{ text: string; snap: Snapshot } | null>(null);
   const [sheet, setSheet] = useState<'trip' | 'book' | 'saved' | null>(null);
   const [openedBooking, setOpenedBooking] = useState(false);
@@ -194,8 +215,16 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         setActivities({});
         setEvidence(EMPTY_EVIDENCE);
         setOffer(null);
-        setChoices([]);
+        // Nothing of the trip that was open comes along. The traveler's own
+        // saved trip brings back its own picks; a reused one starts with none.
+        const mine = j?.ownId ? plan.chosen ?? [] : [];
+        choicesRef.current = mine;
+        setChoices(mine);
         setHistory({});
+        setUndo(null);
+        setSheet(null);
+        setOpenedBooking(false);
+        setPlanShown(true);
         setTripAt(msgId);
         if (j?.ownId) {
           setSave({ id: j.ownId, visibility: j.visibility ?? 'private', forkedFrom: j.rootId ?? null });
@@ -231,8 +260,9 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           setSave(saved.save ?? NEW_SAVE);
           setOffer(saved.offer ?? null);
           setTripAt(saved.tripAt ?? null);
-          setChoices(Array.isArray(saved.choices) ? saved.choices : []);
+          setChoices(sanitizeChosen(saved.choices));
           setHistory(saved.history && typeof saved.history === 'object' ? saved.history : {});
+          setPlanShown(saved.planShown === true);
         }
       }
     } catch {
@@ -262,13 +292,26 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
 
   useEffect(() => {
     if (!loaded.current || busy) return;
-    const saved: Saved = { v: 1, messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history };
+    const saved: Saved = { v: 1, messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, planShown };
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(saved));
     } catch {
       /* storage full or blocked: the session still works */
     }
-  }, [messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, busy]);
+  }, [messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, planShown, busy]);
+
+  // The saved copy (and the PDF and shared page made from it) follows every
+  // pick, swap and undo, also those made without a reply from Fujin.
+  useEffect(() => {
+    if (!loaded.current || busy || !trip || !save.id) return;
+    const body = JSON.stringify({ id: save.id, plan: { ...trip, chosen: choices }, visibility: save.visibility, forkedFrom: save.forkedFrom });
+    if (body === synced.current || (!choices.length && !synced.current)) return;
+    const t = setTimeout(() => {
+      synced.current = body;
+      fetch('/api/trips', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => {});
+    }, 500);
+    return () => clearTimeout(t);
+  }, [busy, trip, save, choices]);
 
   // Follow the conversation: bring the newest message's top into view
   // (not the page bottom), so a reply that carries a plan is read from
@@ -324,7 +367,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
       const base = failedAt > 0 && messages[failedAt - 1].role === 'user' ? messages.slice(0, failedAt - 1) : messages;
       const userMsg: Msg = { id: uid(), role: 'user', content: text, ...(opts.tap || (retryOf && messages[failedAt - 1]?.tap) ? { tap: true } : {}) };
       // How things stood before this message (and before the tap it came from).
-      const snap: Snapshot = { messages: base, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history };
+      const snap: Snapshot = { messages: base, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, planShown };
       setUndo(opts.undoText ? { text: opts.undoText, snap } : null);
       setSheet(null);
       stopped.current = false;
@@ -403,6 +446,10 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                 // A new destination is a new trip: the old picks, their
                 // step history and the old saved trip don't carry over.
                 if (ev.fresh === true) {
+                  setOffer(null);
+                  setPlanShown(false);
+                  changing.current = null;
+                  synced.current = '';
                   choicesRef.current = [];
                   setChoices([]);
                   setHistory({});
@@ -415,10 +462,13 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                   if (trip) setUndo({ text: `Started a new trip: ${(ev.trip as TripPlan).title}`, snap });
                 } else {
                   // New dates or party: a live price picked earlier isn't live any more.
-                  const note = changeNote(trip, ev.trip as TripPlan, choicesRef.current);
+                  const pruned = pruneChoices(ev.trip as TripPlan, planNow, choicesRef.current);
+                  const moved = changeNote(trip, ev.trip as TripPlan, pruned.kept);
+                  const gone = pruned.dropped.length ? `No longer on the route, so taken out: ${pruned.dropped.map((c) => c.label).join(', ')}.` : '';
+                  const note = moved || gone ? { text: [moved?.text, gone].filter(Boolean).join(' '), reprice: moved?.reprice ?? [] } : null;
                   if (note) patchLast((m) => ({ ...m, note }));
                   if (trip && !opts.tap) setUndo({ text: 'Plan updated', snap });
-                  const kept = staleLiveChoices(planNow, ev.trip as TripPlan, choicesRef.current);
+                  const kept = staleLiveChoices(planNow, ev.trip as TripPlan, pruned.kept);
                   choicesRef.current = kept;
                   setChoices(kept);
                 }
@@ -427,10 +477,30 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                 setTripAt(aiId);
                 break;
               case 'options': {
-                const o: Offer = { ...(ev.result as OfferedOptions), at: aiId };
+                const got = ev.result as OfferedOptions;
+                const step = got.step;
+                const city = step === 'stay' ? stayCity(planNow, choicesRef.current, got.options.find((x) => x.city)?.city ?? null) : null;
+                // Cards for something already decided change it (or add to it)
+                // on the page; they never restart the steps after it.
+                const had = isStep(step) ? choicesRef.current.filter((c) => c.step === step && (step !== 'stay' || !c.city || !city || samePlace(c.city, city))) : [];
+                const slot = changing.current && had.some((c) => slotOf(c) === changing.current) ? changing.current : undefined;
+                const picks = had.filter((c) => !c.own);
+                const mode = !had.length ? undefined : MULTI_STEPS.has(step as string) && picks.length && !slot ? ('add' as const) : ('change' as const);
+                const target = slot ?? (had[0] ? slotOf(had[0]) : undefined);
+                const o: Offer = { ...got, at: aiId, ...(mode ? { mode, ...(mode === 'change' ? { slot: target, keep: had.find((c) => slotOf(c) === target && !c.own)?.label } : {}), resume: offer && !offer.picked && offer.step !== step ? (offer.mode ? offer.resume : offer) : null } : {}) };
+                changing.current = null;
                 setOffer(o);
-                const step = o.step;
-                if (step && step !== 'plan' && step !== 'destination') setHistory((h) => ({ ...h, [step]: o }));
+                if (isStep(step)) setHistory((h) => ({ ...h, [histKey(step, city)]: mode ? { ...got, at: h[histKey(step, city)]?.at ?? aiId } : o }));
+                break;
+              }
+              case 'picks': {
+                const all = sanitizeChosen(ev.chosen);
+                choicesRef.current = all;
+                setChoices(all);
+                setOffer(null);
+                setPlanShown(true);
+                setTripAt(aiId);
+                setUndo({ text: 'Fujin filled in the plan', snap });
                 break;
               }
               case 'flights':
@@ -497,7 +567,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         if (window.matchMedia('(pointer: fine)').matches && (document.activeElement === document.body || !document.activeElement)) inputRef.current?.focus({ preventScroll: true });
       }
     },
-    [input, busy, messages, trip, save, patchLast, flights, stays, activities, evidence, offer, tripAt, choices, history]
+    [input, busy, messages, trip, save, patchLast, flights, stays, activities, evidence, offer, tripAt, choices, history, planShown]
   );
 
   const stop = () => {
@@ -523,11 +593,11 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     setChoices(b.choices ?? []);
     choicesRef.current = b.choices ?? [];
     setHistory(b.history ?? {});
+    setPlanShown(b.planShown === true);
     setUndo(null);
-    // The saved copy (and its PDF) goes back too.
-    if (b.trip && b.save?.id) {
-      fetch('/api/trips', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.save.id, plan: { ...b.trip, chosen: b.choices ?? [] }, visibility: b.save.visibility, forkedFrom: b.save.forkedFrom }) }).catch(() => {});
-    }
+    // The saved copy (and its PDF) goes back too: the saving effect above sees
+    // the restored picks. Going back to no picks at all still counts.
+    if (!b.choices?.length) synced.current ||= ' ';
   };
   useEffect(() => {
     if (!undo) return;
@@ -585,64 +655,131 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     setUndo(null);
     setSheet(null);
     setOpenedBooking(false);
+    setPlanShown(false);
+    changing.current = null;
+    synced.current = '';
     setInput('');
   };
 
-  /** Record (or replace) the choice for a step; the total updates at once. */
-  const record = (item: ChosenItem) => {
-    const next = [...choicesRef.current.filter((c) => c.step !== item.step), item];
+  /** Everything as it stands now, for Undo. */
+  const snapshot = (): Snapshot => ({ messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, planShown });
+  const setPicks = (next: ChosenItem[]) => {
     choicesRef.current = next;
     setChoices(next);
   };
 
-  const pick = (r: ResolvedOption, why?: string) => {
+  /** Swap, add or drop a pick on the page itself: the total follows at once, every other pick stays. */
+  const applyHere = (next: ChosenItem[], text: string, resume: Offer | null) => {
+    const id = uid();
+    // Undo goes back to before the cards were reopened, to the step that was waiting.
+    const snap = { ...snapshot(), offer: offer?.mode ? offer.resume ?? null : offer };
+    setPicks(next);
+    setMessages((list) => [...list, { id, role: 'assistant', content: text }]);
+    setOffer(resume && !resume.picked ? { ...resume, at: id } : null);
+    setTripAt(id);
+    setUndo({ text: 'Plan updated', snap });
+  };
+  const skipped = (step: string, city: string | null): ChosenItem => ({ step, label: step === 'arrival' ? 'Own arrangement' : 'Skipped', usd: null, priceKind: 'none', source: null, checkedAt: null, bookUrl: null, city, place: null, own: true });
+
+  const pick = (r: ResolvedOption, opts: { why?: string; photo?: KeptPhoto }) => {
     if (busy || !offer) return;
     const o = r.option;
     const step = offer.step;
-    setOffer({ ...offer, picked: o.label, reopened: false });
-    if (step && step !== 'plan' && step !== 'destination') {
-      const link = chosenBookLink({ step, place: o.place ?? null, city: o.city ?? null, liveUrl: r.flight?.bookUrl ?? r.activity?.bookUrl ?? null }, trip, affiliates);
-      record({
-        step,
-        label: o.label,
-        usd: r.usd,
-        priceKind: r.priceKind,
-        source: r.source,
-        checkedAt: r.checkedAt,
-        bookUrl: link?.url ?? null,
-        city: o.city ?? null,
-        place: o.place ?? null,
-        own: false,
-        ...(o.tier ? { tier: o.tier } : {}),
-        ...(termsOf(r) ? { terms: termsOf(r) } : {}),
-        ...(why ? { why } : {}),
-      });
-      setHistory((h) => ({ ...h, [step]: { ...offer, picked: o.label, reopened: false } }));
+    if (!isStep(step)) {
+      setOffer({ ...offer, picked: o.label });
+      return void send(o.label);
     }
-    const stepLabel = FLOW_STEPS.find((x) => x.key === step)?.noun ?? 'step';
-    const onFlow = Boolean(step && step !== 'plan' && step !== 'destination');
-    send(offer.reopened ? `Change my ${stepLabel} choice to: ${o.label}` : o.label, undefined, { tap: onFlow, undoText: onFlow ? `${why ? 'Fujin picked' : 'Chosen'}: ${o.label}` : undefined });
+    const city = step === 'stay' ? (offer.mode === 'change' ? offer.options.find((x) => x.city)?.city ?? null : stayCity(trip, choicesRef.current, o.city ?? null)) : o.city ?? null;
+    const item = chosenFrom(step, r, { why: opts.why, city: step === 'stay' ? trip?.stops.find((x) => city && samePlace(x.city, city))?.city ?? city : city, photo: opts.photo, terms: termsOf(r) || undefined });
+    const next = withChoice(choicesRef.current, item, offer.mode === 'change' ? offer.slot : undefined);
+    if (offer.mode) return applyHere(next, pickNote(choicesRef.current, next, item, offer.mode === 'add'), offer.resume ?? null);
+    const done = { ...offer, picked: o.label };
+    setOffer(done);
+    setPicks(next);
+    setHistory((h) => ({ ...h, [histKey(step, item.city)]: done }));
+    send(o.label, undefined, { tap: true, undoText: `${opts.why ? 'Fujin picked' : 'Chosen'}: ${o.label}` });
   };
 
   const skip = () => {
-    if (busy || !offer?.step) return;
+    if (busy || !offer || !isStep(offer.step)) return;
     const step = offer.step;
-    const noun = FLOW_STEPS.find((x) => x.key === step)?.noun ?? step;
+    const noun = nounOf(step);
+    const city = step === 'stay' ? stayCity(trip, choicesRef.current, offer.options.find((x) => x.city)?.city ?? null) : null;
+    const many = (trip?.stops.length ?? 0) > 1;
+    const item = skipped(step, many ? city : null);
+    if (offer.mode) {
+      const rest = choicesRef.current.filter((c) => slotOf(c) !== offer.slot);
+      // Removing one activity of several keeps the others.
+      const gone = MULTI_STEPS.has(step) && rest.some((c) => c.step === step);
+      const next = gone ? rest : withChoice(choicesRef.current, item, offer.slot);
+      return applyHere(next, gone ? `Removed ${offer.keep ?? 'it'}. Everything else is kept.` : pickNote(choicesRef.current, next, item, false), offer.resume ?? null);
+    }
+    const done = { ...offer, picked: 'Skip' };
+    setOffer(done);
+    setPicks(withChoice(choicesRef.current, item));
+    setHistory((h) => ({ ...h, [histKey(step, item.city)]: done }));
     // A transfer is arranged by the traveler; any other step is skipped.
-    const own = step === 'arrival';
-    record({ step, label: own ? 'Own arrangement' : 'Skipped', usd: null, priceKind: 'none', source: null, checkedAt: null, bookUrl: null, city: null, place: null, own: true });
-    setOffer({ ...offer, picked: own ? 'Own' : 'Skip', reopened: false });
-    send(own ? `I'll arrange my own ${noun}.` : `Skip the ${noun} step.`, undefined, { tap: true, undoText: `You'll do this yourself: ${noun}` });
+    send(step === 'arrival' ? `I'll arrange my own ${noun}.` : `Skip the ${noun}${step === 'stay' && many && city ? ` in ${city}` : ''} step.`, undefined, { tap: true, undoText: `You'll do this yourself: ${noun}` });
   };
 
-  /** Reopen an earlier step's choices — no restart, later picks are kept. */
-  const reopen = (step: string) => {
-    const h = history[step];
-    if (!h || busy) return;
-    const lastAiId = [...messages].reverse().find((m) => m.role === 'assistant')?.id ?? h.at;
-    setOffer({ ...h, at: lastAiId, reopened: true, picked: undefined });
+  const lastAiId = () => [...messages].reverse().find((m) => m.role === 'assistant')?.id ?? '';
+  const openHere = (o: Offer) => {
+    setOffer(o);
     setSheet(null);
     requestAnimationFrame(() => lastMsgRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+  const waiting = () => (offer && !offer.picked ? (offer.mode ? offer.resume ?? null : offer) : null);
+
+  /** Open a pick's cards again. No restart: later picks are kept. */
+  const reopen = (item: ChosenItem) => {
+    if (busy) return;
+    const h = cardsFor(history, item);
+    if (!h) {
+      // Fujin picked this one, so there are no cards to go back to: ask for some.
+      changing.current = slotOf(item);
+      setSheet(null);
+      const there = item.step === 'stay' && item.city ? `stay in ${item.city}` : nounOf(item.step);
+      return void send(`Show me other ${there.slice(0, 40)} options: to compare.`, undefined, { tap: true });
+    }
+    openHere({ ...h, at: lastAiId(), picked: undefined, reopened: true, mode: 'change', slot: slotOf(item), keep: item.own ? undefined : item.label, resume: waiting() });
+  };
+  /** One more activity or meal: the cards not taken yet, or fresh ones. */
+  const addMore = (step: string) => {
+    if (busy) return;
+    const h = history[step];
+    const left = (h?.options ?? []).filter((x) => !choicesRef.current.some((c) => c.step === step && c.label === x.label));
+    if (!h || left.length < 2) {
+      setSheet(null);
+      return void send(`Show me other ${nounOf(step)} options: something different.`, undefined, { tap: true });
+    }
+    openHere({ ...h, options: left, at: lastAiId(), picked: undefined, reopened: true, mode: 'add', resume: waiting() });
+  };
+  const remove = (item: ChosenItem) => {
+    if (busy) return;
+    const rest = choicesRef.current.filter((c) => slotOf(c) !== slotOf(item));
+    const next = rest.some((c) => c.step === item.step) || item.step === 'extras' ? rest : [...rest, skipped(item.step, null)];
+    applyHere(next, `Removed ${item.label}. Everything else is kept.`, waiting());
+  };
+  const addIdea = (idea: Idea) => {
+    if (busy || !trip) return;
+    const item = draftPick(trip, idea.activity, idea.day, idea.city);
+    const next = withChoice(choicesRef.current, item);
+    applyHere(next, pickNote(choicesRef.current, next, item, true), waiting());
+  };
+  const toggleExtra = (x: Extra) => {
+    const item: ChosenItem = { ...skipped('extras', null), label: x.label, own: false };
+    const on = choicesRef.current.some((c) => slotOf(c) === slotOf(item));
+    setPicks(on ? choicesRef.current.filter((c) => slotOf(c) !== slotOf(item)) : withChoice(choicesRef.current, item));
+  };
+  /** Go to a step from the plan: its cards if they were shown, else new ones. */
+  const goTo = (step: string) => {
+    setSheet(null);
+    if (openOffer?.step === step) return void requestAnimationFrame(() => lastMsgRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    send(`Next: show me ${nounOf(step)} options.`, undefined, { tap: true });
+  };
+  const build = () => {
+    setSheet(null);
+    send(BUILD, undefined, { tap: true });
   };
 
   const empty = messages.length === 0;
@@ -652,17 +789,27 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const lastAi = [...messages].reverse().find((m) => m.role === 'assistant')?.id ?? null;
   const openOffer = offer && !offer.picked && offer.step !== 'plan' ? offer : null;
   const offerAnchor = offer && messages.some((m) => m.id === offer.at) ? offer.at : offer ? lastAi : null;
-  const toGo = choices.length ? nextStep(choices, trip) : null;
+  // A ready-made trip nobody has picked from is a plan already, not an open step.
+  const readyMade = planShown && !choices.length;
+  const toGo = trip && !readyMade ? nextStep(choices, trip) : null;
+  const extras = useMemo(() => tripExtras(affiliates), [affiliates]);
   const failed = Boolean(messages[messages.length - 1]?.error);
   // A pick whose reply brought no next cards never leaves the traveler stuck.
   const upNext = !busy && !openOffer && toGo && !failed ? toGo : null;
-  const upNextNoun = FLOW_STEPS.find((x) => x.key === upNext)?.noun;
-  // One new thing per turn: the trip card joins the chat only when no step
-  // is waiting for an answer. Until then the trip bar opens it.
-  const planReady = !busy && !openOffer && (!choices.length || !toGo || !offer?.picked);
-  const planAnchor = trip && planReady ? (tripAt && messages.some((m) => m.id === tripAt) ? tripAt : lastAi) : null;
+  const upNextNoun = upNext ? nounOf(upNext) : undefined;
+  // Every step is decided: the extras that fit, then the plan.
+  const extrasOpen = Boolean(trip && !busy && !openOffer && !toGo && !planShown && choices.length && extras.length);
+  const previous = [...choices].reverse().find((c) => c.step !== 'extras') ?? null;
+  // The plan appears only once every step is decided (or was never asked:
+  // "Just build it", a ready-made trip). Until then the trip bar opens what
+  // has been chosen so far.
+  const planReady = !busy && !openOffer && !toGo && !extrasOpen;
+  const planAnchor = trip && planReady ? lastAi : null;
   const action = tripAction(trip, choices, openedBooking, Boolean(save.id));
-  const spoken = choices.length ? `${choices.length} step${choices.length === 1 ? '' : 's'} chosen. Total ${formatUsd(chosenTotal(choices).totalUsd)}.` : '';
+  const spoken = choices.length ? `${choices.length} chosen. Total ${formatUsd(chosenTotal(choices).totalUsd)}.${toGo ? ` Next: ${nounOf(toGo)}.` : ''}` : '';
+  const lineOf = (c: ChosenItem) => (
+    <ChosenLine key={slotOf(c)} item={c} trip={trip} affiliates={affiliates} busy={busy} onReopen={reopen} onAdd={MULTI_STEPS.has(c.step) && !c.own && c === [...choices].reverse().find((x) => x.step === c.step) ? () => addMore(c.step) : undefined} onBooked={() => setOpenedBooking(true)} />
+  );
   const onAction = () => {
     if (action === 'pdf' && save.id) {
       window.location.assign(account.configured && !account.signedIn ? signInHref : `/api/trips/${save.id}/download`);
@@ -673,7 +820,10 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
       <TripView
         trip={trip}
         chosen={choices}
-        history={history}
+        onAddIdea={addIdea}
+        onRemove={remove}
+        onStep={goTo}
+        onBuild={build}
         flights={flights}
         stays={stays}
         busy={busy}
@@ -685,7 +835,6 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         setSave={setSave}
         toBooking={booking}
         onReopen={reopen}
-        onSend={(t) => send(t)}
         onBooked={() => setOpenedBooking(true)}
       />
     );
@@ -755,7 +904,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           <div className={s.thread}>
             {messages.map((m, i) => {
               const last = i === messages.length - 1;
-              const lines = choices.filter((c) => history[c.step]?.at === m.id && !(offer && offer.step === c.step && offerAnchor === m.id) && openOffer?.step !== c.step);
+              const lines = choices.filter((c) => c.step !== 'extras' && cardsFor(history, c)?.at === m.id && !(offer?.mode === 'change' && offer.slot === slotOf(c)) && !(offer?.picked && offer.at === m.id && offer.step === c.step));
               return (
                 <Fragment key={m.id}>
                   {m.role === 'user' ? (
@@ -812,15 +961,15 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                       </div>
                     </div>
                   )}
-                  {lines.map((c) => (
-                    <ChosenLine key={c.step} item={c} busy={busy} canReopen={Boolean(history[c.step])} onReopen={reopen} />
-                  ))}
+                  {lines.map(lineOf)}
                   {offer && m.id === offerAnchor && (
                     <ChoiceCards
                       key={`${offer.step}-${offer.at}-${offer.options[0]?.label}`}
                       offer={offer}
                       trip={trip}
-                      chosen={choices.find((c) => c.step === offer.step) ?? null}
+                      foldedLine={choices.filter((c) => c.step === offer.step && (offer.step !== 'stay' || cardsFor(history, c)?.at === offer.at)).map(lineOf)}
+                      previous={previous ? nounOf(previous.step) : null}
+                      canBuild={Boolean(trip && toGo && offer.step !== 'destination')}
                       flights={flights}
                       stays={stays}
                       activities={activities}
@@ -834,21 +983,37 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                       onSomethingElse={() => inputRef.current?.focus()}
                       onFilter={(t) => send(t)}
                       onAnswer={(t) => send(t)}
-                      onReopen={reopen}
+                      onKeep={() => setOffer(offer.resume ? { ...offer.resume, at: lastAiId() } : null)}
+                      onPrevious={() => previous && reopen(previous)}
+                      onBuild={build}
+                      onBooked={() => setOpenedBooking(true)}
                     />
                   )}
                   {last && busy && m.status && m.status !== 'Thinking…' && !openOffer && <SearchingCards line={waitLine(m.status) ?? ''} onCancel={stop} />}
+                  {extrasOpen && m.id === lastAi && (
+                    <ExtrasStep extras={extras} chosen={new Set(choices.filter((c) => c.step === 'extras').map((c) => c.label))} busy={busy} onToggle={toggleExtra} onDone={() => setPlanShown(true)} onBooked={() => setOpenedBooking(true)} />
+                  )}
                   {trip && m.id === planAnchor && (
                     tripView(false)
                   )}
                 </Fragment>
               );
             })}
-            {!gated && !busy && !openOffer && !failed && trip && (
+            {!gated && !busy && !openOffer && !extrasOpen && !failed && trip && (
               <div className={s.nextRow}>
                 {upNextNoun && (
                   <button type="button" className={s.smallBtn} onClick={() => send(`Next: show me ${upNextNoun} options.`, undefined, { tap: true })}>
                     Next: {upNextNoun}
+                  </button>
+                )}
+                {upNextNoun && choices.length > 0 && previous && (
+                  <button type="button" className={s.chipSm} onClick={() => reopen(previous)}>
+                    Change previous step
+                  </button>
+                )}
+                {upNextNoun && (
+                  <button type="button" className={s.chipSm} onClick={build}>
+                    Just build it
                   </button>
                 )}
                 {(upNextNoun ? [] : REFINERS).map((t) => (
@@ -880,7 +1045,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                 </button>
               </div>
             )}
-            {trip && <TripBar trip={trip} chosen={choices} current={openOffer?.step ?? upNext} action={action} slim={slim} onOpen={() => setSheet('trip')} onAction={onAction} />}
+            {trip && <TripBar trip={trip} chosen={choices} current={openOffer?.step ?? (extrasOpen ? 'extras' : toGo)} action={action} slim={slim} onOpen={() => setSheet('trip')} onAction={onAction} />}
             {composer}
             {!unlocked && !gated && counted > 0 ? (
               <p className={s.freeLeft}>

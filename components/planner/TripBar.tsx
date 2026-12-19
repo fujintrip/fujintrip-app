@@ -3,7 +3,7 @@
 // running total and the one next action.
 import { useEffect, useRef, useState } from 'react';
 import { chosenTotal, formatUsd, type ChosenItem, type TripPlan } from '../../lib/tripPlan';
-import { STEP_SHORT, dateLine, partyLine, routeLine, tripSteps } from '../../lib/plannerUi';
+import { STEP_SHORT, dateLine, overBudget, partyLine, routeLine, tripSteps, type StepKey } from '../../lib/plannerUi';
 import s from './Planner.module.css';
 
 /** Counts to the new total; instantly when motion is reduced. */
@@ -32,7 +32,7 @@ export function useTick(value: number): number {
   return shown;
 }
 
-const ACTION = { plan: 'See plan', book: 'Book it', pdf: 'Download PDF' } as const;
+const ACTION = { plan: 'See trip', book: 'Book your trip', pdf: 'Download PDF' } as const;
 
 export function TripBar({
   trip,
@@ -54,7 +54,8 @@ export function TripBar({
   const t = chosenTotal(chosen);
   const total = useTick(t.totalUsd);
   const steps = tripSteps(trip, chosen, current);
-  const done = new Set(chosen.map((c) => c.step));
+  const done = new Set(chosen.map((c) => c.step).filter((k) => k !== current));
+  const over = overBudget(trip, chosen);
   const doneCount = steps.filter((x) => done.has(x)).length;
   return (
     <div className={`${s.tripBar} ${slim ? s.tripBarSlim : ''}`} data-testid="trip-bar">
@@ -76,7 +77,11 @@ export function TripBar({
       </button>
       <div className={s.tripBarTotal}>
         <strong className={s.total}>{t.totalUsd > 0 ? formatUsd(total) : '—'}</strong>
-        <small>{t.liveUsd > 0 && t.estimateUsd > 0 ? 'live + estimates' : t.liveUsd > 0 ? 'live prices' : t.estimateUsd > 0 ? 'estimated' : 'total so far'}</small>
+        <small>
+          {t.liveUsd > 0 && t.estimateUsd > 0 ? 'live + estimates' : t.liveUsd > 0 ? 'live prices' : t.estimateUsd > 0 ? 'estimated' : 'total so far'}
+          {current ? ` · next: ${(STEP_SHORT[current as StepKey] ?? current).toLowerCase()}` : ''}
+        </small>
+        {over && <small className={s.warnText}>{over}</small>}
       </div>
       <button type="button" className={s.barBtn} onClick={onAction}>
         {ACTION[action]}

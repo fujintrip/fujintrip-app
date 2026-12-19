@@ -132,12 +132,8 @@ test('Aviasales: a dashboard template makes a real search link; without it the t
   assert.equal(affiliatesFromEnv({ AVIASALES_LINK_TEMPLATE: ' https://x.example/{origin} ', TRAVELPAYOUTS_PROGRAM_AVIASALES: '4114' }).aviasalesTemplate, 'https://x.example/{origin}');
 });
 
-test('Book it UI: one tap from the trip bar, live prices only, gaps said plainly', () => {
-  const ui = src('../components/planner/BookAndEat.tsx');
-  assert.ok(!ui.includes('<details'), 'nothing folded away');
-  assert.match(ui, /flights\?\.live \?/);
-  assert.match(ui, /r\?\.live \?/);
-  assert.match(src('../components/planner/TripCard.tsx'), /<BookIt trip=\{\{ \.\.\.trip, chosen \}\}/);
+test('no separate Book it list anywhere: links sit on the cards and lines (Dec 19, 2026)', () => {
+  for (const f of ['../components/planner/BookAndEat.tsx', '../components/planner/TripCard.tsx', '../app/trips/[id]/page.tsx', '../lib/planDownload.ts']) assert.doesNotMatch(src(f), /<BookIt|planBookings\(|>Book it</, f);
   assert.match(src('../components/planner/Planner.tsx'), /setSheet\(action === 'book' \? 'book' : 'trip'\)/);
 });
 
@@ -168,7 +164,7 @@ test('PDF: a real PDF with the plan, food and clickable tracked links', () => {
   for (const m of txt.matchAll(/(\d{10}) 00000 n /g)) {
     assert.match(txt.slice(Number(m[1]), Number(m[1]) + 12), /^\d+ 0 obj/, 'every xref offset is an object');
   }
-  for (const s of ['(5 days in Saudi Arabia)', 'Kabsa', 'Najd Village', 'Book it', 'Dress modestly']) assert.ok(txt.includes(s), s);
+  for (const s of ['(5 days in Saudi Arabia)', 'Kabsa', 'Najd Village', 'Search on Welcome Pickups', 'Search on Expedia', 'Dress modestly']) assert.ok(txt.includes(s), s);
   assert.match(txt, /\/Subtype \/Link [^>]*\/A << \/S \/URI \/URI \(https:\/\/tp\.media\/r\?marker=821524&p=8919/);
   assert.match(txt, /\/URI \(https:\/\/www\.expedia\.com\/affiliate\?siteid=1/);
   assert.match(txt, /may earn a commission/);
@@ -263,7 +259,7 @@ test('spinner never spins forever: 90 s silence or 5 min total → Retry', () =>
 
 // ---- step-by-step flow ------------------------------------------------------------------
 test('step flow: one step per reply with options + own choice, in the owner\'s order', () => {
-  for (const s of ['1. arrival', '2. flights', '3. stay', '4. activities', '5. food', '6. ground', '7. plan', 'call update_trip before offer_options', 'never re-ask it']) {
+  for (const s of ['1. arrival', '2. flights', '3. stay', '4. activities', '5. food', '6. ground', '7. done', 'call update_trip before offer_options', 'never re-ask it']) {
     assert.ok(SYSTEM_PROMPT.includes(s), s);
   }
   assert.deepEqual(parseOfferedOptions({ question: 'Flights?', step: 'flights', options: [{ label: 'TAP · $612', detail: 'nonstop' }, { label: 'Myself', detail: '' }] }).step, 'flights');

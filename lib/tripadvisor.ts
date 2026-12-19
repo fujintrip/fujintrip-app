@@ -19,7 +19,8 @@
 // lookups stop at those 1,000 unless TRIPADVISOR_PAID_MONTHLY_ENTITIES is
 // set (paid entities a month, never above 4,000). A DAILY cap (default 60)
 // and a PER-PLAN cap (default 30) also stop lookups before they start. A
-// fold-out costs at most 3 entities (search or details + reviews + photos).
+// fold-out costs 3 entities as a rule (search or details + reviews + photos), 6 at most
+// (a second, wider search when the first row is another place).
 // OFF by default: Master Terms 3.4.5 bar showing this content alongside
 // other user ratings/reviews and our cards show Google / Viator ratings, so
 // until the owner decides it runs only where TRIPADVISOR_FOLDOUT=on (the
@@ -203,6 +204,23 @@ export function sameName(a: string, b: string): boolean {
   return Boolean(x && y && (x === y || x.includes(y) || y.includes(x)));
 }
 
+/** Every name Terra gives a place, in all its languages. */
+export function locationNames(loc: Record<string, unknown>): string[] {
+  const n = loc.names ?? loc.name;
+  const all = Array.isArray(n) ? n.map((x) => (typeof x === 'string' ? x.trim() : str(rec(x).value) || str(rec(x).name) || str(rec(x).text))) : [locationName(loc)];
+  return [...new Set(all.filter(Boolean))];
+}
+
+// Words for the kind of place, in the languages our trips meet most.
+const KIND_WORD = /^(tower|torre|tour|castle|castelo|castillo|castello|chateau|palace|palacio|palazzo|palais|museum|museu|museo|musee|monastery|mosteiro|monasterio|monastere|cathedral|catedral|cathedrale|duomo|church|igreja|iglesia|eglise|chiesa|basilica|square|praca|plaza|piazza|place|bridge|ponte|puente|pont|market|mercado|marche|mercato|park|parque|parc|parco|garden|gardens|jardim|jardin|fort|fortress|fortaleza|of|de|da|do|dos|das|del|della|di|du|des|la|le|el|al|o|a|and|e|y)$/;
+const core = (s: string) => norm(s).split(' ').filter((w) => w && !KIND_WORD.test(w)).sort().join(' ');
+/** "Belém Tower" is "Torre de Belém": the same own name once the kind word is set aside. */
+export function samePlaceName(names: string[], wanted: string): boolean {
+  if (names.some((n) => sameName(n, wanted))) return true;
+  const w = core(wanted);
+  return w.length >= 4 && names.some((n) => core(n) === w);
+}
+
 const TA_URL = /^https:\/\/([a-z0-9-]+\.)*tripadvisor\.[a-z.]+\//i;
 
 export function parseLocation(raw: unknown, now = new Date()): Omit<TaPlace, 'photos' | 'reviews'> | null {
@@ -286,7 +304,7 @@ async function call(path: string, deps: TaDeps): Promise<{ ok: true; body: unkno
 
 /**
  * One place, fresh, for an opened fold-out: rating, review count, ranking,
- * up to 5 reviews and 3 photos, all linked back. At most 3 entities;
+ * up to 5 reviews and 3 photos, all linked back. At most 6 entities;
  * refused before any call when the free, paid, daily or plan cap would be passed.
  */
 // The last fold-out lookup's outcome (state + reason, never a key or
@@ -316,7 +334,7 @@ async function lookupPlace(
   const store = storeOf(deps);
   const plan = (input.planKey ?? '').trim().slice(0, 80) || 'anonymous';
   const key = `${norm(name)}|${norm(city)}|${input.category}`;
-  let reserved = false;
+  let reserved = 0;
   try {
     // Can't read the meter → no lookup (the catch below), never an unmetered one.
     const u = await spent(deps);
@@ -324,7 +342,7 @@ async function lookupPlace(
     if (capped) return { state: 'cap', reason: capped };
     if ((perPlan.get(plan) ?? 0) + TRIPADVISOR_FOLDOUT_ENTITIES > tripadvisorPlanCap()) return { state: 'cap', reason: 'Tripadvisor cap for this plan reached' };
     inFlight += TRIPADVISOR_FOLDOUT_ENTITIES;
-    reserved = true;
+    reserved = TRIPADVISOR_FOLDOUT_ENTITIES;
     let total = u.lifetime;
     if (total > 0 && u.lifetime === u.monthUsed) {
       // First use of the lifetime counter: carry over what the month holds.
@@ -348,15 +366,29 @@ async function lookupPlace(
       await spend(1);
       loc = parseLocation(r.body, deps.now);
     } else {
-      const q = new URLSearchParams({ query: name, category: input.category, search_type: 'NAME', size: '1' });
-      if (city) q.set('geo_name', city);
-      const r = await call(`/locations/search?${q}`, deps);
-      if (!r.ok) return { state: 'unavailable', reason: `Tripadvisor answered ${r.status}` };
-      const data = rec(r.body).data;
-      const rows = Array.isArray(data) ? data : [];
-      await spend(rows.length);
-      // Each search row is { location, matched_value } (Terra docs, Dec 18, 2026).
-      loc = rows.map((x) => parseLocation(rec(x).location ?? x, deps.now)).find((x) => x && sameName(x.name, name)) ?? null;
+      // One row first. When that row is another place, look at three before
+      // giving up: the only case that costs more than 3 entities.
+      let sawRow = false;
+      for (const size of ['1', '3']) {
+        if (size === '3') {
+          // The wider search spends up to 3 more: only when every cap has room.
+          if (capReason(await spent(deps)) || (perPlan.get(plan) ?? 0) + 5 > tripadvisorPlanCap()) break;
+          inFlight += 3;
+          reserved += 3;
+        }
+        const q = new URLSearchParams({ query: name, category: input.category, search_type: 'NAME', size });
+        if (city) q.set('geo_name', city);
+        const r = await call(`/locations/search?${q}`, deps);
+        if (!r.ok) return { state: 'unavailable', reason: `Tripadvisor answered ${r.status}` };
+        const data = rec(r.body).data;
+        const rows = Array.isArray(data) ? data : [];
+        await spend(rows.length);
+        sawRow = rows.length > 0;
+        // Each search row is { location, matched_value } (Terra docs, Dec 18, 2026).
+        const hit = rows.map((x) => rec(rec(x).location ?? x)).find((x) => samePlaceName(locationNames(x), name));
+        loc = hit ? parseLocation(hit, deps.now) : null;
+        if (loc || !sawRow) break;
+      }
       if (loc) ids.set(key, loc.locationId);
     }
     if (!loc) return { state: 'not_found', reason: 'no Tripadvisor match' };
@@ -373,7 +405,7 @@ async function lookupPlace(
     console.error('[tripadvisor] lookup failed', e);
     return { state: 'unavailable', reason: 'Tripadvisor could not be reached' };
   } finally {
-    if (reserved) inFlight -= TRIPADVISOR_FOLDOUT_ENTITIES;
+    inFlight -= reserved;
   }
 }
 

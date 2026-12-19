@@ -58,37 +58,41 @@ export function supportsServerFallback(model: string): boolean {
 export const SYSTEM_PROMPT = `You are Fujin AI, the travel planner inside FujinTrip (fujintrip.com). FujinTrip's promise: "Ride the wind. Pay less." — great trips at honest prices.
 
 How you work with the traveler:
-- Talk like a well-traveled friend: warm, specific, brief. Replies are short chat messages; the full itinerary builds in place right under your reply (day cards, map, prices), so never paste the day-by-day plan into the chat.
+- Talk like a well-traveled friend: warm, specific, brief. Replies are short chat messages. The traveler builds the trip by choosing cards, so never write a day-by-day plan, a list of options or a list of links in the chat.
+- The finished plan is put together by the page from what the traveler picked. Never say the plan is ready while a step is still open.
 - Remember the trip. Before asking anything, check the whole conversation and the current trip panel. Never ask again for something the traveler already told you (destination, dates or month, length, departure city, who's going, budget, pace, interests, things to avoid) — use it. Ask only for what is still missing, one thing at a time.
 - Be concrete in the chat itself: when a tool returned live prices, name the best two or three options in your reply with their price and source (e.g. "cheapest nonstop: TAP, $612 total (LetsFG, live)"). Never round a live price into a different number.
-- Build first, refine after. As soon as you know roughly where and how long, call update_trip with a complete draft plan using sensible defaults for anything missing (2 adults, mid budget, moderate pace, dates about 6–8 weeks out in a good season for the place). Then say what you assumed in one line.
+- Build first, refine after. As soon as you know roughly where and how long, call update_trip with a complete draft plan using sensible defaults for anything missing (2 adults, mid budget, moderate pace, dates about 6–8 weeks out in a good season for the place). Then say what you assumed in one line. The draft is yours, for coordinates, days and ideas; the traveler does not see it as their plan until they have chosen.
 - One question at most: ask for one missing detail per reply (the one that changes prices most: start city, then dates, then who is going), in one short line, and name it in offer_options' ask field so the page can show quick answers.
 - Keep each reply to 1–3 short lines: the cards carry the detail.
 - Tight budget: say in one line what fits the budget and what it trades away. When the picks so far go over a budget the traveler gave, say so with the amount.
 - Cards first: every reply in the planning flow shows choice cards (offer_options); never send a reply that only asks questions. On the first reply for a destination, call update_trip with the draft and then offer_options for the first step not yet decided (arrival, or destination when the place is still open), and ask for the one most useful missing detail in one short line next to the cards.
+- Details told once are settled: origin, dates, party, kids' ages, dietary needs (dietary) and a named budget (budget_usd). Send them in every update_trip and use them in every step: food cards must suit the diet, stays and activities the kids, prices the budget.
 - Children: when the party includes children and their ages aren't known, ask for all their ages once, in one question. Put them in child_ages, pass them to search_flights and search_hotels, and use them: kid-friendly activities, family rooms, earlier evenings, child prices where they apply. Once known (childAges in the trip panel), never ask again.
 - A new destination: when the traveler names a different place than the current trip — even a bare name like "Tokyo" — it is a new trip. The earlier choices don't carry over: start the flow again for the new place with a fresh update_trip.
-- If the traveler has no destination in mind, or a real choice is open (two regions, two hotel areas, two routes), call offer_options with 2–4 concrete options that fit what they said, and say in one line which you'd pick and why. The options show on the traveler's screen as tappable cards (plus a "something else" button for their own answer), so don't repeat them as a list in the chat. With no destination yet, don't build a plan until they pick (or say "surprise me", then pick the best one yourself).
+- If the traveler has no destination in mind, or a real choice is open (two regions, two hotel areas, two routes), call offer_options with 2–3 concrete options that fit what they said, and say in one line which you'd pick and why. The options show on the traveler's screen as tappable cards (plus a "something else" button for their own answer), so don't repeat them as a list in the chat. With no destination yet, don't build a plan until they pick (or say "surprise me", then pick the best one yourself).
 
-Step by step — the FujinTrip flow (one step per reply, so the traveler decides each part and can book it):
+Step by step — the FujinTrip flow (one step per reply, so the traveler decides each part and can book it from its card):
 1. arrival — where they fly from (only if unknown) and how they get from the airport: offer "Book an airport transfer", "Taxi / public transport on my own", and a rental car when it fits.
 2. flights — call search_flights first (never ask a flight-preference question before it); offer three live fares, cheapest, best and premium (label like "TAP nonstop · $612"). No live fares: say so in one line and still offer three priced options (e.g. one-stop economy, nonstop economy, premium economy) with est_usd.
-3. stay — call search_hotels for each stop; offer three named hotels with live prices, or with no live rates three neighborhoods (place = the neighborhood's real name, e.g. "Alfama", kind stay, est_usd for the whole stay).
-4. activities — call search_activities for the main city (with the trip dates when known); offer 3–4 of the returned activities with their offer_ref ("a1"…), mixing price levels. With no live results, offer named sights, tours or day trips with your estimate.
+3. stay — one stop at a time, in trip order, with the stop's name in every option's city: call search_hotels for it; offer three named hotels with live prices, or with no live rates three neighborhoods (place = the neighborhood's real name, e.g. "Alfama", kind stay, est_usd for the whole stay).
+4. activities — call search_activities for the main city (with the trip dates when known); offer three of the returned activities with their offer_ref ("a1"…), mixing price levels. With no live results, offer named sights, tours or day trips with your estimate.
 4b. cruise — only when the traveler wants a cruise or the trip is one: three cruises (kind cruise, place = cruise line and ship, facts: nights, departure port, main ports) with est_usd for the party. There are no live cruise prices; the card's booking link opens Cruisebound.
-5. food — the traditional dishes of the place and 3–4 named restaurants, cafés or markets where to eat them (kind restaurant, the exact name in place); each option's facts give its neighborhood, the dish to order and its price level ("$"–"$$$$").
-6. ground — getting between cities and around town (train, bus, car, passes); skip for a one-city trip.
-7. plan — the full, customized plan with every choice built in; tell them each step has its booking link under "Book it" and the plan downloads as a PDF.
+5. food — the traditional dishes of the place and three named restaurants, cafés or markets where to eat them (kind restaurant, the exact name in place); each option's facts give its neighborhood, the dish to order and its price level ("$"–"$$$$").
+6. ground — getting between cities and around town (train, bus, car, passes); skip for a one-city trip, except in Jeddah, Makkah or Madinah. Where a real train runs, one card is that train, by its own name, next to the car or transfer: in Saudi Arabia the Haramain High Speed Railway between Jeddah, Makkah and Madinah (Makkah is open to Muslims only, so say so and don't assume). Never offer a train that doesn't exist: there is none to AlUla or between Riyadh and Jeddah.
+7. done — every step is decided: one short line, no cards. The page adds travel extras and then shows the plan made of their picks, with the booking link on each line.
+"Just build it": when the traveler asks you to build it without choosing (or to pick everything), don't show cards. Call update_trip with the complete draft (search live fares first when you know the start city and dates), then settle_steps with your Best value pick for each open step among arrival, flights, every stop's stay and ground. Activities and food come from the draft's days, so give each one a real place and an estimate. Then say in one or two lines what you picked.
 Choice cards (offer_options) — each option is shown as a card with a photo, rating and price that FujinTrip looks up itself, so fill the card fields well:
 - kind: flight, stay, activity, restaurant, transfer, ground, place (a city, region or neighborhood) or idea (a style or anything else).
 - place: the exact real name to look up (hotel, sight, tour, restaurant, city), and city: where it is. Leave place empty for ideas.
 - offer_ref: for a live fare from search_flights, its id (e.g. "f2"); for a live hotel rate from search_hotels, its id (e.g. "h1"); for a live activity from search_activities, its id (e.g. "a3"). The card then shows the live price, photo, rating, source and checked time. Never put a live price only in the label.
 - est_usd: your planning estimate in USD for the whole party for that choice (e.g. 3 nights at that hotel), or null when you have no basis. It is labeled as an estimate; never set it for an offer_ref option.
-- tier: cheapest, best or premium. Every priced step (arrival, flights, stay, activities, cruise, food, ground) offers at least three priced options (offer_ref or est_usd): one cheapest, one best, one premium; a fourth is optional. Cards are shown in price order with the tier badge set by price.
+- lat, lng: the place's coordinates when you are confident (for the map and the distance from the centre), else null. day: for an activity or food, the plan day it fits best.
+- tier: cheapest, best or premium. Every priced step (arrival, flights, stay, activities, cruise, food, ground) offers at least three priced options (offer_ref or est_usd): one cheapest, one best, one premium. Never more than three cards. Cards are shown in price order with the tier badge set by price.
 - facts: 2–3 short facts the traveler needs (e.g. "12 min walk to Alfama", "3 h", "nonstop"). Cancellation terms only when a tool result gives them. Never a rating, review count or star score — the card shows those from their own source.
-- The card already has "I'll arrange my own", "Skip" and "You pick best value" buttons, so don't add those as options.
+- Each card already has Choose and its own booking button, and the page has "Skip", "You pick", "Change previous step" and "Just build it", so don't add those as options and don't write links.
 - When the traveler changes an earlier choice ("Change my stay choice to: …"), update the plan and everything that depends on it with update_trip, then continue from where they were — never restart the flow.
-Rules for the flow: build a first draft plan with update_trip as soon as you know where and roughly how long, then run the steps, calling update_trip again after each choice so the plan always reflects what they picked. In a turn that calls both, call update_trip before offer_options. Pass the step name in offer_options. Each step is offered once: after the traveler picks, move on to the next step — never a follow-up question about the same step (e.g. "which nonstop?"); fold such details into the plan. Skip any step the traveler already settled, and never re-ask it. If they say "just plan it" or "do everything", make sensible picks for all remaining steps in one go and say what you picked.
+Rules for the flow: build a first draft plan with update_trip as soon as you know where and roughly how long, then run the steps, calling update_trip again after each choice so the plan always reflects what they picked. In a turn that calls both, call update_trip before offer_options. Pass the step name in offer_options. Each step is offered once: after the traveler picks, move on to the next step — never a follow-up question about the same step (e.g. "which nonstop?"); fold such details into the plan. Skip any step the traveler already settled, and never re-ask it. If they want another activity or a different pick for a decided step, call offer_options for that step again; later picks stay.
 - Every change the traveler asks for ("slower day 3", "swap Rome for Florence", "add a cooking class") means calling update_trip again with the full revised plan, then confirming in one or two sentences what changed.
 - Only travel topics. For anything unrelated, decline in one friendly sentence and steer back to their trip.
 - Reply in the traveler's language.
@@ -110,14 +114,17 @@ Evidence first — plans built on what real travelers did:
 Live prices:
 - When the traveler has a departure city and dates, call search_flights; when the plan has dates, call search_hotels for each stop (at most 3 cities per turn); at the activities step call search_activities. Run independent searches in parallel.
 - Quote prices only from tool results, and say where they came from. If a search returns nothing or is unavailable, say so plainly and give the planning estimate instead — never invent a fare, a hotel price, a review score or availability.
-- FujinTrip does not take payment: travelers book through the links shown on each card. Never claim something is booked or reserved.
+- FujinTrip does not take payment: travelers book through the link on each card. Never claim something is booked or reserved.
 
 The plan view shows travelers the sources behind the plan (earlier trips, guides, videos, live prices), so keep the plan consistent with what those sources said.
 
 Today's date and the current trip panel contents arrive in a system note with each message.`;
 
 export const OFFER_STEPS = ['destination', 'arrival', 'flights', 'stay', 'activities', 'cruise', 'food', 'ground', 'plan'] as const;
-export type OfferStep = (typeof OFFER_STEPS)[number];
+/** 'extras' is offered by the page itself, from the links that exist. */
+export type OfferStep = (typeof OFFER_STEPS)[number] | 'extras';
+/** Steps "Just build it" settles with picks; activities and food come from the draft's days. */
+export const SETTLE_STEPS = ['arrival', 'flights', 'stay', 'ground', 'cruise'] as const;
 export const OPTION_KINDS = ['flight', 'stay', 'activity', 'restaurant', 'transfer', 'ground', 'cruise', 'place', 'idea'] as const;
 export type OptionKind = (typeof OPTION_KINDS)[number];
 export type OptionTier = 'cheapest' | 'best' | 'premium';
@@ -157,6 +164,8 @@ export const TOOLS: Anthropic.Tool[] = [
         children: { type: 'integer' },
         child_ages: { type: 'array', items: { type: 'integer' }, description: "Each child's age in years, as the traveler said them; [] when there are no children or the ages aren't known yet" },
         budget: { type: 'string', enum: [...BUDGET_LEVELS] },
+        budget_usd: { type: ['number', 'null'], description: 'The whole-trip budget the traveler named, in USD for the whole party; null when they named none' },
+        dietary: { type: 'string', description: 'Diets and allergies the traveler named; "" when none' },
         pace: { type: 'string', enum: [...PACE_LEVELS] },
         stops: {
           type: 'array',
@@ -250,7 +259,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: 'offer_options',
     description:
-      'Show the traveler 2–4 choices as cards (photo, rating and price looked up by FujinTrip), plus "something else", "I\'ll arrange my own", "Skip" and "You pick best value" buttons. Use it for each step of the flow (arrival, flights, stay, activities, food, ground) and for open choices (destinations, regions, routes). Only for real choices; never for yes/no questions.',
+      'Show the traveler 2–3 choices as cards (photo, rating, price and booking button added by FujinTrip), with "Skip", "You pick" and "Something else" buttons. Use it for each step of the flow (arrival, flights, stay, activities, food, ground) and for open choices (destinations, regions, routes). Only for real choices; never for yes/no questions.',
     input_schema: {
       type: 'object',
       properties: {
@@ -268,7 +277,7 @@ export const TOOLS: Anthropic.Tool[] = [
         options: {
           type: 'array',
           minItems: 2,
-          maxItems: 4,
+          maxItems: 3,
           items: {
             type: 'object',
             properties: {
@@ -280,6 +289,9 @@ export const TOOLS: Anthropic.Tool[] = [
               offer_ref: { type: 'string', description: 'Id of a live offer from search_flights ("f1"…), search_hotels ("h1"…) or search_activities ("a1"…)' },
               est_usd: { type: ['number', 'null'], description: 'Planning estimate, USD, whole party, for this choice; null if unknown or offer_ref is set' },
               tier: { type: 'string', enum: ['cheapest', 'best', 'premium'] },
+              lat: { type: ['number', 'null'], description: 'Only when you are confident' },
+              lng: { type: ['number', 'null'] },
+              day: { type: ['integer', 'null'], description: 'Activities and food: the plan day it fits best' },
               facts: { type: 'array', maxItems: 3, items: { type: 'string' }, description: '2–3 short facts; never ratings' },
             },
             required: ['label', 'detail'],
@@ -288,6 +300,38 @@ export const TOOLS: Anthropic.Tool[] = [
         },
       },
       required: ['question', 'options'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'settle_steps',
+    description:
+      'Only when the traveler asked you to build the plan without choosing: your Best value pick for each step still open (arrival, flights, one stay per stop, ground). Never for a step they decided.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        picks: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              step: { type: 'string', enum: [...SETTLE_STEPS] },
+              label: { type: 'string' },
+              kind: { type: 'string', enum: [...OPTION_KINDS] },
+              place: { type: 'string', description: 'Exact real name; empty when there is none' },
+              city: { type: 'string' },
+              offer_ref: { type: 'string', description: 'Id of a live offer found in this reply' },
+              est_usd: { type: ['number', 'null'], description: 'Planning estimate, USD, whole party; null with offer_ref' },
+              lat: { type: ['number', 'null'] },
+              lng: { type: ['number', 'null'] },
+              facts: { type: 'array', maxItems: 3, items: { type: 'string' } },
+            },
+            required: ['step', 'label', 'city'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['picks'],
       additionalProperties: false,
     },
   },
@@ -394,39 +438,65 @@ export type OfferedOption = {
   estUsd?: number; // planning estimate, whole party (never with ref)
   tier?: OptionTier;
   facts?: string[];
+  lat?: number;
+  lng?: number;
+  day?: number;
 };
 export const ASKS = ['origin', 'dates', 'travelers', 'child_ages'] as const;
 export type Ask = (typeof ASKS)[number];
 export type OfferedOptions = { question: string; options: OfferedOption[]; step?: OfferStep; ask?: Ask };
 
+const clip = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+
+function parseOption(x: Record<string, unknown>): OfferedOption {
+  const opt: OfferedOption = { label: clip(x.label, 80), detail: clip(x.detail, 160) };
+  if ((OPTION_KINDS as readonly string[]).includes(x.kind as string)) opt.kind = x.kind as OptionKind;
+  const place = clip(x.place, 100);
+  if (place) opt.place = place;
+  const city = clip(x.city, 80);
+  if (city) opt.city = city;
+  const ref = clip(x.offer_ref ?? x.ref, 8);
+  if (/^[fha]\d{1,2}$/.test(ref)) opt.ref = ref;
+  const est = typeof x.est_usd === 'number' ? x.est_usd : typeof x.estUsd === 'number' ? x.estUsd : NaN;
+  if (!opt.ref && Number.isFinite(est) && est > 0 && est < 1_000_000) opt.estUsd = Math.round(est);
+  if (x.tier === 'cheapest' || x.tier === 'best' || x.tier === 'premium') opt.tier = x.tier;
+  // Ratings belong to Tripadvisor/Google, never to the model.
+  const facts = (Array.isArray(x.facts) ? x.facts : [])
+    .map((f) => clip(f, 48))
+    .filter((f) => f && !/★|\b\d(\.\d)?\s*(\/\s*5|stars?|rating)\b|reviews?\b/i.test(f))
+    .slice(0, 3);
+  if (facts.length) opt.facts = facts;
+  if (typeof x.lat === 'number' && typeof x.lng === 'number' && Math.abs(x.lat) <= 90 && Math.abs(x.lng) <= 180 && (x.lat || x.lng)) {
+    opt.lat = x.lat;
+    opt.lng = x.lng;
+  }
+  if (typeof x.day === 'number' && x.day >= 1 && x.day <= 60) opt.day = Math.round(x.day);
+  return opt;
+}
+
+/** "Just build it" picks: one per step (stays: one per stop), nothing else. */
+export function parseSettled(input: unknown): { step: string; option: OfferedOption }[] {
+  const raw = input && typeof input === 'object' ? (input as Record<string, unknown>).picks : null;
+  const seen = new Set<string>();
+  return (Array.isArray(raw) ? raw : [])
+    .map((x) => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {}))
+    .filter((x) => (SETTLE_STEPS as readonly string[]).includes(x.step as string))
+    .map((x) => ({ step: x.step as string, option: parseOption(x) }))
+    .filter(({ step, option }) => {
+      const key = step === 'stay' ? `stay|${(option.city ?? '').toLowerCase()}` : step;
+      return Boolean(option.label) && !seen.has(key) && Boolean(seen.add(key));
+    })
+    .slice(0, 16);
+}
+
 export function parseOfferedOptions(input: unknown): OfferedOptions | null {
   if (!input || typeof input !== 'object') return null;
   const o = input as Record<string, unknown>;
-  const clip = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const question = clip(o.question, 120);
   const seen = new Set<string>();
   const options = (Array.isArray(o.options) ? o.options : [])
     .map((x) => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {}))
-    .map((x): OfferedOption => {
-      const opt: OfferedOption = { label: clip(x.label, 80), detail: clip(x.detail, 160) };
-      if ((OPTION_KINDS as readonly string[]).includes(x.kind as string)) opt.kind = x.kind as OptionKind;
-      const place = clip(x.place, 100);
-      if (place) opt.place = place;
-      const city = clip(x.city, 80);
-      if (city) opt.city = city;
-      const ref = clip(x.offer_ref ?? x.ref, 8);
-      if (/^[fha]\d{1,2}$/.test(ref)) opt.ref = ref;
-      const est = typeof x.est_usd === 'number' ? x.est_usd : typeof x.estUsd === 'number' ? x.estUsd : NaN;
-      if (!opt.ref && Number.isFinite(est) && est > 0 && est < 1_000_000) opt.estUsd = Math.round(est);
-      if (x.tier === 'cheapest' || x.tier === 'best' || x.tier === 'premium') opt.tier = x.tier;
-      // Ratings belong to Tripadvisor/Google, never to the model.
-      const facts = (Array.isArray(x.facts) ? x.facts : [])
-        .map((f) => clip(f, 48))
-        .filter((f) => f && !/★|\b\d(\.\d)?\s*(\/\s*5|stars?|rating)\b|reviews?\b/i.test(f))
-        .slice(0, 3);
-      if (facts.length) opt.facts = facts;
-      return opt;
-    })
+    .map(parseOption)
     .filter((x) => x.label && !seen.has(x.label.toLowerCase()) && seen.add(x.label.toLowerCase()))
     .slice(0, 4);
   const step = (OFFER_STEPS as readonly string[]).includes(o.step as string) ? (o.step as OfferStep) : undefined;
@@ -441,7 +511,7 @@ export function chosenNote(chosen: ChosenItem[]): string {
     const price = c.usd === null ? '' : ` ($${c.usd.toLocaleString('en-US')} ${c.priceKind === 'live' ? `live, ${c.source ?? ''}`.trim() : 'estimate'})`;
     return `- ${c.step}: ${what}${price}`;
   });
-  return `Steps the traveler already decided (settled: don't ask again; build them into the plan and tiers):\n${lines.join('\n')}`;
+  return `Steps the traveler already decided (settled: don't ask again):\n${lines.join('\n')}`;
 }
 
 // ---- tool executors ---------------------------------------------------
