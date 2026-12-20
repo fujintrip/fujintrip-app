@@ -7,7 +7,7 @@ import { openStays, samePlace } from './offerGuard';
 import { chosenBookLink, type BookItem } from './planBookings';
 import { tripSteps } from './plannerUi';
 import { hasGround, railFacts, railFor, railTitle, TRAIN } from './railRoutes';
-import { bookable, dayBoard, draftOption, freeDays, minutes, openDays, pickMatches, placePicks, SLOT_LABEL, slotFor } from './dayPlan';
+import { bookable, dayBoard, draftOption, freeDays, isFiller, minutes, openDays, pickMatches, placePicks, SLOT_LABEL, slotFor } from './dayPlan';
 import { isDayFree, kmBetween, nightsText, slotOf, stayFactsFor, stayNights, WAY_LABEL, type ChosenItem, type TripActivity, type TripDay, type TripPlan } from './tripPlan';
 
 export type PlanLine = {
@@ -150,7 +150,7 @@ export function assemblePlan(trip: TripPlan, chosen: ChosenItem[], config: Affil
   }
   for (const d of trip.days) {
     const into = at(d.day);
-    for (const a of d.activities) if (bookable(a) && !used.has(a) && !picks.some((c) => pickMatches(c, a))) into.ideas.push({ title: a.title, activity: a, day: d.day, city: d.city });
+    for (const a of d.activities) if (bookable(a) && (isFood(a) || !isFiller(trip, a.title, d.city)) && !used.has(a) && !picks.some((c) => pickMatches(c, a))) into.ideas.push({ title: a.title, activity: a, day: d.day, city: d.city });
   }
   const [free, undecided] = [new Set(freeDays(trip, chosen)), new Set(openDays(trip, chosen))];
   for (const d of days) {
@@ -207,7 +207,7 @@ function wayBack(trip: TripPlan, chosen: ChosenItem[], days: PlanDay[], linkFor:
     const back = ride(last, first);
     if (back) end.lines.push(back);
   }
-  if (fly) end.lines.push(bare('flights|back', 'flights', 'Fly', `Fly home from ${first.city}`, fly.own ? 'You arrange this yourself' : /\bone[- ]way\b/i.test(`${fly.label} ${(fly.facts ?? []).join(' ')}`) ? 'Not in your total yet: your fare is one way' : 'Part of your flights choice. Check the return time when you book', fly.own ? null : linkFor(fly)));
+  if (fly) end.lines.push(bare('flights|back', 'flights', 'Fly', trip.origin ? `Fly home to ${trip.origin.replace(/\s*\(.*?\)\s*$/, '')}` : `Fly home from ${first.city}`, fly.own ? 'You arrange this yourself' : /\bone[- ]way\b/i.test(`${fly.label} ${(fly.facts ?? []).join(' ')}`) ? 'Not in your total yet: your fare is one way' : `From ${first.city}. Part of your flights choice. Check the return time when you book`, fly.own ? null : linkFor(fly)));
   if (end.lines.length && end.lines.every((l) => l.derived || l.step in ORDER)) end.title = fly ? 'Head home' : end.title;
 }
 

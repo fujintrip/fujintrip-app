@@ -30,6 +30,20 @@ export function slotFor(a: Pick<TripActivity, 'time' | 'kind'>): DaySlot {
   return at < 12 * 60 ? 'morning' : at < 17.5 * 60 ? 'afternoon' : 'evening';
 }
 
+// Resting at the hotel, dropping bags or the ride to the next city is not
+// something to choose for a day; the ride has its own step and its own price
+// (Dec 20, 2026: the train to Miami was offered, and counted, twice).
+const LOGISTICS = /\b(bag(gage)? drop|drop (off )?(the |your )?bags|check[- ]?(in|out)\b|pack(ing)? (up|bags)|airport transfer|transfer to (the )?airport|head(ing)? home|fly home|flight home|morning arrival)/i;
+const AT_HOTEL = /\b(hotel|resort)\b.*\b(rest|relax\w*|breakfast|downtime|pool)\b|\b(rest|relax\w*|downtime)\b.*\b(hotel|resort|pool)\b|\bpool (and|&) rest\b/i;
+const IDLE = /^(a |an )?(quiet|free|easy|slow|relaxed|leisurely) (morning|afternoon|evening|night|day|time)$/i;
+const RIDE = /\b(train|rail(way)?|bus|coach|brightline|haramain|ferry|drive|transfer)\b/i;
+export function isFiller(trip: TripPlan, label: string, city: string): boolean {
+  const t = label.trim();
+  if (LOGISTICS.test(t) || AT_HOTEL.test(t) || IDLE.test(t)) return true;
+  const words = ` ${normPlace(t)} `;
+  return RIDE.test(t) && trip.stops.some((x) => !samePlace(x.city, city) && words.includes(` ${normPlace(x.city)} `));
+}
+
 const isDayStep = (c: ChosenItem) => c.step === 'activities' || c.step === 'food';
 const matches = (c: ChosenItem, a: TripActivity) => [c.place, c.label].some((x) => x && [a.place, a.title].some((y) => y && samePlace(x, y)));
 export const pickMatches = matches;
@@ -117,7 +131,7 @@ export function fitDayOptions(trip: TripPlan, raw: DayOptions, before: DayOption
       // The draft has this very place in another stop, and not here: it isn't in this city.
       const inDraft = trip.days.filter((x) => x.activities.some((a) => a.place && o.place && key(a.place) === key(o.place)));
       const away = inDraft.length > 0 && o.lat == null && inDraft.every((x) => !samePlace(x.city, d.city));
-      if (!label || away || (at && !samePlace(at, d.city)) || list.filter((x) => x.slot === o.slot).length >= PER_SLOT) continue;
+      if (!label || away || (!meal && isFiller(trip, o.label, d.city)) || (at && !samePlace(at, d.city)) || list.filter((x) => x.slot === o.slot).length >= PER_SLOT) continue;
       const fit: DayOption = { ...o, label: label.slice(0, 80), city: d.city, day: d.day, kind: meal ? 'restaurant' : o.kind && o.kind !== 'restaurant' ? o.kind : 'activity' };
       if (seen.some((x) => sameOption(x, fit))) continue;
       seen.push(fit);
@@ -147,7 +161,7 @@ export function thinDays(trip: TripPlan, got: DayOptions, days: number[]): numbe
 export function draftOption(trip: TripPlan, a: TripActivity, day: number, city: string): DayOption | null {
   const slot = slotFor(a);
   const label = a.kind === 'food' ? foodTitle(a.title, a.place, city) : a.title;
-  if (!label) return null;
+  if (!label || (a.kind !== 'food' && isFiller(trip, label, city))) return null;
   return {
     label,
     detail: a.description,

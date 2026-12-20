@@ -322,7 +322,7 @@ test('shared trip page: the same bookable lines + food + PDF download; public pl
   assert.match(page, /assemblePlan\(plan, picks, affiliatesFromEnv\(\)\)/);
   assert.match(page, /<PlanRow key=\{l\.key\} line=\{l\} \/>/);
   assert.match(page, /<EatLikeALocal trip=\{plan\} \/>/);
-  assert.match(page, /Sign in to download the PDF \(free\)/);
+  assert.match(page, /Download PDF \(sign in\)/);
   assert.deepEqual(downloadAccess({ isOwner: false, isPublic: true, authConfigured: true, signedIn: false }), { kind: 'sign_in' });
   assert.deepEqual(downloadAccess({ isOwner: false, isPublic: true, authConfigured: true, signedIn: true }), { kind: 'free' });
   assert.equal(downloadAccess({ isOwner: false, isPublic: false, authConfigured: true, signedIn: true }).kind, 'not_available');

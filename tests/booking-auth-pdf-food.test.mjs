@@ -181,8 +181,8 @@ test('PDF download: PDF content type, sign-in wherever sign-in works, button say
   assert.match(route, /planToPdf\(plan, affiliatesFromEnv\(\)/);
   assert.deepEqual(downloadAccess({ isOwner: true, authConfigured: true, signedIn: false }), { kind: 'sign_in' });
   const bar = src('../components/planner/TripExtras.tsx');
-  assert.match(bar, /Sign in to download the PDF \(free\)/);
-  assert.match(bar, /⬇ Download PDF \(free\)/);
+  assert.match(bar, /Download PDF \(sign in\)/);
+  assert.match(bar, /⬇ Download PDF/);
 });
 
 // ---- food + Tripadvisor ------------------------------------------------------------

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
 import { renderToString } from 'react-dom/server';
 import { register } from 'node:module';
-import { countLine, dayBoard, dayCounts, fitDayOptions, freeDay, openDays, perDayLine, slotsToFill, thinDays } from '../lib/dayPlan.ts';
+import { countLine, dayBoard, isFiller, dayCounts, fitDayOptions, freeDay, openDays, perDayLine, slotsToFill, thinDays } from '../lib/dayPlan.ts';
 import { isFlowTap, nextStep, offerProblem, wantsBuild } from '../lib/offerGuard.ts';
 import { parseDayOptions, SYSTEM_PROMPT, TOOLS, chosenNote } from '../lib/plannerAgent.ts';
 import { chosenTotal, sanitizeChosen, sanitizeTrip, withChoice } from '../lib/tripPlan.ts';
@@ -172,4 +172,24 @@ test('the owner is settled before the trip is read: right after sign-in the trip
     const s = src(f).replace(/^import .*$/gm, '');
     assert.ok(s.indexOf('currentOwner(') > 0 && s.indexOf('currentOwner(') < s.indexOf('getTrip('), f);
   }
+});
+
+test('one PDF route, labelled Download PDF; My trips follows the address', async () => {
+  const files = ['components/planner/TripExtras.tsx', 'components/library/TripLibrary.tsx', 'app/trips/[id]/page.tsx'];
+  for (const f of files) {
+    assert.match(src(f), /Download PDF/, f);
+    assert.doesNotMatch(src(f), /PDF \(free\)/, f);
+  }
+  const { createRequire } = await import('node:module');
+  const [r] = await createRequire(import.meta.url)('../next.config.js').redirects();
+  assert.deepEqual([r.source, r.destination], ['/api/trips/:id/pdf', '/api/trips/:id/download']);
+  assert.match(src('components/library/TripLibrary.tsx'), /useSearchParams\(\)\?\.get\('tab'\)/);
+});
+
+test('resting, bag drop and the ride to the next city are not things to do (real model, Dec 20)', () => {
+  const t = sanitizeTrip({ title: 'Florida', origin: 'New York (JFK)', startDate: '2027-02-12', adults: 2, children: 0, pace: 'moderate', stops: [{ city: 'Miami', country: 'USA', nights: 1, lat: 25.8, lng: -80.2 }, { city: 'Orlando', country: 'USA', nights: 1, lat: 28.5, lng: -81.4 }], days: ['Miami', 'Orlando', 'Orlando'].map((city) => ({ city, title: city, activities: [] })), tiers: [], tips: [], food: [] });
+  for (const x of ['Brightline Orlando to Miami', 'Morning arrival and bag drop', 'Hotel rest and pool time', 'Hotel breakfast and rest', 'Pool and rest at Lake Buena Vista', 'Quiet evening']) assert.ok(isFiller(t, x, 'Orlando'), x);
+  for (const x of ['Morning prayers at Masjid al-Haram', 'Train to Winter Park', 'Orlando boat tour', 'Last walk around Piazza Navona', 'Hotel del Coronado tour', 'Swimming at Venetian Pool', 'Quiet evening in Trastevere', 'Universal Studios Florida', 'Jeddah Corniche walk']) assert.ok(!isFiller(t, x, 'Orlando'), x);
+  const got = fitDayOptions(t, { 3: [{ label: 'Brightline Orlando to Miami', place: 'Brightline Orlando', detail: '', slot: 'morning', estUsd: 60 }, { label: 'Lake Eola Park', place: 'Lake Eola Park', detail: '', slot: 'morning', estUsd: 0 }] });
+  assert.deepEqual(got[3].map((o) => o.label), ['Lake Eola Park']);
 });

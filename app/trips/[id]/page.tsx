@@ -217,7 +217,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
             <section className={s.box}>
               <p>
                 <a className={s.cta} href={downloadHref}>
-                  {signedIn ? '⬇ Download PDF (free)' : '🔒 Sign in to download the PDF (free)'}
+                  {signedIn ? '⬇ Download PDF' : '🔒 Download PDF (sign in)'}
                 </a>
               </p>
             </section>

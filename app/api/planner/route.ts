@@ -452,7 +452,7 @@ export async function POST(req: NextRequest) {
                   const asked = Number(/\bday (\d+)\b/i.exec(lastUser)?.[1]);
                   const want = asked ? [asked] : openDays(plan, chosenNow);
                   const thin = thinDays(plan, dayCards, want).slice(0, 7);
-                  if (thin.length && !dayRetries && !asked) {
+                  if (thin.length && dayRetries < 2 && !asked) {
                     dayRetries++;
                     return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: `The days with enough real places are shown. Still needed: day ${thin.join(', day ')} (things to do in ${[...new Set(plan.days.filter((d) => thin.includes(d.day)).map((d) => d.city))].join(' and ')}, and named restaurants for lunch and dinner there, none used on another day). Call offer_days for just those.` };
                   }

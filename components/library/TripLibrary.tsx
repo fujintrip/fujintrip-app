@@ -1,6 +1,7 @@
 'use client';
 // The public trip library + the traveler's own saved trips (Dec 12, 2026).
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { LibraryCard, LibrarySort } from '../../lib/tripLibrary';
 import { leadPhotoFor } from '../../lib/data';
@@ -20,7 +21,10 @@ type MineRow = {
 };
 
 export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 'library' | 'mine'; initialQuery: string }) {
-  const [tab, setTab] = useState(initialTab);
+  // The address is the tab: "My trips" in the header selects it here too.
+  const router = useRouter();
+  const asked = useSearchParams()?.get('tab');
+  const tab = asked === undefined ? initialTab : asked === 'mine' ? 'mine' : 'library';
   const [q, setQ] = useState(initialQuery);
   const [cards, setCards] = useState<LibraryCard[] | null>(null);
   const [sort, setSort] = useState<LibrarySort>('top');
@@ -54,8 +58,7 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
   }, [tab]);
 
   const switchTab = (next: 'library' | 'mine') => {
-    setTab(next);
-    window.history.replaceState(null, '', next === 'mine' ? '/trips?tab=mine' : '/trips');
+    router.replace(next === 'mine' ? '/trips?tab=mine' : '/trips', { scroll: false });
   };
 
   const remove = async (id: string) => {
@@ -188,7 +191,7 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
                 )}
                 {t.reviewed && <span className={s.tag}>✓ Reviewed</span>}
                 <a className={s.tag} href={`/api/trips/${t.id}/download`}>
-                  ⬇ Download
+                  ⬇ Download PDF
                 </a>
                 <Link className={s.ghost} href={`/?reuse=${t.id}`}>
                   Open in planner

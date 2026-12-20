@@ -201,6 +201,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const [saved, setSaved] = useState<SavedPlace[]>([]);
   const savedKeys = useMemo(() => new Set(saved.map((x) => x.key)), [saved]);
   const [slim, setSlim] = useState(false);
+  const fillNext = useRef(false);
   const stopped = useRef(false);
   const account = useAccount();
   const mounted = useMounted();
@@ -890,7 +891,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const moreFor = (day: number | null, undoText?: string) =>
     send(day ? `Show me other day ${day} options: something different.` : 'Show me other day options: for every open day.', undefined, { tap: true, undoText });
   /** Fujin's Best value for each part of the day that has nothing yet. */
-  const fillDays = (days: number[]) => {
+  const fillDays = (days: number[], all = false) => {
     if (busy || !trip || !days.length) return;
     const snap = snapshot();
     let next = choicesRef.current;
@@ -908,11 +909,20 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     // Days with no ideas to pick from: ask Fujin for some, never a button that does nothing.
     if (left.length) {
       setBoard(left[0]);
+      fillNext.current = all;
       return void moreFor(left.length === 1 ? left[0] : null, filled ? `Fujin filled ${filled} ${filled === 1 ? 'day' : 'days'}` : undefined);
     }
     setUndo({ text: days.length === 1 ? `Fujin filled day ${days[0]}` : `Fujin filled ${days.length} days`, snap });
     setBoard(days.length === 1 ? days[0] : openDays(trip, next)[0] ?? days[days.length - 1]);
   };
+  // "You pick all days" needed more ideas first: finish it once they are here.
+  useEffect(() => {
+    if (busy || !fillNext.current) return;
+    fillNext.current = false;
+    const open = openDays(trip, choicesRef.current).filter((d) => trip && slotsToFill(trip, dayBoard(trip, d, dayOptions, choicesRef.current), []).length);
+    if (open.length) fillDays(open);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy]);
   const daysDone = () => {
     if (!trip) return;
     const left = openDays(trip, choicesRef.current);
@@ -1191,7 +1201,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                         onRemove={takeOut}
                         onFree={keepFree}
                         onFillDay={(d) => fillDays([d])}
-                        onFillAll={() => fillDays(openDays(trip, choicesRef.current))}
+                        onFillAll={() => fillDays(openDays(trip, choicesRef.current), true)}
                         onMore={(d) => {
                           setBoard(d);
                           moreFor(d);

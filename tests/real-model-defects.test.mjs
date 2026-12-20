@@ -103,7 +103,8 @@ test('Saudi plan: snorkeling in Jeddah, the train back and the flight home on th
   const snorkel = plan.days.find((d) => d.lines.some((l) => /snorkel/i.test(l.title)));
   assert.equal(snorkel.city, 'Jeddah');
   const last = plan.days.at(-1).lines;
-  assert.deepEqual(last.map((l) => l.title), ['Haramain High Speed Railway, Makkah to Jeddah', 'Fly home from Jeddah']);
+  assert.deepEqual(last.map((l) => l.title), ['Haramain High Speed Railway, Makkah to Jeddah', 'Fly home to New York']);
+  assert.match(last.at(-1).note ?? '', /^From Jeddah\./);
   assert.match(last[0].note, /Included in your round-trip price/);
   assert.ok(last.every((l) => l.derived && l.item === null));
   assert.equal(plan.days.flatMap((d) => d.lines).reduce((n, l) => n + (l.item?.usd ?? 0), 0), chosenTotal(picks).totalUsd);

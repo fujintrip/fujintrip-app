@@ -86,7 +86,7 @@ export function SaveBar({
           </>
         )}
         <button type="button" className={s.linkBtnBtn} onClick={onPdf}>
-          {account.signedIn ? '⬇ Download PDF (free)' : '🔒 Sign in to download the PDF (free)'}
+          {account.signedIn ? '⬇ Download PDF' : '🔒 Download PDF (sign in)'}
         </button>
         {showPageLink && (
           <Link className={s.saveLink} href={`/trips/${save.id}`}>
