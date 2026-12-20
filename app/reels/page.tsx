@@ -1,4 +1,5 @@
 // Travelers' reels — the feed page (community round, design §6).
+import { AccountButton } from '../../components/AccountGate';
 import type { Metadata } from 'next';
 import ReelsFeed from '../../components/ReelsFeed';
 
@@ -11,6 +12,9 @@ export default function ReelsPage() {
   return (
     <div className="wrap" style={{ paddingTop: 24, paddingBottom: 48 }}>
       <header style={{ marginBottom: 16 }}>
+        <span style={{ float: 'right' }}>
+          <AccountButton />
+        </span>
         <div className="logo">
           Fujin<span>Trip</span>
         </div>

@@ -8,6 +8,9 @@
 .topNav a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; padding: 8px 12px; border-radius: 999px; }
 .topNav a:hover, .topNav a.on { background: var(--line-soft); color: var(--ink); }
 .cta { background: var(--brand); color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 16px; border-radius: 999px; border: 0; cursor: pointer; font-family: inherit; }
+.cta { white-space: nowrap; }
+.narrow { display: none; }
+@media (max-width: 480px) { .wide { display: none; } .narrow { display: inline; } }
 .cta:hover { background: var(--brand-hover); }
 .cta:disabled { opacity: .55; cursor: default; }
 .ghost { border: 1px solid var(--line); background: var(--card); color: var(--ink); text-decoration: none; font-weight: 700; font-size: 14px; padding: 8px 14px; border-radius: 999px; cursor: pointer; font-family: inherit; }
@@ -106,6 +109,8 @@
   .side { position: static; }
   .tiers { grid-template-columns: 1fr; }
   .topNav { display: none; }
+  .logo { flex: 1; }
+  .top { gap: 12px; }
   .hero h1, .tripHero h1 { font-size: 30px; }
 }
 

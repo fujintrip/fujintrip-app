@@ -3,6 +3,7 @@
 // device: the voter token is a random id in this browser, not a
 // verified identity — the copy says so plainly.
 'use client';
+import { AccountButton } from '../../../components/AccountGate';
 import { useEffect, useState } from 'react';
 import type { PublicPoll } from '../../../lib/poll';
 
@@ -84,6 +85,9 @@ export default function PollVoteClient({ initial }: { initial: PublicPoll }) {
   return (
     <div className="wrap" style={{ paddingTop: 24, paddingBottom: 48, maxWidth: 640 }}>
       <header style={{ marginBottom: 16 }}>
+        <span style={{ float: 'right' }}>
+          <AccountButton />
+        </span>
         <div className="logo">
           Fujin<span>Trip</span>
         </div>

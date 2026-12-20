@@ -20,8 +20,8 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       <main className="wrap" style={wrap}>
         <h1>{word} isn&apos;t available right now</h1>
         <p>
-          Accounts use a magic link (no password), but sign-in isn&apos;t available right now. Your trips stay saved on this device and everything
-          else works as normal.
+          Sign-in isn&apos;t switched on for this copy of FujinTrip yet. Downloading a PDF needs an account, so that has to wait. Your trip stays
+          saved on this device, and planning works as normal.
         </p>
         <p>
           <a href="/">Back to FujinTrip</a>
@@ -36,8 +36,8 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       <main className="wrap" style={wrap}>
         <h1>{word} works on {domain}</h1>
         <p>
-          This is a test copy of FujinTrip. Accounts only work on the main site. Here you can plan without an account, and your trips stay saved
-          on this device.
+          This is a test copy of FujinTrip, and accounts only work on {domain}. Downloading a PDF needs an account, so it isn&apos;t available
+          here. You can plan without one, and your trip stays saved on this device. Trips made here don&apos;t move to the main site.
         </p>
         <p>
           <a href={`${site}/${mode}`}>{word} on {domain} →</a>

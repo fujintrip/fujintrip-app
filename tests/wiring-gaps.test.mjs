@@ -250,7 +250,7 @@ test('library store: rating columns, kept in step, sorted in SQL', () => {
 
 test('download: own plan free; signed-out asked to sign in; others not; paid $2.99 is a hook only', () => {
   assert.deepEqual(downloadAccess({ isOwner: true, authConfigured: true, signedIn: true }), { kind: 'free' });
-  assert.deepEqual(downloadAccess({ isOwner: true, authConfigured: false, signedIn: true }), { kind: 'free' }, 'no Clerk: cookie owner');
+  assert.deepEqual(downloadAccess({ isOwner: true, authConfigured: false, signedIn: false }), { kind: 'sign_in' }, 'nobody can sign in here: no free copy either');
   assert.deepEqual(downloadAccess({ isOwner: true, authConfigured: true, signedIn: false }), { kind: 'sign_in' });
   assert.equal(downloadAccess({ isOwner: false, authConfigured: true, signedIn: true }).kind, 'not_available');
   assert.equal(PAID_PLAN_DOWNLOAD.priceUsd, 2.99);

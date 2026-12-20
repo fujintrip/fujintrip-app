@@ -175,7 +175,7 @@ test('no duplicated user messages; the whole plan shows (no locked days that the
   assert.match(p, /lastTwo\[0\]\.content\.trim\(\) === text && \(Boolean\(lastTwo\[1\]\.error\) \|\| !lastTwo\[1\]\.content\.trim\(\)\)/);
   assert.ok(!p.includes('isDayLocked'), 'no day locking');
   assert.ok(!p.includes('Unlock day'), 'no unlock card');
-  assert.match(p, /const NEW_SAVE: SaveInfo = \{ id: null, visibility: 'public', forkedFrom: null \};/, 'new plans join the library, as the copy says');
+  assert.match(p, /const NEW_SAVE: SaveInfo = \{ id: null, visibility: 'private', forkedFrom: null \};/, 'a plan is private until its traveler shares it');
 });
 
 // ---- photos and ratings for cards -------------------------------------------------
@@ -325,17 +325,17 @@ test('shared trip page: the same bookable lines + food + PDF download; public pl
   assert.match(page, /Sign in to download the PDF \(free\)/);
   assert.deepEqual(downloadAccess({ isOwner: false, isPublic: true, authConfigured: true, signedIn: false }), { kind: 'sign_in' });
   assert.deepEqual(downloadAccess({ isOwner: false, isPublic: true, authConfigured: true, signedIn: true }), { kind: 'free' });
-  assert.equal(downloadAccess({ isOwner: false, isPublic: false, authConfigured: false, signedIn: true }).kind, 'not_available');
+  assert.equal(downloadAccess({ isOwner: false, isPublic: false, authConfigured: true, signedIn: true }).kind, 'not_available');
   const route = src('../app/api/trips/[id]/download/route.ts');
   assert.match(route, /if \(!isOwner && !isPublic\) return NextResponse\.json\(\{ error: 'not found' \}, \{ status: 404 \}\);/);
   assert.match(route, /isOwner \? trip\.plan : publicPlan\(trip\.plan\)/, 'others get the public version');
 });
 
-test('library: honest hero when empty (no "real trips" claim); new plans saved public by default', () => {
+test('library: honest hero when empty (no "real trips" claim); a new plan is public only after the traveler said yes', () => {
   const page = src('../app/trips/page.tsx');
   assert.match(page, /tab === 'library' && destinations\.length === 0 \?/);
   assert.match(page, /<h1>Trip library<\/h1>/);
-  assert.match(src('../app/api/planner/route.ts'), /visibility: saveIn\.visibility === 'private' \? \('private' as const\) : \('public' as const\)/);
+  assert.match(src('../app/api/planner/route.ts'), /visibility: saveIn\.visibility === 'public' && saveIn\.consent === true \? \('public' as const\) : \('private' as const\)/);
 });
 
 // ---- no setup text, phantom counts or endless spinners -------------------------------------

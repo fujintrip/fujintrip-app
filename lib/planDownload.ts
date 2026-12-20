@@ -1,8 +1,7 @@
 // Plan download (Dec 15, 2026).
 //
-// Today: a traveller downloads THEIR OWN saved plan free, as one
-// self-contained HTML file (opens offline, prints to PDF from any
-// browser). Someone else's public plan is read on its public page.
+// Today: a signed-in traveller downloads THEIR OWN saved plan free, as a
+// PDF with the same lines and tracked links as the page. Someone else's public plan is read on its public page.
 //
 // LATER (design hook only — no checkout exists): a paid, polished plan
 // download at $2.99 via Stripe. PAID_PLAN_DOWNLOAD.enabled stays false
@@ -14,6 +13,7 @@ import { coveredNights } from './offerGuard';
 import type { AffiliateConfig } from './bookLinks';
 import { assemblePlan, type PlanLine } from './planAssembly';
 import { coverage, sourceLine } from './priceLabel';
+import { perDayLine } from './dayPlan';
 import { PdfDoc } from './pdf';
 import { STEP_SHORT, type StepKey } from './plannerUi';
 
@@ -25,11 +25,13 @@ export const PAID_PLAN_DOWNLOAD = {
 
 export type DownloadAccess =
   | { kind: 'free' } // own plan
-  | { kind: 'sign_in' } // sign-in is set up and the traveller is signed out
+  | { kind: 'sign_in' } // signed out, or sign-in can't work here
   | { kind: 'not_available'; paidLater: typeof PAID_PLAN_DOWNLOAD }; // not their plan
 
 export function downloadAccess(input: { isOwner: boolean; authConfigured: boolean; signedIn: boolean; isPublic?: boolean }): DownloadAccess {
-  if (input.authConfigured && !input.signedIn) return { kind: 'sign_in' };
+  // A PDF always needs an account (owner, Dec 20, 2026), also on a host
+  // where nobody can sign in: no free copy there either.
+  if (!input.authConfigured || !input.signedIn) return { kind: 'sign_in' };
   // Your own plan, or a plan its traveler shared in the library.
   if (input.isOwner || input.isPublic) return { kind: 'free' };
   return { kind: 'not_available', paidLater: PAID_PLAN_DOWNLOAD };
@@ -98,6 +100,8 @@ export function planToPdf(
     }
     const covers = coverage(chosen, coveredNights(plan, chosen));
     doc.text(`Covered: ${covers.covered}. Not covered: ${covers.not}.`, { size: 9.5, color: grey });
+    const each = perDayLine(plan, chosen);
+    if (each) doc.text(`${each}.`, { size: 9.5, color: grey });
     doc.text('Prices are as checked and can change. You book and pay on each partner’s site; FujinTrip never takes payment.', { size: 9, color: grey });
   }
   const line = (l: PlanLine) => {
@@ -126,6 +130,8 @@ export function planToPdf(
       doc.text(`Day ${d.day}${d.date ? ` · ${d.date}` : ''} · ${d.city}: ${d.title}`, { bold: true, size: 11.5, gapAfter: 2 });
       if (d.summary) doc.text(d.summary, { size: 10, color: grey, gapAfter: 2 });
       d.lines.forEach(line);
+      if (d.free) doc.text(d.lines.length ? 'The rest of this day is free, as you chose.' : 'A free day, as you chose.', { indent: 10, size: 10, color: grey });
+      if (d.open) doc.text('Nothing chosen for this day yet.', { indent: 10, size: 10, color: grey });
       doc.gap(4);
     }
     if (view.own.length) doc.text(`You're arranging yourself: ${[...new Set(view.own.map((c) => STEP_SHORT[c.step as StepKey]?.toLowerCase() ?? c.step))].join(', ')}.`, { size: 10, color: grey });

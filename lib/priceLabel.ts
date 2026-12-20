@@ -41,7 +41,7 @@ export function coverage(chosen: ChosenItem[], nights: number): { covered: strin
     n('stay') && (nights ? many(nights, 'night') : 'your stay'),
     many(n('activities'), 'activity', 'activities'),
     n('cruise') && 'cruise',
-    many(n('food'), 'meal or food stop', 'meals or food stops'),
+    many(n('food'), 'meal'),
     n('ground') && 'travel between places',
   ].filter(Boolean) as string[];
   const not = [

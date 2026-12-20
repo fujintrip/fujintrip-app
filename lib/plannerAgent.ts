@@ -19,7 +19,8 @@ import { fetchLiveFares, duffelMode } from './duffel';
 import { liteApiConfigured, liteApiEnv, searchLiteApiStays } from './liteapi';
 import { bookingSearchUrl, expediaSearchUrl, viatorSearchUrl } from './bookLinks';
 import { viatorActivities, type ViatorActivity } from './viator';
-import { ACTIVITY_KINDS, BUDGET_LEVELS, PACE_LEVELS, googleFlightsUrl, type ChosenItem, type Way } from './tripPlan';
+import { ACTIVITY_KINDS, BUDGET_LEVELS, PACE_LEVELS, googleFlightsUrl, isDayFree, isDaySlot, type ChosenItem, type DaySlot, type Way } from './tripPlan';
+import type { DayOption, DayOptions } from './dayPlan';
 import { fetchLocalVoices } from './localVoices';
 import { listPublicTrips, reviewsForRoots } from './tripStore';
 import { communityEvidence, libraryCard, rankCards, type LibraryCard } from './tripLibrary';
@@ -82,19 +83,18 @@ Step by step — the FujinTrip flow (one step per reply, so the traveler decides
 1. arrival — where they fly from (only if unknown) and how they get from the airport: offer "Book an airport transfer", "Taxi / public transport on my own", and a rental car when it fits.
 2. flights — call search_flights first (never ask a flight-preference question before it); offer three live fares, cheapest, best and premium (label like "TAP nonstop · $612"). No live fares: say so in one line and still offer three priced options (e.g. one-stop economy, nonstop economy, premium economy) with est_usd.
 3. stay — one stop at a time, in trip order, with the stop's name in every option's city: call search_hotels for it; offer three named hotels with live prices, or with no live rates three neighborhoods (place = the neighborhood's real name, e.g. "Alfama", kind stay, est_usd for the whole stay).
-4. activities — call search_activities for the main city (with the trip dates when known); offer three of the returned activities with their offer_ref ("a1"…), mixing price levels. With no live results, offer named sights, tours or day trips with your estimate.
+4. days — what to do and where to eat, for EVERY day of the trip, in one offer_days call (never offer_options for these). Call search_activities for the main city first when the trip has dates. For each plan day still open give 2 options for the morning, 2 for the afternoon, 1 for the evening, and 2 named restaurants each for lunch and dinner; on the arrival day only what fits after landing, on the last day only what fits before leaving. Options of one day lie near each other. Never repeat a place on two days. At most 7 days per call; call it again in the same turn for the rest. The traveler then picks as many as they like for each day on the page, or keeps a day free; you are not asked again for each day.
 4b. cruise — only when the traveler wants a cruise or the trip is one: three cruises (kind cruise, place = cruise line and ship, facts: nights, departure port, main ports) with est_usd for the party. There are no live cruise prices; the card's booking link opens Cruisebound.
-5. food — the traditional dishes of the place and three named restaurants, cafés or markets where to eat them (kind restaurant, the exact name in label and in place); each option's facts give its neighborhood, the dish to order and its price level ("$"–"$$$$").
 6. ground — getting between cities and around town (train, bus, car, passes); skip for a one-city trip, except in Jeddah, Makkah or Madinah. Where a real train runs, one card is that train, by its own name, next to the car or transfer: in Saudi Arabia the Haramain High Speed Railway between Jeddah, Makkah and Madinah (Makkah is open to Muslims only: mention it once, in the card's facts). Every ground option says in trip_type whether est_usd is one_way or round_trip, and all three cover the same; round_trip when the trip flies home from the city it landed in. Never offer a train that doesn't exist: there is none to AlUla or between Riyadh and Jeddah.
 7. done — every step is decided: one short line, no cards. The page adds travel extras and then shows the plan made of their picks, with the booking link on each line.
-"Just build it": when the traveler asks you to build it without choosing (or to pick everything), don't show cards. Call update_trip with the complete draft (search live fares first when you know the start city and dates), then settle_steps with your Best value pick for each open step among arrival, flights, every stop's stay and ground. Activities and food come from the draft's days, so give each one a real place and an estimate. Then say in one or two lines what you picked.
+"Just build it": when the traveler asks you to build it without choosing (or to pick everything), don't show cards. Call update_trip with the complete draft (search live fares first when you know the start city and dates), then settle_steps with your Best value pick for each open step among arrival, flights, every stop's stay and ground. Activities and food come from the draft's days: every day, the first and last too, needs at least one thing to do and one named restaurant, each with a real place and an estimate. Then say in one or two lines what you picked.
 Choice cards (offer_options) — each option is shown as a card with a photo, rating and price that FujinTrip looks up itself, so fill the card fields well:
 - kind: flight, stay, activity, restaurant, transfer, ground, place (a city, region or neighborhood) or idea (a style or anything else).
 - place: the exact real name to look up (hotel, sight, tour, restaurant, city), and city: where it is. Leave place empty for ideas.
 - offer_ref: for a live fare from search_flights, its id (e.g. "f2"); for a live hotel rate from search_hotels, its id (e.g. "h1"); for a live activity from search_activities, its id (e.g. "a3"). The card then shows the live price, photo, rating, source and checked time. Never put a live price only in the label.
 - est_usd: your planning estimate in USD for the whole party for that choice (e.g. 3 nights at that hotel), or null when you have no basis. It is labeled as an estimate; never set it for an offer_ref option.
 - lat, lng: the place's coordinates when you are confident (for the map and the distance from the centre), else null. day: for an activity or food, the plan day it fits best.
-- tier: cheapest, best or premium. Every priced step (arrival, flights, stay, activities, cruise, food, ground) offers at least three priced options (offer_ref or est_usd): one cheapest, one best, one premium. Never more than three cards. Cards are shown in price order with the tier badge set by price.
+- tier: cheapest, best or premium. Every priced step (arrival, flights, stay, cruise, ground) offers at least three priced options (offer_ref or est_usd): one cheapest, one best, one premium. Never more than three cards. Cards are shown in price order with the tier badge set by price.
 - facts: 2–3 short facts the traveler needs (e.g. "12 min walk to Alfama", "3 h", "nonstop"). Cancellation terms only when a tool result gives them. Never a rating, review count or star score — the card shows those from their own source.
 - Each card already has Choose and its own booking button, and the page has "Skip", "You pick", "Change previous step" and "Just build it", so don't add those as options and don't write links.
 - When the traveler changes an earlier choice ("Change my stay choice to: …"), update the plan and everything that depends on it with update_trip, then continue from where they were — never restart the flow.
@@ -108,7 +108,7 @@ Writing the plan (update_trip):
 - Realistic days: respect the pace (relaxed ≈ 2–3 main things a day, moderate ≈ 3–4, packed ≈ 5+), group nearby places, include meals, account for travel days between cities and arrival/departure days.
 - With kids, plan kid-friendly days and earlier evenings.
 - Price tiers: give three whole-party, whole-trip totals in USD — Cheapest, Best value, Premium — covering flights, stays, local transport, activities and food, each with a one-line note on what changes between tiers, and its flightsUsd and staysUsd parts. Cheapest ≤ Best value ≤ Premium, and each total must be at least its own flights + stays. These are planning estimates; when you have live results from search_flights or search_hotels, base them on those (a tier is never cheaper than the live fares and rates it uses), and when the traveler has picked a flight or hotel, use that pick in Best value.
-- Plans are published anonymously in FujinTrip's public trip library by default, so never put names, contact details, or other personal details about the traveler in any part of the plan (title, summary, days, tips). Describe the party generically ("a couple", "family of four").
+- Travelers can share their plan in FujinTrip's public trip library, so never put names, contact details, or other personal details about the traveler in any part of the plan (title, summary, days, tips). Describe the party generically ("a couple", "family of four").
 - food: for each stop, 3–5 traditional dishes (name + one line on what it is) and 2–4 named restaurants, cafés or markets known for them (with neighborhood, the dish to order there, and a price level like "$$"). Only places you are confident exist; never invent ratings, reviews or awards — those are shown next to the name from their own source.
 - tips: 3–6 practical, place-specific tips (transport passes, booking-ahead warnings, local etiquette, scams to avoid, visa basics with "check official sources").
 
@@ -134,6 +134,7 @@ export const SETTLE_STEPS = ['arrival', 'flights', 'stay', 'ground', 'cruise'] a
 export const OPTION_KINDS = ['flight', 'stay', 'activity', 'restaurant', 'transfer', 'ground', 'cruise', 'place', 'idea'] as const;
 export type OptionKind = (typeof OPTION_KINDS)[number];
 export type OptionTier = 'cheapest' | 'best' | 'premium';
+const DAY_SLOT_NAMES = ['morning', 'lunch', 'afternoon', 'dinner', 'evening'] as const;
 
 const activitySchema = {
   type: 'object',
@@ -266,7 +267,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: 'offer_options',
     description:
-      'Show the traveler 2–3 choices as cards (photo, rating, price and booking button added by FujinTrip), with "Skip", "You pick" and "Something else" buttons. Use it for each step of the flow (arrival, flights, stay, activities, food, ground) and for open choices (destinations, regions, routes). Only for real choices; never for yes/no questions.',
+      'Show the traveler 2–3 choices as cards (photo, rating, price and booking button added by FujinTrip), with "Skip", "You pick" and "Something else" buttons. Use it for the steps arrival, flights, stay, cruise and ground, and for open choices (destinations, regions, routes). Only for real choices; never for yes/no questions.',
     input_schema: {
       type: 'object',
       properties: {
@@ -308,6 +309,49 @@ export const TOOLS: Anthropic.Tool[] = [
         },
       },
       required: ['question', 'options'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'offer_days',
+    description:
+      'Show the traveler what they can do and where they can eat on each day: cards per day for the morning, lunch, afternoon, dinner and evening. They pick several per day themselves. Cover every day still open.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        days: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              day: { type: 'integer', description: 'The plan day, 1 for the first' },
+              options: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    slot: { type: 'string', enum: [...DAY_SLOT_NAMES], description: 'lunch and dinner are restaurants; the others are things to do' },
+                    label: { type: 'string', description: 'Short title. For a meal, the restaurant' },
+                    detail: { type: 'string', description: 'One short line: why go, or the dish to order' },
+                    place: { type: 'string', description: 'Exact real name of the sight, tour or restaurant, in the city of that day' },
+                    est_usd: { type: ['number', 'null'], description: 'Planning estimate in USD for the whole party; 0 when it is free; null with offer_ref' },
+                    offer_ref: { type: 'string', description: 'Id of a live activity from search_activities ("a1"…)' },
+                    tier: { type: 'string', enum: ['cheapest', 'best', 'premium'], description: 'best: the one you would pick for that part of the day' },
+                    lat: { type: ['number', 'null'] },
+                    lng: { type: ['number', 'null'] },
+                    facts: { type: 'array', maxItems: 2, items: { type: 'string' }, description: 'Duration, neighborhood or price level; never ratings' },
+                  },
+                  required: ['slot', 'label', 'detail', 'place', 'est_usd'],
+                  additionalProperties: false,
+                },
+              },
+            },
+            required: ['day', 'options'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['days'],
       additionalProperties: false,
     },
   },
@@ -450,6 +494,7 @@ export type OfferedOption = {
   lat?: number;
   lng?: number;
   day?: number;
+  slot?: DaySlot; // activities and meals: the part of the day
   way?: Way;
 };
 export const ASKS = ['origin', 'dates', 'travelers', 'child_ages'] as const;
@@ -486,6 +531,26 @@ function parseOption(x: Record<string, unknown>): OfferedOption {
   return opt;
 }
 
+/** Cards per plan day, as the model sent them; the plan check comes after (lib/dayPlan). */
+export function parseDayOptions(input: unknown): DayOptions {
+  const raw = input && typeof input === 'object' ? (input as Record<string, unknown>).days : null;
+  const out: DayOptions = {};
+  for (const d of (Array.isArray(raw) ? raw : []).slice(0, 60)) {
+    const { day, options } = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>;
+    if (typeof day !== 'number' || day < 1 || day > 60) continue;
+    const list = (Array.isArray(options) ? options : []).slice(0, 40).flatMap((x): DayOption[] => {
+      const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+      const opt = parseOption(o);
+      if (!opt.label || !isDaySlot(o.slot)) return [];
+      // Free is a price too, for a thing to do.
+      const est = o.est_usd ?? o.estUsd;
+      return [{ ...opt, ...(est === 0 && !opt.ref && o.slot !== 'lunch' && o.slot !== 'dinner' ? { estUsd: 0 } : {}), slot: o.slot, day: Math.round(day) }];
+    });
+    if (list.length) out[Math.round(day)] = [...(out[Math.round(day)] ?? []), ...list];
+  }
+  return out;
+}
+
 /** "Just build it" picks: one per step (stays: one per stop), nothing else. */
 export function parseSettled(input: unknown): { step: string; option: OfferedOption }[] {
   const raw = input && typeof input === 'object' ? (input as Record<string, unknown>).picks : null;
@@ -519,9 +584,9 @@ export function parseOfferedOptions(input: unknown): OfferedOptions | null {
 /** The steps the traveler already decided — never asked again. Links stay out. */
 export function chosenNote(chosen: ChosenItem[]): string {
   const lines = chosen.map((c) => {
-    const what = c.own ? (c.label === 'Skipped' ? 'skipped' : 'arranging their own') : c.label;
+    const what = isDayFree(c) ? 'kept free' : c.own ? (c.label === 'Skipped' ? 'skipped' : 'arranging their own') : c.label;
     const price = c.usd === null ? '' : ` ($${c.usd.toLocaleString('en-US')} ${c.priceKind === 'live' ? `live, ${c.source ?? ''}`.trim() : 'estimate'})`;
-    return `- ${c.step}: ${what}${price}`;
+    return `- ${c.step}${c.day && (c.step === 'activities' || c.step === 'food') ? ` on day ${c.day}` : ''}: ${what}${price}`;
   });
   return `Steps the traveler already decided (settled: don't ask again):\n${lines.join('\n')}`;
 }

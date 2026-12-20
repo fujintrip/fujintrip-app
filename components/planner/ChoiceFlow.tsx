@@ -21,6 +21,7 @@ import { missingTiers, orderByTier, resolveOption, topThree, type ResolvedOption
 import { bestPick, partyLine, partySize, termsOf } from '../../lib/plannerUi';
 import type { AffiliateConfig } from '../../lib/bookLinks';
 import { PRICED_STEPS } from '../../lib/offerGuard';
+import { applyFilter, STEP_FILTERS, usefulFilters } from '../../lib/cardFilters';
 import { chosenBookLink, otherLinks, VRBO_CHOICE, type BookItem, type Extra } from '../../lib/planBookings';
 import { isRailLook } from '../../lib/railRoutes';
 import { centreDistance } from '../../lib/planAssembly';
@@ -66,10 +67,10 @@ const OWNABLE = new Set(['arrival', 'flights', 'stay', 'activities', 'cruise', '
 export const TIER_LABEL = { cheapest: 'Cheapest', best: 'Best value', premium: 'Premium' } as const;
 
 /** The name a card's media is looked up (and keyed) by. */
-const mediaKey = (o: OfferedOption) => o.place || o.city || '';
+export const mediaKey = (o: OfferedOption) => o.place || o.city || '';
 
 /** Photos + ratings for the cards that name a real place. */
-function useCardMedia(options: OfferedOption[]): { cards: Record<string, PlaceCard | null>; loading: boolean } {
+export function useCardMedia(options: OfferedOption[]): { cards: Record<string, PlaceCard | null>; loading: boolean } {
   const items = useMemo(
     () =>
       options
@@ -156,7 +157,7 @@ export function Photo({ photo, loading, kind, name, airline }: { photo: CardPhot
 }
 
 /** One photo, or a small carousel when the place has several of its own. */
-function Photos({ photos, ...rest }: { photos: CardPhoto[]; loading: boolean; kind: string; name: string }) {
+export function Photos({ photos, ...rest }: { photos: CardPhoto[]; loading: boolean; kind: string; name: string }) {
   const [at, setAt] = useState(0);
   const n = photos.length;
   const i = n ? at % n : 0;
@@ -182,7 +183,7 @@ function Photos({ photos, ...rest }: { photos: CardPhoto[]; loading: boolean; ki
   );
 }
 
-function RatingLine({ rating }: { rating: CardRating | null }) {
+export function RatingLine({ rating }: { rating: CardRating | null }) {
   if (!rating) return null;
   return (
     <div className={s.cardRating}>
@@ -257,10 +258,10 @@ function activityFacts(a: ActivityCard): string[] {
   return out;
 }
 
-const TA_CATEGORY: Record<string, 'RESTAURANT' | 'ATTRACTION' | 'HOTEL'> = { restaurant: 'RESTAURANT', activity: 'ATTRACTION', place: 'ATTRACTION', stay: 'HOTEL' };
+export const TA_CATEGORY: Record<string, 'RESTAURANT' | 'ATTRACTION' | 'HOTEL'> = { restaurant: 'RESTAURANT', activity: 'ATTRACTION', place: 'ATTRACTION', stay: 'HOTEL' };
 
 /** Other partners for the same thing, inside a card's details. */
-function OtherPlaces({ links, trip, step }: { links: BookItem[]; trip: TripPlan | null; step: string }) {
+export function OtherPlaces({ links, trip, step }: { links: BookItem[]; trip: TripPlan | null; step: string }) {
   const tours = step === 'activities' && trip ? tourRadarLinksFor([...trip.stops.map((x) => x.city), ...trip.stops.map((x) => x.country)]).slice(0, 1) : [];
   if (!links.length && !tours.length) return null;
   return (
@@ -423,13 +424,6 @@ export function SearchingCards({ line, onCancel }: { line: string; onCancel: () 
   );
 }
 
-const FILTERS: Record<string, string[]> = {
-  flights: ['Cheapest', 'Fastest', 'Nonstop'],
-  stay: ['Central', 'Quiet', 'Family'],
-  activities: ['Must-see', 'Food', 'Outdoors'],
-};
-const FILTER_NOUN: Record<string, string> = { flights: 'flight', stay: 'stay', activities: 'activity' };
-
 /** Said where a card has nothing to book ahead. */
 const PAID_LATER: Record<string, string> = { arrival: 'Pay on the spot, nothing to book', ground: 'Buy tickets from the local operator', food: 'Ask the restaurant for a table', cruise: 'No booking partner for this yet', stay: 'No booking partner for this yet', flights: 'No booking partner for this yet' };
 
@@ -456,7 +450,6 @@ export function ChoiceCards({
   onPrevious,
   onBuild,
   onSomethingElse,
-  onFilter,
   onAnswer,
   onBooked,
 }: {
@@ -479,7 +472,6 @@ export function ChoiceCards({
   onPrevious: () => void;
   onBuild: () => void;
   onSomethingElse: () => void;
-  onFilter: (text: string) => void;
   onAnswer: (text: string) => void;
   onBooked?: () => void;
 }) {
@@ -487,6 +479,7 @@ export function ChoiceCards({
   const resolved = useMemo(() => topThree(orderByTier(offer.options.map((o) => resolveOption(o, flights, stays, activities)))), [offer, flights, stays, activities]);
   const { cards, loading } = useCardMedia(offer.options);
   const heading = useRef<HTMLHeadingElement>(null);
+  const [filter, setFilter] = useState<string | null>(null);
   // A pick shows its check for a moment, then the step folds to one line.
   const answered = Boolean(offer.picked);
   const [folded, setFolded] = useState(answered);
@@ -510,7 +503,9 @@ export function ChoiceCards({
   const cheapest = priced.length > 1 ? Math.min(...priced) : null;
   const noTier = PRICED_STEPS.has(step) ? missingTiers(resolved) : [];
   const stepCity = offer.options.find((o) => o.city)?.city ?? resolved.find((r) => r.activitiesSource)?.activitiesSource?.city ?? '';
-  const noun = STEP[step]?.noun ?? null;
+  const tabs = usefulFilters(STEP_FILTERS[step] ?? [], resolved);
+  const tab = tabs.find((f) => f.label === filter) ?? null;
+  const visible = new Set(tab ? applyFilter(tab, resolved) : resolved);
   const best = bestPick(resolved);
   const people = trip ? partySize(trip) : 0;
   const ask = offer.ask ?? (trip && trip.children > 0 && !trip.childAges?.length ? 'child_ages' : undefined);
@@ -537,18 +532,19 @@ export function ChoiceCards({
         {offer.mode && <span className={s.changing}>{offer.mode === 'add' ? 'Adding · ' : 'Changing · '}</span>}
         {offer.question}
       </h3>
-      {FILTERS[step] && !offer.mode && (
-        <div className={s.filterRow} role="group" aria-label={`Show other ${noun}`}>
-          {FILTERS[step].map((f) => (
-            <button key={f} type="button" className={s.chipQuiet} disabled={off} onClick={() => onFilter(`Show me other ${FILTER_NOUN[step]} options: ${f.toLowerCase()}.`)}>
-              {f}
+      {tabs.length > 0 && (
+        <div className={s.filterRow} role="group" aria-label="Filter these cards">
+          {[null, ...tabs.map((f) => f.label)].map((f) => (
+            <button key={f ?? 'all'} type="button" className={s.chipSm} disabled={off} aria-pressed={(tab?.label ?? null) === f} onClick={() => setFilter(f)}>
+              {f ?? 'All'}
             </button>
           ))}
         </div>
       )}
       {step === 'food' && trip?.dietary?.trim() && <p className={s.quietLine}>{`For your diet (${trip.dietary}). Please confirm with the kitchen.`}</p>}
-      <div className={s.cardRow} data-count={resolved.length}>
+      <div className={s.cardRow} data-count={visible.size}>
         {resolved.map((r, i) => {
+          if (!visible.has(r)) return null;
           const o = r.option;
           const a = r.activity;
           const media = mediaOf(r);

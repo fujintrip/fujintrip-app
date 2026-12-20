@@ -976,6 +976,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
               <a key={l.href} href={l.href}>{l.label}</a>
             ))}
           </nav>
+          <AccountButton />
         </header>
       )}
       {variant === 'chat' && (

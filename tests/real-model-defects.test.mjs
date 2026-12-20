@@ -1,4 +1,5 @@
 // What the real model got wrong on preview 7957282 (owner, Dec 19, 2026).
+import { freeDay, openDays } from '../lib/dayPlan.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -114,14 +115,15 @@ test('a route that comes back to a city asks for its stay once', () => {
   const t = saudi({ stops: [stop('Jeddah', 2, J), stop('Makkah', 3, M), stop('Jeddah', 1, J)] });
   assert.equal(tripNights(t), 6);
   assert.deepEqual(openStays(t, []), ['Jeddah', 'Makkah']);
-  assert.equal(nextStep(picks, t), null);
+  assert.equal(nextStep([...picks, ...openDays(t, picks).map(freeDay)], t), null);
   assert.ok(assemblePlan(t, picks, {}).days.flatMap((d) => d.lines).some((l) => l.title === 'Back in Jeddah'));
 });
 
 test('the same step count everywhere; extras and a second stay are not steps', () => {
-  const all = [...picks, c('extras', 'Travel eSIM', null, null)];
-  assert.deepEqual(stepCount(saudi(), all), { done: 6, of: 6 });
-  assert.equal(atAGlance(saudi(), all).find((g) => g.label === 'Chosen').value, '6/6');
+  const all = [...picks, c('extras', 'Travel eSIM', null, null), ...openDays(saudi(), picks).map(freeDay)];
+  assert.deepEqual(stepCount(saudi(), all.slice(0, -1)), { done: 4, of: 5 });
+  assert.deepEqual(stepCount(saudi(), all), { done: 5, of: 5 });
+  assert.equal(atAGlance(saudi(), all).find((g) => g.label === 'Chosen').value, '5/5');
   const p = readFileSync(new URL('../components/planner/Planner.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(p, /\$\{choices\.length\} chosen/);
 });

@@ -20,27 +20,28 @@ export type Evidence = {
 };
 export const EMPTY_EVIDENCE: Evidence = { community: null, tips: [], videos: null };
 
-export type SaveInfo = { id: string | null; visibility: 'private' | 'public'; forkedFrom: string | null };
+export type SaveInfo = { id: string | null; visibility: 'private' | 'public'; forkedFrom: string | null; consent?: boolean };
 
-// ---- auto-saved; public by default ------------------------------------
-// Every plan Fujin AI writes is saved and shared anonymously in the
-// public trip library (that's what lets the next traveler start from it
-// and lets search engines find it). The traveler can switch it to private.
+// ---- auto-saved, private until shared (Dec 20, 2026) ------------------
+// Every plan is saved for its traveler only. It reaches the public trip
+// library, without name or departure city, when they tap Share.
 
 export function SaveBar({
   trip,
   save,
   onSaved,
+  onPdf,
   showPageLink,
 }: {
   trip: TripPlan;
   save: SaveInfo;
   onSaved: (next: SaveInfo) => void;
+  onPdf: () => void;
   showPageLink: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // The PDF needs an account wherever sign-in works (owner, Dec 16, 2026).
+  // The PDF always needs an account (owner, Dec 20, 2026).
   const account = useAccount();
 
   async function setVisibility(visibility: 'private' | 'public') {
@@ -54,7 +55,7 @@ export function SaveBar({
       });
       const j = (await res.json().catch(() => ({}))) as { trip?: { id: string }; error?: string };
       if (!res.ok || !j.trip) throw new Error(j.error || 'Could not change sharing');
-      onSaved({ ...save, id: j.trip.id, visibility });
+      onSaved({ ...save, id: j.trip.id, visibility, consent: visibility === 'public' });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not change sharing');
     } finally {
@@ -80,19 +81,13 @@ export function SaveBar({
           <>
             <span className={s.privateTag}>🔒 Private</span>
             <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setVisibility('public')}>
-              🌍 Share to help other travelers
+              🌍 Share anonymously in the trip library
             </button>
           </>
         )}
-        {account.configured && !account.signedIn ? (
-          <a className={s.saveLink} href={`/sign-in?redirect_url=${encodeURIComponent('/')}`}>
-            🔒 Sign in to download the PDF (free)
-          </a>
-        ) : (
-          <a className={s.saveLink} href={`/api/trips/${save.id}/download`} download>
-            ⬇ Download PDF (free)
-          </a>
-        )}
+        <button type="button" className={s.linkBtnBtn} onClick={onPdf}>
+          {account.signedIn ? '⬇ Download PDF (free)' : '🔒 Sign in to download the PDF (free)'}
+        </button>
         {showPageLink && (
           <Link className={s.saveLink} href={`/trips/${save.id}`}>
             Trip page →

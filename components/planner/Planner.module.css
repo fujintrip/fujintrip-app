@@ -477,6 +477,27 @@
 .boneShort { width: 60%; }
 .bonePrice { width: 45%; height: 22px; margin-top: 12px; }
 
+/* the days, one by one (Dec 20, 2026) */
+.boardAnchor { min-width: 0; scroll-margin-top: 76px; }
+.dayProgress { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; font-weight: 600; }
+.dayTabs { display: flex; gap: 6px; margin: 0 0 16px; padding-bottom: 2px; overflow-x: auto; scrollbar-width: none; }
+.dayTabs::-webkit-scrollbar { display: none; }
+.dayTab { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--muted); font: 600 13.5px var(--font-body), system-ui; cursor: pointer; }
+.dayTab[data-set] { color: var(--ink); }
+.dayTab[data-set] svg { color: var(--success); }
+.dayTab[aria-current] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.dayTab[aria-current] svg { color: inherit; }
+.options .dayProgress + .dayTabs + h3 { margin-bottom: 0; }
+.dayTabs ~ .quietLine { margin: 4px 0 12px; }
+.slot { margin: 20px 0 0; padding: 0; }
+.slotTitle { margin: 0 0 10px; font: 700 16px/1.25 var(--font-display); letter-spacing: -.01em; }
+.smallCheck { position: absolute; top: 10px; right: 58px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; }
+.daySum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 18px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); font-size: 14.5px; }
+.daySum > b { flex: 1 1 100%; }
+.dayPick { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13.5px; }
+.perDay { display: block; margin-top: 4px; font-size: 13.5px; }
+.signUpBtn { color: var(--link); }
+
 .chosenLine { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 14px 8px 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); font-size: 14.5px; animation: rise .25s ease-out both; }
 .chosenActs { display: flex; align-items: center; gap: 4px 12px; flex-shrink: 0; }
 .chosenActs .lineBook { margin: 0; }
@@ -591,6 +612,7 @@ button.actTitle { cursor: pointer; }
 .lineMain small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
 .lineMain .lineTime { color: var(--accent-text); font-weight: 600; }
 .lineSide { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 220px; text-align: right; }
+.lineSide a { text-align: center; }
 .lineSide .lineBook { margin: 2px 0 0; }
 .lineSide small { color: var(--muted); font-size: 12.5px; }
 .lineEdits { display: flex; gap: 14px; }
@@ -614,7 +636,8 @@ button.actTitle { cursor: pointer; }
 }
 @media (max-width: 640px) {
   .header.header { padding: 0 6px 0 14px; }
-  .textBtn { padding: 0 9px; }
+  .textBtn { padding: 0 8px; }
+  .textBtn.signUpBtn { display: none; } /* the sign-in page links to sign-up */
   .column { padding: 0 16px 20px; }
   .avatar { width: 28px; height: 28px; }
   .welcome { padding-bottom: 2vh; }

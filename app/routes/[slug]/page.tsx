@@ -5,6 +5,7 @@
 // fetch on render (no billable calls): estimates are labeled
 // planning estimates with their ±15% band, and the traveller is
 // sent into the chat where Fujin AI re-checks live prices.
+import { AccountButton } from '../../../components/AccountGate';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ESTIMATE_RANGE_NOTE } from '../../../lib/priceRanges';
@@ -57,7 +58,7 @@ export default function RoutePage({ params }: { params: { slug: string } }) {
             </div>
             <div className="tag">Ride the wind. Pay less. · fujintrip.com</div>
           </div>
-          <div className="tag">Quality + affordable prices</div>
+          <AccountButton />
         </div>
       </header>
       <main className="route-page">

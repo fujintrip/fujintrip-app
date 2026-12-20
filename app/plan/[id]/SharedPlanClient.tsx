@@ -5,6 +5,7 @@
 // offline from here on. A "Plan this trip" link takes the traveler to
 // the homepage chat with the destination pre-seeded.
 'use client';
+import { AccountButton } from '../../../components/AccountGate';
 import { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { offlineKeyFor, parseTripCard } from '../../../lib/today';
@@ -34,6 +35,9 @@ export default function SharedPlanClient({
   return (
     <div className="wrap" style={{ paddingTop: 24, paddingBottom: 48 }}>
       <header style={{ marginBottom: 16 }}>
+        <span style={{ float: 'right' }}>
+          <AccountButton />
+        </span>
         <div className="logo">
           Fujin<span>Trip</span>
         </div>

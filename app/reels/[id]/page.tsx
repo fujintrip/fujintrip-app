@@ -4,6 +4,7 @@
 // the price, and the same "Plan this trip" button — never a login wall.
 // The Open Graph card carries the photo, the route line and the all-in
 // "from $X total", so a shared link looks like a trip, not a bare URL.
+import { AccountButton } from '../../../components/AccountGate';
 import { notFound } from 'next/navigation';
 import { buildPlan } from '../../../lib/planner';
 import { ogForPost } from '../../../lib/reels';
@@ -70,6 +71,9 @@ export default async function ReelPage({ params }: { params: { id: string } }) {
   return (
     <div className="wrap" style={{ paddingTop: 24, paddingBottom: 48 }}>
       <header style={{ marginBottom: 16 }}>
+        <span style={{ float: 'right' }}>
+          <AccountButton />
+        </span>
         <div className="logo">
           Fujin<span>Trip</span>
         </div>

@@ -259,7 +259,7 @@ test('spinner never spins forever: 90 s silence or 5 min total → Retry', () =>
 
 // ---- step-by-step flow ------------------------------------------------------------------
 test('step flow: one step per reply with options + own choice, in the owner\'s order', () => {
-  for (const s of ['1. arrival', '2. flights', '3. stay', '4. activities', '5. food', '6. ground', '7. done', 'call update_trip before offer_options', 'never re-ask it']) {
+  for (const s of ['1. arrival', '2. flights', '3. stay', '4. days', '6. ground', '7. done', 'call update_trip before offer_options', 'never re-ask it']) {
     assert.ok(SYSTEM_PROMPT.includes(s), s);
   }
   assert.deepEqual(parseOfferedOptions({ question: 'Flights?', step: 'flights', options: [{ label: 'TAP · $612', detail: 'nonstop' }, { label: 'Myself', detail: '' }] }).step, 'flights');

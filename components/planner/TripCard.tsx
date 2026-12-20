@@ -17,6 +17,7 @@ import { STEP_SHORT, atAGlance, dateLine, overBudget, partyLine, partySize, rout
 import { assemblePlan, mapTrip, type Idea } from '../../lib/planAssembly';
 import { coverage } from '../../lib/priceLabel';
 import { coveredNights } from '../../lib/offerGuard';
+import { perDayLine } from '../../lib/dayPlan';
 import ShareMenu from '../ShareMenu';
 import { EatLikeALocal } from './BookAndEat';
 import { Disclosure } from './ChoiceFlow';
@@ -88,6 +89,8 @@ export function TripView({
   onAddIdea,
   onRemove,
   onStep,
+  onDay,
+  onPdf,
   onBuild,
   onBooked,
 }: {
@@ -107,6 +110,8 @@ export function TripView({
   onAddIdea: (idea: Idea) => void;
   onRemove: (item: ChosenItem) => void;
   onStep: (step: string) => void;
+  onDay: (day: number) => void;
+  onPdf: () => void;
   onBuild: () => void;
   onBooked: () => void;
 }) {
@@ -121,6 +126,7 @@ export function TripView({
   const photos = useLinePhotos(lines);
   const weather = useTripWeather(trip);
   const covers = coverage(chosen, coveredNights(trip, chosen));
+  const perDay = perDayLine(trip, chosen);
   const links = [...lines, ...plan.extras].flatMap((l) => (l.link ? [l.link] : []));
   // Ratings are looked up only for a day whose guide the traveler opens
   // (each lookup is billed).
@@ -218,7 +224,8 @@ export function TripView({
       </dl>
       {plan.fromPicks ? (
         <p className={s.permission}>
-          <b>Covered:</b>{` ${covers.covered}. `}<b>Not covered:</b>{` ${covers.not}.`}</p>
+          <b>Covered:</b>{` ${covers.covered}. `}<b>Not covered:</b>{` ${covers.not}.`}
+          {perDay && <span className={s.perDay}>{perDay}</span>}</p>
       ) : (
         <p className={s.permission}>A ready-made plan. Nothing in it is chosen or priced for you yet: tell me your dates and start city to make it yours.</p>
       )}
@@ -283,7 +290,7 @@ export function TripView({
           weather={weather}
           focusKey={focus?.key ?? null}
           onPoint={point}
-          act={{ busy, onChange: onReopen, onRemove, onAddIdea, onBooked }}
+          act={{ busy, onChange: onReopen, onRemove, onAddIdea, onBooked, onDay }}
           more={(d) => {
             const day = onMap.days.find((x) => x.day === d.day);
             return !printing && day && d.lines.length > 0 ? (
@@ -393,7 +400,7 @@ export function TripView({
 
       {!busy && (
         <div className={s.planEnd}>
-          <SaveBar trip={trip} save={save} onSaved={setSave} showPageLink={unlocked} />
+          <SaveBar trip={trip} save={save} onSaved={setSave} onPdf={onPdf} showPageLink={unlocked} />
           {save.id && save.visibility === 'public' && <ShareMenu url={`/trips/${save.id}`} title={trip.title} text={`${trip.title}: ${routeLine({ ...trip, origin: null })}`} label="Share this trip" buttonClassName={s.linkBtnBtn} />}
         </div>
       )}

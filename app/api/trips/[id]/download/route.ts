@@ -10,24 +10,30 @@ import { pdfPhotos } from '../../../../../lib/pdfPhotos';
 /**
  * GET /api/trips/:id/download — the traveller's OWN saved plan as a PDF
  * (Dec 16, 2026: PDF, not HTML/JSON), with every "Book it" partner link
- * clickable. Sign-in required wherever sign-in works on this host.
+ * clickable. Always needs a signed-in account: where sign-in can't work
+ * (the preview with production keys) there is no PDF, never a free one.
  * Your own plans, and plans their travelers shared in the library
  * (public version), can be downloaded; private plans of others 404.
  */
 export const dynamic = 'force-dynamic';
 
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, { params }: { params: { id: string } }) {
   if (!isTripId(params.id)) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  // Owner first: right after sign-in this moves the browser's trips to the account.
+  const { ownerId } = await currentOwner({ create: false });
   const trip = await getTrip(params.id);
   if (!trip) return NextResponse.json({ error: 'not found' }, { status: 404 });
   const auth = authConfigured();
-  const signedIn = auth ? Boolean(await signedInUserId()) : true;
-  const { ownerId } = await currentOwner({ create: false });
+  const signedIn = auth && Boolean(await signedInUserId());
   const isOwner = Boolean(ownerId && ownerId === trip.ownerId);
   const isPublic = trip.visibility === 'public' && !trip.hidden;
   if (!isOwner && !isPublic) return NextResponse.json({ error: 'not found' }, { status: 404 });
   const access = downloadAccess({ isOwner, authConfigured: auth, signedIn, isPublic });
   if (access.kind === 'sign_in') {
+    // A link opened in the browser goes to sign-in, and comes back for the PDF.
+    if ((req.headers.get('accept') ?? '').includes('text/html')) {
+      return new NextResponse(null, { status: 303, headers: { Location: `/sign-in?redirect_url=${encodeURIComponent(`/?pdf=${params.id}`)}`, 'Cache-Control': 'no-store' } });
+    }
     return NextResponse.json({ error: 'Sign in to download your plan — it’s free.', signIn: true }, { status: 401 });
   }
   if (access.kind !== 'free') return NextResponse.json({ error: 'This plan can’t be downloaded.' }, { status: 403 });

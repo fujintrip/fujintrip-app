@@ -7,8 +7,8 @@ import { openStays, samePlace } from './offerGuard';
 import { chosenBookLink, type BookItem } from './planBookings';
 import { tripSteps } from './plannerUi';
 import { hasGround, railFacts, railFor, railTitle, TRAIN } from './railRoutes';
-import { stopOf } from './placeFit';
-import { kmBetween, nightsText, slotOf, stayFactsFor, stayNights, WAY_LABEL, type ChosenItem, type TripActivity, type TripDay, type TripPlan } from './tripPlan';
+import { bookable, dayBoard, draftOption, freeDays, minutes, openDays, pickMatches, placePicks, SLOT_LABEL, slotFor } from './dayPlan';
+import { isDayFree, kmBetween, nightsText, slotOf, stayFactsFor, stayNights, WAY_LABEL, type ChosenItem, type TripActivity, type TripDay, type TripPlan } from './tripPlan';
 
 export type PlanLine = {
   key: string; // the pick's slot, or "day:index" for a draft line
@@ -29,22 +29,14 @@ export type PlanLine = {
   derived?: boolean; // follows from a pick (the way home), so it adds no price
 };
 export type Idea = { title: string; activity: TripActivity; day: number; city: string };
-export type PlanDay = { day: number; date: string | null; city: string; title: string; summary: string; lines: PlanLine[]; ideas: Idea[] };
+export type PlanDay = { day: number; date: string | null; city: string; title: string; summary: string; lines: PlanLine[]; ideas: Idea[]; free: boolean; open: boolean };
 export type AssembledPlan = { days: PlanDay[]; extras: PlanLine[]; own: ChosenItem[]; open: string[]; fromPicks: boolean };
 
 const KIND: Record<string, string> = { arrival: 'transfer', flights: 'flight', stay: 'stay', activities: 'activity', cruise: 'cruise', food: 'restaurant', ground: 'ground', extras: 'idea' };
 const isFood = (a: TripActivity) => a.kind === 'food';
-const bookable = (a: TripActivity) => a.kind !== 'transport' && a.kind !== 'stay';
-const matches = (c: ChosenItem, a: TripActivity) => [c.place, c.label].some((x) => x && [a.place, a.title].some((y) => y && samePlace(x, y)));
 
 /** Sort order inside a day: fly, get in, travel on, check in, then by the clock. */
 const ORDER: Record<string, number> = { flights: 0, ground: 1, arrival: 2, cruise: 3, stay: 4 };
-const WORDS: Record<string, number> = { morning: 9 * 60, lunch: 13 * 60, noon: 12 * 60, afternoon: 15 * 60, evening: 19 * 60, dinner: 19 * 60, night: 21 * 60 };
-function minutes(time: string): number {
-  const m = /^(\d{1,2}):(\d{2})/.exec(time.trim());
-  if (m) return Number(m[1]) * 60 + Number(m[2]);
-  return WORDS[time.trim().toLowerCase()] ?? 16 * 60;
-}
 
 /** Each stop's first day, from its nights (or the draft's own day list). */
 function dayOf(trip: TripPlan, city: string | null): number {
@@ -83,6 +75,8 @@ export function assemblePlan(trip: TripPlan, chosen: ChosenItem[], config: Affil
     summary: d.summary,
     lines: [],
     ideas: [],
+    free: false,
+    open: false,
   }));
   const at = (n: number) => days.find((d) => d.day === n) ?? days[0];
   const picks = chosen.filter((c) => !c.own);
@@ -118,8 +112,8 @@ export function assemblePlan(trip: TripPlan, chosen: ChosenItem[], config: Affil
     return { days, extras: [], own: [], open: tripSteps(trip, []).filter(Boolean), fromPicks };
   }
 
-  const used = new Set<TripActivity>();
-  const load = new Map<number, number>();
+  const placed = placePicks(trip, chosen);
+  const used = new Set([...placed.values()].map((p) => p.draft));
   const toLine = (c: ChosenItem, a: TripActivity | null): PlanLine => {
     const l = linkFor(c);
     const fallbackTime = c.step === 'flights' ? 'Fly' : c.step === 'arrival' ? 'Land' : c.step === 'stay' ? 'Check in' : c.step === 'ground' ? 'Travel' : c.step === 'food' ? 'Evening' : 'Any time';
@@ -127,7 +121,7 @@ export function assemblePlan(trip: TripPlan, chosen: ChosenItem[], config: Affil
       key: slotOf(c),
       step: c.step,
       kind: c.kind && c.kind !== 'idea' ? c.kind : KIND[c.step] ?? 'idea',
-      time: a?.time || fallbackTime,
+      time: a?.time || (c.slot ? SLOT_LABEL[c.slot] : fallbackTime),
       title: c.label,
       place: c.place ?? a?.place ?? '',
       city: c.city ?? '',
@@ -141,23 +135,14 @@ export function assemblePlan(trip: TripPlan, chosen: ChosenItem[], config: Affil
       ...(l ? {} : { note: c.step === 'ground' ? 'Buy tickets from the local operator' : c.step === 'arrival' ? 'Pay on the spot, nothing to book ahead' : 'No booking partner for this yet' }),
     };
   };
-  const lastDay = days[days.length - 1]?.day ?? 1;
   for (const c of picks) {
     if (c.step === 'extras') continue;
     let day: number;
     let draft: TripActivity | null = null;
-    if (c.step === 'activities' || c.step === 'food') {
-      const hit = trip.days.flatMap((d) => d.activities.map((a) => ({ d, a }))).find(({ d, a }) => !used.has(a) && matches(c, a) && (!c.day || c.day === d.day));
-      draft = hit?.a ?? null;
-      if (draft) used.add(draft);
-      // Where it really is wins over the city it was filed under.
-      const at = stopOf(trip.stops, { title: c.label, place: c.place, city: c.city, lat: c.lat ?? draft?.lat, lng: c.lng ?? draft?.lng }, trip.food) ?? c.city;
-      const inCity = days.filter((d) => !at || samePlace(d.city, at));
-      const pool = inCity.length ? inCity : days;
-      // No day named: the emptiest day in that city, not the day of landing when there is another.
-      const free = [...pool].sort((x, y) => (load.get(x.day) ?? ((x.day === 1 || x.day === lastDay) && pool.length > 1 ? 0.5 : 0)) - (load.get(y.day) ?? ((y.day === 1 || y.day === lastDay) && pool.length > 1 ? 0.5 : 0)) || x.day - y.day)[0];
-      day = (hit && pool.some((d) => d.day === hit.d.day) ? hit.d.day : undefined) ?? (c.day && pool.some((d) => d.day === c.day) ? c.day : undefined) ?? free?.day ?? 1;
-      load.set(day, (load.get(day) ?? 0) + 1);
+    const spot = placed.get(c);
+    if (spot) {
+      day = spot.day;
+      draft = spot.draft;
     } else if (c.step === 'ground') day = trip.stops[1] ? dayOf(trip, trip.stops[1].city) : Math.min(2, days.length);
     else if (c.step === 'stay') day = dayOf(trip, c.city);
     else day = c.step === 'cruise' ? c.day ?? 1 : 1;
@@ -165,18 +150,21 @@ export function assemblePlan(trip: TripPlan, chosen: ChosenItem[], config: Affil
   }
   for (const d of trip.days) {
     const into = at(d.day);
-    for (const a of d.activities) if (bookable(a) && !used.has(a) && !picks.some((c) => matches(c, a))) into.ideas.push({ title: a.title, activity: a, day: d.day, city: d.city });
+    for (const a of d.activities) if (bookable(a) && !used.has(a) && !picks.some((c) => pickMatches(c, a))) into.ideas.push({ title: a.title, activity: a, day: d.day, city: d.city });
   }
+  const [free, undecided] = [new Set(freeDays(trip, chosen)), new Set(openDays(trip, chosen))];
   for (const d of days) {
+    d.open = undecided.has(d.day);
+    d.free = !d.open && free.has(d.day) && !d.lines.some((l) => l.step === 'activities' || l.step === 'food');
     d.lines.sort((x, y) => (ORDER[x.step] ?? 9) - (ORDER[y.step] ?? 9) || minutes(x.time) - minutes(y.time));
     // The day is named by what is in it, never by an idea nobody picked.
     const names = d.lines.filter((l) => !(l.step in ORDER)).map((l) => l.title);
-    d.title = names.length ? names.slice(0, 2).join(' and ') : d.lines.length ? (d.day === 1 ? `Arrive in ${d.city}` : `On to ${d.city}`) : `Free day in ${d.city}`;
+    d.title = names.length ? names.slice(0, 2).join(' and ') : d.lines.length ? (d.day === 1 ? `Arrive in ${d.city}` : `On to ${d.city}`) : d.open ? `${d.city}, nothing chosen yet` : `Free day in ${d.city}`;
     d.summary = '';
   }
   wayBack(trip, chosen, days, linkFor);
-  const open = tripSteps(trip, chosen).filter((s) => !chosen.some((c) => c.step === s) || (s === 'stay' && openStays(trip, chosen).length > 0));
-  return { days, extras: picks.filter((c) => c.step === 'extras').map((c) => toLine(c, null)), own: chosen.filter((c) => c.own), open, fromPicks };
+  const open = tripSteps(trip, chosen).filter((s) => (s === 'activities' && trip.days.length ? undecided.size > 0 : !chosen.some((c) => c.step === s) || (s === 'stay' && openStays(trip, chosen).length > 0)));
+  return { days, extras: picks.filter((c) => c.step === 'extras').map((c) => toLine(c, null)), own: chosen.filter((c) => c.own && !isDayFree(c)), open, fromPicks };
 }
 
 /**
@@ -242,7 +230,7 @@ export function mapTrip(trip: TripPlan, plan: AssembledPlan): TripPlan {
 export function draftPick(trip: TripPlan, a: TripActivity, day: number, city: string, why?: string): ChosenItem {
   const step = isFood(a) ? 'food' : 'activities';
   const usd = a.estCostUsd === null ? null : Math.round(a.estCostUsd * Math.max(1, trip.adults + trip.children));
-  return { step, label: a.title, kind: step === 'food' ? 'restaurant' : 'activity', city, place: a.place || null, day, usd, priceKind: usd === null ? 'none' : 'estimate', source: 'Fujin AI estimate', checkedAt: null, bookUrl: null, own: false, ...(a.lat !== null && a.lng !== null ? { lat: a.lat, lng: a.lng } : {}), ...(why ? { why } : {}) };
+  return { step, label: a.title, kind: step === 'food' ? 'restaurant' : 'activity', city, place: a.place || null, day, slot: slotFor(a), usd, priceKind: usd === null ? 'none' : 'estimate', source: 'Fujin AI estimate', checkedAt: null, bookUrl: null, own: false, ...(a.lat !== null && a.lng !== null ? { lat: a.lat, lng: a.lng } : {}), ...(why ? { why } : {}) };
 }
 
 /**
@@ -267,19 +255,21 @@ export function settleFromDraft(trip: TripPlan, chosen: ChosenItem[]): ChosenIte
     const share = typeof best?.staysUsd === 'number' && nights ? (best.staysUsd * s.nights) / nights : null;
     out.push({ step: 'stay', label: `Central hotel in ${city}`, kind: 'stay', city, place: null, lat: s.lat, lng: s.lng, ...(s.stayArea ? { facts: [s.stayArea.slice(0, 60)] } : {}), ...base, ...priced(share) });
   }
-  for (const step of ['activities', 'food'] as const) {
-    if (has(step)) continue;
-    const seen = new Set<string>();
-    for (const d of trip.days) {
-      for (const a of d.activities) {
-        const key = a.title.toLowerCase();
-        if (!bookable(a) || isFood(a) !== (step === 'food') || seen.has(key)) continue;
-        seen.add(key);
-        out.push(draftPick(trip, a, d.day, d.city, base.why));
-      }
-    }
-    if (!has(step)) out.push({ step, label: 'Skipped', usd: null, priceKind: 'none', source: null, checkedAt: null, bookUrl: null, city: null, place: null, own: true });
+  // Every day that has nothing yet gets the draft's lines for it, and where
+  // the draft forgot a meal or a whole day, a restaurant of that city.
+  const seen = new Set(out.map((c) => c.label.toLowerCase()));
+  for (const n of openDays(trip, out)) {
+    const d = trip.days.find((x) => x.day === n);
+    if (!d) continue;
+    const add = (c: ChosenItem) => !seen.has(c.label.toLowerCase()) && (seen.add(c.label.toLowerCase()), out.push(c), true);
+    let ate = false;
+    for (const a of d.activities) if (bookable(a) && draftOption(trip, a, n, d.city)) ate = (add(draftPick(trip, a, n, d.city, base.why)) && isFood(a)) || ate;
+    if (ate) continue;
+    const board = dayBoard(trip, n, {}, out);
+    const r = [...board.dinner, ...board.lunch].find((o) => !o.estUsd);
+    if (r) add({ step: 'food', label: r.label, kind: 'restaurant', city: d.city, place: r.place ?? null, day: n, slot: r.slot, ...(r.facts?.length ? { facts: r.facts } : {}), ...base, why: 'it from the plan\u2019s food list', ...priced(null) });
   }
+  if (!trip.days.length) for (const step of ['activities', 'food']) if (!has(step)) out.push({ step, label: 'Skipped', usd: null, priceKind: 'none', source: null, checkedAt: null, bookUrl: null, city: null, place: null, own: true });
   const rail = railFor(trip);
   if (hasGround(trip) && !has('ground')) out.push({ step: 'ground', label: rail ? railTitle(rail) : `${trip.stops.map((s) => s.city).join(' to ')} overland`, kind: 'ground', city: (trip.stops[1] ?? trip.stops[0]).city, place: rail?.line.look ?? null, ...(rail && railFacts(rail).length ? { facts: railFacts(rail) } : {}), ...base, ...priced(null) });
   return out;

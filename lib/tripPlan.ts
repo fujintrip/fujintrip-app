@@ -90,6 +90,7 @@ export type ChosenItem = {
   why?: string; // "You pick": the reason in one line
   kind?: string; // card kind (stay, activity, restaurant…): its icon and photo lookup
   day?: number; // the plan day it belongs to, when known
+  slot?: DaySlot; // activities and meals: the part of the day it was picked for
   lat?: number;
   lng?: number;
   facts?: string[];
@@ -97,6 +98,9 @@ export type ChosenItem = {
   // Only photos we may keep: Wikimedia Commons or the Viator product's own.
   photo?: KeptPhoto;
 };
+/** Part of a day an activity or a meal is picked for. */
+export type DaySlot = 'morning' | 'lunch' | 'afternoon' | 'dinner' | 'evening';
+export const isDaySlot = (x: unknown): x is DaySlot => ['morning', 'lunch', 'afternoon', 'dinner', 'evening'].includes(x as string);
 /** A ground price covers one direction, or there and back. */
 export type Way = 'one_way' | 'round_trip';
 export const WAY_LABEL: Record<Way, string> = { one_way: 'One way', round_trip: 'Round trip' };
@@ -105,11 +109,14 @@ export type KeptPhoto = { url: string; source: 'Wikimedia Commons' | 'Viator'; c
 /** Steps where the traveler can choose more than one thing. */
 export const MULTI_STEPS = new Set(['activities', 'food', 'extras']);
 const low = (v: string | null | undefined) => (v ?? '').trim().toLowerCase();
+/** "Keep day 3 free": said for one day, not for the whole trip. */
+export const isDayFree = (c: Pick<ChosenItem, 'step' | 'own' | 'day'>): boolean => c.own && c.step === 'activities' && typeof c.day === 'number';
 /**
  * What one choice answers: one transfer, one set of flights, one stay per
  * stop, any number of activities, meals and extras.
  */
-export function slotOf(c: Pick<ChosenItem, 'step' | 'label' | 'city' | 'own'>): string {
+export function slotOf(c: Pick<ChosenItem, 'step' | 'label' | 'city' | 'own' | 'day'>): string {
+  if (isDayFree(c)) return `activities|free|${c.day}`;
   if (c.step === 'stay') return `stay|${low(c.city)}`;
   if (MULTI_STEPS.has(c.step) && !c.own) return `${c.step}|${low(c.label)}`;
   return c.step;
@@ -125,6 +132,10 @@ export function withChoice(chosen: ChosenItem[], item: ChosenItem, replacing?: s
   const drop = (c: ChosenItem) => {
     const s = slotOf(c);
     if (s === slot || s === replacing) return true;
+    const daily = c.step === 'activities' || c.step === 'food';
+    // A free day clears that day only; a pick ends the free day it lands on.
+    if (isDayFree(item)) return daily && c.day === item.day;
+    if (isDayFree(c)) return item.own ? item.step === 'activities' : daily && MULTI_STEPS.has(item.step) && c.day === item.day;
     if (c.step !== item.step || !MULTI_STEPS.has(item.step)) return false;
     return item.own || c.own;
   };
@@ -395,7 +406,7 @@ export function keptPhoto(v: unknown): KeptPhoto | undefined {
   const link = str(p.creditUrl, 600);
   return { url, source: p.source, credit: str(p.credit, 160) || null, creditUrl: /^https:\/\//.test(link) ? link : null, license: str(p.license, 60) || null };
 }
-const MAX_CHOSEN = 80;
+const MAX_CHOSEN = 160; // four or five a day on a long trip
 export function sanitizeChosen(raw: unknown): ChosenItem[] {
   const seen = new Set<string>();
   return (Array.isArray(raw) ? raw : [])
@@ -424,6 +435,7 @@ export function sanitizeChosen(raw: unknown): ChosenItem[] {
         ...(str(c.why, 120) ? { why: str(c.why, 120) } : {}),
         ...(str(c.kind, 20) ? { kind: str(c.kind, 20) } : {}),
         ...(typeof c.day === 'number' && c.day >= 1 && c.day <= 60 ? { day: Math.round(c.day) } : {}),
+        ...(isDaySlot(c.slot) ? { slot: c.slot } : {}),
         ...(lat(c.lat) !== null && lng(c.lng) !== null ? { lat: lat(c.lat) as number, lng: lng(c.lng) as number } : {}),
         ...(Array.isArray(c.facts) && c.facts.some((f) => str(f, 60)) ? { facts: c.facts.map((f) => str(f, 60)).filter(Boolean).slice(0, 3) } : {}),
         ...(c.way === 'one_way' || c.way === 'round_trip' ? { way: c.way } : {}),

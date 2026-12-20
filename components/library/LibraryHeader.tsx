@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AccountButton } from '../AccountGate';
 import s from './Library.module.css';
 
 export default function LibraryHeader({ active }: { active?: 'library' | 'mine' }) {
@@ -19,8 +20,10 @@ export default function LibraryHeader({ active }: { active?: 'library' | 'mine' 
         </Link>
         <Link href="/community">Community</Link>
       </nav>
+      <AccountButton />
       <Link href="/" className={s.cta}>
-        Plan with Fujin AI
+        <span className={s.wide}>Plan with Fujin AI</span>
+        <span className={s.narrow}>Plan</span>
       </Link>
     </header>
   );

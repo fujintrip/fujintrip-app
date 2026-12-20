@@ -2,6 +2,7 @@
 // data-backed A-to-B page, grouped by trip, so crawlers and
 // travellers reach each route page in one hop. Static; the list is
 // exactly lib/routePages.ts allRoutePages(), nothing more.
+import { AccountButton } from '../../components/AccountGate';
 import type { Metadata } from 'next';
 import { SITE_URL, allRoutePages } from '../../lib/routePages';
 
@@ -30,7 +31,7 @@ export default function RoutesIndexPage() {
             </div>
             <div className="tag">Ride the wind. Pay less. · fujintrip.com</div>
           </div>
-          <div className="tag">Quality + affordable prices</div>
+          <AccountButton />
         </div>
       </header>
       <main className="route-page">

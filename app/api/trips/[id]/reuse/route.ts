@@ -16,9 +16,10 @@ import { isTripId, publicPlan } from '../../../../../lib/tripLibrary';
  */
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   if (!isTripId(params.id)) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  // Owner first: right after sign-in this moves the browser's trips to the account.
+  const { ownerId } = await currentOwner({ create: false });
   const trip = await getTrip(params.id);
   if (!trip) return NextResponse.json({ error: 'not found' }, { status: 404 });
-  const { ownerId } = await currentOwner({ create: false });
   if (ownerId && trip.ownerId === ownerId) {
     return NextResponse.json({ plan: trip.plan, rootId: trip.forkedFrom, ownId: trip.id, visibility: trip.visibility });
   }

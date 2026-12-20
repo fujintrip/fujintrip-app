@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { carryDetails, chosenTotal, keptPhoto, sanitizeChosen, sanitizeTrip, slotOf, withChoice } from '../lib/tripPlan.ts';
 import { countedTurns, isFlowTap, isNewDestination, nextStep, offerProblem, openStays, pruneChoices, stayCity, wantsBuild } from '../lib/offerGuard.ts';
+import { freeDay } from '../lib/dayPlan.ts';
 import { assemblePlan, centreDistance, draftPick, mapTrip, settleFromDraft } from '../lib/planAssembly.ts';
 import { chosenBookLink, otherLinks, tripExtras, VRBO_CHOICE } from '../lib/planBookings.ts';
 import { coverage, feesLine, priceTag, sourceLine } from '../lib/priceLabel.ts';
@@ -22,9 +23,11 @@ import { planToPdf } from '../lib/planDownload.ts';
 
 const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const CFG = affiliatesFromEnv({ TRAVELPAYOUTS_MARKER: '821524', TRAVELPAYOUTS_PROGRAM_AIRALO: '8310', TRAVELPAYOUTS_PROGRAM_WELCOMEPICKUPS: '8919', TRAVELPAYOUTS_PROGRAM_AVIASALES: '4114', EXPEDIA_AFFILIATE_ID: '1100l6ANw6', OMIO_AFFILIATE_LINK: 'https://omio.example/x', AVIASALES_LINK_TEMPLATE: 'https://tp.media/r?marker=821524&u=https%3A%2F%2Fwww.aviasales.com%2Fsearch%2F{origin}{depart_ddmm}{destination}{return_ddmm}{adults}' });
-const act = (title, city, cost, kind = 'sight', time = '10:00') => ({ time, title, kind, place: title, description: 'd', lat: 38.7, lng: -9.1, durationMin: 60, estCostUsd: cost });
+const AT = { Porto: [41.15, -8.61] };
+const spot = (city) => ({ lat: (AT[city] ?? [38.7])[0], lng: (AT[city] ?? [0, -9.1])[1] });
+const act = (title, city, cost, kind = 'sight', time = '10:00') => ({ time, title, kind, place: title, description: 'd', ...spot(city), durationMin: 60, estCostUsd: cost });
 const trip = (cities, extra = {}) =>
-  sanitizeTrip({ title: `Trip to ${cities[0]}`, summary: 's', origin: 'New York', startDate: '2027-05-10', adults: 2, children: 0, budget: 'mid', pace: 'moderate', stops: cities.map((city) => ({ city, country: 'X', nights: 2, lat: 38.7, lng: -9.1, stayArea: 'Centre' })), days: cities.flatMap((city, i) => Array.from({ length: i === cities.length - 1 ? 3 : 2 }, (_, d) => ({ city, title: `Draft ${city}`, summary: 'draft words', activities: [act(`${city} sight ${d}`, city, 20), act(`${city} lunch ${d}`, city, 15, 'food', '13:00')] }))), tiers: [{ name: 'Best value', totalUsd: 2000, flightsUsd: 900, staysUsd: 800, note: '' }], tips: [], food: [], ...extra });
+  sanitizeTrip({ title: `Trip to ${cities[0]}`, summary: 's', origin: 'New York', startDate: '2027-05-10', adults: 2, children: 0, budget: 'mid', pace: 'moderate', stops: cities.map((city) => ({ city, country: 'X', nights: 2, ...spot(city), stayArea: 'Centre' })), days: cities.flatMap((city, i) => Array.from({ length: i === cities.length - 1 ? 3 : 2 }, (_, d) => ({ city, title: `Draft ${city}`, summary: 'draft words', activities: [act(`${city} sight ${d}`, city, 20), act(`${city} lunch ${d}`, city, 15, 'food', '13:00')] }))), tiers: [{ name: 'Best value', totalUsd: 2000, flightsUsd: 900, staysUsd: 800, note: '' }], tips: [], food: [], ...extra });
 const c = (step, label, usd = 100, extra = {}) => ({ step, label, usd, priceKind: usd === null ? 'none' : 'estimate', source: null, checkedAt: null, bookUrl: null, city: null, place: null, own: false, ...extra });
 
 // ---- no state from another trip ------------------------------------------------
@@ -133,7 +136,7 @@ test('SafetyWing, Vrbo and Bounce: nothing at all until the owner’s link is se
 // ---- the plan made of picks ---------------------------------------------------------------
 test('final plan: only picks, each on one line with its link; total = the lines; ideas and extras apart', () => {
   const t = trip(['Lisbon', 'Porto']);
-  const picks = [c('arrival', 'Private car', 40, { city: 'Lisbon' }), c('flights', 'TAP', 900), c('stay', 'Alfama', 300, { city: 'Lisbon' }), c('stay', 'Ribeira', 200, { city: 'Porto' }), c('activities', 'Lisbon sight 1', 40, { city: 'Lisbon' }), c('activities', 'Port cellar', 60, { city: 'Porto' }), c('food', 'Skipped', null, { own: true }), c('ground', 'Fast train', 70), c('extras', 'Travel eSIM', null)];
+  const picks = [c('arrival', 'Private car', 40, { city: 'Lisbon' }), c('flights', 'TAP', 900), c('stay', 'Alfama', 300, { city: 'Lisbon' }), c('stay', 'Ribeira', 200, { city: 'Porto' }), c('activities', 'Lisbon sight 1', 40, { city: 'Lisbon' }), c('activities', 'Port cellar', 60, { city: 'Porto' }), c('food', 'Skipped', null, { own: true }), freeDay(1), freeDay(4), freeDay(5), c('ground', 'Fast train', 70), c('extras', 'Travel eSIM', null)];
   const p = assemblePlan(t, picks, CFG);
   const lines = p.days.flatMap((d) => d.lines);
   assert.deepEqual(lines.filter((l) => !l.derived).map((l) => l.title).sort(), picks.filter((x) => !x.own && x.step !== 'extras').map((x) => x.label).sort());
@@ -270,6 +273,6 @@ test('prompt: the chat never dumps a plan or links, and the page never shows the
   for (const x of ['never write a day-by-day plan', 'Never more than three cards', 'settle_steps', 'one stop at a time']) assert.ok(SYSTEM_PROMPT.includes(x), x);
   assert.ok(!/under "Book it"/.test(SYSTEM_PROMPT));
   const page = src('components/planner/Planner.tsx');
-  assert.match(page, /const planReady = !busy && !openOffer && !toGo && !extrasOpen;/);
+  assert.match(page, /const planReady = !busy && !openOffer && !toGo && !extrasOpen && boardDay === null;/);
   assert.ok(!src('components/planner/TripCard.tsx').includes('BookIt'));
 });

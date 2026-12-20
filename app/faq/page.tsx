@@ -1,3 +1,4 @@
+import { AccountButton } from '../../components/AccountGate';
 import type { Metadata } from 'next';
 import { duffelMode } from '../../lib/duffel';
 
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 export default function Faq() {
   return (
     <div>
-      <header><div className="wrap topbar"><div><div className="logo">Fujin<span>Trip</span></div><div className="tag">Ride the wind. Pay less. · fujintrip.com</div></div><div className="tag">Quality + affordable prices</div></div></header>
+      <header><div className="wrap topbar"><div><div className="logo">Fujin<span>Trip</span></div><div className="tag">Ride the wind. Pay less. · fujintrip.com</div></div><AccountButton /></div></header>
       <main className="wrap">
         <section>
           <h1>Frequently asked questions</h1>

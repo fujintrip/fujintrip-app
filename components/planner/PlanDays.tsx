@@ -69,7 +69,7 @@ export function useTripWeather(trip: TripPlan): Forecast | null {
 
 const niceDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export type LineActions = { busy: boolean; onChange: (item: ChosenItem) => void; onRemove: (item: ChosenItem) => void; onAddIdea: (idea: Idea) => void; onBooked: () => void };
+export type LineActions = { busy: boolean; onChange: (item: ChosenItem) => void; onRemove: (item: ChosenItem) => void; onAddIdea: (idea: Idea) => void; onBooked: () => void; onDay?: (day: number) => void };
 
 function Line({ line, pin, on, photo, act, onPoint }: { line: PlanLine; pin: string; on: boolean; photo: KeptPhoto | null; act: LineActions; onPoint: (key: string | null, tapped: boolean) => void }) {
   const { item } = line;
@@ -158,8 +158,13 @@ export function PlanDays({ plan, photos, weather, focusKey, onPoint, act, more }
                   <Line key={l.key} line={l} pin={`${d.day}:${i}`} on={focusKey === `${d.day}:${i}`} photo={photoOf(l, photos)} act={act} onPoint={onPoint} />
                 ))}
               </ol>
-            ) : (
-              <p className={s.daySummary}>Nothing booked in. Keep it free, or add an idea below.</p>
+            ) : null}
+            {d.free && <p className={s.daySummary}>{d.lines.length ? 'The rest of this day is free, as you chose.' : 'A free day, as you chose.'}</p>}
+            {d.open && <p className={s.daySummary}>Nothing chosen for this day yet.</p>}
+            {plan.fromPicks && act.onDay && (
+              <button type="button" className={s.linklike} disabled={act.busy} onClick={() => act.onDay?.(d.day)} aria-label={`${d.open ? 'Choose for' : 'Add to'} day ${d.day}`}>
+                {d.open ? 'Choose for this day' : d.free ? 'Fill this day' : 'Add or change on this day'}
+              </button>
             )}
             {plan.fromPicks && d.ideas.length > 0 && (
               <details className={s.lazyFold}>

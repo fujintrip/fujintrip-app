@@ -93,7 +93,7 @@ export const STEP_LINE: Record<string, string> = {
   arrival: 'How would you like to get in from the airport?',
   flights: 'Here are your flight options. Which one suits you?',
   stay: 'Here is where I would stay. Which one feels right?',
-  activities: 'Here is what I would do there. What appeals most?',
+  activities: 'Here is what I would do and where I would eat, day by day. Pick as many as you like.',
   cruise: 'Here are the cruises that fit. Which one do you like?',
   food: 'Here is where I would eat. What are you in the mood for?',
   ground: 'Here is how to get around. Which way suits you?',

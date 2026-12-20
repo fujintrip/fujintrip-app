@@ -12,8 +12,9 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   if (!isTripId(params.id)) return NextResponse.json({ error: 'not found' }, { status: 404 });
-  const trip = await getTrip(params.id);
+  // Owner first: right after sign-in this moves the browser's trips to the account.
   const { ownerId } = await currentOwner({ create: false });
+  const trip = await getTrip(params.id);
   const isOwner = Boolean(trip && ownerId && trip.ownerId === ownerId);
   if (!trip || (!isOwner && (trip.visibility !== 'public' || trip.hidden))) {
     return NextResponse.json({ error: 'not found' }, { status: 404 });

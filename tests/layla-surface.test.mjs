@@ -42,11 +42,11 @@ test('route, dates and the four facts', () => {
   assert.equal(dateLine({ startDate: null, endDate: null }), 'Dates flexible');
   const g = atAGlance(t, [pick('arrival', 50), pick('flights', 1000)]);
   assert.equal(g.length, 4, 'four facts only');
-  assert.deepEqual(g.map((x) => x.value), ['5 days · 4 nights', '1', '2/5', '$1,050']);
+  assert.deepEqual(g.map((x) => x.value), ['5 days · 4 nights', '1', '2/4', '$1,050']);
 });
 
 test('steps: ground only with two stops, cruise only once offered; the dots never promise a step that will not come', () => {
-  assert.deepEqual(tripSteps(trip(), []), ['arrival', 'flights', 'stay', 'activities', 'food']);
+  assert.deepEqual(tripSteps(trip(), []), ['arrival', 'flights', 'stay', 'activities']);
   const two = trip({ stops: [{ city: 'Lisbon', country: 'P', nights: 2, lat: 38, lng: -9 }, { city: 'Porto', country: 'P', nights: 2, lat: 41, lng: -8 }] });
   assert.equal(tripSteps(two, []).at(-1), 'ground');
   assert.ok(tripSteps(trip(), [], 'cruise').includes('cruise'));
@@ -54,7 +54,8 @@ test('steps: ground only with two stops, cruise only once offered; the dots neve
 
 test('trip bar action: See plan → Book it once every step is decided → Download PDF after booking was opened', () => {
   const t = trip();
-  const all = ['arrival', 'flights', 'stay', 'activities', 'food'].map((x) => pick(x, 10));
+  const all = [...['arrival', 'flights', 'stay'].map((x) => pick(x, 10)), ...[1, 2, 3, 4, 5].map((day) => pick('activities', 10, { label: `A${day}`, day }))];
+  assert.equal(tripAction(t, all.slice(0, -1), false, true), 'plan', 'one day is still open');
   assert.equal(tripAction(t, all.slice(0, 2), false, true), 'plan');
   assert.equal(tripAction(t, all, false, true), 'book');
   assert.equal(tripAction(t, all, true, true), 'pdf');

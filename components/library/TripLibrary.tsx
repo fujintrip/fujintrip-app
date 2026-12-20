@@ -187,7 +187,7 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
                   </Link>
                 )}
                 {t.reviewed && <span className={s.tag}>✓ Reviewed</span>}
-                <a className={s.tag} href={`/api/trips/${t.id}/download`} download>
+                <a className={s.tag} href={`/api/trips/${t.id}/download`}>
                   ⬇ Download
                 </a>
                 <Link className={s.ghost} href={`/?reuse=${t.id}`}>

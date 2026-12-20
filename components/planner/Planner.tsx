@@ -34,14 +34,16 @@ import { FUJIN_ART, ROTATING, Welcome } from './Welcome';
 import type { ReadyTrip } from './Discover';
 import { readSaved, toggleSaved, writeSaved, type SavedPlace } from './saved';
 import { plannerFonts } from './fonts';
-import { changeNote, pickNote, termsOf, tripAction, waitLine, stepCount } from '../../lib/plannerUi';
-import { chosenFrom } from '../../lib/choices';
+import { bestPick, changeNote, pickNote, termsOf, tripAction, waitLine, stepCount } from '../../lib/plannerUi';
+import { chosenFrom, orderByTier, resolveOption } from '../../lib/choices';
+import { dayBoard, freeDay, isMeal, mergeDayOptions, openDays, picksOn, placePicks, slotsToFill, type DayOption, type DayOptions } from '../../lib/dayPlan';
+import { DayBoard } from './DayBoard';
 import { withoutOldTotals } from '../../lib/sayGuard';
 import { tripExtras, type Extra } from '../../lib/planBookings';
 import { draftPick, type Idea } from '../../lib/planAssembly';
 import { countedTurns, nextStep, ownPicks, pruneChoices, samePlace, stayCity } from '../../lib/offerGuard';
 import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
-import { useAccount, useMounted } from '../AccountGate';
+import { AccountButton, useAccount, useMounted } from '../AccountGate';
 import { ArrowUp, Heart, Mic, Moon, Plus, Square, Sun, X } from 'lucide-react';
 import s from './Planner.module.css';
 
@@ -73,6 +75,8 @@ type Saved = {
   choices?: ChosenItem[];
   history?: Record<string, Offer>;
   planShown?: boolean;
+  dayOptions?: DayOptions;
+  board?: number | null;
 };
 /** Everything a change can touch, so Undo can put it all back. */
 type Snapshot = Omit<Saved, 'v'>;
@@ -99,7 +103,7 @@ function ErrorBox({ message, kind, busy, onRetry }: { message: string; kind?: st
     </div>
   );
 }
-const NEW_SAVE: SaveInfo = { id: null, visibility: 'public', forkedFrom: null };
+const NEW_SAVE: SaveInfo = { id: null, visibility: 'private', forkedFrom: null };
 
 const STORE_KEY = 'fujin-planner-v1';
 // Mirrors PLANNER_FREE_MESSAGES' default; the server is the real gate.
@@ -182,6 +186,12 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   // The finished plan is on screen: after the extras, after "Just build it",
   // or because a ready-made trip was opened.
   const [planShown, setPlanShown] = useState(false);
+  // Fujin's cards per plan day, and the day open on the board (null: none,
+  // unless days are the next step).
+  const [dayOptions, setDayOptions] = useState<DayOptions>({});
+  const [board, setBoard] = useState<number | null>(null);
+  // A PDF asked for while signed out: it downloads once signed in.
+  const [wantsPdf, setWantsPdf] = useState<string | null>(null);
   // The pick a "show me others" message is about, until its cards arrive.
   const changing = useRef<string | null>(null);
   const synced = useRef('');
@@ -200,6 +210,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const abortRef = useRef<AbortController | null>(null);
   const lastMsgRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
 
   // Open a trip from the library (or the traveler's own) — instant, no
   // AI tokens spent.
@@ -223,13 +234,15 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         choicesRef.current = mine;
         setChoices(mine);
         setHistory({});
+        setDayOptions({});
+        setBoard(null);
         setUndo(null);
         setSheet(null);
         setOpenedBooking(false);
         setPlanShown(true);
         setTripAt(msgId);
         if (j?.ownId) {
-          setSave({ id: j.ownId, visibility: j.visibility ?? 'private', forkedFrom: j.rootId ?? null });
+          setSave({ id: j.ownId, visibility: j.visibility ?? 'private', forkedFrom: j.rootId ?? null, consent: j.visibility === 'public' });
           setMessages([{ id: msgId, role: 'assistant', content: `Your saved trip **${plan.title}** is open. What would you like to change?` }]);
           return;
         }
@@ -264,20 +277,30 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           setStays(saved.stays ?? {});
           setActivities(saved.activities && typeof saved.activities === 'object' ? saved.activities : {});
           setEvidence(saved.evidence ?? EMPTY_EVIDENCE);
-          setSave(saved.save ?? NEW_SAVE);
+          // Shared by an older version without asking: private again until they say yes.
+          setSave(saved.save ? { ...saved.save, ...(saved.save.consent === true ? {} : { visibility: 'private' as const }) } : NEW_SAVE);
           setOffer(saved.offer ?? null);
           setTripAt(saved.tripAt ?? null);
           choicesRef.current = kept;
           setChoices(kept);
           setHistory(kept.length && saved.history && typeof saved.history === 'object' ? saved.history : {});
           setPlanShown(saved.planShown === true);
+          setDayOptions(saved.dayOptions && typeof saved.dayOptions === 'object' ? saved.dayOptions : {});
+          setBoard(typeof saved.board === 'number' ? saved.board : null);
         }
       }
     } catch {
       /* a corrupt store just starts fresh */
     }
+    // Back from signing in for the PDF: /?pdf=<id>
+    const params = new URLSearchParams(window.location.search);
+    const pdfId = params.get('pdf');
+    if (pdfId && /^[A-Za-z0-9_-]{6,40}$/.test(pdfId)) {
+      window.history.replaceState(null, '', '/');
+      setWantsPdf(pdfId);
+    }
     // "Use this trip, free" from the library: /?reuse=<id>
-    const reuseId = new URLSearchParams(window.location.search).get('reuse');
+    const reuseId = params.get('reuse');
     if (reuseId && /^[A-Za-z0-9_-]{6,40}$/.test(reuseId)) {
       window.history.replaceState(null, '', '/');
       openLibraryTrip(reuseId);
@@ -300,13 +323,13 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
 
   useEffect(() => {
     if (!loaded.current || busy) return;
-    const saved: Saved = { v: 1, messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, planShown };
+    const saved: Saved = { v: 1, messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, planShown, dayOptions, board };
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(saved));
     } catch {
       /* storage full or blocked: the session still works */
     }
-  }, [messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, planShown, busy]);
+  }, [messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, planShown, dayOptions, board, busy]);
 
   // The saved copy (and the PDF and shared page made from it) follows every
   // pick, swap and undo, also those made without a reply from Fujin.
@@ -375,7 +398,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
       const base = failedAt > 0 && messages[failedAt - 1].role === 'user' ? messages.slice(0, failedAt - 1) : messages;
       const userMsg: Msg = { id: uid(), role: 'user', content: text, ...(opts.tap || (retryOf && messages[failedAt - 1]?.tap) ? { tap: true } : {}) };
       // How things stood before this message (and before the tap it came from).
-      const snap: Snapshot = { messages: base, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, planShown };
+      const snap: Snapshot = { messages: base, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, planShown, dayOptions, board };
       setUndo(opts.undoText ? { text: opts.undoText, snap } : null);
       setSheet(null);
       stopped.current = false;
@@ -412,7 +435,10 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         choicesRef.current = [];
         setChoices([]);
         setHistory({});
-        setSave((prev) => ({ ...NEW_SAVE, visibility: prev.visibility }));
+        setDayOptions({});
+        setBoard(null);
+        // Another trip is private again: a yes to sharing was for the last one.
+        setSave(NEW_SAVE);
         setOpenedBooking(false);
       };
       const watchdog = setInterval(() => {
@@ -513,8 +539,16 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                 const target = slot ?? (had[0] ? slotOf(had[0]) : undefined);
                 const o: Offer = { ...got, at: aiId, ...(mode ? { mode, ...(mode === 'change' ? { slot: target, keep: had.find((c) => slotOf(c) === target && !c.own)?.label } : {}), resume: offer && !offer.picked && offer.step !== step ? (offer.mode ? offer.resume : offer) : null } : {}) };
                 changing.current = null;
+                setBoard(null);
                 setOffer(o);
                 if (isStep(step)) setHistory((h) => ({ ...h, [histKey(step, city)]: mode ? { ...got, at: h[histKey(step, city)]?.at ?? aiId } : o }));
+                break;
+              }
+              case 'days': {
+                // Cards for every day: the page walks through them from here.
+                const got = ev.options as DayOptions;
+                setDayOptions((prev) => mergeDayOptions(prev, got));
+                setOffer((o) => (o && !o.picked && (o.step === 'activities' || o.step === 'food') ? null : o));
                 break;
               }
               case 'picks': {
@@ -522,6 +556,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                 choicesRef.current = all;
                 setChoices(all);
                 setOffer(null);
+                setBoard(null);
                 setPlanShown(true);
                 setTripAt(aiId);
                 setUndo({ text: 'Fujin filled in the plan', snap });
@@ -558,7 +593,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                 setEvidence((prev) => ({ ...prev, videos: ev.result as VideosResult }));
                 break;
               case 'saved':
-                setSave((prev) => ({ ...prev, id: String(ev.id), visibility: ev.visibility === 'private' ? 'private' : 'public' }));
+                setSave((prev) => ({ ...prev, id: String(ev.id), visibility: ev.visibility === 'public' ? 'public' : 'private' }));
                 break;
               case 'error':
                 patchLast((m) => ({
@@ -591,7 +626,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         if (window.matchMedia('(pointer: fine)').matches && (document.activeElement === document.body || !document.activeElement)) inputRef.current?.focus({ preventScroll: true });
       }
     },
-    [input, busy, messages, trip, save, patchLast, flights, stays, activities, evidence, offer, tripAt, choices, history, planShown]
+    [input, busy, messages, trip, save, patchLast, flights, stays, activities, evidence, offer, tripAt, choices, history, planShown, dayOptions, board]
   );
 
   const stop = () => {
@@ -618,6 +653,8 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     choicesRef.current = b.choices ?? [];
     setHistory(b.history ?? {});
     setPlanShown(b.planShown === true);
+    setDayOptions(b.dayOptions ?? {});
+    setBoard(b.board ?? null);
     setUndo(null);
     // The saved copy (and its PDF) goes back too: the saving effect above sees
     // the restored picks. Going back to no picks at all still counts.
@@ -682,6 +719,9 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     setSheet(null);
     setOpenedBooking(false);
     setPlanShown(false);
+    setDayOptions({});
+    setBoard(null);
+    setWantsPdf(null);
     setSlim(false);
     changing.current = null;
     synced.current = '';
@@ -690,7 +730,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   };
 
   /** Everything as it stands now, for Undo. */
-  const snapshot = (): Snapshot => ({ messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, planShown });
+  const snapshot = (): Snapshot => ({ messages, trip, flights, stays, activities, evidence, save, offer, tripAt, choices, history, planShown, dayOptions, board });
   const setPicks = (next: ChosenItem[]) => {
     choicesRef.current = next;
     setChoices(next);
@@ -761,6 +801,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   /** Open a pick's cards again. No restart: later picks are kept. */
   const reopen = (item: ChosenItem) => {
     if (busy) return;
+    if (trip?.days.length && (item.step === 'activities' || item.step === 'food')) return openBoard(placePicks(trip, choicesRef.current).get(item)?.day ?? item.day ?? openDays(trip, choicesRef.current)[0] ?? trip.days[0].day);
     const h = cardsFor(history, item);
     if (!h) {
       // Fujin picked this one, so there are no cards to go back to: ask for some.
@@ -774,6 +815,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   /** One more activity or meal: the cards not taken yet, or fresh ones. */
   const addMore = (step: string) => {
     if (busy) return;
+    if (trip?.days.length) return openBoard(openDays(trip, choicesRef.current)[0] ?? trip.days[0].day);
     const h = history[step];
     const left = (h?.options ?? []).filter((x) => !choicesRef.current.some((c) => c.step === step && c.label === x.label));
     if (!h || left.length < 2) {
@@ -784,6 +826,13 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   };
   const remove = (item: ChosenItem) => {
     if (busy) return;
+    if (trip?.days.length && (item.step === 'activities' || item.step === 'food')) {
+      // The last thing on a day: the day is free now, and the message says so.
+      const day = placePicks(trip, choicesRef.current).get(item)?.day;
+      const left = choicesRef.current.filter((c) => c !== item);
+      const emptied = day !== undefined && openDays(trip, left).includes(day);
+      return applyHere(emptied ? [...left, freeDay(day)] : left, `Removed ${item.label}. ${emptied ? `Day ${day} is free now.` : 'Everything else is kept.'}`, waiting());
+    }
     const rest = choicesRef.current.filter((c) => slotOf(c) !== slotOf(item));
     const next = rest.some((c) => c.step === item.step) || item.step === 'extras' ? rest : [...rest, skipped(item.step, null)];
     applyHere(next, `Removed ${item.label}. Everything else is kept.`, waiting());
@@ -802,11 +851,97 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   /** Go to a step from the plan: its cards if they were shown, else new ones. */
   const goTo = (step: string) => {
     setSheet(null);
+    if (step === 'activities' && trip?.days.length) return openBoard(openDays(trip, choicesRef.current)[0] ?? trip.days[0].day);
     if (openOffer?.step === step) return void requestAnimationFrame(() => lastMsgRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     send(`Next: show me ${nounOf(step)} options.`, undefined, { tap: true });
   };
+
+  // ---- the days: picked on the page, no message per tap ----------------
+  const toTop = () => requestAnimationFrame(() => boardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  const openBoard = (day: number) => {
+    setSheet(null);
+    setBoard(day);
+    toTop();
+  };
+  const toggleOption = (o: DayOption, r: ResolvedOption, photo?: KeptPhoto) => {
+    if (busy || !trip || !o.day) return;
+    setBoard(o.day);
+    const had = picksOn(trip, choicesRef.current, o.day).find((c) => c.label.trim().toLowerCase() === o.label.trim().toLowerCase());
+    if (had) return takeOut(had);
+    // Its own Undo: an older one left standing would take this pick away with it.
+    setUndo({ text: `Added: ${o.label}`, snap: snapshot() });
+    const step = isMeal(o.slot) ? 'food' : 'activities';
+    setPicks(withChoice(choicesRef.current, chosenFrom(step, r, { city: o.city ?? null, photo, terms: termsOf(r) || undefined })));
+  };
+  const takeOut = (item: ChosenItem) => {
+    setUndo({ text: `Removed: ${item.label}`, snap: snapshot() });
+    setPicks(choicesRef.current.filter((x) => x !== item));
+  };
+  const keepFree = (day: number) => {
+    if (busy || !trip) return;
+    const gone = new Set(picksOn(trip, choicesRef.current, day));
+    setUndo({ text: `Day ${day} is free`, snap: snapshot() });
+    setPicks(withChoice(choicesRef.current.filter((c) => !gone.has(c)), freeDay(day)));
+    const next = openDays(trip, choicesRef.current)[0];
+    setBoard(next ?? day);
+    if (next) toTop();
+  };
+  /** Fresh cards for one day, or for every day still open. */
+  const moreFor = (day: number | null, undoText?: string) =>
+    send(day ? `Show me other day ${day} options: something different.` : 'Show me other day options: for every open day.', undefined, { tap: true, undoText });
+  /** Fujin's Best value for each part of the day that has nothing yet. */
+  const fillDays = (days: number[]) => {
+    if (busy || !trip || !days.length) return;
+    const snap = snapshot();
+    let next = choicesRef.current;
+    for (const day of days) {
+      const cards = dayBoard(trip, day, dayOptions, next);
+      const taken = picksOn(trip, next, day).map((c) => c.slot ?? (c.step === 'food' ? 'dinner' : 'afternoon'));
+      for (const slot of slotsToFill(trip, cards, taken)) {
+        const best = bestPick(orderByTier(cards[slot].map((o) => resolveOption(o, null, {}, activities))));
+        if (best) next = withChoice(next, chosenFrom(isMeal(slot) ? 'food' : 'activities', best.pick, { why: best.why, city: best.pick.option.city ?? null, terms: termsOf(best.pick) || undefined }));
+      }
+    }
+    const left = openDays(trip, next).filter((d) => days.includes(d));
+    const filled = days.length - left.length;
+    if (filled) setPicks(next);
+    // Days with no ideas to pick from: ask Fujin for some, never a button that does nothing.
+    if (left.length) {
+      setBoard(left[0]);
+      return void moreFor(left.length === 1 ? left[0] : null, filled ? `Fujin filled ${filled} ${filled === 1 ? 'day' : 'days'}` : undefined);
+    }
+    setUndo({ text: days.length === 1 ? `Fujin filled day ${days[0]}` : `Fujin filled ${days.length} days`, snap });
+    setBoard(days.length === 1 ? days[0] : openDays(trip, next)[0] ?? days[days.length - 1]);
+  };
+  const daysDone = () => {
+    if (!trip) return;
+    const left = openDays(trip, choicesRef.current);
+    if (left.length) return openBoard(left[0]);
+    setBoard(null);
+    const next = nextStep(choicesRef.current, trip);
+    if (next && !(offer && !offer.picked)) send(`Next: show me ${nounOf(next)} options.`, undefined, { tap: true });
+  };
+
+  /** The PDF of exactly what is on screen: saved first, and only for a signed-in traveler. */
+  const downloadPdf = async () => {
+    const id = save.id;
+    if (!id || !trip) return setSheet('trip');
+    const body = JSON.stringify({ id, plan: { ...trip, chosen: choicesRef.current }, visibility: save.visibility, forkedFrom: save.forkedFrom });
+    synced.current = body;
+    const saved = await fetch('/api/trips', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const at: string = saved?.trip?.id ?? id;
+    if (at !== id) setSave((v) => ({ ...v, id: at }));
+    window.location.assign(account.signedIn ? `/api/trips/${at}/download` : `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent(`/?pdf=${at}`)}`);
+  };
+  useEffect(() => {
+    if (!wantsPdf || !account.signedIn) return;
+    setWantsPdf(null);
+    window.location.assign(`/api/trips/${wantsPdf}/download`);
+  }, [wantsPdf, account.signedIn]);
+
   const build = () => {
     setSheet(null);
+    setBoard(null);
     send(BUILD, undefined, { tap: true });
   };
 
@@ -815,7 +950,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const freeLeft = Math.max(0, FREE_MESSAGES - counted);
   const gated = !unlocked && messages.some((m) => m.gate);
   const lastAi = [...messages].reverse().find((m) => m.role === 'assistant')?.id ?? null;
-  const openOffer = offer && !offer.picked && offer.step !== 'plan' ? offer : null;
+  const openOffer = offer && !offer.picked && offer.step !== 'plan' && board === null ? offer : null;
   const offerAnchor = offer && messages.some((m) => m.id === offer.at) ? offer.at : offer ? lastAi : null;
   // A ready-made trip nobody has picked from is a plan already, not an open step.
   const readyMade = planShown && !choices.length;
@@ -825,15 +960,17 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   // An earlier reply's total goes once the trip's own is another one.
   const realSums = [chosenTotal(choices).totalUsd, ...(trip?.budgetUsd ? [trip.budgetUsd] : [])];
   // A pick whose reply brought no next cards never leaves the traveler stuck.
-  const upNext = !busy && !openOffer && toGo && !failed ? toGo : null;
+  // The days are filled on the page itself, whatever the reply brought.
+  const boardDay = !trip?.days.length || busy || gated || openOffer || readyMade ? null : board !== null ? Math.min(board, trip.days.length) : toGo === 'activities' ? openDays(trip, choices)[0] ?? null : null;
+  const upNext = !busy && !openOffer && boardDay === null && toGo && !failed ? toGo : null;
   const upNextNoun = upNext ? nounOf(upNext) : undefined;
   // Every step is decided: the extras that fit, then the plan.
-  const extrasOpen = Boolean(trip && !busy && !openOffer && !toGo && !planShown && choices.length && extras.length);
+  const extrasOpen = Boolean(trip && !busy && !openOffer && !toGo && !planShown && boardDay === null && choices.length && extras.length);
   const previous = [...choices].reverse().find((c) => c.step !== 'extras') ?? null;
   // The plan appears only once every step is decided (or was never asked:
   // "Just build it", a ready-made trip). Until then the trip bar opens what
   // has been chosen so far.
-  const planReady = !busy && !openOffer && !toGo && !extrasOpen;
+  const planReady = !busy && !openOffer && !toGo && !extrasOpen && boardDay === null;
   const planAnchor = trip && planReady ? lastAi : null;
   const action = tripAction(trip, choices, openedBooking, Boolean(save.id));
   const spoken = choices.length ? `${stepCount(trip, choices).done} of ${stepCount(trip, choices).of} steps chosen. Total ${formatUsd(chosenTotal(choices).totalUsd)}.${toGo ? ` Next: ${nounOf(toGo)}.` : ''}` : '';
@@ -841,9 +978,8 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     <ChosenLine key={slotOf(c)} item={c} trip={trip} affiliates={affiliates} busy={busy} onReopen={reopen} onAdd={MULTI_STEPS.has(c.step) && !c.own && c === [...choices].reverse().find((x) => x.step === c.step) ? () => addMore(c.step) : undefined} onBooked={() => setOpenedBooking(true)} />
   );
   const onAction = () => {
-    if (action === 'pdf' && save.id) {
-      window.location.assign(account.configured && !account.signedIn ? signInHref : `/api/trips/${save.id}/download`);
-    } else setSheet(action === 'book' ? 'book' : 'trip');
+    if (action === 'pdf' && save.id) void downloadPdf();
+    else setSheet(action === 'book' ? 'book' : 'trip');
   };
   const tripView = (booking: boolean) =>
     trip && (
@@ -853,6 +989,8 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         onAddIdea={addIdea}
         onRemove={remove}
         onStep={goTo}
+        onDay={openBoard}
+        onPdf={() => void downloadPdf()}
         onBuild={build}
         flights={flights}
         stays={stays}
@@ -918,10 +1056,17 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           <Link href="/trips" className={s.textBtn}>
             Trips
           </Link>
-          {mounted && account.configured && !account.signedIn && (
-            <a href={signInHref} className={s.textBtn}>
-              Sign in
-            </a>
+          {mounted && account.signedIn ? (
+            <AccountButton />
+          ) : (
+            <>
+              <a href={signInHref} className={s.textBtn}>
+                Sign in
+              </a>
+              <a href={signUpHref} className={`${s.textBtn} ${s.signUpBtn}`}>
+                Sign up
+              </a>
+            </>
           )}
           <button type="button" className={s.iconBtn} onClick={toggleTheme} aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}>
             {theme === 'dark' ? <Sun size={17} aria-hidden /> : <Moon size={17} aria-hidden />}
@@ -1001,7 +1146,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                     </div>
                   )}
                   {lines.map(lineOf)}
-                  {offer && m.id === offerAnchor && (
+                  {offer && m.id === offerAnchor && (offer.picked || board === null) && (
                     <ChoiceCards
                       key={`${offer.step}-${offer.at}-${offer.options[0]?.label}`}
                       offer={offer}
@@ -1020,7 +1165,6 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                       onPick={pick}
                       onSkip={skip}
                       onSomethingElse={() => inputRef.current?.focus()}
-                      onFilter={(t) => send(t)}
                       onAnswer={(t) => send(t)}
                       onKeep={() => setOffer(offer.resume ? { ...offer.resume, at: lastAiId() } : null)}
                       onPrevious={() => previous && reopen(previous)}
@@ -1029,6 +1173,41 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                     />
                   )}
                   {last && busy && m.status && m.status !== 'Thinking…' && !openOffer && <SearchingCards line={waitLine(m.status) ?? ''} onCancel={stop} />}
+                  {trip && boardDay !== null && m.id === lastAi && (
+                    <div ref={boardRef} className={s.boardAnchor}>
+                      <DayBoard
+                        trip={trip}
+                        day={boardDay}
+                        offered={dayOptions}
+                        chosen={choices}
+                        activities={activities}
+                        affiliates={affiliates}
+                        busy={busy}
+                        planKey={save.id ?? sessionKey}
+                        saved={savedKeys}
+                        onSave={saveForLater}
+                        onDay={openBoard}
+                        onToggle={toggleOption}
+                        onRemove={takeOut}
+                        onFree={keepFree}
+                        onFillDay={(d) => fillDays([d])}
+                        onFillAll={() => fillDays(openDays(trip, choicesRef.current))}
+                        onMore={(d) => {
+                          setBoard(d);
+                          moreFor(d);
+                        }}
+                        onDone={daysDone}
+                        onBooked={() => setOpenedBooking(true)}
+                      />
+                      {toGo && (
+                        <div className={s.nextRow}>
+                          <button type="button" className={s.chipSm} disabled={busy} onClick={build}>
+                            Just build it
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {extrasOpen && m.id === lastAi && (
                     <ExtrasStep extras={extras} chosen={new Set(choices.filter((c) => c.step === 'extras').map((c) => c.label))} busy={busy} onToggle={toggleExtra} onDone={() => setPlanShown(true)} onBooked={() => setOpenedBooking(true)} />
                   )}
@@ -1038,7 +1217,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                 </Fragment>
               );
             })}
-            {!gated && !busy && !openOffer && !extrasOpen && !failed && trip && (
+            {!gated && !busy && !openOffer && boardDay === null && !extrasOpen && !failed && trip && (
               <div className={s.nextRow}>
                 {upNextNoun && (
                   <button type="button" className={s.smallBtn} onClick={() => send(`Next: show me ${upNextNoun} options.`, undefined, { tap: true })}>{`Next: ${upNextNoun}`}
@@ -1074,7 +1253,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         <div className={s.dock}>
           <div className={s.dockInner}>
             {toast}
-            {trip && <TripBar trip={trip} chosen={choices} current={openOffer?.step ?? (extrasOpen ? 'extras' : toGo)} action={action} slim={slim} onOpen={() => setSheet('trip')} onAction={onAction} />}
+            {trip && <TripBar trip={trip} chosen={choices} current={openOffer?.step ?? (boardDay !== null ? 'activities' : null) ?? (extrasOpen ? 'extras' : toGo)} action={action} slim={slim} onOpen={() => setSheet('trip')} onAction={onAction} />}
             {composer}
             {!unlocked && !gated && counted > 0 ? (
               <p className={s.freeLeft}>

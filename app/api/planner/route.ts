@@ -1,4 +1,4 @@
-import { countedTurns, FREE_TAPS, isFlowTap, isNewDestination, nextStep, offerProblem, openStays, pruneChoices, wantsBuild, fitCards, ownPicks, wrongHome } from '../../../lib/offerGuard';
+import { asksToChange, countedTurns, FREE_TAPS, isFlowTap, isNewDestination, nextStep, offerProblem, openStays, pruneChoices, wantsBuild, fitCards, ownPicks, wrongHome } from '../../../lib/offerGuard';
 import { namedNewPlace } from '../../../lib/newPlace';
 import Anthropic from '@anthropic-ai/sdk';
 import type { NextRequest } from 'next/server';
@@ -8,6 +8,7 @@ import {
   supportsServerFallback,
   SYSTEM_PROMPT,
   TOOLS,
+  parseDayOptions,
   parseOfferedOptions,
   parseSettled,
   runFindCommunityTrips,
@@ -32,6 +33,7 @@ import { isTripId } from '../../../lib/tripLibrary';
 import { resolveAirportCode } from '../../../lib/airportCodes';
 import { chosenFrom, resolveOption } from '../../../lib/choices';
 import { settleFromDraft } from '../../../lib/planAssembly';
+import { fitDayOptions, openDays, thinDays, type DayOptions } from '../../../lib/dayPlan';
 import { datedNights, namedDates, namedNights, namedOrigin, sentenceGate, STEP_LINE, withoutOldTotals, type Nights } from '../../../lib/sayGuard';
 import { groundWay, railFor, withRail } from '../../../lib/railRoutes';
 import { partyLine, termsOf } from '../../../lib/plannerUi';
@@ -45,13 +47,14 @@ import { partyLine, termsOf } from '../../../lib/plannerUi';
  *   { type: 'status', label }          "Searching flights…" etc.
  *   { type: 'new', place }             the message asks for another trip: the open one is closed
  *   { type: 'trip', trip }             the full, sanitized plan
+ *   { type: 'days', options }          cards per plan day: what to do, where to eat
  *   { type: 'picks', chosen }          "Just build it": every step now decided
  *   { type: 'flights', result }        live fare results
  *   { type: 'stays', result }          live hotel results
  *   { type: 'community', result }      earlier travelers' published trips
  *   { type: 'tips', result }           Wikivoyage tips found (or not) for a city
  *   { type: 'videos', result }         YouTube travel videos
- *   { type: 'saved', id, visibility } the plan was auto-saved (public by default)
+ *   { type: 'saved', id, visibility } the plan was auto-saved (private until the traveler shares it)
  *   { type: 'gate', free }            free replies used up: sign up to continue
  *   { type: 'error', message, category, retry, detail, model }
  *                                    an honest reason category; the page
@@ -130,7 +133,7 @@ function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: stri
     ...(newPlace
       ? [`The traveler just named a different destination: ${newPlace}. That is a NEW trip. Call update_trip with a fresh draft for ${newPlace} (keep only what is still true: from ${before?.origin ?? 'an unknown city'}, ${before ? partyLine(before) : 'party unknown'}${before?.budgetUsd ? `, budget $${before.budgetUsd}` : ''}${before?.dietary ? `, ${before.dietary}` : ''}, unless this message says otherwise), say in one line that you started a new trip, then offer its first step.`]
       : chosen.length
-        ? [chosenNote(chosen), `Their picks add up to exactly $${chosenTotal(chosen).totalUsd}. The page shows that total; don't state one.`, ...(trip && railFor(trip) ? [`Ground options: trip_type "${groundWay(trip)}", priced for the whole party.`] : []), ...(trip && chosen.some((c) => c.step === 'stay') && openStays(trip, chosen).length ? [`Stops still without a stay: ${openStays(trip, chosen).join(', ')}.`] : [])]
+        ? [chosenNote(chosen), `Their picks add up to exactly $${chosenTotal(chosen).totalUsd}. The page shows that total; don't state one.`, ...(trip && railFor(trip) ? [`Ground options: trip_type "${groundWay(trip)}", priced for the whole party.`] : []), ...(trip && chosen.some((c) => c.step === 'stay') && openStays(trip, chosen).length ? [`Stops still without a stay: ${openStays(trip, chosen).join(', ')}.`] : []), ...(openDays(trip, chosen).length ? [`Days still without a choice: ${openDays(trip, chosen).join(', ')}.`] : [])]
         : []),
   ].join('\n');
 }
@@ -143,11 +146,12 @@ export async function POST(req: NextRequest) {
   // before the first draft plan exists), else carried on the trip.
   const chosenIn = Array.isArray(body.choices) ? ownPicks(openTrip, sanitizeChosen(body.choices)) : openTrip?.chosen ?? [];
   // Auto-save target: the conversation's saved trip, its visibility and
-  // the library trip it was reused from. New plans are public by default.
+  // the library trip it was reused from. A plan is private until its
+  // traveler has said yes to sharing it (Dec 20, 2026).
   const saveIn = (body.save && typeof body.save === 'object' ? body.save : {}) as Record<string, unknown>;
   const save = {
     id: isTripId(saveIn.id) ? saveIn.id : null,
-    visibility: saveIn.visibility === 'private' ? ('private' as const) : ('public' as const),
+    visibility: saveIn.visibility === 'public' && saveIn.consent === true ? ('public' as const) : ('private' as const),
     forkedFrom: isTripId(saveIn.forkedFrom) ? saveIn.forkedFrom : null,
   };
   // Resolve (and if needed create) the owner cookie before streaming
@@ -241,6 +245,8 @@ export async function POST(req: NextRequest) {
       let railRetries = 0;
       let homeRetries = 0;
       let fitRetries = 0;
+      let dayRetries = 0;
+      let dayCards: DayOptions = {}; // every day's cards shown in this reply
       let nudged = false;
       const said = new Set<string>(); // sentences already said in this reply
       let spoke = false; // anything said to the traveler in this reply
@@ -307,6 +313,7 @@ export async function POST(req: NextRequest) {
                 const labels: Record<string, string> = {
                   update_trip: 'Building your itinerary…',
                   offer_options: 'Lining up options…',
+                  offer_days: 'Lining up every day of your trip…',
                   settle_steps: 'Picking the rest for you…',
                   search_flights: 'Checking live flight prices…',
                   search_hotels: 'Checking hotel rates…',
@@ -362,7 +369,7 @@ export async function POST(req: NextRequest) {
                 role: 'user',
                 content:
                   stalled && open
-                    ? `[Note from the FujinTrip page, not the traveler] No choice cards were shown. The next step is ${open}${nextCity ? ` in ${nextCity}` : ''}: now call offer_options for ${open}${open === 'flights' || open === 'stay' || open === 'activities' ? ' (search live first; with no live results use est_usd)' : ''}. Write at most one short line of text.`
+                    ? `[Note from the FujinTrip page, not the traveler] No choice cards were shown. The next step is ${open}${nextCity ? ` in ${nextCity}` : ''}: ${open === 'activities' ? 'now call offer_days with options for every open day' : `now call offer_options for ${open}`}${open === 'flights' || open === 'stay' || open === 'activities' ? ' (search live first; with no live results use est_usd)' : ''}. Write at most one short line of text.`
                     : '[Note from the FujinTrip page, not the traveler] No choice cards were shown. Now call offer_options for the first step not yet decided (if the destination is known and there is no plan yet, call update_trip with a draft first; with no destination yet, offer destination options). Write at most one short line of text.',
               } as unknown as Anthropic.Beta.BetaMessageParam);
               continue;
@@ -431,6 +438,27 @@ export async function POST(req: NextRequest) {
                   shownStep = offered.step ?? 'destination';
                   send({ type: 'options', result: shown });
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Options shown to the traveler as cards. Wait for their pick.' };
+                }
+                if (tu.name === 'offer_days') {
+                  const plan = latestTrip ?? currentTrip;
+                  if (!plan) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Call update_trip with the complete draft first.' };
+                  if (build) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Not shown: the traveler asked you to build the plan without choosing. The days come from the draft.' };
+                  const before = nextStep(chosenNow, plan);
+                  if (before && before !== 'activities' && before !== 'ground' && !asksToChange(lastUser)) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: `Not shown yet: the ${before} step comes first. Call offer_options for ${before}.` };
+                  const got = fitDayOptions(plan, parseDayOptions(input), dayCards);
+                  dayCards = { ...dayCards, ...got };
+                  if (Object.keys(got).length) send({ type: 'days', options: got });
+                  // One more try for days left thin; after that the page fills them from the draft.
+                  const asked = Number(/\bday (\d+)\b/i.exec(lastUser)?.[1]);
+                  const want = asked ? [asked] : openDays(plan, chosenNow);
+                  const thin = thinDays(plan, dayCards, want).slice(0, 7);
+                  if (thin.length && !dayRetries && !asked) {
+                    dayRetries++;
+                    return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: `The days with enough real places are shown. Still needed: day ${thin.join(', day ')} (things to do in ${[...new Set(plan.days.filter((d) => thin.includes(d.day)).map((d) => d.city))].join(' and ')}, and named restaurants for lunch and dinner there, none used on another day). Call offer_days for just those.` };
+                  }
+                  offeredThisReply = true;
+                  shownStep = 'activities';
+                  return { type: 'tool_result', tool_use_id: tu.id, content: 'Shown. The traveler now picks for each day on the page.' };
                 }
                 if (tu.name === 'settle_steps') {
                   const plan = latestTrip ?? currentTrip;

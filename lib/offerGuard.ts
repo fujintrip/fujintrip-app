@@ -14,6 +14,7 @@ import type { OfferedOptions } from './plannerAgent';
 import { normPlace } from './normPlace';
 import { hasGround, railProblem } from './railRoutes';
 import { foodTitle, stopOf } from './placeFit';
+import { openDays } from './dayPlan';
 import { kmBetween, MULTI_STEPS, nightsText, stayFactsFor, stayNights, tripNights, type ChosenItem, type TripPlan } from './tripPlan';
 
 export const PRICED_STEPS = new Set(['arrival', 'flights', 'stay', 'activities', 'cruise', 'food', 'ground']);
@@ -70,6 +71,9 @@ export function offerProblem(offered: OfferedOptions, check: OfferCheck): string
     if (!check.trip || !check.chosen.some((c) => c.label === check.lastUser.trim())) return null;
     const open = nextStep(check.chosen, check.trip);
     return open ? `These cards name no planning step. The next step is ${open}: call offer_options with step "${open}".` : 'Every step is decided. Show no more cards; close with one short line.';
+  }
+  if (check.trip?.days.length && (step === 'activities' || step === 'food')) {
+    return 'What to do and where to eat are chosen day by day: call offer_days instead, with options for every day still open.';
   }
   if (check.shownSteps.has(step)) {
     return `The ${step} cards are already on screen in this reply. Don't offer that step again; wait for the traveler's pick.`;
@@ -261,7 +265,11 @@ export function pruneChoices(trip: TripPlan, prev: TripPlan | null, chosen: Chos
 export function nextStep(chosen: ChosenItem[], trip: TripPlan | null): string | null {
   const done = new Set(chosen.map((c) => c.step));
   if (trip && done.has('stay') && openStays(trip, chosen).length) done.delete('stay');
-  const flow = trip && hasGround(trip) ? [...FLOW, 'ground'] : FLOW;
+  // What to do and where to eat are decided day by day, in one step.
+  const daily = Boolean(trip?.days.length);
+  if (daily && openDays(trip, chosen).length) done.delete('activities');
+  else if (daily) done.add('activities');
+  const flow = [...FLOW.filter((x) => !daily || x !== 'food'), ...(trip && hasGround(trip) ? ['ground'] : [])];
   return flow.find((x) => !done.has(x)) ?? null;
 }
 

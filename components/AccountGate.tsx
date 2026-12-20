@@ -117,27 +117,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// App-bar account control: nothing at all until Clerk is wired (no dead
-// "Sign in" button while the keys are missing); a user button once
-// signed in; sign-in / create-account (modal, prebuilt) while signed
-// out. The modal keeps the traveler on the page they were on.
+// Account control in every header: Sign in and Sign up while signed out,
+// the account menu once signed in. Plain links, also where sign-in can't
+// work (the preview): the page they open says so and what to do.
 export function AccountButton() {
-  const { configured, signedIn } = useAccount();
+  const { signedIn } = useAccount();
   const mounted = useMounted();
-  if (!configured || !mounted) return null;
-  if (signedIn) return <UserButton />;
+  if (mounted && signedIn) return <UserButton />;
   return (
-    <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
-      <SignInButton mode="modal">
-        <button type="button" className="ghost">
-          Sign in
-        </button>
-      </SignInButton>
-      <SignUpButton mode="modal">
-        <button type="button" className="primary">
-          Create free account
-        </button>
-      </SignUpButton>
+    <span className="account-links" style={{ display: 'inline-flex', gap: 12, alignItems: 'center', whiteSpace: 'nowrap' }}>
+      <a href={CLERK_SIGN_IN_URL}>Sign in</a>
+      <a href={CLERK_SIGN_UP_URL}>Sign up</a>
     </span>
   );
 }

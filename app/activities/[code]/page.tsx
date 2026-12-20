@@ -8,6 +8,7 @@
 // "what's included": only what the sandbox search returned. No
 // "Book now": sandbox activities cannot be booked — the action is
 // "Search attractions for this destination".
+import { AccountButton } from '../../../components/AccountGate';
 import { searchHomeHref } from '../../../lib/landingNav';
 import { CITY_INFO } from '../../../lib/tripCard';
 import {
@@ -29,7 +30,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="tag">Ride the wind. Pay less. · fujintrip.com</div>
           </div>
-          <div className="tag">Quality + affordable prices</div>
+          <AccountButton />
         </div>
       </header>
       <main className="wrap">{children}</main>

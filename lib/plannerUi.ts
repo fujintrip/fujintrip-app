@@ -5,6 +5,7 @@
 import { BOOK_SOURCE_NAMES, type BookSource } from './bookLinks';
 import type { ResolvedOption } from './choices';
 import { nextStep, openStays } from './offerGuard';
+import { openDays } from './dayPlan';
 import { hasGround } from './railRoutes';
 import { chosenTotal, tripNights, type ChosenItem, type TripPlan } from './tripPlan';
 
@@ -13,7 +14,7 @@ export const STEP_SHORT: Record<StepKey, string> = {
   arrival: 'Transfer',
   flights: 'Flights',
   stay: 'Stay',
-  activities: 'Do',
+  activities: 'Days',
   cruise: 'Cruise',
   food: 'Eat',
   ground: 'Ground',
@@ -26,6 +27,8 @@ export function tripSteps(trip: TripPlan | null, chosen: ChosenItem[], offered: 
   const seen = new Set([...chosen.map((c) => c.step), offered]);
   return STEP_ORDER.filter((k) => {
     if (k === 'cruise' || k === 'extras') return seen.has(k);
+    // Doing and eating are one step, filled day by day.
+    if (k === 'food') return !trip?.days.length;
     if (k === 'ground') return seen.has('ground') || hasGround(trip);
     return true;
   });
@@ -36,8 +39,15 @@ const list = (xs: (string | number)[]) => (xs.length < 2 ? xs.join('') : `${xs.s
 /** Steps decided out of the steps this trip has: the same count everywhere. Extras are not a step to finish. */
 export function stepCount(trip: TripPlan | null, chosen: ChosenItem[], current: string | null = null): { done: number; of: number } {
   const steps = tripSteps(trip, chosen, current).filter((k) => k !== 'extras');
-  const open = trip && openStays(trip, chosen).length > 0;
-  return { done: steps.filter((k) => k !== current && chosen.some((c) => c.step === k) && !(k === 'stay' && open)).length, of: steps.length };
+  const done = doneSteps(trip, chosen);
+  return { done: steps.filter((k) => k !== current && done.has(k)).length, of: steps.length };
+}
+/** Steps with nothing left to decide: every stop has its stay, every day its picks. */
+export function doneSteps(trip: TripPlan | null, chosen: ChosenItem[]): Set<string> {
+  const done = new Set(chosen.map((c) => c.step));
+  if (trip && openStays(trip, chosen).length) done.delete('stay');
+  if (trip?.days.length) done[openDays(trip, chosen).length ? 'delete' : 'add']('activities');
+  return done;
 }
 
 /** "2 adults + kids 7 & 10" — ages shown once they are known. */

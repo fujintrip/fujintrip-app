@@ -1,5 +1,6 @@
 // The Community page (social/community, Nov 15 2026) — travelers'
 // stories and reels, posted from FujinTrip, in one place.
+import { AccountButton } from '../../components/AccountGate';
 import type { Metadata } from 'next';
 import CommunityPage from '../../components/CommunityPage';
 
@@ -13,6 +14,9 @@ export default function Community() {
   return (
     <div className="wrap" style={{ paddingTop: 24, paddingBottom: 48 }}>
       <header style={{ marginBottom: 16 }}>
+        <span style={{ float: 'right' }}>
+          <AccountButton />
+        </span>
         <div className="logo">
           Fujin<span>Trip</span>
         </div>

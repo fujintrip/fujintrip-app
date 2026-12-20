@@ -1251,7 +1251,7 @@ test('interface round S0: only the chat renders — panel, map, zonebar, Book al
   assert.ok(!html.includes('Open the map'), 'Open the map does not render before the map exists');
 });
 
-test('interface round S0 busy budget: at most 10 interactive elements in the first viewport', async () => {
+test('interface round S0 busy budget: at most 11 interactive elements in the first viewport', async () => {
   // The budget (§4) is counted in the SSR HTML, not by eye. The
   // rebuilt chat (Nov 24, 2026) has no below-the-fold tools at all —
   // the whole /chat SSR at S0 IS the first viewport: skip link, app
@@ -1266,7 +1266,8 @@ test('interface round S0 busy budget: at most 10 interactive elements in the fir
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   const interactive = html.match(/<(button|input|select|textarea|a)([\s>])/g) || [];
-  assert.ok(interactive.length <= 10, `S0 first viewport has ${interactive.length} interactive elements (budget 10): ${interactive.join(' ')}`);
+  // 11 since Dec 20, 2026: the owner wants both Sign in and Sign up visible in every header.
+  assert.ok(interactive.length <= 11, `S0 first viewport has ${interactive.length} interactive elements (budget 11): ${interactive.join(' ')}`);
   // And the one that must be there is.
   assert.ok(html.includes('Start planning'), 'the Start planning action is in the first viewport');
   // "Prefer forms?" and "Start from a link" are gone entirely (chat

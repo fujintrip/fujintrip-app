@@ -294,8 +294,8 @@ export function planFromBody(v: unknown): TripPlan | null {
 }
 
 // ---- SEO + reuse-first (Dec 12, 2026) ----------------------------------
-// Every AI plan is published to the library by default (anonymously,
-// the traveler can switch it to private). Only plans with real
+// Plans reach the library only when their traveler shares them (Dec 20,
+// 2026), anonymously. Only plans with real
 // substance are offered to search engines, so the site doesn't fill
 // Google with thin pages.
 

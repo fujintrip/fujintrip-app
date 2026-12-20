@@ -24,9 +24,10 @@ export const dynamic = 'force-dynamic';
 
 async function load(id: string) {
   if (!isTripId(id)) return null;
+  // Owner first: right after sign-in this moves the browser's trips to the account.
+  const { ownerId } = await currentOwner({ create: false });
   const trip = await getTrip(id).catch(() => null);
   if (!trip) return null;
-  const { ownerId } = await currentOwner({ create: false });
   const isOwner = Boolean(ownerId && trip.ownerId === ownerId);
   if (!isOwner && (trip.visibility !== 'public' || trip.hidden)) return null;
   const root = trip.forkedFrom ?? trip.id;
@@ -109,7 +110,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
   const lines = [...view.days.flatMap((d) => d.lines), ...view.extras];
   const auth = authConfigured();
   const signedIn = auth ? Boolean(await signedInUserId()) : true;
-  const downloadHref = signedIn ? `/api/trips/${trip.id}/download` : `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent(`/trips/${trip.id}`)}`;
+  const downloadHref = signedIn ? `/api/trips/${trip.id}/download` : `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent(`/?pdf=${trip.id}`)}`;
   // Structured data so search engines understand the page is an itinerary.
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -188,6 +189,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
                 </div>
                 <h3>{d.title}</h3>
                 {d.summary && <p className={s.muted}>{d.summary}</p>}
+                {d.free && <p className={s.muted}>{d.lines.length ? 'The rest of this day is free.' : 'A free day.'}</p>}
                 <ol className={s.acts}>
                   {d.lines.map((l) => (
                     <PlanRow key={l.key} line={l} />
