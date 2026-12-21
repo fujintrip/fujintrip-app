@@ -1,85 +1,162 @@
-/* The travel home page (Dec 21, 2026): clean, modern, light and dark. */
-.page { min-height: 100vh; background: var(--surface); color: var(--ink); }
-.wrap { max-width: var(--wrap-max, 1200px); margin: 0 auto; padding: 0 20px; }
-
-/* Hero: headline, the tabbed search card, the AI strip. */
-.hero { padding: 40px 0 28px; background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 100%); }
-.hero h1 { font: 800 clamp(30px, 4.4vw, 46px)/1.1 var(--font-display), system-ui; letter-spacing: -0.03em; margin: 0 0 8px; }
-.heroLead { color: var(--muted); margin: 0 0 20px; font-size: 17px; max-width: 640px; }
-.searchCard { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--sh-lift); overflow: hidden; }
-.tabs { display: flex; gap: 4px; padding: 6px 10px 0; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-.tabs::-webkit-scrollbar { display: none; }
-.tab { appearance: none; background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 14px 10px; font: 600 15px/1 var(--font-body), system-ui; color: var(--muted); cursor: pointer; white-space: nowrap; }
-.tab[aria-selected='true'] { color: var(--accent-text); border-bottom-color: var(--brand); }
-.tab:hover { color: var(--ink); }
-.panel { padding: 16px; }
-/* The shared search form keeps its own category tabs; here the card's tabs choose. */
-.panel :global(.sw-tabs) { display: none; }
-.packageForm { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
-.packageForm label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 260px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.packageForm label.short { flex: 0 0 110px; }
-.go { background: var(--brand); color: #fff; border: 0; border-radius: 999px; padding: 13px 24px; font-weight: 700; font-size: 15px; cursor: pointer; font-family: inherit; }
-.go:hover { background: var(--brand-hover); }
-.formNote { flex: 1 1 100%; margin: 4px 0 0; font-size: 13px; color: var(--muted); }
-.formNote a { color: var(--link); }
-
-.aiStrip { display: flex; align-items: center; gap: 10px; margin-top: 14px; background: var(--card); border: 1.5px solid transparent; border-radius: 999px; padding: 6px 6px 6px 8px; background-image: linear-gradient(var(--card), var(--card)), linear-gradient(135deg, #0066cc, #6d3fd8); background-origin: border-box; background-clip: padding-box, border-box; }
-.aiBadge { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #0066cc, #6d3fd8); padding: 6px 10px; border-radius: 999px; }
-.aiStrip input { flex: 1 1 auto; border: 0; background: transparent; padding: 10px 6px; font-size: 15px; min-width: 0; }
-.aiStrip input:focus-visible { outline: none; }
-.aiStrip:focus-within { box-shadow: 0 0 0 3px var(--accent-soft); }
-.aiGo { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 11px 18px; font-weight: 700; color: #fff; background: var(--ink); cursor: pointer; font-family: inherit; }
-
-/* Sections. */
-.section { margin: 36px 0 8px; padding: 0; }
-.sectionHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.sectionHead h2, .aiBand h2 { font: 800 24px/1.2 var(--font-display), system-ui; letter-spacing: -0.02em; margin: 0; }
-.sectionHead a { color: var(--link); font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; }
-.subHead { font: 700 17px/1.3 var(--font-display), system-ui; margin: 26px 0 12px; }
-.lead { color: var(--muted); margin: -6px 0 14px; }
+/* The travel home page (Dec 21, 2026): Expedia-style structure and spacing,
+   our own photos and words. Light and dark. */
+.page { min-height: 100vh; background: var(--card); color: var(--ink); }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; position: relative; }
 .muted { color: var(--muted); }
 .note { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
+.lead { color: var(--muted); margin: -8px 0 16px; font-size: 15px; }
 
-/* Card rails: scroll sideways, snap to cards. */
-.rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
+/* Hero: full-bleed photo, white headline, the white search card on it. */
+.hero { position: relative; padding: 48px 0 40px; overflow: hidden; isolation: isolate; }
+.heroPhoto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.heroShade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(8, 20, 48, 0.55) 0%, rgba(8, 20, 48, 0.25) 45%, rgba(8, 20, 48, 0.45) 100%); }
+.hero h1 { color: #fff; font: 800 clamp(30px, 4.2vw, 44px)/1.1 var(--font-display), system-ui; letter-spacing: -0.03em; margin: 0 0 6px; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.25); }
+.heroLead { color: #eef3ff; margin: 0 0 20px; font-size: 17px; max-width: 640px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3); }
+.heroCredit { position: absolute; right: 10px; bottom: 6px; font-size: 10.5px; color: rgba(255, 255, 255, 0.8); }
+
+.searchCard { background: var(--card); border-radius: 16px; box-shadow: 0 2px 4px rgba(12, 14, 28, 0.08), 0 12px 32px rgba(12, 14, 28, 0.22); overflow: hidden; }
+.tabs { display: flex; justify-content: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { transition: none; appearance: none; background: none; border: 0; border-bottom: 3px solid transparent; display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 84px; padding: 14px 14px 10px; font: 600 14px/1 var(--font-body), system-ui; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.tab[aria-selected='true'] { color: var(--accent-text); border-bottom-color: var(--brand); }
+.tab:hover { color: var(--ink); }
+.panel { padding: 20px 20px 16px; }
+
+/* The shared search form, as boxed fields with icons and a blue Search
+   button (scoped to the home card; /search keeps its own pill bar). */
+.panel :global(.sw-tabs) { display: none; }
+.panel :global(.sw-bar) { display: flex; flex-wrap: wrap; gap: 8px; background: transparent; border: 0; box-shadow: none; padding: 0; border-radius: 0; align-items: stretch; }
+.panel :global(.sw-bar .sw-field) { flex: 1 1 130px; min-width: 0; min-height: 58px; border: 1px solid #b9bcc7; border-radius: 10px; padding: 7px 12px; justify-content: center; background: var(--card); }
+.panel :global(.sw-bar .sw-field:first-child) { border-left: 1px solid #b9bcc7; }
+.panel :global(.sw-bar .sw-field:focus-within) { outline: 2px solid var(--brand); outline-offset: 0; border-color: var(--brand); background: var(--card); border-radius: 10px; }
+.panel :global(.sw-bar .sw-field > span:first-child) { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.panel :global(.sw-bar .sw-field-icon) { display: inline-flex; position: static; transform: none; color: var(--ink); margin-right: 8px; flex: 0 0 auto; }
+.panel :global(.sw-bar .sw-field-control) { display: flex; align-items: center; min-width: 0; }
+.panel :global(.sw-bar .sw-field-control input), .panel :global(.sw-bar .sw-field-control select) { padding-left: 0; min-width: 0; flex: 1 1 auto; }
+.panel :global(.sw-bar .sw-field-control .sw-stepper) { padding-left: 0; }
+.panel :global(.sw-bar .sw-field:has(.sw-stepper)) { flex: 1.5 1 180px; }
+.panel :global(.sw-bar .sw-stepper strong) { min-width: 0; white-space: nowrap; font-size: 15px; }
+.panel :global(.sw-bar .sw-field-control:has(input[type='date']) .sw-field-icon) { display: none; }
+.panel :global(.sw-bar button.primary.sw-search) { width: auto; height: auto; min-height: 58px; border-radius: 999px; padding: 0 26px; flex: 0 0 auto; margin: 0; font-size: 16px; font-weight: 700; background: var(--brand); }
+.panel :global(.sw-bar button.primary.sw-search:hover) { background: var(--brand-hover); }
+.panel :global(.sw-bar .sw-search-text) { display: inline; }
+.panel :global(.sw-honest), .panel :global(.sw-note) { margin-top: 10px; }
+
+.packageForm { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.packageForm label { display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 1 1 260px; min-height: 58px; border: 1px solid #b9bcc7; border-radius: 10px; padding: 7px 12px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.packageForm label.short { flex: 0 0 120px; }
+.packageForm input { border: 0; padding: 0; background: transparent; font-size: 16px; color: var(--ink); min-width: 0; }
+.packageForm input:focus { outline: none; }
+.packageForm label:focus-within { outline: 2px solid var(--brand); border-color: var(--brand); }
+.go { background: var(--brand); color: #fff; border: 0; border-radius: 999px; padding: 0 30px; min-height: 58px; font-weight: 700; font-size: 16px; cursor: pointer; font-family: inherit; }
+.go:hover { background: var(--brand-hover); }
+.formNote { flex: 1 1 100%; margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.formNote a { color: var(--link); }
+
+.aiStrip { display: flex; align-items: center; gap: 10px; margin-top: 14px; background: var(--card); border-radius: 999px; padding: 6px 6px 6px 8px; box-shadow: 0 6px 20px rgba(12, 14, 28, 0.2); }
+.aiBadge { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #0066cc, #6d3fd8); padding: 6px 10px; border-radius: 999px; }
+.aiStrip input { flex: 1 1 auto; border: 0; background: transparent; padding: 10px 6px; font-size: 15px; min-width: 0; color: var(--ink); }
+.aiStrip input:focus-visible { outline: none; }
+.aiStrip:focus-within { box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.35), 0 6px 20px rgba(12, 14, 28, 0.2); }
+.aiGo { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 11px 18px; font-weight: 700; color: #fff; background: var(--ink); cursor: pointer; font-family: inherit; }
+
+/* Promo banners: two rounded photo cards with text on a scrim. */
+.promos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 32px 0 8px; padding: 0; }
+.promo { position: relative; display: block; min-height: 180px; border-radius: 16px; overflow: hidden; color: #fff; text-decoration: none; isolation: isolate; }
+.promo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; transition: transform 400ms ease; }
+.promo::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(8, 20, 48, 0.82) 0%, rgba(8, 20, 48, 0.35) 70%, rgba(8, 20, 48, 0.1) 100%); }
+.promo:hover img { transform: scale(1.03); }
+.promoText { display: flex; flex-direction: column; gap: 6px; padding: 24px; max-width: 70%; }
+.promoText b { font: 800 21px/1.2 var(--font-display), system-ui; }
+.promoText span { font-size: 14px; color: #e6ecff; }
+.promoText em { font-style: normal; font-weight: 700; margin-top: 6px; display: inline-block; background: #fff; color: #0b3d91; border-radius: 999px; padding: 8px 14px; align-self: flex-start; font-size: 14px; }
+
+/* Sections. */
+.section { margin: 44px 0 8px; padding: 0; }
+.sectionHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.sectionHead h2, .aiBand h2 { font: 800 24px/1.2 var(--font-display), system-ui; letter-spacing: -0.02em; margin: 0; }
+.sectionHead a { color: var(--link); font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; }
+.sectionHead a:hover { text-decoration: underline; }
+
+/* Rail with arrows (trending destinations). */
+.railWrap { position: relative; }
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 80px) / 6); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 2px 2px 8px; }
+.rail::-webkit-scrollbar { display: none; }
 .rail > * { scroll-snap-align: start; }
-@media (min-width: 1100px) { .rail { grid-auto-columns: calc((100% - 48px) / 4); } }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--sh-card); transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
-.card:hover { transform: translateY(-2px); box-shadow: var(--sh-lift); }
-.cardLink { color: inherit; text-decoration: none; display: flex; flex-direction: column; flex: 1 1 auto; }
-.photo { position: relative; aspect-ratio: 4 / 3; background: var(--line-soft); overflow: hidden; }
-.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.railBtn { position: absolute; top: calc(50% - 40px); width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 10px rgba(12, 14, 28, 0.18); z-index: 2; }
+.railBtn:hover { border-color: var(--ink); }
+.railPrev { left: -18px; }
+.railNext { right: -18px; }
+.destCard { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--ink); font-size: 14px; }
+.destCard b { font-weight: 700; font-size: 15px; margin-top: 8px; }
+.destCard:hover b { text-decoration: underline; }
+
+.photo { position: relative; aspect-ratio: 16 / 10; background: var(--line-soft); overflow: hidden; border-radius: 12px; }
+.photoSquare { aspect-ratio: 1 / 1; }
+.photo img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 400ms ease; }
+.destCard:hover .photo img, .dealCard:hover .photo img { transform: scale(1.04); }
 .initial { position: absolute; inset: 0; display: grid; place-items: center; font: 800 44px/1 var(--font-display), system-ui; color: var(--muted); }
-.credit { position: absolute; right: 6px; bottom: 6px; font-size: 10.5px; color: #fff; background: rgba(0, 0, 0, 0.5); padding: 2px 6px; border-radius: 6px; }
-.cardBody { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px 14px; font-size: 14px; }
-.cardBody > b { font: 700 17px/1.25 var(--font-display), system-ui; }
-.price { font: 800 18px/1 var(--font-display), system-ui; font-variant-numeric: tabular-nums; }
-.cardAi { border-top: 1px solid var(--line); padding: 10px 14px; font-size: 13.5px; font-weight: 700; color: var(--accent-text); text-decoration: none; }
-.cardAi:hover { background: var(--accent-soft); }
+.credit { position: absolute; right: 6px; bottom: 6px; font-size: 10px; color: #fff; background: rgba(0, 0, 0, 0.5); padding: 1px 6px; border-radius: 6px; }
 
-/* Deals. */
-.dealGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
-.deal { display: flex; flex-direction: column; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); padding: 16px; text-decoration: none; color: var(--ink); font-size: 14px; }
-.deal:hover { border-color: var(--brand); }
-.deal b { font: 700 16px/1.3 var(--font-display), system-ui; }
-.deal em { font-style: normal; font-weight: 700; color: var(--accent-text); margin-top: auto; padding-top: 6px; }
-.dealTag { align-self: flex-start; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--success); background: var(--success-soft); padding: 3px 8px; border-radius: 6px; }
+/* Package deal cards (4 across). */
+.dealGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.dealCard { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; text-decoration: none; color: var(--ink); box-shadow: 0 1px 3px rgba(12, 14, 28, 0.06); transition: box-shadow 200ms ease; }
+.dealCard:hover { box-shadow: 0 8px 24px rgba(12, 14, 28, 0.14); }
+.dealCard .photo { border-radius: 0; }
+.dealBody { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px 14px; font-size: 13.5px; flex: 1 1 auto; }
+.dealBody > b { font: 700 16px/1.25 var(--font-display), system-ui; }
+.priceRow { display: flex; align-items: baseline; gap: 6px; margin-top: auto; padding-top: 8px; }
+.price { font: 800 20px/1 var(--font-display), system-ui; font-variant-numeric: tabular-nums; }
 
-/* AI band near the end. */
-.aiBand { margin: 44px 0 8px; padding: 26px 28px; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; border-radius: var(--r-lg); color: #fff; background: linear-gradient(135deg, #0b3d91, #5a2fc2); }
-.aiBand p { margin: 6px 0 0; max-width: 640px; color: #e6e9ff; }
-.aiButtonLg { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: #2b1d7a; font-weight: 800; text-decoration: none; padding: 13px 22px; border-radius: 999px; white-space: nowrap; }
+/* Price-drop and shared-trip cards (3 across). */
+.dropGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.dropGrid4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.strip > section { padding: 0; margin: 44px 0 8px; }
+.drop { display: flex; flex-direction: column; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; text-decoration: none; color: var(--ink); font-size: 14px; }
+.drop:hover { border-color: var(--brand); box-shadow: 0 6px 18px rgba(12, 14, 28, 0.1); }
+.drop b { font: 700 17px/1.3 var(--font-display), system-ui; }
+.drop em { font-style: normal; font-weight: 700; color: var(--accent-text); margin-top: auto; padding-top: 8px; }
+.dropTag { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--success); background: var(--success-soft); padding: 3px 8px; border-radius: 6px; }
+.dropPct { font: 800 20px/1 var(--font-display), system-ui; color: var(--success); }
 
+/* The AI Planner banner (where Expedia puts its app banner). */
+.aiBand { margin: 48px 0 8px; padding: 0 28px 0 0; display: flex; align-items: center; gap: 24px; border-radius: 16px; overflow: hidden; background: #eaf1fb; color: #0d1b3a; }
+.aiBand img { width: 180px; height: 150px; object-fit: cover; flex: 0 0 auto; }
+.aiBand > div { flex: 1 1 auto; padding: 18px 0; }
+.aiBand p { margin: 6px 0 0; max-width: 620px; color: #33415c; }
+.aiButtonLg { display: inline-flex; align-items: center; gap: 6px; background: var(--brand); color: #fff; font-weight: 800; text-decoration: none; padding: 13px 22px; border-radius: 999px; white-space: nowrap; flex: 0 0 auto; }
+.aiButtonLg:hover { background: var(--brand-hover); }
+:global([data-theme='dark']) .aiBand { background: #17243a; color: #eef3ff; }
+:global([data-theme='dark']) .aiBand p { color: #c4d0e6; }
 
-/* Phone and small tablet. */
+/* Tablet. */
+@media (max-width: 1100px) {
+  .rail { grid-auto-columns: calc((100% - 48px) / 4); }
+  .dealGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .railPrev { left: -8px; }
+  .railNext { right: -8px; }
+}
+@media (max-width: 860px) {
+  .promos { grid-template-columns: 1fr; }
+  .dropGrid, .dropGrid4 { grid-template-columns: 1fr 1fr; }
+}
+/* Phone. */
 @media (max-width: 640px) {
-  .hero { padding: 24px 0 18px; }
   .wrap { padding: 0 14px; }
-  .panel { padding: 8px; }
-  .panel :global(.sw-bar) { box-shadow: none; }
-  .aiStrip { border-radius: var(--r-md); flex-wrap: wrap; padding: 8px; }
+  .hero { padding: 24px 0 24px; }
+  .tabs { justify-content: flex-start; padding: 0 4px; }
+  .tab { min-width: 70px; padding: 12px 8px 8px; font-size: 13px; }
+  .panel { padding: 12px; }
+  .panel :global(.sw-bar .sw-field) { flex: 1 1 100%; }
+  .panel :global(.sw-bar button.primary.sw-search) { width: 100%; }
+  .aiStrip { border-radius: 16px; flex-wrap: wrap; padding: 8px; }
   .aiStrip input { flex-basis: 100%; order: 2; }
   .aiGo { order: 3; width: 100%; }
-  .rail { grid-auto-columns: 78%; }
-  .aiBand { padding: 20px; }
+  .promoText { max-width: 100%; padding: 18px; }
+  .rail { grid-auto-columns: 42%; }
+  .railBtn { display: none; }
+  .dealGrid, .dropGrid, .dropGrid4 { grid-template-columns: 1fr; }
+  .aiBand { flex-direction: column; align-items: flex-start; padding: 0 0 20px; }
+  .aiBand img { width: 100%; height: 160px; }
+  .aiBand > div, .aiButtonLg { margin: 0 20px; }
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import Home from '../components/home/Home';
-import { featuredPackages } from '../lib/packages';
+import { allPackages } from '../lib/packages';
 import { listPublicTrips, reviewsForRoots } from '../lib/tripStore';
 import { libraryCard, sortCards } from '../lib/tripLibrary';
 import { planLinkRequest } from '../lib/planLink';
@@ -33,6 +33,6 @@ export default async function HomePage({ searchParams }: { searchParams?: Record
   const trips = await listPublicTrips('', 12, 'top').catch(() => []);
   const reviews = await reviewsForRoots(trips.map((t) => t.id)).catch(() => new Map());
   const shared = sortCards(trips.map((t) => libraryCard(t, reviews.get(t.id) ?? [])), 'top').slice(0, 4);
-  const packages = featuredPackages().map((p) => ({ id: p.id, title: p.destination, stops: p.stops, nights: p.nights, experiences: p.experiences, photo: p.photo, perPerson: p.best.perTraveler }));
+  const packages = allPackages().slice(0, 8).map((p) => ({ id: p.id, title: p.destination, stops: p.stops, nights: p.nights, experiences: p.experiences, photo: p.photo, perPerson: p.best.perTraveler }));
   return <Home packages={packages} shared={shared} />;
 }

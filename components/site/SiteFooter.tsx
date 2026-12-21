@@ -8,6 +8,12 @@ export default function SiteFooter({ children }: { children?: ReactNode }) {
   return (
     <footer className="site-footer">
       <div className="wrap">
+        <a href="/" className="site-footer-logo" aria-label="FujinTrip home">
+          <span className="site-footer-mark">風</span>
+          <span>
+            Fujin<b>Trip</b>
+          </span>
+        </a>
         <div className="footer-cols">
           <div className="footer-col">
             <h3>Book</h3>
@@ -92,6 +98,7 @@ export default function SiteFooter({ children }: { children?: ReactNode }) {
         </p>
         <p>You book and pay on each partner&apos;s site. FujinTrip may earn a commission on partner links; it costs you nothing extra. Prices are planning estimates unless marked live.</p>
         <p>Fujin artwork: Ogata Korin, Wind God, c.1700 (public domain). Photo credits are on each photo (Wikimedia Commons / Unsplash).</p>
+        <p className="site-footer-legal">© 2026 FujinTrip. All rights reserved. FujinTrip is not a travel agent of record: you book with each partner.</p>
       </div>
     </footer>
   );

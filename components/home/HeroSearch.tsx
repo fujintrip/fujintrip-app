@@ -6,6 +6,7 @@
 // planner with the request filled in (nothing is sent, no AI spent until
 // the traveler taps send) or the packages page.
 import { useState } from 'react';
+import { BedDouble, Car, Luggage, Plane, Ship, Ticket, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import SearchWidget from '../SearchWidget';
 import { searchHomeHref } from '../../lib/landingNav';
@@ -13,14 +14,14 @@ import { searchQueryToParams, type SearchQuery } from '../../lib/searchPlaces';
 import type { HomeTabId } from '../../lib/homeTabs';
 import s from './Home.module.css';
 
-type HeroTab = { id: string; label: string; widget: HomeTabId | null };
+type HeroTab = { id: string; label: string; widget: HomeTabId | null; icon: LucideIcon };
 export const HERO_TABS: HeroTab[] = [
-  { id: 'flights', label: 'Flights', widget: 'flights' },
-  { id: 'stays', label: 'Stays', widget: 'hotels' },
-  { id: 'cars', label: 'Cars', widget: 'cars' },
-  { id: 'packages', label: 'Packages', widget: null },
-  { id: 'cruises', label: 'Cruises', widget: 'cruises' },
-  { id: 'activities', label: 'Activities', widget: 'tours' },
+  { id: 'flights', label: 'Flights', widget: 'flights', icon: Plane },
+  { id: 'stays', label: 'Stays', widget: 'hotels', icon: BedDouble },
+  { id: 'cars', label: 'Cars', widget: 'cars', icon: Car },
+  { id: 'packages', label: 'Packages', widget: null, icon: Luggage },
+  { id: 'cruises', label: 'Cruises', widget: 'cruises', icon: Ship },
+  { id: 'activities', label: 'Activities', widget: 'tours', icon: Ticket },
 ];
 
 export default function HeroSearch() {
@@ -48,7 +49,8 @@ export default function HeroSearch() {
             className={s.tab}
             onClick={() => setTab(t)}
           >
-            {t.label}
+            <t.icon size={20} aria-hidden />
+            <span>{t.label}</span>
           </button>
         ))}
       </div>
