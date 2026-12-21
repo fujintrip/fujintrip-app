@@ -91,7 +91,7 @@ export default async function DestinationPage({ params }: { params: { slug: stri
           <p className={s.muted} style={{ marginBottom: 12 }}>
             Tell Fujin AI your dates, budget and style — it starts from what worked for these travelers and checks live prices.
           </p>
-          <Link className={s.cta} href="/">
+          <Link className={s.cta} href="/planner">
             Plan my {dest.city} trip
           </Link>
         </div>

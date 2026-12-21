@@ -45,8 +45,23 @@ after(async () => {
   }
 });
 
-test('AI planner homepage (Dec 11, 2026): / renders the planner — chat, starters and the site nav', async () => {
+test('travel home (Dec 21, 2026): / has the category nav, AI Planner button, six search tabs, deals and ready plans; old planner links redirect', async () => {
   const r = await fetch(`${BASE}/`);
+  assert.equal(r.status, 200);
+  const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
+  assert.ok(html.includes('data-cta="ai-planner"') && html.includes('AI Planner'), 'the AI Planner button renders');
+  for (const href of ['href="/flights"', 'href="/hotels"', 'href="/activities"', 'href="/cars"', 'href="/cruises"', 'href="/trains"', 'href="/packages"', 'href="/planner"']) assert.ok(html.includes(href), href);
+  for (const tab of ['Flights', 'Stays', 'Cars', 'Packages', 'Cruises', 'Activities']) assert.ok(html.includes(`role="tab"`) && html.includes(`>${tab}</button>`), tab);
+  assert.ok(html.includes('sw-bar'), 'the search form renders in the hero');
+  assert.ok(html.includes('Popular destinations') && html.includes('Deals worth a look') && html.includes('Ready plans'), 'sections render');
+  for (const q of ['?reuse=AbCdEfGhIjK', '?pdf=AbCdEfGhIjK', '?q=Rome']) {
+    const red = await fetch(`${BASE}/${q}`, { redirect: 'manual' });
+    assert.ok([307, 308].includes(red.status) && (red.headers.get('location') ?? '').includes(`/planner${q}`), `${q} goes to the planner`);
+  }
+});
+
+test('AI planner (Dec 11, 2026; on /planner since Dec 21): renders the planner — chat, starters and the site nav', async () => {
+  const r = await fetch(`${BASE}/planner`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes('FujinTrip'), 'the landing renders the brand');
@@ -1729,7 +1744,7 @@ test('images: no img on / or /chat is display:none — the lazy + display:none d
   // the viewport, so the browser never fetches it and the shimmer
   // shows forever (0 decoded images on the homepage). The server
   // HTML carries the pre-load markup, so this pins the pattern there.
-  for (const path of ['/', '/chat']) {
+  for (const path of ['/', '/planner', '/chat']) {
     const r = await fetch(`${BASE}${path}`);
     assert.equal(r.status, 200);
     const html = await r.text();
@@ -1741,7 +1756,7 @@ test('images: no img on / or /chat is display:none — the lazy + display:none d
     // The landing is minimal since the Dec 16, 2026 clean-interface
     // round: its one image is the Kōrin Wind God (the destination
     // grid lives on /search).
-    if (path === '/') {
+    if (path === '/planner') {
       assert.ok(html.includes('/images/fujin-wind-god.jpg'), 'the Wind God artwork renders on the planner landing');
     }
   }
@@ -1770,7 +1785,7 @@ test('account gate: /sign-in and /sign-up render the not-set-up state with no Cl
 });
 
 test('account gate: the homepage, /chat and /account still work with no Clerk keys, and My Trips says sign-in is not set up (Nov 14)', async () => {
-  for (const path of ['/', '/chat', '/account']) {
+  for (const path of ['/', '/planner', '/chat', '/account']) {
     const r = await fetch(`${BASE}${path}`);
     assert.equal(r.status, 200, `${path} 200 without Clerk keys`);
     const html = await r.text();

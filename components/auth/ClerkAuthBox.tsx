@@ -26,7 +26,7 @@ export function ClerkAuthBox({ mode, siteUrl }: { mode: 'sign-in' | 'sign-up'; s
         <a href={`${siteUrl}/${mode}`}>{siteUrl.replace(/^https?:\/\//, '')}</a>. Your trips stay saved on this device meanwhile.
       </p>
       <p>
-        <a href="/">Back to planning</a>
+        <a href="/planner">Back to planning</a>
       </p>
     </div>
   );

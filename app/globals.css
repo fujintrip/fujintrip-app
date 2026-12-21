@@ -252,6 +252,7 @@ td{padding:6px 0;border-bottom:1px solid var(--line-soft)}
 td:last-child{text-align:right;font-weight:600}
 footer{border-top:1px solid var(--line);padding:48px 0 32px;color:var(--muted);font-size:13px;background:var(--surface)}
 .adslot{margin:32px 0;text-align:center}
+.adslot-placeholder{border:1.5px dashed var(--line);border-radius:var(--r-md);padding:28px 16px;color:var(--muted);font-size:13px;min-height:90px;display:flex;align-items:center;justify-content:center}
 .mytrips li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line-soft);font-size:14px}
 /* Skip link: keyboard users jump straight to the chat, past the
    app bar. Visually hidden until focused. */
@@ -1098,7 +1099,7 @@ button.continue-card:hover{border-color:var(--ink)}
      with hairlines between them, and the circular button becomes a
      full-width navy pill with its label shown again. */
   .sw-bar{flex-direction:column;border-radius:var(--r-lg);padding:8px}
-  .sw-bar .sw-field{border-left:none;border-bottom:1px solid var(--line);padding:10px 12px}
+  .sw-bar .sw-field{border-left:none;border-bottom:1px solid var(--line);padding:10px 12px;flex:0 0 auto;min-width:0}
   .sw-bar .sw-field:last-of-type{border-bottom:none}
   .sw-bar .sw-search{width:100%;height:48px;min-height:48px;border-radius:999px;margin:8px 0 0}
   .sw-bar .sw-search-text{display:inline}

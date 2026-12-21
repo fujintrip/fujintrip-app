@@ -119,7 +119,7 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
               <b>{q || days || budget ? `No shared trips${q ? ` for “${q}”` : ''} with these filters yet` : 'The library is just getting started'}</b>
               Plan a trip with Fujin AI and share it here — you&apos;ll be the first traveler others learn from.
               <p style={{ marginTop: 14 }}>
-                <Link className={s.cta} href="/">
+                <Link className={s.cta} href="/planner">
                   Plan a trip
                 </Link>
               </p>

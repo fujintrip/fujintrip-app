@@ -43,13 +43,15 @@ test('landingNav: a shared destination link lands on the search homepage, not th
   assert.equal(sharePathFor('destination', 'Kyoto'), '/search?tab=hotels&dest=Kyoto');
 });
 
-test('landingNav: the old homepage code is untouched — /search renders it, / renders the AI planner', () => {
-  // The route files are the contract: / is the AI planner (Dec 11, 2026
-  // rebuild), /search is the old homepage variant with its tabs, and
-  // /chat keeps the previous chat as a safety net.
+test('landingNav: /search renders the old homepage, /planner the AI planner, / the travel home', () => {
+  // The route files are the contract: / is the travel home page (Dec 21,
+  // 2026), /planner the AI planner, /search the old homepage variant with
+  // its tabs, and /chat keeps the previous chat as a safety net.
   const home = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
-  assert.ok(home.includes('<Planner '), '/ renders the AI planner');
-  assert.ok(!home.includes('variant="home"'), '/ is not the old homepage anymore');
+  assert.ok(home.includes('<Home '), '/ renders the travel home');
+  assert.ok(!home.includes('variant="home"'), '/ is not the old homepage');
+  const planner = readFileSync(new URL('../app/planner/page.tsx', import.meta.url), 'utf8');
+  assert.ok(planner.includes('<Planner '), '/planner renders the AI planner');
   const search = readFileSync(new URL('../app/search/page.tsx', import.meta.url), 'utf8');
   assert.ok(search.includes('variant="home"'), '/search renders the old homepage variant');
   assert.ok(search.includes('initialTab={homeTabIdFromQuery'), '/search keeps the ?tab= deep link');

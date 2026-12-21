@@ -23,7 +23,7 @@ export default function LibraryHeader({ active }: { active?: 'library' | 'mine' 
         <Link href="/community">Community</Link>
       </nav>
       <AccountButton />
-      <Link href="/" className={s.cta}>
+      <Link href="/planner" className={s.cta}>
         <span className={s.wide}>Plan with Fujin AI</span>
         <span className={s.narrow}>Plan</span>
       </Link>

@@ -43,7 +43,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           <a href={`${site}/${mode}`}>{word} on {domain} →</a>
         </p>
         <p>
-          <a href="/">Back to planning</a>
+          <a href="/planner">Back to planning</a>
         </p>
       </main>
     );

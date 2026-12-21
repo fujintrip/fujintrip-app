@@ -298,13 +298,13 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     const params = new URLSearchParams(window.location.search);
     const pdfId = params.get('pdf');
     if (pdfId && /^[A-Za-z0-9_-]{6,40}$/.test(pdfId)) {
-      window.history.replaceState(null, '', '/');
+      window.history.replaceState(null, '', '/planner');
       setWantsPdf(pdfId);
     }
     // "Use this trip, free" from the library: /?reuse=<id>
     const reuseId = params.get('reuse');
     if (reuseId && /^[A-Za-z0-9_-]{6,40}$/.test(reuseId)) {
-      window.history.replaceState(null, '', '/');
+      window.history.replaceState(null, '', '/planner');
       openLibraryTrip(reuseId);
       // "Remix in chat": the box is ready for what they want different.
       if (params.get('remix') === '1') {
@@ -316,7 +316,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     // the box; nothing is sent until the traveler taps send (no AI spent).
     const q = (params.get('q') ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (q && !reuseId) {
-      window.history.replaceState(null, '', '/');
+      window.history.replaceState(null, '', '/planner');
       setInput(q);
     }
     // A trip that has ended and hasn't been reviewed yet.

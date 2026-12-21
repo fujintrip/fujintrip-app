@@ -15,7 +15,7 @@ export default function SimpleCategory({ title, intro, placeholder, example, chi
         <p className={s.muted} style={{ maxWidth: 680, margin: '0 0 18px' }}>
           {intro}
         </p>
-        <form action="/" method="get" className={s.searchRow} role="search" aria-label={`${title}: ask Fujin AI`}>
+        <form action="/planner" method="get" className={s.searchRow} role="search" aria-label={`${title}: ask Fujin AI`}>
           <input name="q" type="search" required maxLength={300} placeholder={placeholder} aria-label={placeholder} defaultValue="" />
           <button type="submit" className={s.cta}>
             Plan it

@@ -26,7 +26,7 @@ const CATEGORY_PATHS = [
   '/taxis',
 ];
 
-const STATIC_PATHS = ['/', '/search', '/chat', '/about', '/faq', '/contact', '/privacy', '/community', '/routes', '/trips'];
+const STATIC_PATHS = ['/', '/planner', '/search', '/chat', '/about', '/faq', '/contact', '/privacy', '/community', '/routes', '/trips'];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entry = (path: string, priority: number): MetadataRoute.Sitemap[number] => ({

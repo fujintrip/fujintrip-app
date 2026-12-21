@@ -33,8 +33,12 @@ function loadAdSenseScript(publisherId: string) {
  * the search panel, the Fujin AI chat/planner, My Trips, or any
  * checkout flow.
  */
-export default function AdSlot({ slot }: { slot: string }) {
+export default function AdSlot({ slot, envName }: { slot: string; envName?: string }) {
   const publisherId = process.env.NEXT_PUBLIC_ADSENSE_ID;
+  // Where a slot will go, for the owner (Dec 21, 2026): with no IDs set,
+  // a dashed box naming the env variables shows only in development or
+  // when NEXT_PUBLIC_ADSENSE_PLACEHOLDERS=on. Travelers never see it.
+  const showPlaceholder = !!envName && (process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_ADSENSE_PLACEHOLDERS === 'on');
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -52,7 +56,14 @@ export default function AdSlot({ slot }: { slot: string }) {
     }
   }, [ready]);
 
-  if (!publisherId || !slot) return null;
+  if (!publisherId || !slot) {
+    if (!showPlaceholder) return null;
+    return (
+      <div className="adslot adslot-placeholder" data-ad-placeholder={envName} aria-hidden="true">
+        {`Ad slot · set NEXT_PUBLIC_ADSENSE_ID and ${envName}`}
+      </div>
+    );
+  }
 
   return (
     <div className="adslot" aria-label="Advertisement">
