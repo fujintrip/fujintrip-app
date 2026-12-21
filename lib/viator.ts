@@ -239,7 +239,7 @@ export async function viatorActivities(
   if (!city) return empty('not_found', 'no city');
   const start = input.startDate && ISO.test(input.startDate) ? input.startDate : null;
   const end = input.endDate && ISO.test(input.endDate) && start && input.endDate >= start ? input.endDate : null;
-  const count = Math.min(Math.max(input.count ?? 6, 1), 10);
+  const count = Math.min(Math.max(input.count ?? 6, 1), 30);
   const key = `${city.toLowerCase()}|${start}|${end}|${count}`;
   const hit = searchCache.get(key);
   if (hit && now - hit.at < SEARCH_TTL_MS) return hit.result;

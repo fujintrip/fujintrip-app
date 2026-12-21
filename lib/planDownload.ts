@@ -64,6 +64,23 @@ export function downloadFileName(plan: TripPlan): string {
 /** A licensed photo for the PDF, with its credit (Wikimedia Commons). */
 export type PdfPhoto = { jpeg: Uint8Array; caption: string; credit: string; creditUrl: string | null };
 
+const COST_NAMES: Record<string, string> = { flights: 'Flights', stay: 'Stays', arrival: 'Airport transfers', ground: 'Getting around', activities: 'Things to do', food: 'Food', cruise: 'Cruise' };
+
+/** The picks' costs by kind, in plan order; only kinds with a price. */
+export function costRows(chosen: { step: string; usd: number | null; priceKind: string; own: boolean }[]): { name: string; usd: number; count: number; live: boolean; estimate: boolean }[] {
+  const out = new Map<string, { name: string; usd: number; count: number; live: boolean; estimate: boolean }>();
+  for (const c of chosen) {
+    if (c.own || c.usd === null || c.usd <= 0 || !COST_NAMES[c.step]) continue;
+    const r = out.get(c.step) ?? { name: COST_NAMES[c.step], usd: 0, count: 0, live: false, estimate: false };
+    r.usd += c.usd;
+    r.count += 1;
+    if (c.priceKind === 'live') r.live = true;
+    else r.estimate = true;
+    out.set(c.step, r);
+  }
+  return Object.keys(COST_NAMES).flatMap((k) => (out.has(k) ? [out.get(k) as { name: string; usd: number; count: number; live: boolean; estimate: boolean }] : []));
+}
+
 export function planToPdf(
   plan: TripPlan,
   affiliates: AffiliateConfig,
@@ -102,6 +119,12 @@ export function planToPdf(
     doc.text(`Covered: ${covers.covered}. Not covered: ${covers.not}.`, { size: 9.5, color: grey });
     const each = perDayLine(plan, chosen);
     if (each) doc.text(`${each}.`, { size: 9.5, color: grey });
+    // Costs at a glance, by what they are for.
+    const rows = costRows(chosen);
+    if (rows.length > 1) {
+      for (const r of rows) doc.text(`${r.name}: ${formatUsd(r.usd)}${r.estimate ? (r.live ? ' (part estimate)' : ' (estimate)') : ' (live)'}${r.count > 1 ? ` · ${r.count} items` : ''}`, { indent: 10, size: 10, gapAfter: 0 });
+      doc.gap(3);
+    }
     doc.text('Prices are as checked and can change. You book and pay on each partner’s site; FujinTrip never takes payment.', { size: 9, color: grey });
   }
   const line = (l: PlanLine) => {
@@ -118,10 +141,20 @@ export function planToPdf(
   };
 
   if (plan.stops.length) {
-    doc.heading('Route');
+    doc.heading('Route and map');
+    // The stops and every planned place that has a position, by day.
+    const ok = (lat: number | null | undefined, lng: number | null | undefined) => typeof lat === 'number' && typeof lng === 'number' && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0);
+    const stops = plan.stops.filter((st) => ok(st.lat, st.lng)).map((st) => ({ label: st.city, lat: st.lat, lng: st.lng }));
+    const places = view.days.flatMap((d) => d.lines.filter((l) => ok(l.lat, l.lng) && l.step !== 'flights').map((l) => ({ lat: l.lat as number, lng: l.lng as number, day: d.day })));
+    if (stops.length) {
+      doc.routeMap(stops, stops.length > 1 ? [] : places);
+      doc.text(stops.length > 1 ? 'Numbered circles: your stops in order.' : 'The dots are your planned places, marked with their day.', { size: 8.5, color: grey });
+    }
     for (const st of plan.stops) {
       doc.text(`${st.city}, ${st.country} · ${st.nights} night${st.nights === 1 ? '' : 's'}${st.stayArea ? ` · stay in ${st.stayArea}` : ''}`, { indent: 10 });
     }
+    const route = plan.stops.length > 1 ? `https://www.google.com/maps/dir/${plan.stops.map((st) => encodeURIComponent(st.city)).join('/')}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${plan.stops[0].city}, ${plan.stops[0].country}`)}`;
+    doc.link(plan.stops.length > 1 ? 'The route on Google Maps ->' : 'Open on Google Maps ->', route, { indent: 10, size: 9.5 });
   }
 
   if (view.days.length) {

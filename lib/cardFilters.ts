@@ -32,3 +32,34 @@ export const DAY_FILTERS: CardFilter[] = [
 ];
 export const applyFilter = (f: CardFilter, list: ResolvedOption[]) => list.filter((r) => f.ok(r, list));
 export const usefulFilters = (filters: CardFilter[], list: ResolvedOption[]) => filters.filter((f) => { const n = applyFilter(f, list).length; return n > 0 && n < list.length; });
+
+// ---- every option, sortable (Dec 21, 2026) --------------------------------
+export type CardSort = 'recommended' | 'price' | 'price-desc' | 'rating';
+type RatingOf = (r: ResolvedOption) => number | null;
+
+const TIER_RANK: Record<string, number> = { cheapest: 0, best: 1, premium: 2 };
+
+/**
+ * Recommended: the three tier cards (Cheapest, Best value, Premium), then
+ * Fujin's other cards, then every other live result by price. Price and
+ * rating sorts put cards without one last.
+ */
+export function sortCards(list: ResolvedOption[], sort: CardSort, ratingOf: RatingOf, offered: (r: ResolvedOption) => boolean = () => true): ResolvedOption[] {
+  const price = (r: ResolvedOption) => r.usd ?? Number.POSITIVE_INFINITY;
+  const idx = new Map(list.map((r, i) => [r, i]));
+  const by = (f: (a: ResolvedOption, b: ResolvedOption) => number) => [...list].sort((a, b) => f(a, b) || (idx.get(a) as number) - (idx.get(b) as number));
+  if (sort === 'price') return by((a, b) => price(a) - price(b));
+  if (sort === 'price-desc') return by((a, b) => (b.usd ?? -1) - (a.usd ?? -1));
+  if (sort === 'rating') return by((a, b) => (ratingOf(b) ?? -1) - (ratingOf(a) ?? -1));
+  const rank = (r: ResolvedOption) => (r.option.tier ? TIER_RANK[r.option.tier] : offered(r) ? 3 : 4);
+  return by((a, b) => rank(a) - rank(b) || (rank(a) === 4 ? price(a) - price(b) : 0));
+}
+
+/** Filters any step can use: live prices, well rated, free cancellation. */
+export function sharedFilters(ratingOf: RatingOf): CardFilter[] {
+  return [
+    { label: 'Live prices', ok: (r) => r.priceKind === 'live' },
+    { label: 'Rated 4.5+', ok: (r) => (ratingOf(r) ?? 0) >= 4.5 },
+    { label: 'Free cancellation', ok: (r) => r.stay?.refundable === true || r.activity?.freeCancellation === true || /free cancell?ation/i.test(words(r)) },
+  ];
+}

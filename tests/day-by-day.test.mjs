@@ -152,7 +152,7 @@ test('PDF: the same days, counts and tracked links as the page; nobody gets one 
   const cfg = affiliatesFromEnv({ EXPEDIA_AFFILIATE_ID: '1100l6ANw6' });
   const all = withChoice(settleFromDraft(t, base), freeDay(3));
   const pdf = Buffer.from(planToPdf({ ...t, chosen: all }, cfg)).toString('latin1');
-  const links = [...pdf.matchAll(/\/URI \((https:[^)]*)\)/g)].map((m) => m[1]).sort();
+  const links = [...pdf.matchAll(/\/URI \((https:[^)]*)\)/g)].map((m) => m[1]).filter((u) => !u.startsWith('https://www.google.com/maps/')).sort();
   assert.deepEqual(links, assemblePlan(t, all, cfg).days.flatMap((d) => d.lines).flatMap((l) => (l.link ? [l.link.url] : [])).sort());
   assert.ok(pdf.includes('A free day, as you chose.'));
   const route = src('app/api/trips/[id]/download/route.ts');

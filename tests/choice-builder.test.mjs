@@ -193,7 +193,8 @@ test('PDF: the same lines and links as the page, and no second list', () => {
   const t = { ...trip(['Lisbon']), chosen: [c('flights', 'TAP', 900), c('stay', 'Alfama', 300, { city: 'Lisbon', place: 'Alfama' }), c('activities', 'Lisbon sight 1', 40, { city: 'Lisbon' })] };
   const txt = Buffer.from(planToPdf(t, CFG)).toString('latin1');
   const want = assemblePlan(t, t.chosen, CFG).days.flatMap((d) => d.lines).map((l) => l.link.url);
-  const links = [...txt.matchAll(/\/URI \((https:[^)]*)\)/g)].map((m) => m[1]);
+  // The route map link (Dec 21) is not a booking line.
+  const links = [...txt.matchAll(/\/URI \((https:[^)]*)\)/g)].map((m) => m[1]).filter((u) => !u.startsWith('https://www.google.com/maps/'));
   assert.deepEqual(links.slice().sort(), want.slice().sort());
   assert.ok(/Fly home (to|from) \w+/.test(txt));
   assert.ok(!txt.includes('Book it'));
@@ -277,7 +278,7 @@ test('Tripadvisor: "Belém Tower" finds "Torre de Belém"; a namesake is refused
 });
 
 test('prompt: the chat never dumps a plan or links, and the page never shows the plan early', () => {
-  for (const x of ['never write a day-by-day plan', 'Never more than three cards', 'settle_steps', 'one stop at a time']) assert.ok(SYSTEM_PROMPT.includes(x), x);
+  for (const x of ['never write a day-by-day plan', 'they do not limit the list', 'settle_steps', 'one stop at a time']) assert.ok(SYSTEM_PROMPT.includes(x), x);
   assert.ok(!/under "Book it"/.test(SYSTEM_PROMPT));
   const page = src('components/planner/Planner.tsx');
   assert.match(page, /const planReady = !busy && !openOffer && !toGo && !extrasOpen && boardDay === null;/);

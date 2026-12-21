@@ -201,6 +201,64 @@ export class PdfDoc {
     return true;
   }
 
+  /**
+   * A drawn map (Dec 21, 2026): the stops in order joined by the route, and
+   * each planned place as a small dot coloured by day. Positions come from
+   * the plan's own coordinates (equirectangular, so close to true over a
+   * country). No map tiles: nothing is fetched, nothing needs a licence.
+   */
+  routeMap(stops: { label: string; lat: number; lng: number }[], places: { lat: number; lng: number; day: number }[] = [], height = 210) {
+    const pts = [...stops, ...places];
+    if (!pts.length) return;
+    const midLat = (Math.min(...pts.map((p) => p.lat)) + Math.max(...pts.map((p) => p.lat))) / 2;
+    const k = Math.cos((midLat * Math.PI) / 180) || 1;
+    const xs = pts.map((p) => p.lng * k);
+    const ys = pts.map((p) => p.lat);
+    let [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const span = Math.max(x1 - x0, y1 - y0, 0.02);
+    const cx = (x0 + x1) / 2;
+    const cy = (y0 + y1) / 2;
+    x0 = cx - span / 2; x1 = cx + span / 2; y0 = cy - span / 2; y1 = cy + span / 2;
+    const w = CONTENT_W;
+    const h = height;
+    this.ensure(h + 10);
+    this.y -= h;
+    const top = this.y;
+    const pad = 22;
+    const scale = Math.min((w - pad * 2) / (x1 - x0), (h - pad * 2) / (y1 - y0));
+    const px = (lng: number) => MARGIN + w / 2 + (lng * k - cx) * scale;
+    const py = (lat: number) => top + h / 2 + (lat - cy) * scale;
+    const ops = this.page.ops;
+    ops.push(`0.95 0.96 0.97 rg ${MARGIN} ${top.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);
+    ops.push(`0.85 0.87 0.9 RG 0.6 w ${MARGIN} ${top.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re S`);
+    const dot = (x: number, y: number, r: number) => {
+      const c = r * 0.5523;
+      return `${(x + r).toFixed(2)} ${y.toFixed(2)} m ${(x + r).toFixed(2)} ${(y + c).toFixed(2)} ${(x + c).toFixed(2)} ${(y + r).toFixed(2)} ${x.toFixed(2)} ${(y + r).toFixed(2)} c ${(x - c).toFixed(2)} ${(y + r).toFixed(2)} ${(x - r).toFixed(2)} ${(y + c).toFixed(2)} ${(x - r).toFixed(2)} ${y.toFixed(2)} c ${(x - r).toFixed(2)} ${(y - c).toFixed(2)} ${(x - c).toFixed(2)} ${(y - r).toFixed(2)} ${x.toFixed(2)} ${(y - r).toFixed(2)} c ${(x + c).toFixed(2)} ${(y - r).toFixed(2)} ${(x + r).toFixed(2)} ${(y - c).toFixed(2)} ${(x + r).toFixed(2)} ${y.toFixed(2)} c`;
+    };
+    const DAY: [number, number, number][] = [[0.76, 0.25, 0.05], [0.05, 0.4, 0.75], [0.1, 0.55, 0.3], [0.55, 0.2, 0.6], [0.8, 0.55, 0.05], [0.15, 0.55, 0.6], [0.6, 0.35, 0.2]];
+    for (const p of places) {
+      const [r, g, b] = DAY[(p.day - 1) % DAY.length];
+      ops.push(`${r} ${g} ${b} rg ${dot(px(p.lng), py(p.lat), 2.6)} f`);
+      const tag = toWinAnsi(`Day ${p.day}`);
+      ops.push(`${r} ${g} ${b} rg BT /F1 6.5 Tf ${(px(p.lng) + 4).toFixed(2)} ${(py(p.lat) - 2.2).toFixed(2)} Td ${pdfString(tag)} Tj ET`);
+    }
+    if (stops.length > 1) {
+      ops.push(`0.76 0.25 0.05 RG 1.6 w ${stops.map((p, i) => `${px(p.lng).toFixed(2)} ${py(p.lat).toFixed(2)} ${i ? 'l' : 'm'}`).join(' ')} S`);
+    }
+    stops.forEach((p, i) => {
+      const x = px(p.lng);
+      const y = py(p.lat);
+      ops.push(`1 1 1 rg 0.76 0.25 0.05 RG 1.4 w ${dot(x, y, 6)} B`);
+      const n = toWinAnsi(String(i + 1));
+      ops.push(`0.76 0.25 0.05 rg BT /F2 7 Tf ${(x - width(n, 7, true) / 2).toFixed(2)} ${(y - 2.4).toFixed(2)} Td ${pdfString(n)} Tj ET`);
+      const label = toWinAnsi(p.label);
+      const lw = width(label, 9, true);
+      const lx = Math.min(Math.max(x + 9, MARGIN + 4), MARGIN + w - lw - 4);
+      ops.push(`0.11 0.14 0.17 rg BT /F2 9 Tf ${lx.toFixed(2)} ${(y + 4).toFixed(2)} Td ${pdfString(label)} Tj ET`);
+    });
+    this.y -= 6;
+  }
+
   gap(h: number) {
     this.y -= h;
   }

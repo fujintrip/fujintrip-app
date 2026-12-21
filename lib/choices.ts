@@ -101,6 +101,59 @@ export function missingTiers(ordered: ResolvedOption[]): string[] {
     .map(([, name]) => name);
 }
 
+/**
+ * Every live result of this step's search that no card points at yet
+ * (Dec 21, 2026: all options, not three). Each becomes a card with the
+ * offer's own id, so it resolves to the live price like any other. Test
+ * and sandbox results never become cards.
+ */
+export function liveOptions(
+  step: string,
+  offered: OfferedOption[],
+  flights: FlightsResult | null,
+  stays: Record<string, StaysResult>,
+  activities: Record<string, ActivitiesResult> = {}
+): OfferedOption[] {
+  const used = new Set(offered.map((o) => o.ref).filter(Boolean));
+  const labels = new Set(offered.map((o) => o.label.toLowerCase()));
+  const out: OfferedOption[] = [];
+  const add = (o: OfferedOption) => {
+    let label = o.label;
+    for (let n = 2; labels.has(label.toLowerCase()); n++) label = `${o.label} (${n})`;
+    labels.add(label.toLowerCase());
+    out.push({ ...o, label });
+  };
+  const city = offered.find((o) => o.city)?.city ?? null;
+  if (step === 'flights' && flights?.live) {
+    for (const f of flights.offers) {
+      if (!f.id || used.has(f.id) || f.currency !== 'USD') continue;
+      const when = f.departTime && f.arriveTime ? ` ${f.departTime}–${f.arriveTime}` : '';
+      add({ label: `${f.airline} ${f.stops === 0 ? 'nonstop' : `${f.stops} stop${f.stops === 1 ? '' : 's'}`}${when}`, detail: `${flights.from} to ${flights.to}${f.duration ? `, ${f.duration}` : ''}`, kind: 'flight', ref: f.id });
+    }
+  }
+  if (step === 'stay') {
+    const results = city && stays[city] ? [stays[city]] : Object.values(stays);
+    for (const r of results) {
+      if (!r.live) continue;
+      for (const h of r.stays) {
+        if (!h.id || used.has(h.id) || h.currency !== 'USD') continue;
+        add({ label: h.name, place: h.name, city: r.city, detail: `${h.stars ? `${h.stars}-star hotel` : 'Hotel'} in ${r.city}`, kind: 'stay', ref: h.id });
+      }
+    }
+  }
+  if (step === 'activities') {
+    const results = city && activities[city] ? [activities[city]] : Object.values(activities);
+    for (const r of results) {
+      if (!r.live) continue;
+      for (const a of r.activities) {
+        if (used.has(a.id)) continue;
+        add({ label: a.title, place: a.title, city: r.city, detail: a.durationText ?? '', kind: 'activity', ref: a.id });
+      }
+    }
+  }
+  return out;
+}
+
 /** Three cards: when a fourth came, the cheapest, the Best value one and the dearest stay. */
 export function topThree(ordered: ResolvedOption[]): ResolvedOption[] {
   if (ordered.length <= 3) return ordered;

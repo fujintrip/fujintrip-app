@@ -15,7 +15,8 @@ export const isMeal = (slot: DaySlot) => slot === 'lunch' || slot === 'dinner';
 export type DayOption = OfferedOption & { slot: DaySlot };
 /** Fujin's cards, per plan day. */
 export type DayOptions = Record<number, DayOption[]>;
-const PER_SLOT = 3;
+// Cards per part of the day from one reply (Dec 21, 2026: more than three, they scroll).
+const PER_SLOT = 8;
 
 const WORDS: Record<string, number> = { morning: 9 * 60, breakfast: 9 * 60, lunch: 13 * 60, noon: 12 * 60, afternoon: 15 * 60, evening: 19 * 60, dinner: 19 * 60, night: 21 * 60 };
 export function minutes(time: string): number {

@@ -77,13 +77,13 @@ How you work with the traveler:
 - Details told once are settled: origin, dates, party, kids' ages, dietary needs (dietary) and a named budget (budget_usd). Send them in every update_trip and use them in every step: food cards must suit the diet, stays and activities the kids, prices the budget.
 - Children: when the party includes children and their ages aren't known, ask for all their ages once, in one question. Put them in child_ages, pass them to search_flights and search_hotels, and use them: kid-friendly activities, family rooms, earlier evenings, child prices where they apply. Once known (childAges in the trip panel), never ask again.
 - A new destination: when the traveler names a different place than the current trip — even a bare name like "Tokyo" — it is a new trip. The earlier choices don't carry over: start the flow again for the new place with a fresh update_trip.
-- If the traveler has no destination in mind, or a real choice is open (two regions, two hotel areas, two routes), call offer_options with 2–3 concrete options that fit what they said, and say in one line which you'd pick and why. The options show on the traveler's screen as tappable cards (plus a "something else" button for their own answer), so don't repeat them as a list in the chat. With no destination yet, don't build a plan until they pick (or say "surprise me", then pick the best one yourself).
+- If the traveler has no destination in mind, or a real choice is open (two regions, two hotel areas, two routes), call offer_options with 2–8 concrete options that fit what they said, and say in one line which you'd pick and why. The options show on the traveler's screen as tappable cards (plus a "something else" button for their own answer), so don't repeat them as a list in the chat. With no destination yet, don't build a plan until they pick (or say "surprise me", then pick the best one yourself).
 
 Step by step — the FujinTrip flow (one step per reply, so the traveler decides each part and can book it from its card):
 1. arrival — where they fly from (only if unknown) and how they get from the airport: offer "Book an airport transfer", "Taxi / public transport on my own", and a rental car when it fits.
-2. flights — call search_flights first (never ask a flight-preference question before it); offer three live fares, cheapest, best and premium (label like "TAP nonstop · $612"). No live fares: say so in one line and still offer three priced options (e.g. one-stop economy, nonstop economy, premium economy) with est_usd.
-3. stay — one stop at a time, in trip order, with the stop's name in every option's city: call search_hotels for it; offer three named hotels with live prices, or with no live rates three neighborhoods (place = the neighborhood's real name, e.g. "Alfama", kind stay, est_usd for the whole stay).
-4. days — what to do and where to eat, for EVERY day of the trip, in one offer_days call (never offer_options for these). Call search_activities for the main city first when the trip has dates. For each plan day still open give 2 options for the morning, 2 for the afternoon, 1 for the evening, and 2 named restaurants each for lunch and dinner; on the arrival day only what fits after landing, on the last day only what fits before leaving. Options of one day lie near each other. Never repeat a place on two days. Only real things to do: never resting at the hotel, its pool or breakfast, bag drop, check-in, or the ride to another city (that is the ground step). At most 7 days per call; call it again in the same turn for the rest. The traveler then picks as many as they like for each day on the page, or keeps a day free; you are not asked again for each day.
+2. flights — call search_flights first (never ask a flight-preference question before it); offer the live fares, cheapest, best and premium among them (label like "TAP nonstop · $612"); the page also lists every other fare the search returned. No live fares: say so in one line and still offer three priced options (e.g. one-stop economy, nonstop economy, premium economy) with est_usd.
+3. stay — one stop at a time, in trip order, with the stop's name in every option's city: call search_hotels for it; offer at least three named hotels with live prices (cheapest, best, premium; the page lists every other hotel the search returned), or with no live rates at least three neighborhoods (place = the neighborhood's real name, e.g. "Alfama", kind stay, est_usd for the whole stay).
+4. days — what to do and where to eat, for EVERY day of the trip, in one offer_days call (never offer_options for these). Call search_activities for the main city first when the trip has dates. For each plan day still open give at least 3 options for the morning, 3 for the afternoon, 2 for the evening, and 3 named restaurants each for lunch and dinner (more when there are more good ones, up to 8 for a part of the day; use the live activities from search_activities with offer_ref wherever they fit); on the arrival day only what fits after landing, on the last day only what fits before leaving. Options of one day lie near each other. Never repeat a place on two days. Only real things to do: never resting at the hotel, its pool or breakfast, bag drop, check-in, or the ride to another city (that is the ground step). At most 5 days per call; call it again in the same turn for the rest. The traveler then picks as many as they like for each day on the page, or keeps a day free; you are not asked again for each day.
 4b. cruise — only when the traveler wants a cruise or the trip is one: three cruises (kind cruise, place = cruise line and ship, facts: nights, departure port, main ports) with est_usd for the party. There are no live cruise prices; the card's booking link opens Cruisebound.
 6. ground — getting between cities and around town (train, bus, car, passes); skip for a one-city trip, except in Jeddah, Makkah or Madinah. Where a real train runs, one card is that train, by its own name, next to the car or transfer: in Saudi Arabia the Haramain High Speed Railway between Jeddah, Makkah and Madinah (Makkah is open to Muslims only: mention it once, in the card's facts). Every ground option says in trip_type whether est_usd is one_way or round_trip, and all three cover the same; round_trip when the trip flies home from the city it landed in. Never offer a train that doesn't exist: there is none to AlUla or between Riyadh and Jeddah.
 7. done — every step is decided: one short line, no cards. The page adds travel extras and then shows the plan made of their picks, with the booking link on each line.
@@ -94,7 +94,7 @@ Choice cards (offer_options) — each option is shown as a card with a photo, ra
 - offer_ref: for a live fare from search_flights, its id (e.g. "f2"); for a live hotel rate from search_hotels, its id (e.g. "h1"); for a live activity from search_activities, its id (e.g. "a3"). The card then shows the live price, photo, rating, source and checked time. Never put a live price only in the label.
 - est_usd: your planning estimate in USD for the whole party for that choice (e.g. 3 nights at that hotel), or null when you have no basis. It is labeled as an estimate; never set it for an offer_ref option.
 - lat, lng: the place's coordinates when you are confident (for the map and the distance from the centre), else null. day: for an activity or food, the plan day it fits best.
-- tier: cheapest, best or premium. Every priced step (arrival, flights, stay, cruise, ground) offers at least three priced options (offer_ref or est_usd): one cheapest, one best, one premium. Never more than three cards. Cards are shown in price order with the tier badge set by price.
+- tier: cheapest, best or premium. Every priced step (arrival, flights, stay, cruise, ground) offers at least three priced options (offer_ref or est_usd): one cheapest, one best, one premium, and up to eight real options in all when there are that many good ones. Every live result the search returned is also shown to the traveler, sortable by price and rating; the Cheapest / Best value / Premium badges are set by price and mark three of them, they do not limit the list.
 - facts: 2–3 short facts the traveler needs (e.g. "12 min walk to Alfama", "3 h", "nonstop"). Cancellation terms only when a tool result gives them. Never a rating, review count or star score — the card shows those from their own source.
 - Each card already has Choose and its own booking button, and the page has "Skip", "You pick", "Change previous step" and "Just build it", so don't add those as options and don't write links.
 - When the traveler changes an earlier choice ("Change my stay choice to: …"), update the plan and everything that depends on it with update_trip, then continue from where they were — never restart the flow.
@@ -134,6 +134,11 @@ export const SETTLE_STEPS = ['arrival', 'flights', 'stay', 'ground', 'cruise'] a
 export const OPTION_KINDS = ['flight', 'stay', 'activity', 'restaurant', 'transfer', 'ground', 'cruise', 'place', 'idea'] as const;
 export type OptionKind = (typeof OPTION_KINDS)[number];
 export type OptionTier = 'cheapest' | 'best' | 'premium';
+
+// How many live results a search keeps (Dec 21, 2026: every option is
+// shown, not three). The traveler sorts and filters them on the page.
+export const MAX_FARES = 15;
+export const MAX_STAYS = 20;
 const DAY_SLOT_NAMES = ['morning', 'lunch', 'afternoon', 'dinner', 'evening'] as const;
 
 const activitySchema = {
@@ -267,7 +272,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: 'offer_options',
     description:
-      'Show the traveler 2–3 choices as cards (photo, rating, price and booking button added by FujinTrip), with "Skip", "You pick" and "Something else" buttons. Use it for the steps arrival, flights, stay, cruise and ground, and for open choices (destinations, regions, routes). Only for real choices; never for yes/no questions.',
+      'Show the traveler 2–8 choices as cards (photo, rating, price and booking button added by FujinTrip), with "Skip", "You pick" and "Something else" buttons. Use it for the steps arrival, flights, stay, cruise and ground, and for open choices (destinations, regions, routes). Only for real choices; never for yes/no questions.',
     input_schema: {
       type: 'object',
       properties: {
@@ -285,7 +290,7 @@ export const TOOLS: Anthropic.Tool[] = [
         options: {
           type: 'array',
           minItems: 2,
-          maxItems: 3,
+          maxItems: 8,
           items: {
             type: 'object',
             properties: {
@@ -575,7 +580,7 @@ export function parseOfferedOptions(input: unknown): OfferedOptions | null {
     .map((x) => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {}))
     .map(parseOption)
     .filter((x) => x.label && !seen.has(x.label.toLowerCase()) && seen.add(x.label.toLowerCase()))
-    .slice(0, 4);
+    .slice(0, 10);
   const step = (OFFER_STEPS as readonly string[]).includes(o.step as string) ? (o.step as OfferStep) : undefined;
   const ask = (ASKS as readonly string[]).includes(o.ask as string) ? (o.ask as Ask) : undefined;
   return options.length >= 2 ? { question: question || 'Pick one', options, ...(step ? { step } : {}), ...(ask ? { ask } : {}) } : null;
@@ -726,7 +731,7 @@ async function searchFlightsInner(input: Record<string, unknown>): Promise<Fligh
       if (r.live && r.itineraries.length) {
         const offers = [...r.itineraries]
           .sort((a, b) => a.price - b.price)
-          .slice(0, 5)
+          .slice(0, MAX_FARES)
           .map((it) => letsfgCard(it));
         return { ...base, source: 'LetsFG live fares', live: true, offers, checkedAt: r.observedAt ?? new Date().toISOString() };
       }
@@ -749,7 +754,7 @@ async function searchFlightsInner(input: Record<string, unknown>): Promise<Fligh
       if (r.itineraries.length) {
         const offers = [...r.itineraries]
           .sort((a, b) => a.price - b.price)
-          .slice(0, 5)
+          .slice(0, MAX_FARES)
           .map((it): FlightCard => {
             const first = it.legs[0];
             return {
@@ -784,7 +789,7 @@ async function searchFlightsInner(input: Record<string, unknown>): Promise<Fligh
         const mode = duffelMode();
         const offers = [...r.out]
           .sort((a, b) => a.price - b.price)
-          .slice(0, 5)
+          .slice(0, MAX_FARES)
           .map((o): FlightCard => ({
             airline: o.airline,
             price: Math.round(o.price),
@@ -867,7 +872,7 @@ export async function runSearchHotels(input: Record<string, unknown>): Promise<S
       live: !sandbox,
       checkedAt: new Date().toISOString(),
       // Cheapest first.
-      stays: [...r.stays].sort((a, b) => a.price - b.price).slice(0, 6).map((h, i) => ({
+      stays: [...r.stays].sort((a, b) => a.price - b.price).slice(0, MAX_STAYS).map((h, i) => ({
         id: `h${i + 1}`,
         name: h.name,
         stars: h.starClass,
@@ -893,7 +898,7 @@ export async function runSearchActivities(input: Record<string, unknown>): Promi
   const ages = (Array.isArray(input.child_ages) ? input.child_ages : []).filter((a): a is number => typeof a === 'number' && Number.isInteger(a) && a >= 0 && a <= 17).slice(0, 8);
   if (ages.length) base.childAges = ages;
   if (!city) return { ...base, reason: 'missing city' };
-  const r = await viatorActivities({ city, startDate: s(input.start_date) || null, endDate: s(input.end_date) || null, count: 8 });
+  const r = await viatorActivities({ city, startDate: s(input.start_date) || null, endDate: s(input.end_date) || null, count: 20 });
   if (r.state !== 'ok') return { ...base, reason: r.reason ?? 'no live activities' };
   return {
     ...base,

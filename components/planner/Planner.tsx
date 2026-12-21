@@ -1113,6 +1113,15 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           </button>
         </div>
       </header>
+      {empty && (
+        <nav className={s.bookMenuRow} aria-label="Book by category, phone">
+          {BOOK_MENU.map((m) => (
+            <Link key={m.href} href={m.href}>
+              {m.label}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       <main className={`${s.column} ${empty ? s.columnWide : ''}`} aria-label="Plan a trip with Fujin AI">
         {empty ? (

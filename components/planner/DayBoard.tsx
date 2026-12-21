@@ -212,7 +212,7 @@ export function DayBoard({
       {shown.map((r) => (
         <section key={r.slot} className={s.slot} aria-label={`${SLOT_LABEL[r.slot]}, day ${day}`}>
           <h4 className={s.slotTitle}>{SLOT_LABEL[r.slot]}</h4>
-          <div className={s.cardRow} data-count={r.cards.length}>
+          <div className={s.cardRow} data-count={r.cards.length} data-scroll={r.cards.length > 3 ? "" : undefined}>
             {r.cards.map(card)}
           </div>
         </section>

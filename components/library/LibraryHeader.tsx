@@ -5,6 +5,7 @@ import { BOOK_MENU } from '../../lib/siteMenu';
 
 export default function LibraryHeader({ active }: { active?: 'library' | 'mine' }) {
   return (
+    <>
     <header className={s.top}>
       <Link href="/" className={s.logo} aria-label="FujinTrip home">
         <span className={s.logoMark}>風</span>
@@ -12,12 +13,7 @@ export default function LibraryHeader({ active }: { active?: 'library' | 'mine' 
           Fujin<b>Trip</b>
         </span>
       </Link>
-      <nav className={s.topNav} aria-label="Book by category">
-        {BOOK_MENU.filter((m) => m.href !== '/trips').map((m) => (
-          <Link key={m.href} href={m.href} className={s.menuItem}>
-            {m.label}
-          </Link>
-        ))}
+      <nav className={s.topNav}>
         <Link href="/trips" className={active === 'library' ? s.on : ''}>
           Trips
         </Link>
@@ -32,5 +28,14 @@ export default function LibraryHeader({ active }: { active?: 'library' | 'mine' 
         <span className={s.narrow}>Plan</span>
       </Link>
     </header>
+    {/* The booking menu (Dec 21, 2026): always visible, scrolls sideways on a phone. */}
+    <nav className={s.bookMenu} aria-label="Book by category">
+      {BOOK_MENU.map((m) => (
+        <Link key={m.href} href={m.href}>
+          {m.label}
+        </Link>
+      ))}
+    </nav>
+    </>
   );
 }

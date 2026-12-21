@@ -81,7 +81,7 @@ test('cards: price order, tier badges set by price (Premium never missing, never
   const four = orderByTier([r('a', 100), r('b', 200, 'best'), r('c', 150), r('d', 300)]);
   assert.deepEqual(four.map((x) => x.option.tier), ['cheapest', undefined, 'best', 'premium']);
   assert.equal(orderByTier([r('x', 50), r('y', 50)]).every((x) => !x.option.tier), true, 'equal prices: no fake tiers');
-  assert.match(src('../components/planner/ChoiceFlow.tsx'), /orderByTier\(offer\.options\.map/);
+  assert.match(src('../components/planner/ChoiceFlow.tsx'), /orderByTier\(all\.map\(\(o\) => resolveOption/);
 });
 
 test('prompt + tools: cards first, one offer per step, three priced tiers, kids ages, cruise step', () => {

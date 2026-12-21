@@ -418,7 +418,7 @@ export async function POST(req: NextRequest) {
                     return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Not shown: the traveler asked you to build the plan without choosing. Call settle_steps with your Best value pick for each open step instead.' };
                   }
                   const offered = parseOfferedOptions(input);
-                  if (!offered) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Give 2–3 options, each with a label and a one-line detail.' };
+                  if (!offered) return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Give 2–8 options, each with a label and a one-line detail.' };
                   // Never ask for what the traveler already said.
                   const known = latestTrip ?? currentTrip;
                   if ((offered.ask === 'origin' && (known?.origin || namedOrigin(told))) || (offered.ask === 'child_ages' && known?.childAges?.length) || (offered.ask === 'dates' && (/^My dates: /m.test(told) || namedDates(told))) || (offered.ask === 'travelers' && /^Travelers: |\b\d+ (adults?|people|travell?ers)\b|\b(solo|couple|family of)\b/im.test(told))) delete offered.ask;

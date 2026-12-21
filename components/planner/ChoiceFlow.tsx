@@ -17,11 +17,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Heart } from 'lucide-react';
 import type { ActivitiesResult, ActivityCard, FlightCard, FlightsResult, OfferedOption, OfferedOptions, StayCard, StaysResult } from '../../lib/plannerAgent';
-import { missingTiers, orderByTier, resolveOption, topThree, type ResolvedOption } from '../../lib/choices';
+import { liveOptions, missingTiers, orderByTier, resolveOption, type ResolvedOption } from '../../lib/choices';
 import { bestPick, partyLine, partySize, termsOf } from '../../lib/plannerUi';
 import type { AffiliateConfig } from '../../lib/bookLinks';
 import { PRICED_STEPS } from '../../lib/offerGuard';
-import { applyFilter, STEP_FILTERS, usefulFilters } from '../../lib/cardFilters';
+import { applyFilter, sharedFilters, sortCards, STEP_FILTERS, usefulFilters, type CardSort } from '../../lib/cardFilters';
 import { chosenBookLink, otherLinks, VRBO_CHOICE, type BookItem, type Extra } from '../../lib/planBookings';
 import { isRailLook } from '../../lib/railRoutes';
 import { centreDistance } from '../../lib/planAssembly';
@@ -70,12 +70,17 @@ export const TIER_LABEL = { cheapest: 'Cheapest', best: 'Best value', premium: '
 export const mediaKey = (o: OfferedOption) => o.place || o.city || '';
 
 /** Photos + ratings for the cards that name a real place. */
+// Place lookups per step (each costs a places search on the server).
+const MEDIA_LOOKUPS = 16;
+
 export function useCardMedia(options: OfferedOption[]): { cards: Record<string, PlaceCard | null>; loading: boolean } {
   const items = useMemo(
     () =>
       options
         .filter((o) => (o.place || (o.kind === 'stay' && o.city)) && o.kind && (['stay', 'activity', 'restaurant', 'place', 'cruise'].includes(o.kind) || isRailLook(o.place)))
-        .map((o) => ({ name: mediaKey(o), city: o.city ?? '', kind: isRailLook(o.place) ? 'place' : (o.kind as string) })),
+        .map((o) => ({ name: mediaKey(o), city: o.city ?? '', kind: isRailLook(o.place) ? 'place' : (o.kind as string) }))
+        // Photos and ratings for the first cards; the rest show their own or a drawing.
+        .slice(0, MEDIA_LOOKUPS),
     [options]
   );
   const key = JSON.stringify(items);
@@ -475,11 +480,15 @@ export function ChoiceCards({
   onAnswer: (text: string) => void;
   onBooked?: () => void;
 }) {
-  // Cheapest → Best value → Premium, the tier badges set by price.
-  const resolved = useMemo(() => topThree(orderByTier(offer.options.map((o) => resolveOption(o, flights, stays, activities)))), [offer, flights, stays, activities]);
-  const { cards, loading } = useCardMedia(offer.options);
+  // Every option (Dec 21, 2026): Fujin's cards and every other live result
+  // of the search, in price order. Cheapest / Best value / Premium are
+  // badges set by price on three of them; they don't limit the list.
+  const all = useMemo(() => [...offer.options, ...liveOptions(offer.step ?? '', offer.options, flights, stays, activities)], [offer, flights, stays, activities]);
+  const ordered = useMemo(() => orderByTier(all.map((o) => resolveOption(o, flights, stays, activities))), [all, flights, stays, activities]);
+  const { cards, loading } = useCardMedia(all);
   const heading = useRef<HTMLHeadingElement>(null);
   const [filter, setFilter] = useState<string | null>(null);
+  const [sort, setSort] = useState<CardSort>('recommended');
   // A pick shows its check for a moment, then the step folds to one line.
   const answered = Boolean(offer.picked);
   const [folded, setFolded] = useState(answered);
@@ -499,17 +508,6 @@ export function ChoiceCards({
   if (folded) return <>{foldedLine}</>;
 
   const step = offer.step ?? '';
-  const priced = resolved.filter((r) => r.usd !== null).map((r) => r.usd as number);
-  const cheapest = priced.length > 1 ? Math.min(...priced) : null;
-  const noTier = PRICED_STEPS.has(step) ? missingTiers(resolved) : [];
-  const stepCity = offer.options.find((o) => o.city)?.city ?? resolved.find((r) => r.activitiesSource)?.activitiesSource?.city ?? '';
-  const tabs = usefulFilters(STEP_FILTERS[step] ?? [], resolved);
-  const tab = tabs.find((f) => f.label === filter) ?? null;
-  const visible = new Set(tab ? applyFilter(tab, resolved) : resolved);
-  const best = bestPick(resolved);
-  const people = trip ? partySize(trip) : 0;
-  const ask = offer.ask ?? (trip && trip.children > 0 && !trip.childAges?.length ? 'child_ages' : undefined);
-  const off = busy || answered;
   const mediaOf = (r: ResolvedOption): PlaceCard | null => {
     const a = r.activity;
     // A live Viator activity brings its own photos and rating.
@@ -519,6 +517,20 @@ export function ChoiceCards({
     }
     return mediaKey(r.option) ? cards[mediaKey(r.option)] ?? null : null;
   };
+  const ratingOf = (r: ResolvedOption) => mediaOf(r)?.rating?.value ?? null;
+  const fromFujin = new Set(offer.options.map((o) => o.label));
+  const resolved = sortCards(ordered, sort, ratingOf, (r) => fromFujin.has(r.option.label));
+  const priced = resolved.filter((r) => r.usd !== null).map((r) => r.usd as number);
+  const cheapest = priced.length > 1 ? Math.min(...priced) : null;
+  const noTier = PRICED_STEPS.has(step) ? missingTiers(resolved) : [];
+  const stepCity = offer.options.find((o) => o.city)?.city ?? resolved.find((r) => r.activitiesSource)?.activitiesSource?.city ?? '';
+  const tabs = usefulFilters([...(STEP_FILTERS[step] ?? []), ...sharedFilters(ratingOf)], resolved);
+  const tab = tabs.find((f) => f.label === filter) ?? null;
+  const visible = new Set(tab ? applyFilter(tab, resolved) : resolved);
+  const best = bestPick(resolved);
+  const people = trip ? partySize(trip) : 0;
+  const ask = offer.ask ?? (trip && trip.children > 0 && !trip.childAges?.length ? 'child_ages' : undefined);
+  const off = busy || answered;
   const linkOf = (r: ResolvedOption) => chosenBookLink({ step, label: r.option.label, place: r.option.place ?? r.activity?.title, city: r.option.city ?? stepCity, liveUrl: r.flight?.bookUrl ?? r.activity?.bookUrl ?? null }, trip, affiliates);
   // An area photo shows the neighborhood, so it is not kept as the pick's own.
   const keep = (r: ResolvedOption) => { const p = mediaOf(r)?.photo; return p && !p.area ? keptPhoto(p) : undefined; };
@@ -532,6 +544,20 @@ export function ChoiceCards({
         {offer.mode && <span className={s.changing}>{offer.mode === 'add' ? 'Adding · ' : 'Changing · '}</span>}
         {offer.question}
       </h3>
+      {resolved.length > 3 && (
+        <div className={s.sortRow}>
+          <span className={s.quietLine}>{`${visible.size === resolved.length ? `All ${resolved.length}` : `${visible.size} of ${resolved.length}`} options${visible.size > 3 ? ' · scroll for more' : ''}`}</span>
+          <label>
+            Sort{' '}
+            <select value={sort} disabled={off} onChange={(e) => setSort(e.target.value as CardSort)} aria-label="Sort these cards">
+              <option value="recommended">Recommended</option>
+              <option value="price">Price: low to high</option>
+              <option value="price-desc">Price: high to low</option>
+              <option value="rating">Rating</option>
+            </select>
+          </label>
+        </div>
+      )}
       {tabs.length > 0 && (
         <div className={s.filterRow} role="group" aria-label="Filter these cards">
           {[null, ...tabs.map((f) => f.label)].map((f) => (
@@ -542,7 +568,7 @@ export function ChoiceCards({
         </div>
       )}
       {step === 'food' && trip?.dietary?.trim() && <p className={s.quietLine}>{`For your diet (${trip.dietary}). Please confirm with the kitchen.`}</p>}
-      <div className={s.cardRow} data-count={visible.size}>
+      <div className={s.cardRow} data-count={visible.size} data-scroll={visible.size > 3 ? '' : undefined}>
         {resolved.map((r, i) => {
           if (!visible.has(r)) return null;
           const o = r.option;
@@ -569,7 +595,7 @@ export function ChoiceCards({
           const key = `${name}|${o.city ?? ''}`;
           const canSave = ['stay', 'activity', 'restaurant', 'place', 'cruise'].includes(kind);
           return (
-            <article key={o.label} className={`${s.choiceCard} ${picked ? s.choiceOn : answered ? s.choiceOff : ''}`} style={{ ['--i' as string]: i }}>
+            <article key={o.label} className={`${s.choiceCard} ${picked ? s.choiceOn : answered ? s.choiceOff : ''}`} style={{ ['--i' as string]: Math.min(i, 5) }}>
               {kind === 'flight' ? (
                 <FlightVisual flight={r.flight} from={flights?.from || trip?.origin || 'Home'} to={flights?.to || trip?.stops[0]?.city || o.city || 'There'} />
               ) : (

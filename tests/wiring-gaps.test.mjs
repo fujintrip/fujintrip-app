@@ -180,7 +180,7 @@ test('planner flights: LetsFG first, Ignav fallback; links kept out of the model
 test('planner hotels + activities + ground: sandbox labelled, Expedia + Booking, cheapest first, live sources only', () => {
   const agent = src('../lib/plannerAgent.ts');
   assert.match(agent, /LiteAPI SANDBOX \(test rates, not real\)/);
-  assert.match(agent, /\.sort\(\(a, b\) => a\.price - b\.price\)\.slice\(0, 6\)/, 'stays cheapest first');
+  assert.match(agent, /\.sort\(\(a, b\) => a\.price - b\.price\)\.slice\(0, MAX_STAYS\)/, 'stays cheapest first');
   const ui = src('../components/planner/Planner.tsx') + src('../components/planner/ChoiceFlow.tsx') + src('../lib/planBookings.ts');
   for (const s of ['on Booking.com ↗', 'on Expedia ↗', 'commissionDisclosure(source, config)', 'getyourguideUrl(', 'klookSearchUrl(', "travelpayoutsUrl('welcomepickups'", 'tourRadarLinksFor(', '`Book on ${name} ↗`', 'sourceLine(r)', 'flights && !flights.live']) {
     assert.ok(ui.includes(s), s);
