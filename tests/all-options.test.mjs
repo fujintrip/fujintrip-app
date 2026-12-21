@@ -89,6 +89,33 @@ test('PDF: a drawn route map, costs by kind, a link on every booked line', () =>
   assert.match(txt, /re f/, 'the map panel is drawn');
   assert.match(txt, /\(Florence\) Tj/, 'stops are labelled on the map');
   assert.match(txt, /\/URI \(https:\/\/www\.google\.com\/maps\/dir\/Rome\/Florence\)/);
-  assert.match(txt, /\(Stays: \$950 \(part estimate\) · 2 items\)|Stays: \$950/);
+  assert.match(txt, /\(Budget breakdown\)/);
+  assert.match(txt, /\(Stays \\\(2\\\)\) Tj[\s\S]{0,200}\(\$950\) Tj/, 'stays have their own row in the budget table');
   assert.match(txt, /\(Good to know\)/);
+});
+
+test('PDF features: verdict, timeline, tables, bags, smart moves, transport, budget, warnings', () => {
+  const pick = (o) => ({ usd: null, priceKind: 'none', source: null, checkedAt: null, bookUrl: null, city: 'Rome', place: null, own: false, ...o });
+  const make = (flight) => sanitizeTrip({
+    title: 'Rome and Florence', summary: 'Two cities by train.', origin: 'Boston', startDate: '2027-05-03', endDate: '2027-05-07', adults: 2, children: 0, budget: 'mid', pace: 'moderate', budgetUsd: 1500,
+    stops: [{ city: 'Rome', country: 'Italy', lat: 41.9, lng: 12.5, nights: 2, stayArea: 'Monti' }, { city: 'Florence', country: 'Italy', lat: 43.77, lng: 11.25, nights: 2, stayArea: 'Oltrarno' }],
+    days: [1, 2, 3, 4, 5].map((day) => ({ day, city: day < 3 ? 'Rome' : 'Florence', title: `Day ${day}`, summary: '', activities: [] })),
+    tiers: [], food: [], tips: [],
+    chosen: [pick({ step: 'flights', label: flight, usd: 1200, priceKind: 'live', source: 'ignav', checkedAt: '2026-12-20T10:00:00Z', city: null, terms: 'Includes 1 checked bag.' }), pick({ step: 'stay', label: 'Hotel Monti', usd: 500, priceKind: 'live', source: 'booking', checkedAt: '2026-12-20T10:00:00Z' })],
+  });
+  const pdf = (plan) => Buffer.from(planToPdf(plan, {}, { generatedAt: new Date('2026-12-21T00:00:00Z') })).toString('latin1');
+  const txt = pdf(make('ITA nonstop'));
+  for (const h of ['Nothing is booked yet.', 'The verdict', 'Step by step', 'Flights', 'Stays', 'Budget breakdown', 'Smart moves', 'Before you go']) assert.ok(txt.includes(`(${h}) Tj`), h);
+  assert.match(txt, /\(\$1,700 all-in for 2 adults/);
+  assert.match(txt, /Within your budget of \$1,500|over your budget of \$1,500/i);
+  assert.match(txt, /\(live, 2026-12-20\)/, 'price checked date in the tables');
+  assert.match(txt, /Bags: Includes 1 checked bag\./);
+  assert.match(txt, /Points vs cash/);
+  assert.match(txt, /Flexible dates/);
+  assert.match(txt, /Refresh every price before you pay/);
+  assert.ok(!/Free stopover hotel/.test(txt), 'no stopover claim for a nonstop on an airline without a program');
+  const tk = pdf(make('Turkish Airlines 1 stop BOS-FCO'));
+  assert.match(tk, /Free stopover hotel: Turkish Airlines/);
+  assert.match(tk, /check the airline's current terms|Check the airline's current terms/);
+  assert.ok(!/Fly  Fly home/.test(txt) && !/\(Fly Fly /.test(txt), 'the return leg does not say Fly twice');
 });

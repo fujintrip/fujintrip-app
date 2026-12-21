@@ -259,6 +259,63 @@ export class PdfDoc {
     this.y -= 6;
   }
 
+  /**
+   * A shaded callout (verdict, warnings): a coloured panel behind its lines.
+   * Lines wrap; the panel grows to fit and stays on one page.
+   */
+  box(lines: { text: string; bold?: boolean; size?: number }[], fill: [number, number, number] = [0.95, 0.96, 0.97], accent: [number, number, number] = [0.76, 0.25, 0.05]) {
+    const pad = 9;
+    const rows = lines.flatMap((l) => {
+      const size = l.size ?? 10.5;
+      return this.wrap(toWinAnsi(l.text.trim()), size, Boolean(l.bold), CONTENT_W - pad * 2 - 4).map((codes) => ({ codes, size, bold: Boolean(l.bold) }));
+    });
+    if (!rows.length) return;
+    const h = rows.reduce((n, r) => n + r.size * 1.32, 0) + pad * 2;
+    this.ensure(h + 6);
+    const top = this.y;
+    const bottom = top - h;
+    this.page.ops.push(`${fill.join(' ')} rg ${MARGIN} ${bottom.toFixed(2)} ${CONTENT_W.toFixed(2)} ${h.toFixed(2)} re f`);
+    this.page.ops.push(`${accent.join(' ')} rg ${MARGIN} ${bottom.toFixed(2)} 3 ${h.toFixed(2)} re f`);
+    this.y -= pad;
+    for (const r of rows) {
+      this.y -= r.size * 1.32;
+      this.page.ops.push(`0.11 0.14 0.17 rg BT /${r.bold ? 'F2' : 'F1'} ${r.size} Tf ${(MARGIN + pad + 4).toFixed(2)} ${(this.y + r.size * 0.3).toFixed(2)} Td ${pdfString(r.codes)} Tj ET`);
+    }
+    this.y = bottom - 6;
+  }
+
+  /**
+   * One table row: cells at fixed widths (points), each cut to fit with an
+   * ellipsis. header draws it bold over a light band; a rule follows.
+   */
+  row(cells: { text: string; width: number; bold?: boolean; color?: [number, number, number] }[], opts: { header?: boolean; size?: number } = {}) {
+    const size = opts.size ?? 9.5;
+    const lead = size * 1.55;
+    this.ensure(lead + 2);
+    this.y -= lead;
+    if (opts.header) this.page.ops.push(`0.93 0.94 0.95 rg ${MARGIN} ${(this.y - 4).toFixed(2)} ${CONTENT_W.toFixed(2)} ${(lead).toFixed(2)} re f`);
+    let x = MARGIN + 4;
+    for (const c of cells) {
+      const bold = Boolean(opts.header || c.bold);
+      let codes = toWinAnsi(c.text.trim());
+      const max = c.width - 6;
+      if (width(codes, size, bold) > max) {
+        const dots = toWinAnsi('...');
+        while (codes.length && width([...codes, ...dots], size, bold) > max) codes = codes.slice(0, -1);
+        codes = [...codes, ...dots];
+      }
+      const [r, g, b] = c.color ?? [0.11, 0.14, 0.17];
+      this.page.ops.push(`${r} ${g} ${b} rg BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(2)} ${this.y.toFixed(2)} Td ${pdfString(codes)} Tj ET`);
+      x += c.width;
+    }
+    this.page.ops.push(`0.88 0.89 0.91 RG 0.4 w ${MARGIN} ${(this.y - 4.5).toFixed(2)} m ${PAGE_W - MARGIN} ${(this.y - 4.5).toFixed(2)} l S`);
+  }
+
+  /** The width the content area has, for table columns. */
+  get contentWidth(): number {
+    return CONTENT_W;
+  }
+
   gap(h: number) {
     this.y -= h;
   }

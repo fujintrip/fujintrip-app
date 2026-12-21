@@ -8,7 +8,7 @@
 // until checkout is built and the owner approves; nothing in the app
 // charges or shows a price for it today.
 import type { TripPlan } from './tripPlan';
-import { chosenTotal, formatUsd, tripNights } from './tripPlan';
+import { chosenTotal, formatUsd, stayNights, tripNights } from './tripPlan';
 import { coveredNights } from './offerGuard';
 import type { AffiliateConfig } from './bookLinks';
 import { assemblePlan, type PlanLine } from './planAssembly';
@@ -64,6 +64,13 @@ export function downloadFileName(plan: TripPlan): string {
 /** A licensed photo for the PDF, with its credit (Wikimedia Commons). */
 export type PdfPhoto = { jpeg: Uint8Array; caption: string; credit: string; creditUrl: string | null };
 
+// Airline stopover programs that may include a hotel night (named, with
+// "check current terms": conditions change).
+const STOPOVERS: { re: RegExp; airline: string; program: string }[] = [
+  { re: /\bturkish\b/i, airline: 'Turkish Airlines', program: 'Stopover in Istanbul' },
+  { re: /\bemirates\b/i, airline: 'Emirates', program: 'Dubai Connect' },
+];
+
 const COST_NAMES: Record<string, string> = { flights: 'Flights', stay: 'Stays', arrival: 'Airport transfers', ground: 'Getting around', activities: 'Things to do', food: 'Food', cruise: 'Cruise' };
 
 /** The picks' costs by kind, in plan order; only kinds with a price. */
@@ -91,46 +98,89 @@ export function planToPdf(
   const nights = tripNights(plan);
   const party = `${plan.adults} adult${plan.adults === 1 ? '' : 's'}${plan.children ? `, ${plan.children} child${plan.children === 1 ? '' : 'ren'}` : ''}`;
   const dates = plan.startDate ? `${plan.startDate}${plan.endDate ? ` to ${plan.endDate}` : ''}` : 'Dates to be decided';
-  doc.text(plan.title, { size: 20, bold: true, gapAfter: 4 });
-  doc.text(`${dates} · ${nights} night${nights === 1 ? '' : 's'} · ${party} · ${plan.pace} pace`, { size: 10.5, color: [0.36, 0.4, 0.45], gapAfter: 8 });
   const credit = (p: PdfPhoto) => {
     const line = `Photo: ${p.caption} · ${p.credit}`;
     if (p.creditUrl) doc.link(line, p.creditUrl, { size: 8 });
     else doc.text(line, { size: 8, color: [0.42, 0.46, 0.52] });
   };
-  if (opts.cover && doc.image(opts.cover.jpeg, { maxHeight: 200 })) credit(opts.cover);
+  // Cover: the hero photo, the title, the facts of the trip.
+  if (opts.cover && doc.image(opts.cover.jpeg, { maxHeight: 250 })) credit(opts.cover);
+  doc.text(plan.title, { size: 22, bold: true, gapAfter: 4 });
+  doc.text(`${dates} · ${nights} night${nights === 1 ? '' : 's'} · ${party} · ${plan.pace} pace`, { size: 10.5, color: [0.36, 0.4, 0.45], gapAfter: 8 });
   if (plan.summary) doc.text(plan.summary, { gapAfter: 6 });
+  doc.box([
+    { text: 'Nothing is booked yet.', bold: true },
+    { text: `This is a plan. Prices are as checked on the dates shown (this PDF: ${when}); they change, so refresh each one on the partner's site before you pay. You book and pay on each partner's site; FujinTrip never takes payment.`, size: 9.5 },
+  ], [1, 0.96, 0.9]);
 
   // The same lines as the page: what the traveler picked, each with its
   // price label and its own clickable tracked link.
   const chosen = plan.chosen ?? [];
   const view = assemblePlan(plan, chosen, affiliates);
   const grey: [number, number, number] = [0.36, 0.4, 0.45];
+  const tot = chosenTotal(chosen);
+  const people = Math.max(1, plan.adults + plan.children);
+  const W = doc.contentWidth;
+  const checked = (c: { priceKind: string; checkedAt: string | null }) => (c.priceKind === 'live' ? (c.checkedAt ? `live, ${c.checkedAt.slice(0, 10)}` : 'live') : c.priceKind === 'estimate' ? 'estimate' : '-');
+  const money = (c: { usd: number | null; priceKind: string }) => (c.usd === null ? 'no price' : c.usd === 0 ? 'free' : `${c.priceKind === 'estimate' ? '~' : ''}${formatUsd(c.usd)}`);
   if (view.fromPicks) {
-    const tot = chosenTotal(chosen);
-    doc.heading('Your choices');
-    if (tot.totalUsd > 0) {
-      doc.text(
-        `All-in for your choices: ${formatUsd(tot.totalUsd)}${tot.liveUsd && tot.estimateUsd ? ` (live ${formatUsd(tot.liveUsd)} + estimates ${formatUsd(tot.estimateUsd)})` : tot.liveUsd ? ' (live prices)' : ' (estimates)'}${tot.unpriced - view.extras.length > 0 ? ` · ${tot.unpriced - view.extras.length} not priced` : ''}`,
-        { bold: true, size: 11.5, gapAfter: 1 }
-      );
-    }
+    // The verdict: what it costs, how sure that number is, what it covers.
     const covers = coverage(chosen, coveredNights(plan, chosen));
-    doc.text(`Covered: ${covers.covered}. Not covered: ${covers.not}.`, { size: 9.5, color: grey });
     const each = perDayLine(plan, chosen);
-    if (each) doc.text(`${each}.`, { size: 9.5, color: grey });
-    // Costs at a glance, by what they are for.
-    const rows = costRows(chosen);
-    if (rows.length > 1) {
-      for (const r of rows) doc.text(`${r.name}: ${formatUsd(r.usd)}${r.estimate ? (r.live ? ' (part estimate)' : ' (estimate)') : ' (live)'}${r.count > 1 ? ` · ${r.count} items` : ''}`, { indent: 10, size: 10, gapAfter: 0 });
-      doc.gap(3);
+    const livePart = tot.totalUsd ? Math.round((tot.liveUsd / tot.totalUsd) * 100) : 0;
+    const over = plan.budgetUsd && tot.totalUsd ? tot.totalUsd - plan.budgetUsd : null;
+    doc.heading('The verdict');
+    doc.box([
+      ...(tot.totalUsd > 0 ? [{ text: `${formatUsd(tot.totalUsd)} all-in for ${party} · about ${formatUsd(Math.round(tot.totalUsd / people))} per person · ${formatUsd(Math.round(tot.totalUsd / Math.max(1, plan.days.length)))} per day`, bold: true, size: 12 }] : []),
+      ...(tot.totalUsd > 0 ? [{ text: `${livePart}% of it is live prices (${formatUsd(tot.liveUsd)}), the rest FujinTrip estimates (${formatUsd(tot.estimateUsd)})${tot.unpriced - view.extras.length > 0 ? `; ${tot.unpriced - view.extras.length} item(s) have no price yet` : ''}.`, size: 9.5 }] : []),
+      ...(over !== null ? [{ text: over > 0 ? `Over your budget of ${formatUsd(plan.budgetUsd as number)} by ${formatUsd(over)}.` : `Within your budget of ${formatUsd(plan.budgetUsd as number)}, ${formatUsd(-over)} to spare.`, bold: true, size: 10 }] : []),
+      { text: `Covered: ${covers.covered}. Not covered: ${covers.not}.`, size: 9.5 },
+      ...(each ? [{ text: `${each}.`, size: 9.5 }] : []),
+    ]);
+  }
+
+  // Step by step: the whole trip on one page, a line a day.
+  if (view.days.length) {
+    doc.heading('Step by step');
+    for (const d of view.days) {
+      const names = d.lines.map((l) => l.title);
+      const shown = names.slice(0, 4).join(' -> ') + (names.length > 4 ? ` (+${names.length - 4} more)` : '');
+      doc.row([
+        { text: `Day ${d.day}`, width: 44, bold: true },
+        { text: d.date ?? '', width: 66, color: grey },
+        { text: d.city, width: 80 },
+        { text: shown || (d.free ? 'Free day' : 'Nothing chosen yet'), width: W - 190 },
+      ]);
     }
-    doc.text('Prices are as checked and can change. You book and pay on each partner’s site; FujinTrip never takes payment.', { size: 9, color: grey });
+    doc.gap(4);
+  }
+
+  // Flights and stays: each pick with its price, how sure it is, when checked.
+  const flightsPicked = chosen.filter((c) => c.step === 'flights' && !c.own);
+  if (flightsPicked.length) {
+    doc.heading('Flights');
+    doc.row([{ text: 'Flight', width: W - 250 }, { text: 'Price', width: 80 }, { text: 'Price is', width: 100 }, { text: 'Per person', width: 70 }], { header: true });
+    for (const c of flightsPicked) doc.row([{ text: c.label, width: W - 250 }, { text: money(c), width: 80, bold: true }, { text: checked(c), width: 100 }, { text: c.usd ? formatUsd(Math.round(c.usd / people)) : '-', width: 70 }]);
+    doc.gap(3);
+    const terms = flightsPicked.map((c) => c.terms).filter(Boolean).join(' ');
+    doc.text(`Bags: ${terms || 'the fare above may not include a checked bag or seat choice.'} Check the airline's bag rules for your fare before you pay; a checked bag can add a lot on low-cost fares.`, { size: 9.5, color: grey });
+  }
+  const staysPicked = chosen.filter((c) => c.step === 'stay' && !c.own);
+  if (staysPicked.length) {
+    doc.heading('Stays');
+    doc.row([{ text: 'Stay', width: W - 300 }, { text: 'City', width: 80 }, { text: 'Nights', width: 50 }, { text: 'Price', width: 75 }, { text: 'Price is', width: 95 }], { header: true });
+    for (const c of staysPicked) {
+      const n = stayNights(plan, c.city);
+      doc.row([{ text: c.label, width: W - 300 }, { text: c.city ?? '', width: 80 }, { text: n ? String(n) : '-', width: 50 }, { text: money(c), width: 75, bold: true }, { text: checked(c), width: 95 }]);
+    }
+    doc.gap(4);
   }
   const line = (l: PlanLine) => {
     const c = l.item;
     const price = c ? (c.usd === null ? (c.step === 'extras' ? '' : ' · no price yet') : ` · ${c.priceKind === 'estimate' && c.usd > 0 ? '~' : ''}${c.usd === 0 ? 'free' : formatUsd(c.usd)}`) : l.estPerPerson === null ? '' : l.estPerPerson === 0 ? ' · free' : ` · ~${formatUsd(l.estPerPerson)} pp`;
-    doc.text(`${l.time}  ${l.title}${l.place && l.place !== l.title ? ` · ${l.place}` : ''}${price}`, { indent: 10, gapAfter: 0 });
+    // "Fly" before "Fly home to Boston" would say it twice.
+    const lead = l.time && !l.title.toLowerCase().startsWith(`${l.time.toLowerCase()} `) ? `${l.time}  ` : '';
+    doc.text(`${lead}${l.title}${l.place && l.place !== l.title ? ` · ${l.place}` : ''}${price}`, { indent: 10, gapAfter: 0 });
     if (c && c.usd !== null) doc.text(`${sourceLine(c)}${c.terms ? `. ${c.terms}` : ''}`, { indent: 22, size: 9, color: grey, gapAfter: 0 });
     if (l.description) doc.text(l.description, { indent: 22, size: 9.5, color: grey, gapAfter: 0 });
     const photo = l.place ? opts.photos?.[l.place] : undefined;
@@ -176,6 +226,43 @@ export function planToPdf(
   const linked = [...view.days.flatMap((d) => d.lines), ...view.extras].flatMap((l) => (l.link ? [l.link.disclosure] : []));
   if (linked.length) for (const disc of new Set(linked)) doc.text(disc, { size: 8.5, color: [0.42, 0.46, 0.52], gapAfter: 0 });
 
+  // Getting around: the transfer and between-city picks, and the legs.
+  const moves = chosen.filter((c) => (c.step === 'arrival' || c.step === 'ground') && !(c.own && c.label === 'Skipped'));
+  if (moves.length || plan.stops.length > 1) {
+    doc.heading('Local transport and getting around');
+    for (const c of moves) doc.text(`${c.step === 'arrival' ? 'From the airport' : 'Between cities'}: ${c.label}${c.own ? ' (you arrange it)' : ` · ${money(c)}`}`, { indent: 10, gapAfter: 0 });
+    for (let i = 1; i < plan.stops.length; i++) {
+      const a = plan.stops[i - 1].city;
+      const b = plan.stops[i].city;
+      if (a !== b) doc.text(`${a} -> ${b}${chosen.some((c) => c.step === 'ground') ? '' : ': not chosen yet'}`, { indent: 10, size: 9.5, color: grey, gapAfter: 0 });
+    }
+    doc.text('In town: public transport and walking cover most days; buy tickets from the local operator.', { size: 9.5, color: grey });
+  }
+
+  // Budget breakdown: by kind, then the whole.
+  const rows = costRows(chosen);
+  if (rows.length) {
+    doc.heading('Budget breakdown');
+    doc.row([{ text: 'What', width: W - 280 }, { text: 'Total', width: 90 }, { text: 'Per person', width: 90 }, { text: 'Price is', width: 100 }], { header: true });
+    for (const r of rows) doc.row([{ text: `${r.name}${r.count > 1 ? ` (${r.count})` : ''}`, width: W - 280 }, { text: formatUsd(r.usd), width: 90, bold: true }, { text: formatUsd(Math.round(r.usd / people)), width: 90 }, { text: r.estimate ? (r.live ? 'part estimate' : 'estimate') : 'live', width: 100 }]);
+    doc.row([{ text: 'All-in', width: W - 280, bold: true }, { text: formatUsd(tot.totalUsd), width: 90, bold: true }, { text: formatUsd(Math.round(tot.totalUsd / people)), width: 90, bold: true }, { text: tot.estimateUsd ? 'live + estimates' : 'live', width: 100 }]);
+    doc.text('Not in the total: what is listed as not covered above, extras, and anything you pay on the spot.', { size: 9, color: grey });
+  }
+
+  // Smart moves: what follows from this plan's own picks and prices.
+  const smart: string[] = [];
+  const live = chosen.filter((c) => c.priceKind === 'live' && !c.own);
+  if (live.length) smart.push(`Book the live-priced items first (${live.slice(0, 3).map((c) => c.label).join(', ')}${live.length > 3 ? ', ...' : ''}): they are the ones that move.`);
+  const fl = flightsPicked[0];
+  if (fl && plan.startDate) smart.push(`Flexible dates: the fare is for ${plan.startDate}${plan.endDate ? ` to ${plan.endDate}` : ''}. Leaving a day or two earlier or later can change it; the flight search link on your flight line opens these dates, so compare the days around them there.`);
+  if (fl?.usd) smart.push(`Points vs cash: this fare is ${formatUsd(fl.usd)} cash. If an airline or card asks N points for it, each point is worth ${formatUsd(fl.usd)} / N. Use points only when that beats what a point is worth to you, and add any taxes the points booking still charges.`);
+  const hub = fl ? STOPOVERS.find((x) => x.re.test(fl.label)) : undefined;
+  if (fl && hub && !/non.?stop|direct/i.test(fl.label)) smart.push(`Free stopover hotel: ${hub.airline} runs ${hub.program}, which may include a free hotel night on eligible connecting tickets. Check the airline's current terms before you book.`);
+  if (smart.length) {
+    doc.heading('Smart moves');
+    for (const t of smart) doc.text(`• ${t}`, { indent: 10 });
+  }
+
   const food = plan.food ?? [];
   if (food.length) {
     doc.heading('Eat like a local');
@@ -203,7 +290,10 @@ export function planToPdf(
   }
 
   doc.rule();
-  doc.text('Check opening times, prices and entry rules before you go.', { size: 9, color: [0.42, 0.46, 0.52] });
+  doc.box([
+    { text: 'Before you go', bold: true },
+    { text: `Nothing in this plan is booked. Refresh every price before you pay: prices were checked on the dates shown and this PDF was made on ${when}. Check opening times, entry and visa rules, and bag rules for your fares.`, size: 9.5 },
+  ], [1, 0.96, 0.9]);
   if (opts.pageUrl) doc.link(`Open this plan online: ${opts.pageUrl}`, opts.pageUrl, { size: 9 });
   return doc.bytes();
 }
