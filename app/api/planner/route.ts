@@ -27,9 +27,9 @@ import { clientIp, rateLimitOk, refundRateLimit } from '../../../lib/serverStore
 import { classifyPlannerError } from '../../../lib/plannerErrors';
 import { IP_ALLOWANCE_MULTIPLIER, freeMessageLimit, plannerGate } from '../../../lib/plannerGate';
 import { authConfigured as clerkReady, currentOwner, signedInUserId } from '../../../lib/owner';
-import { NotOwnerError, saveTrip } from '../../../lib/tripStore';
+import { saveShared } from '../../../lib/tripStore';
 import { chosenNote } from '../../../lib/plannerAgent';
-import { isTripId } from '../../../lib/tripLibrary';
+import { isTripId, shareRequestOf } from '../../../lib/tripLibrary';
 import { resolveAirportCode } from '../../../lib/airportCodes';
 import { chosenFrom, resolveOption } from '../../../lib/choices';
 import { settleFromDraft } from '../../../lib/planAssembly';
@@ -54,7 +54,7 @@ import { partyLine, termsOf } from '../../../lib/plannerUi';
  *   { type: 'community', result }      earlier travelers' published trips
  *   { type: 'tips', result }           Wikivoyage tips found (or not) for a city
  *   { type: 'videos', result }         YouTube travel videos
- *   { type: 'saved', id, visibility } the plan was auto-saved (private until the traveler shares it)
+ *   { type: 'saved', id, visibility, ownerPrivate } the plan was auto-saved (public once finished, unless private)
  *   { type: 'gate', free }            free replies used up: sign up to continue
  *   { type: 'error', message, category, retry, detail, model }
  *                                    an honest reason category; the page
@@ -146,12 +146,13 @@ export async function POST(req: NextRequest) {
   // before the first draft plan exists), else carried on the trip.
   const chosenIn = Array.isArray(body.choices) ? ownPicks(openTrip, sanitizeChosen(body.choices)) : openTrip?.chosen ?? [];
   // Auto-save target: the conversation's saved trip, its visibility and
-  // the library trip it was reused from. A plan is private until its
-  // traveler has said yes to sharing it (Dec 20, 2026).
+  // the library trip it was reused from. Private while it is being built,
+  // shared anonymously once finished unless the traveler said private
+  // (hybrid publishing, Dec 20, 2026); the server decides (saveShared).
   const saveIn = (body.save && typeof body.save === 'object' ? body.save : {}) as Record<string, unknown>;
   const save = {
     id: isTripId(saveIn.id) ? saveIn.id : null,
-    visibility: saveIn.visibility === 'public' && saveIn.consent === true ? ('public' as const) : ('private' as const),
+    share: shareRequestOf(saveIn.share),
     forkedFrom: isTripId(saveIn.forkedFrom) ? saveIn.forkedFrom : null,
   };
   // Resolve (and if needed create) the owner cookie before streaming
@@ -549,13 +550,10 @@ export async function POST(req: NextRequest) {
         send({ type: 'error', message: f.message, category: f.category, retry: f.retry, detail: f.detail, model: PLANNER_MODEL });
       }
       if (latestTrip && owner.ownerId) {
-        const input = { ownerId: owner.ownerId, plan: latestTrip, visibility: save.visibility, authorName: '', forkedFrom: save.forkedFrom };
+        const input = { ownerId: owner.ownerId, plan: latestTrip, share: save.share, authorName: '', forkedFrom: save.forkedFrom };
         try {
-          const saved = await saveTrip({ ...input, id: freshTrip ? null : save.id }).catch((e) => {
-            if (e instanceof NotOwnerError) return saveTrip({ ...input, id: null });
-            throw e;
-          });
-          send({ type: 'saved', id: saved.id, visibility: saved.visibility });
+          const saved = await saveShared({ ...input, id: freshTrip ? null : save.id });
+          send({ type: 'saved', id: saved.id, visibility: saved.visibility, ownerPrivate: saved.plan.ownerPrivate === true });
         } catch (e) {
           console.error('[planner] auto-save failed', e);
         }

@@ -43,6 +43,18 @@ import { searchQueryToParams, type SearchQuery } from '../lib/searchPlaces';
 import { ignavEmptyMessage } from '../lib/ignav';
 import { letsfgEmptyMessage } from '../lib/letsfg';
 import { Icon } from './icons';
+import { PackageTours, PartnerStrip, partnersFor } from './partners/PartnerStrip';
+import type { TpPartner } from '../lib/partnerLinks';
+
+// Travelpayouts partners per page (Dec 20, 2026): tracked links to each
+// partner's own site, labelled "Search on X".
+const TAB_PARTNERS: Partial<Record<HomeTabId, { title: string; intro: string; ids: TpPartner[] }>> = {
+  flights: { title: 'If your flight is late or cancelled', intro: 'A delay of 3 hours or more, or a cancellation, can mean compensation. These services check your flight and claim it for a share.', ids: partnersFor('claims') },
+  cars: { title: 'More places to compare rental cars', intro: 'Each opens the company’s own search: enter your city and dates there.', ids: partnersFor('cars') },
+  tours: { title: 'More places for tours and tickets', intro: 'Each opens the company’s own site: enter your city there.', ids: partnersFor('activities') },
+  taxis: { title: 'Book a transfer ahead', intro: 'Airport and city transfers with a fixed price you see before you book.', ids: partnersFor('transfers') },
+  hotels: { title: 'Leaving bags for a few hours?', intro: 'Luggage storage near the sights, for the hours between check-out and your train.', ids: partnersFor('luggage') },
+};
 
 // The cards per landing page: the homepage shows its first band of
 // destinations; the landing page shows the same band for its own
@@ -280,6 +292,16 @@ export default function CategoryLanding({ tab }: { tab: HomeTabId }) {
           <p className="sub">{cfg.intro}</p>
           <p className="results-note">{cfg.liveNote}</p>
         </section>
+        {TAB_PARTNERS[tab] && (
+          <div className="home-section">
+            <PartnerStrip title={TAB_PARTNERS[tab]!.title} intro={TAB_PARTNERS[tab]!.intro} ids={TAB_PARTNERS[tab]!.ids} />
+          </div>
+        )}
+        {tab === 'tours' && (
+          <div className="home-section">
+            <PackageTours all title="Guided tour packages" />
+          </div>
+        )}
         <section className="home-section" aria-label="Popular trips">
           <p className="eyebrow">Where travelers go</p>
           <h2>Popular trips</h2>

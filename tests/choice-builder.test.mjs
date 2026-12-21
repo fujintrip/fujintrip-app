@@ -118,19 +118,26 @@ test('"Book on" only for that very offer; every other tracked link is called a s
     assert.equal(l(x).exact, false);
   }
   assert.equal(l({ step: 'arrival', label: 'Metro, on my own', city: 'Lisbon' }), null, 'the metro has nothing to book');
-  assert.deepEqual(otherLinks('activities', 'Lisbon', t, CFG, 'viator').map((x) => x.source), ['tiqets', 'klook', 'getyourguide']);
+  assert.deepEqual(otherLinks('activities', 'Lisbon', t, CFG, 'viator').map((x) => x.source), ['tiqets', 'klook', 'getyourguide', 'kkday', 'wegotrip', 'gocity']);
+  assert.ok(otherLinks('activities', 'Lisbon', t, CFG, 'viator').filter((x) => ['kkday', 'wegotrip', 'gocity'].includes(x.source)).every((x) => /^Search on /.test(x.label)), 'a partner homepage is a search');
 });
 
 test('SafetyWing, Vrbo and Bounce: nothing at all until the owner’s link is set, then exactly that link', () => {
   const off = affiliatesFromEnv({});
-  assert.deepEqual(tripExtras(off), []);
+  // The Travelpayouts short links (Dec 20) carry their own tracking.
+  const TP = new Set(['radicalstorage', 'gocity', 'yesim', 'airhelp']);
+  const own = (cfg) => tripExtras(cfg).filter((x) => !TP.has(x.source));
+  assert.deepEqual(own(off), []);
+  assert.deepEqual(tripExtras(off).map((x) => x.source), ['radicalstorage', 'gocity', 'yesim', 'airhelp']);
   assert.ok(!otherLinks('stay', 'Lisbon', trip(['Lisbon']), off, null).some((x) => x.source === 'vrbo'));
-  assert.deepEqual(tripExtras(CFG).map((x) => x.source), ['airalo'], 'no lounge card without its own program');
+  assert.deepEqual(own(CFG).map((x) => x.source), ['airalo'], 'no lounge card without its own program');
+  assert.ok(!tripExtras(CFG).some((x) => x.source === 'yesim'), 'one eSIM card');
   const on = affiliatesFromEnv({ SAFETYWING_AFFILIATE_LINK: 'https://safety.example/a?ref=1', VRBO_AFFILIATE_LINK: 'https://vrbo.example/b', BOUNCE_AFFILIATE_LINK: 'https://bounce.example/c' });
-  assert.deepEqual(tripExtras(on).map((x) => [x.source, x.link.url]), [['safetywing', 'https://safety.example/a?ref=1'], ['bounce', 'https://bounce.example/c']]);
+  assert.deepEqual(own(on).map((x) => [x.source, x.link.url]), [['safetywing', 'https://safety.example/a?ref=1'], ['bounce', 'https://bounce.example/c']]);
+  assert.ok(!tripExtras(on).some((x) => x.source === 'radicalstorage'), 'one luggage card');
   assert.equal(chosenBookLink({ step: 'stay', label: VRBO_CHOICE, city: 'Lisbon' }, trip(['Lisbon']), on).url, 'https://vrbo.example/b');
   assert.notEqual(chosenBookLink({ step: 'stay', label: VRBO_CHOICE, city: 'Lisbon' }, trip(['Lisbon']), CFG)?.source, 'vrbo');
-  assert.deepEqual(tripExtras(affiliatesFromEnv({ BOUNCE_AFFILIATE_LINK: 'bounce-id-123' })), [], 'a bare id is not a link');
+  assert.deepEqual(own(affiliatesFromEnv({ BOUNCE_AFFILIATE_LINK: 'bounce-id-123' })), [], 'a bare id is not a link');
 });
 
 // ---- the plan made of picks ---------------------------------------------------------------

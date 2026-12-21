@@ -5,7 +5,7 @@
 .logo b { color: var(--brand); font-weight: 800; }
 .logoMark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--ink); color: var(--surface); font-size: 18px; }
 .topNav { display: flex; gap: 4px; flex: 1; }
-.topNav a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; padding: 8px 12px; border-radius: 999px; }
+.topNav a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; padding: 8px 10px; border-radius: 999px; white-space: nowrap; }
 .topNav a:hover, .topNav a.on { background: var(--line-soft); color: var(--ink); }
 .cta { background: var(--brand); color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 16px; border-radius: 999px; border: 0; cursor: pointer; font-family: inherit; }
 .cta { white-space: nowrap; }
@@ -122,3 +122,8 @@
 
 /* a plan line's own booking link (Dec 19, 2026) */
 .lineLink { display: inline-flex; align-items: center; min-height: 36px; font-weight: 700; }
+
+/* The booking menu (Dec 20, 2026): category links on wide screens only. */
+.menuItem { white-space: nowrap; }
+@media (max-width: 1440px) { .menuItem { display: none; } }
+.filter { border: 1px solid var(--line); border-radius: 999px; padding: 10px 14px; font: 600 14px var(--font-body), system-ui; background: var(--card); color: var(--ink); }

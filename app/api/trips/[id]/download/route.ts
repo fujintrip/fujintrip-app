@@ -45,7 +45,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   return new NextResponse(Buffer.from(pdf), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="${downloadFileName(trip.plan)}"`,
+      'Content-Disposition': `attachment; filename="${downloadFileName(plan)}"`,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     },

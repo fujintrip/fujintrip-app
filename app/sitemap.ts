@@ -7,13 +7,16 @@ import type { MetadataRoute } from 'next';
 import { discoveryDestinations } from '../lib/discovery';
 import { SITE_URL, allRoutePages } from '../lib/routePages';
 import { listDestinations, listPublicIds } from '../lib/tripStore';
-import { isIndexable } from '../lib/tripLibrary';
+import { isIndexable, publicPlan, tripPath } from '../lib/tripLibrary';
 
 // Built per request (the database is only reachable at run time), so
 // newly shared trips reach crawlers right away.
 export const dynamic = 'force-dynamic';
 
 const CATEGORY_PATHS = [
+  '/trains',
+  '/food',
+  '/packages',
   '/flights',
   '/hotels',
   '/cars',
@@ -41,7 +44,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Shared trips (only plans with enough substance) and destination hubs.
     ...(await listDestinations().catch(() => [])).map((d) => entry(`/trips/d/${d.slug}`, 0.7)),
     ...(await listPublicIds().catch(() => []))
-      .filter((t) => isIndexable(t.plan))
-      .map((t) => ({ url: `${SITE_URL}/trips/${t.id}`, lastModified: t.updatedAt, changeFrequency: 'monthly' as const, priority: 0.5 })),
+      .filter((t) => isIndexable(publicPlan(t.plan)))
+      .map((t) => ({ url: `${SITE_URL}${tripPath(t.id, t.plan)}`, lastModified: t.updatedAt, changeFrequency: 'monthly' as const, priority: 0.5 })),
   ];
 }

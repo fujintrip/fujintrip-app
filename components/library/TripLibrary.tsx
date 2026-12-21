@@ -28,6 +28,8 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
   const [q, setQ] = useState(initialQuery);
   const [cards, setCards] = useState<LibraryCard[] | null>(null);
   const [sort, setSort] = useState<LibrarySort>('top');
+  const [days, setDays] = useState('');
+  const [budget, setBudget] = useState('');
   const [mine, setMine] = useState<MineRow[] | null>(null);
   const [signup, setSignup] = useState(false);
   const [error, setError] = useState('');
@@ -35,7 +37,7 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
   useEffect(() => {
     if (tab !== 'library') return;
     const t = setTimeout(() => {
-      fetch(`/api/library?q=${encodeURIComponent(q)}&sort=${sort}`)
+      fetch(`/api/library?q=${encodeURIComponent(q)}&sort=${sort}${days ? `&days=${days}` : ''}${budget ? `&budget=${budget}` : ''}`)
         .then((r) => r.json())
         .then((j: { trips?: LibraryCard[]; error?: string }) => {
           setCards(j.trips ?? []);
@@ -44,7 +46,7 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
         .catch(() => setError('The library is unavailable right now.'));
     }, 250);
     return () => clearTimeout(t);
-  }, [q, tab, sort]);
+  }, [q, tab, sort, days, budget]);
 
   useEffect(() => {
     if (tab !== 'mine') return;
@@ -82,6 +84,19 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
         <>
           <div className={s.searchRow}>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a city or country — Lisbon, Japan, Bali…" aria-label="Search trips" />
+            <select value={days} onChange={(e) => setDays(e.target.value)} aria-label="Trip length" className={s.filter}>
+              <option value="">Any length</option>
+              <option value="short">1–3 days</option>
+              <option value="week">4–7 days</option>
+              <option value="two">8–14 days</option>
+              <option value="long">15+ days</option>
+            </select>
+            <select value={budget} onChange={(e) => setBudget(e.target.value)} aria-label="Budget" className={s.filter}>
+              <option value="">Any budget</option>
+              <option value="budget">Budget</option>
+              <option value="mid">Mid-range</option>
+              <option value="luxury">Luxury</option>
+            </select>
           </div>
           <div className={s.sortRow} role="radiogroup" aria-label="Sort trips">
             {(
@@ -101,7 +116,7 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
             <p className={s.muted}>Loading trips…</p>
           ) : cards.length === 0 ? (
             <div className={s.empty}>
-              <b>{q ? `No shared trips for “${q}” yet` : 'The library is just getting started'}</b>
+              <b>{q || days || budget ? `No shared trips${q ? ` for “${q}”` : ''} with these filters yet` : 'The library is just getting started'}</b>
               Plan a trip with Fujin AI and share it here — you&apos;ll be the first traveler others learn from.
               <p style={{ marginTop: 14 }}>
                 <Link className={s.cta} href="/">
@@ -120,7 +135,7 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
                     </div>
                     <div className={s.cardBody}>
                       <h3>
-                        <Link href={`/trips/${c.id}`}>{c.title}</Link>
+                        <Link href={c.path}>{c.title}</Link>
                       </h3>
                       {c.summary && <p>{c.summary}</p>}
                       <div className={s.facts}>

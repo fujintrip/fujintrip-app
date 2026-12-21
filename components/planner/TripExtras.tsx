@@ -20,11 +20,13 @@ export type Evidence = {
 };
 export const EMPTY_EVIDENCE: Evidence = { community: null, tips: [], videos: null };
 
-export type SaveInfo = { id: string | null; visibility: 'private' | 'public'; forkedFrom: string | null; consent?: boolean };
+export type SaveInfo = { id: string | null; visibility: 'private' | 'public'; forkedFrom: string | null; ownerPrivate?: boolean };
 
-// ---- auto-saved, private until shared (Dec 20, 2026) ------------------
-// Every plan is saved for its traveler only. It reaches the public trip
-// library, without name or departure city, when they tap Share.
+// ---- hybrid sharing (owner, Dec 20, 2026) -------------------------------
+// Every plan is saved. It stays private while it is being built; once
+// every step and day is decided it is shared anonymously in the trip
+// library (no name, contact details or home city), unless the traveler
+// taps Make private. They can make it private or delete it any time.
 
 export function SaveBar({
   trip,
@@ -44,18 +46,18 @@ export function SaveBar({
   // The PDF always needs an account (owner, Dec 20, 2026).
   const account = useAccount();
 
-  async function setVisibility(visibility: 'private' | 'public') {
+  async function setSharing(share: 'private' | 'public') {
     setBusy(true);
     setError('');
     try {
       const res = await fetch('/api/trips', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: save.id, plan: trip, visibility, forkedFrom: save.forkedFrom }),
+        body: JSON.stringify({ id: save.id, plan: trip, share, forkedFrom: save.forkedFrom }),
       });
-      const j = (await res.json().catch(() => ({}))) as { trip?: { id: string }; error?: string };
+      const j = (await res.json().catch(() => ({}))) as { trip?: { id: string; visibility: 'private' | 'public'; ownerPrivate?: boolean }; error?: string };
       if (!res.ok || !j.trip) throw new Error(j.error || 'Could not change sharing');
-      onSaved({ ...save, id: j.trip.id, visibility, consent: visibility === 'public' });
+      onSaved({ ...save, id: j.trip.id, visibility: j.trip.visibility, ownerPrivate: j.trip.ownerPrivate === true });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not change sharing');
     } finally {
@@ -70,18 +72,27 @@ export function SaveBar({
         <span className={s.savedTag}>✓ Saved</span>
         {save.visibility === 'public' ? (
           <>
-            <span className={s.publicTag} title="Shared without your name or departure city">
+            <span className={s.publicTag} title="No name, contact details or home city">
               🌍 Shared anonymously in the trip library
             </span>
-            <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setVisibility('private')}>
+            <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setSharing('private')}>
               Make private
+            </button>
+          </>
+        ) : save.ownerPrivate ? (
+          <>
+            <span className={s.privateTag}>🔒 Private</span>
+            <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setSharing('public')}>
+              🌍 Share anonymously when finished
             </button>
           </>
         ) : (
           <>
-            <span className={s.privateTag}>🔒 Private</span>
-            <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setVisibility('public')}>
-              🌍 Share anonymously in the trip library
+            <span className={s.privateTag} title="No name, contact details or home city are ever shared">
+              🔒 Private while you build · shared anonymously when finished
+            </span>
+            <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setSharing('private')}>
+              Keep private
             </button>
           </>
         )}

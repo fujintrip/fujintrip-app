@@ -1,20 +1,23 @@
 import { NextResponse } from 'next/server';
 import { currentOwner } from '../../../../lib/owner';
-import { deleteTrip, getTrip, reviewOf, reviewsForRoots } from '../../../../lib/tripStore';
-import { isPublicReview, isReviewDue, isTripId, publicPlan, reviewStats, shownAuthor } from '../../../../lib/tripLibrary';
+import { deleteTrip, getTrip, reviewOf, reviewsForRoots, saveShared } from '../../../../lib/tripStore';
+import { idFromSlug, isPublicReview, isReviewDue, publicPlan, reviewStats, shownAuthor } from '../../../../lib/tripLibrary';
 
 /**
  * GET /api/trips/:id — one trip. Public trips are readable by anyone
  * (that is the free library); private trips only by their owner.
+ * PATCH  /api/trips/:id { share: 'private' | 'public' } — owner only: Make
+ *        private, or share anonymously (public only once the plan is finished).
  * DELETE /api/trips/:id — owner only.
  */
 export const dynamic = 'force-dynamic';
 
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
-  if (!isTripId(params.id)) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  const id = idFromSlug(params.id);
+  if (!id) return NextResponse.json({ error: 'not found' }, { status: 404 });
   // Owner first: right after sign-in this moves the browser's trips to the account.
   const { ownerId } = await currentOwner({ create: false });
-  const trip = await getTrip(params.id);
+  const trip = await getTrip(id);
   const isOwner = Boolean(trip && ownerId && trip.ownerId === ownerId);
   if (!trip || (!isOwner && (trip.visibility !== 'public' || trip.hidden))) {
     return NextResponse.json({ error: 'not found' }, { status: 404 });
@@ -50,8 +53,20 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   });
 }
 
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+  const id = idFromSlug(params.id);
   const { ownerId } = await currentOwner({ create: false });
-  if (!ownerId || !isTripId(params.id)) return NextResponse.json({ ok: false }, { status: 404 });
-  return NextResponse.json({ ok: await deleteTrip(params.id, ownerId) });
+  const trip = id && ownerId ? await getTrip(id) : null;
+  if (!trip || trip.ownerId !== ownerId) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  const body = (await req.json().catch(() => ({}))) as { share?: unknown };
+  if (body.share !== 'private' && body.share !== 'public') return NextResponse.json({ error: 'share must be private or public' }, { status: 400 });
+  const saved = await saveShared({ id: trip.id, ownerId, plan: trip.plan, share: body.share, authorName: '', forkedFrom: trip.forkedFrom });
+  return NextResponse.json({ trip: { id: saved.id, visibility: saved.visibility, ownerPrivate: saved.plan.ownerPrivate === true } });
+}
+
+export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+  const id = idFromSlug(params.id);
+  const { ownerId } = await currentOwner({ create: false });
+  if (!ownerId || !id) return NextResponse.json({ ok: false }, { status: 404 });
+  return NextResponse.json({ ok: await deleteTrip(id, ownerId) });
 }

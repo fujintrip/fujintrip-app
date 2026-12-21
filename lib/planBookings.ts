@@ -15,6 +15,7 @@
 // Deep links are built only from verified patterns (lib/bookLinks.ts).
 // Where only the partner's tracked homepage is verified, the label says
 // what to search there — a destination URL is never guessed.
+import { TP_BY_CATEGORY, TP_PARTNERS, tpLabel, type TpPartner } from './partnerLinks';
 import { OMIO_PROMO, omioPromoActive } from './omioPromo';
 import { trackedProductUrl } from './viator';
 import {
@@ -334,10 +335,19 @@ export function otherLinks(step: string, city: string, trip: TripPlan | null, co
       link('activities', 'viator', viatorSearchUrl(city), config, { city }),
       link('activities', 'tiqets', tiqetsSearchUrl(city, config), config, { city }),
       link('activities', 'klook', klookSearchUrl(city, config), config, { city }),
-      link('activities', 'getyourguide', getyourguideUrl(city, config), config, { city, hint: `Enter “${city}” there.` })
+      link('activities', 'getyourguide', getyourguideUrl(city, config), config, { city, hint: `Enter “${city}” there.` }),
+      ...tpLinks('activities', TP_BY_CATEGORY.activities, city, config)
     );
   }
+  if (step === 'arrival') out.push(...tpLinks('transfer', TP_BY_CATEGORY.transfers, city, config));
   return out.filter((l) => l.source !== shown);
+}
+
+/** Travelpayouts short links: the partner's site, labelled "Search on X". */
+function tpLinks(step: BookStep, ids: TpPartner[], city: string, config: AffiliateConfig): BookItem[] {
+  return ids
+    .filter((id) => linkCarriesTracking(id, config))
+    .map((id) => item(step, id, TP_PARTNERS[id].url, tpLabel(id), config, { hint: city ? `${TP_PARTNERS[id].what}. Enter “${city}” there.` : `${TP_PARTNERS[id].what}.` }));
 }
 
 export type Extra = { label: string; detail: string; source: BookSource; link: BookItem };
@@ -355,5 +365,13 @@ export function tripExtras(config: AffiliateConfig): Extra[] {
   add('safetywing', slotLink('safetywing', slots), 'Travel medical insurance', 'Read what the policy covers and excludes before you buy.');
   add('bounce', slotLink('bounce', slots), 'Luggage storage', 'Leave your bags near the sights on your first or last day.');
   add('prioritypass', linkCarriesTracking('prioritypass', config) && config.travelpayoutsPrograms?.prioritypass ? travelpayoutsUrl('prioritypass', config) : null, 'Airport lounge', 'A quiet seat before the flight. Check which lounges your airport has.');
+  // Travelpayouts short links (Dec 20, 2026): each opens the partner's site.
+  const tp = (id: TpPartner, label: string, detail: string) => {
+    if (linkCarriesTracking(id, config)) out.push({ label, detail, source: id, link: item('extras', id, TP_PARTNERS[id].url, tpLabel(id), config) });
+  };
+  if (!out.some((x) => x.label === 'Luggage storage')) tp('radicalstorage', 'Luggage storage', 'Leave your bags near the sights on your first or last day.');
+  tp('gocity', 'City pass', 'Many sights for one price. Worth it when you plan three or more paid sights a day.');
+  if (!out.some((x) => x.label === 'Travel eSIM')) tp('yesim', 'Travel eSIM', 'Mobile data from the moment you land, without a new SIM card.');
+  tp('airhelp', 'If your flight is late', 'A delay of 3 hours or more, or a cancellation, can mean compensation. Check your flight.');
   return out;
 }

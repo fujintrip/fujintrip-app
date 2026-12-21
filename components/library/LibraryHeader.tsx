@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { AccountButton } from '../AccountGate';
 import s from './Library.module.css';
+import { BOOK_MENU } from '../../lib/siteMenu';
 
 export default function LibraryHeader({ active }: { active?: 'library' | 'mine' }) {
   return (
@@ -11,9 +12,14 @@ export default function LibraryHeader({ active }: { active?: 'library' | 'mine' 
           Fujin<b>Trip</b>
         </span>
       </Link>
-      <nav className={s.topNav}>
+      <nav className={s.topNav} aria-label="Book by category">
+        {BOOK_MENU.filter((m) => m.href !== '/trips').map((m) => (
+          <Link key={m.href} href={m.href} className={s.menuItem}>
+            {m.label}
+          </Link>
+        ))}
         <Link href="/trips" className={active === 'library' ? s.on : ''}>
-          Trip library
+          Trips
         </Link>
         <Link href="/trips?tab=mine" className={active === 'mine' ? s.on : ''}>
           My trips

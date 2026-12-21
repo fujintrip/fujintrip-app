@@ -16,6 +16,8 @@ import { DATA_DIR, readJsonFile, writeJsonFile } from './serverStore';
 import type { TripPlan } from './tripPlan';
 import {
   countDestinations,
+  decideSharing,
+  type ShareRequest,
   suggestScore,
   type DestinationCount,
   matchesQuery,
@@ -228,6 +230,20 @@ export type SaveInput = {
 };
 
 export class NotOwnerError extends Error {}
+
+/**
+ * Save with the hybrid rule (Dec 20, 2026): private while it is being
+ * built, public and anonymous once finished unless its traveler said
+ * private. Someone else's trip id is never written: a new trip is made.
+ */
+export async function saveShared(input: Omit<SaveInput, 'visibility'> & { share: ShareRequest }): Promise<StoredTrip> {
+  const { share, ...rest } = input;
+  const before = rest.id ? await getTrip(rest.id).catch(() => null) : null;
+  const own = before && before.ownerId === rest.ownerId ? before : null;
+  const forkedFrom = own ? own.forkedFrom : rest.forkedFrom;
+  const decided = decideSharing(share, rest.plan, own, Boolean(forkedFrom));
+  return saveTrip({ ...rest, id: own ? own.id : null, forkedFrom, plan: decided.plan, visibility: decided.visibility });
+}
 
 // The root of a reuse chain: reusing a reused trip credits the original.
 export async function rootOf(id: string): Promise<string> {

@@ -121,16 +121,17 @@ test('status page: keyed live checks + every link source', () => {
 
 // ---- TourRadar slots ---------------------------------------------------
 
-test('TourRadar: empty curated list by default, only tourradar.com https links match', () => {
-  assert.deepEqual(TOURRADAR_SHARE_LINKS, []);
-  assert.deepEqual(tourRadarLinksFor(['Peru']), []);
+test('TourRadar: the owner’s curated list (Dec 20), only tourradar.com https links match', () => {
+  assert.equal(TOURRADAR_SHARE_LINKS.length, 8);
+  assert.deepEqual(tourRadarLinksFor(['Peru']).map((l) => l.destination), ['Peru']);
+  assert.deepEqual(tourRadarLinksFor(['Portugal']), []);
   const list = [
     { destination: 'Peru', title: 'Inca Trail', url: 'https://www.tourradar.com/t/123?share=abc' },
     { destination: 'Peru', title: 'Fake', url: 'https://evil.example.com/t/1' },
     { destination: 'Japan', title: 'Japan', url: 'https://www.tourradar.com/t/9' },
   ];
   assert.deepEqual(tourRadarLinksFor(['Cusco', 'peru'], list).map((l) => l.title), ['Inca Trail']);
-  assert.match(src('../lib/tourRadarLinks.ts'), /TODO\(Muse\/owner\)/);
+  assert.match(src('../lib/tourRadarLinks.ts'), /cbpid/);
 });
 
 // ---- ground: Omio pending ---------------------------------------------

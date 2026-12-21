@@ -12,6 +12,10 @@ import { HOME_TABS, type HomeTabId } from '../lib/homeTabs';
 import { searchHomeHref } from '../lib/landingNav';
 import { AccountButton } from './AccountGate';
 import { Icon } from './icons';
+import { BOOK_MENU } from '../lib/siteMenu';
+
+// Pages the category tabs don't cover (Dec 20, 2026).
+const EXTRA_MENU = BOOK_MENU.filter((m) => ['/trains', '/food', '/packages', '/trips'].includes(m.href));
 
 export default function SiteHeader({
   theme,
@@ -44,6 +48,11 @@ export default function SiteHeader({
         {HOME_TABS.map((t) => (
           <a key={t.id} href={searchHomeHref(`tab=${t.id}`)} onClick={navClick(t.id)}>
             {t.label}
+          </a>
+        ))}
+        {EXTRA_MENU.map((m) => (
+          <a key={m.href} href={m.href}>
+            {m.label}
           </a>
         ))}
       </nav>
@@ -88,6 +97,11 @@ export default function SiteHeader({
           {HOME_TABS.map((t) => (
             <a key={t.id} href={searchHomeHref(`tab=${t.id}`)} role="menuitem" onClick={navClick(t.id)}>
               {t.label}
+            </a>
+          ))}
+          {EXTRA_MENU.map((m) => (
+            <a key={m.href} href={m.href} role="menuitem" onClick={closeMenu}>
+              {m.label}
             </a>
           ))}
           <a href={myTripsHref} role="menuitem" onClick={closeMenu}>

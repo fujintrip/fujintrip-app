@@ -170,6 +170,8 @@ export type TripPlan = {
   tips: string[];
   food: CityFood[];
   chosen?: ChosenItem[];
+  /** The traveler chose to keep this plan private (Dec 20, 2026: finished plans are shared anonymously unless they say no). */
+  ownerPrivate?: boolean;
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -334,6 +336,7 @@ export function sanitizeTrip(v: unknown, nights?: number | null): TripPlan | nul
     tips: (Array.isArray(t.tips) ? t.tips : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 8),
     food,
     ...(Array.isArray(t.chosen) ? { chosen: sanitizeChosen(t.chosen) } : {}),
+    ...(t.ownerPrivate === true ? { ownerPrivate: true } : {}),
   }, nights);
 }
 

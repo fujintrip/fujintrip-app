@@ -65,7 +65,7 @@ export default async function DestinationPage({ params }: { params: { slug: stri
                 </div>
                 <div className={s.cardBody}>
                   <h2 style={{ margin: 0, font: '700 17px/1.25 var(--font-display), system-ui' }}>
-                    <Link href={`/trips/${c.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                    <Link href={c.path} style={{ color: 'inherit', textDecoration: 'none' }}>
                       {c.title}
                     </Link>
                   </h2>

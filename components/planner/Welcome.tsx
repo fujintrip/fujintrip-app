@@ -1,6 +1,7 @@
 'use client';
 // The first screen: a face, a sentence, a box to type in, three ideas.
 // At most ten things to tap. Everything else waits below the fold.
+import { BOOK_MENU } from '../../lib/siteMenu';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowDown } from 'lucide-react';
@@ -66,7 +67,7 @@ export function Welcome({
         <a className={s.readyJump} href="#ready-trips">
           Or start from a ready trip <ArrowDown size={15} aria-hidden />
         </a>
-        <p className={s.fineprint}>Free to plan. Your plan is private unless you choose to share it.</p>
+        <p className={s.fineprint}>Free to plan. Private while you build; a finished plan is shared anonymously unless you keep it private.</p>
       </div>
 
       <div className={s.below}>
@@ -114,9 +115,11 @@ export function Welcome({
         <footer className={s.foot}>
           <nav aria-label="More from FujinTrip">
             <Link href="/search">Explore</Link>
-            <Link href="/flights">Flights</Link>
-            <Link href="/hotels">Stays</Link>
-            <Link href="/trips">Trip library</Link>
+            {BOOK_MENU.map((m) => (
+              <Link key={m.href} href={m.href}>
+                {m.label}
+              </Link>
+            ))}
             <Link href="/trips?tab=mine">My trips</Link>
             <Link href="/about">About</Link>
             <Link href="/privacy">Privacy</Link>

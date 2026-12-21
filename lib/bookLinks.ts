@@ -75,6 +75,8 @@
 // destination / dates / party — never invented parameters. Viator
 // and Booking.com search patterns verified Dec 9, 2026.
 
+import { TP_PARTNERS, TP_PARTNER_IDS, isTpShortLink, type TpPartner } from './partnerLinks';
+
 export type BookSource =
   | 'ignav'
   | 'letsfg'
@@ -97,7 +99,9 @@ export type BookSource =
   | 'safetywing'
   | 'vrbo'
   | 'bounce'
-  | 'rail'; // a railway's own site: no commission
+  | 'rail' // a railway's own site: no commission
+  | 'tourradar' // curated Share links only (lib/tourRadarLinks.ts)
+  | TpPartner; // Travelpayouts short links (lib/partnerLinks.ts)
 
 export const VIATOR_AFFILIATE_PID = 'P00333805';
 
@@ -135,6 +139,8 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   vrbo: 'Vrbo',
   bounce: 'Bounce',
   rail: 'the railway',
+  tourradar: 'TourRadar',
+  ...(Object.fromEntries(TP_PARTNER_IDS.map((id) => [id, TP_PARTNERS[id].name])) as Record<TpPartner, string>),
 };
 
 // Public affiliate configuration. Every field is optional; unset
@@ -221,8 +227,11 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
     case 'prioritypass':
     case 'aviasales':
       return Boolean(clean(config.travelpayoutsMarker)) || (source === 'aviasales' && isLinkTemplate(config.aviasalesTemplate));
+    case 'tourradar':
+      return true; // curated Share links only, each with the partner utm_source
     default:
-      return false;
+      // The Travelpayouts short links carry their tracking in the link itself.
+      return (TP_PARTNER_IDS as string[]).includes(source) && isTpShortLink(TP_PARTNERS[source as TpPartner].url);
   }
 }
 

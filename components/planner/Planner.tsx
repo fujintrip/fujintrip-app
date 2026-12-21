@@ -6,6 +6,7 @@
 // trip bar above the box holds the route, the steps, the total and the
 // next action, and opens the whole trip at any time. The conversation is
 // kept in this browser (localStorage).
+import { BOOK_MENU } from '../../lib/siteMenu';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -219,7 +220,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     abortRef.current?.abort();
     fetch(`/api/trips/${id}/reuse`, { method: 'POST' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { plan?: unknown; rootId?: string | null; ownId?: string; visibility?: 'private' | 'public' } | null) => {
+      .then((j: { plan?: unknown; rootId?: string | null; ownId?: string; visibility?: 'private' | 'public'; ownerPrivate?: boolean; checkedOn?: string } | null) => {
         const plan = j?.plan ? sanitizeTrip(j.plan) : null;
         if (!plan) return;
         const msgId = uid();
@@ -229,9 +230,10 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         setActivities({});
         setEvidence(EMPTY_EVIDENCE);
         setOffer(null);
-        // Nothing of the trip that was open comes along. The traveler's own
-        // saved trip brings back its own picks; a reused one starts with none.
-        const mine = j?.ownId ? plan.chosen ?? [] : [];
+        // Nothing of the trip that was open comes along. Their own saved trip
+        // and a library trip both come with their picks (a library trip's
+        // without its flights, prices as estimates); no AI call is made.
+        const mine = plan.chosen ?? [];
         choicesRef.current = mine;
         setChoices(mine);
         setHistory({});
@@ -243,7 +245,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         setPlanShown(true);
         setTripAt(msgId);
         if (j?.ownId) {
-          setSave({ id: j.ownId, visibility: j.visibility ?? 'private', forkedFrom: j.rootId ?? null, consent: j.visibility === 'public' });
+          setSave({ id: j.ownId, visibility: j.visibility ?? 'private', forkedFrom: j.rootId ?? null, ownerPrivate: j.ownerPrivate === true });
           setMessages([{ id: msgId, role: 'assistant', content: `Your saved trip **${plan.title}** is open. What would you like to change?` }]);
           return;
         }
@@ -252,7 +254,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           {
             id: msgId,
             role: 'assistant',
-            content: `Here's **${plan.title}** from the FujinTrip library — a plan another traveler used, now yours to change for free.\n\nTell me your dates, where you're flying from and anything you'd like different, and I'll tailor it and check live prices.`,
+            content: `Here's **${plan.title}** from the FujinTrip library — a plan another traveler made, now yours to change for free.${mine.length ? `\n\nIts picks came along. Their prices are estimates from ${j?.checkedOn ?? 'when it was planned'}, not live.` : ''}\n\nTell me your dates, where you're flying from and anything you'd like different, and I'll tailor it and check live prices.`,
           },
         ]);
       })
@@ -278,8 +280,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           setStays(saved.stays ?? {});
           setActivities(saved.activities && typeof saved.activities === 'object' ? saved.activities : {});
           setEvidence(saved.evidence ?? EMPTY_EVIDENCE);
-          // Shared by an older version without asking: private again until they say yes.
-          setSave(saved.save ? { ...saved.save, ...(saved.save.consent === true ? {} : { visibility: 'private' as const }) } : NEW_SAVE);
+          setSave(saved.save ?? NEW_SAVE);
           setOffer(saved.offer ?? null);
           setTripAt(saved.tripAt ?? null);
           choicesRef.current = kept;
@@ -305,6 +306,18 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     if (reuseId && /^[A-Za-z0-9_-]{6,40}$/.test(reuseId)) {
       window.history.replaceState(null, '', '/');
       openLibraryTrip(reuseId);
+      // "Remix in chat": the box is ready for what they want different.
+      if (params.get('remix') === '1') {
+        setInput('Make this plan mine: ');
+        setTimeout(() => inputRef.current?.focus(), 300);
+      }
+    }
+    // A category page's search ("Trains from Rome to Florence"): /?q=… fills
+    // the box; nothing is sent until the traveler taps send (no AI spent).
+    const q = (params.get('q') ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (q && !reuseId) {
+      window.history.replaceState(null, '', '/');
+      setInput(q);
     }
     // A trip that has ended and hasn't been reviewed yet.
     fetch('/api/trips')
@@ -336,11 +349,19 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   // pick, swap and undo, also those made without a reply from Fujin.
   useEffect(() => {
     if (!loaded.current || busy || !trip || !save.id) return;
-    const body = JSON.stringify({ id: save.id, plan: { ...trip, chosen: choices }, visibility: save.visibility, forkedFrom: save.forkedFrom });
+    // 'auto': the server keeps the traveler's word on sharing and shares a finished plan.
+    const body = JSON.stringify({ id: save.id, plan: { ...trip, chosen: choices }, share: 'auto', forkedFrom: save.forkedFrom });
     if (body === synced.current || (!choices.length && !synced.current)) return;
     const t = setTimeout(() => {
       synced.current = body;
-      fetch('/api/trips', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => {});
+      fetch('/api/trips', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: { trip?: { id: string; visibility: 'private' | 'public'; ownerPrivate?: boolean } } | null) => {
+          // A finished plan goes public here; the bar says so at once.
+          const t = j?.trip;
+          if (t) setSave((v) => (v.id === t.id && v.visibility === t.visibility && Boolean(v.ownerPrivate) === Boolean(t.ownerPrivate) ? v : { ...v, id: t.id, visibility: t.visibility, ownerPrivate: t.ownerPrivate === true }));
+        })
+        .catch(() => {});
     }, 500);
     return () => clearTimeout(t);
   }, [busy, trip, save, choices]);
@@ -457,7 +478,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
             messages: apiHistory,
             trip: trip ? { ...trip, chosen: choicesRef.current } : null,
             choices: choicesRef.current,
-            save,
+            save: { id: save.id, share: 'auto', forkedFrom: save.forkedFrom },
           }),
           signal: ctrl.signal,
         });
@@ -594,7 +615,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                 setEvidence((prev) => ({ ...prev, videos: ev.result as VideosResult }));
                 break;
               case 'saved':
-                setSave((prev) => ({ ...prev, id: String(ev.id), visibility: ev.visibility === 'public' ? 'public' : 'private' }));
+                setSave((prev) => ({ ...prev, id: String(ev.id), visibility: ev.visibility === 'public' ? 'public' : 'private', ownerPrivate: ev.ownerPrivate === true }));
                 break;
               case 'error':
                 patchLast((m) => ({
@@ -936,7 +957,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const downloadPdf = async () => {
     const id = save.id;
     if (!id || !trip) return setSheet('trip');
-    const body = JSON.stringify({ id, plan: { ...trip, chosen: choicesRef.current }, visibility: save.visibility, forkedFrom: save.forkedFrom });
+    const body = JSON.stringify({ id, plan: { ...trip, chosen: choicesRef.current }, share: 'auto', forkedFrom: save.forkedFrom });
     synced.current = body;
     const saved = await fetch('/api/trips', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const at: string = saved?.trip?.id ?? id;
@@ -1052,6 +1073,15 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
             Fujin<b>Trip</b>
           </span>
         </Link>
+        {empty && (
+          <nav className={s.bookMenu} aria-label="Book by category">
+            {BOOK_MENU.filter((m) => m.href !== '/trips').map((m) => (
+              <Link key={m.href} href={m.href}>
+                {m.label}
+              </Link>
+            ))}
+          </nav>
+        )}
         <div className={s.headerActions}>
           {!empty && (
             <button type="button" className={s.textBtn} onClick={reset}>

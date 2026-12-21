@@ -175,7 +175,7 @@ test('no duplicated user messages; the whole plan shows (no locked days that the
   assert.match(p, /lastTwo\[0\]\.content\.trim\(\) === text && \(Boolean\(lastTwo\[1\]\.error\) \|\| !lastTwo\[1\]\.content\.trim\(\)\)/);
   assert.ok(!p.includes('isDayLocked'), 'no day locking');
   assert.ok(!p.includes('Unlock day'), 'no unlock card');
-  assert.match(p, /const NEW_SAVE: SaveInfo = \{ id: null, visibility: 'private', forkedFrom: null \};/, 'a plan is private until its traveler shares it');
+  assert.match(p, /const NEW_SAVE: SaveInfo = \{ id: null, visibility: 'private', forkedFrom: null \};/, 'a plan is private while it is built (hybrid, Dec 20)');
 });
 
 // ---- photos and ratings for cards -------------------------------------------------
@@ -331,11 +331,12 @@ test('shared trip page: the same bookable lines + food + PDF download; public pl
   assert.match(route, /isOwner \? trip\.plan : publicPlan\(trip\.plan\)/, 'others get the public version');
 });
 
-test('library: honest hero when empty (no "real trips" claim); a new plan is public only after the traveler said yes', () => {
+test('library: honest hero when empty (no "real trips" claim); a plan is public only once finished, unless kept private', () => {
   const page = src('../app/trips/page.tsx');
   assert.match(page, /tab === 'library' && destinations\.length === 0 \?/);
   assert.match(page, /<h1>Trip library<\/h1>/);
-  assert.match(src('../app/api/planner/route.ts'), /visibility: saveIn\.visibility === 'public' && saveIn\.consent === true \? \('public' as const\) : \('private' as const\)/);
+  assert.match(src('../app/api/planner/route.ts'), /share: shareRequestOf\(saveIn\.share\)/);
+  assert.match(src('../app/api/planner/route.ts'), /await saveShared\(/);
 });
 
 // ---- no setup text, phantom counts or endless spinners -------------------------------------

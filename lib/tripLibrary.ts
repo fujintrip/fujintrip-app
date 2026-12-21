@@ -13,6 +13,9 @@
 //    numbers, and a sensible length. An admin can hide any review.
 //  - Published trips never carry names or contact details: only the
 //    display name the traveler chose, or "A FujinTrip traveler".
+import { openDays } from './dayPlan';
+import { nextStep } from './offerGuard';
+import { scrubPlan } from './privacy';
 import { chosenTotal, sanitizeTrip, type TripPlan } from './tripPlan';
 
 export const VISIBILITY = ['private', 'public'] as const;
@@ -57,6 +60,8 @@ export type TripReview = {
 // Public card for the library list: no owner id, no raw plan.
 export type LibraryCard = {
   id: string;
+  /** The public page: /trips/rome-5-days-<id>. */
+  path: string;
   title: string;
   summary: string;
   cities: string[];
@@ -108,17 +113,17 @@ export function cleanDisplayName(v: unknown): string {
   return name;
 }
 
-export function shownAuthor(name: string): string {
-  return name || 'A FujinTrip traveler';
+// Public pages never name anyone (owner, Dec 20, 2026): a display name is
+// kept with the trip for its owner, never shown to others.
+export function shownAuthor(_name: string): string {
+  return 'A FujinTrip traveler';
 }
 
 // The copy of a plan that goes public: the departure city is the only
 // personal detail in a plan, so it is dropped. Everything else is the
 // itinerary itself.
 export function publicPlan(plan: TripPlan): TripPlan {
-  // Diet and budget are the traveler's own business, like their start city.
-  const { dietary: _diet, budgetUsd: _budget, airports, ...rest } = plan;
-  return { ...rest, origin: null, ...(airports?.to ? { airports: { from: null, to: airports.to } } : {}) };
+  return scrubPlan(plan);
 }
 
 // ---- reviews ----------------------------------------------------------
@@ -192,12 +197,14 @@ export function reviewStats(reviews: TripReview[]): ReviewStats {
 // ---- library cards ----------------------------------------------------
 
 export function libraryCard(trip: StoredTrip, reviews: TripReview[]): LibraryCard {
-  const p = trip.plan;
+  // Cards are public: the scrubbed copy only (lib/privacy.ts).
+  const p = publicPlan(trip.plan);
   const stats = reviewStats(reviews);
   const cities = Array.from(new Set([...p.stops.map((s) => s.city), ...p.days.map((d) => d.city)].filter(Boolean)));
   const countries = Array.from(new Set(p.stops.map((s) => s.country).filter(Boolean)));
   return {
     id: trip.id,
+    path: tripPath(trip.id, p),
     title: p.title,
     summary: p.summary,
     cities: cities.slice(0, 8),
@@ -219,7 +226,7 @@ export function libraryCard(trip: StoredTrip, reviews: TripReview[]): LibraryCar
 
 // Lower-case words a trip can be found by: cities, countries, title.
 export function searchTerms(plan: TripPlan): string {
-  return [plan.title, ...plan.stops.map((s) => `${s.city} ${s.country}`), ...plan.days.map((d) => d.city)]
+  return [scrubPlan(plan).title, ...plan.stops.map((s) => `${s.city} ${s.country}`), ...plan.days.map((d) => d.city)]
     .join(' ')
     .toLowerCase()
     .replace(/\s+/g, ' ')
@@ -266,8 +273,10 @@ export function rankCards(cards: LibraryCard[]): LibraryCard[] {
 
 // What the AI planner reads about earlier travelers' trips: the shape
 // of the plan plus their reviews, short. Names are never included.
-export function communityEvidence(trip: StoredTrip, reviews: TripReview[]): Record<string, unknown> {
+export function communityEvidence(stored: StoredTrip, reviews: TripReview[]): Record<string, unknown> {
   const stats = reviewStats(reviews);
+  // What the model reads about another traveler's trip is the public copy.
+  const trip = { ...stored, plan: publicPlan(stored.plan) };
   return {
     id: trip.id,
     title: trip.plan.title,
@@ -365,4 +374,112 @@ export function countDestinations(plans: TripPlan[]): DestinationCount[] {
     }
   }
   return Array.from(map.values()).sort((a, b) => b.count - a.count || a.city.localeCompare(b.city));
+}
+
+// ---- hybrid publishing (owner, Dec 20, 2026) ---------------------------
+// A plan stays private while it is being built in chat. Once every step
+// and every day is decided it goes to the public library, anonymously
+// (see lib/privacy.ts), unless its traveler said keep it private. They
+// can make it private or delete it at any time.
+
+/** What the traveler asked for: 'auto' (share when finished), 'private' (never), 'public' (share, when finished). */
+export type ShareRequest = 'auto' | 'private' | 'public';
+
+export function shareRequestOf(v: unknown): ShareRequest {
+  return v === 'private' || v === 'public' ? v : 'auto';
+}
+
+/** Every step and every day decided: the plan is finished. */
+export function planComplete(plan: TripPlan): boolean {
+  const chosen = plan.chosen ?? [];
+  return chosen.length > 0 && plan.days.length > 0 && nextStep(chosen, plan) === null && openDays(plan, chosen).length === 0;
+}
+
+/**
+ * The stored plan and its visibility. 'auto' keeps the traveler's earlier
+ * word (a plan they made private stays private, from any device).
+ */
+export function decideSharing(
+  req: ShareRequest,
+  plan: TripPlan,
+  before: { plan: TripPlan; visibility: Visibility } | null,
+  forked = false
+): { plan: TripPlan; visibility: Visibility } {
+  const ownerPrivate = req === 'private' ? true : req === 'public' ? false : Boolean(before?.plan.ownerPrivate);
+  const { ownerPrivate: _was, ...rest } = plan;
+  const next: TripPlan = ownerPrivate ? { ...rest, ownerPrivate: true } : rest;
+  // A copy of someone else's library plan is not listed a second time on
+  // its own; its traveler can still share it (and once shared it stays so).
+  const wants = req === 'public' || !forked || before?.visibility === 'public';
+  return { plan: next, visibility: !ownerPrivate && wants && planComplete(plan) ? 'public' : 'private' };
+}
+
+// ---- stable public addresses -----------------------------------------
+// /trips/rome-5-days-<id>: readable words for search engines and people,
+// the 11-character id at the end is what is looked up. The words come
+// from the public plan only (cities and length), never from the title the
+// traveler or model wrote.
+
+export function tripSlug(plan: Pick<TripPlan, 'stops' | 'days'>): string {
+  const cities = [...new Set(plan.stops.map((s) => s.city))].slice(0, 3);
+  const words = `${cities.join(' ')} ${plan.days.length} day${plan.days.length === 1 ? '' : 's'}`;
+  return words
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 70);
+}
+
+/** The public path of a trip. */
+export function tripPath(id: string, plan?: Pick<TripPlan, 'stops' | 'days'> | null): string {
+  const slug = plan ? tripSlug(plan) : '';
+  return `/trips/${slug ? `${slug}-` : ''}${id}`;
+}
+
+/** The trip id inside a /trips/ address: the whole segment, or its last 11 characters after a dash. */
+export function idFromSlug(segment: string): string | null {
+  const m = segment.length > 12 ? /-([A-Za-z0-9_-]{11})$/.exec(segment) : null;
+  if (m) return m[1];
+  return isTripId(segment) ? segment : null;
+}
+
+/**
+ * Someone else's public plan, ready to make your own in the planner: the
+ * scrubbed plan with its picks. Their flights (from their home, on their
+ * dates) are left out; a live price becomes an estimate from the day it
+ * was seen, until the planner checks it again for the new traveler.
+ */
+export function reusePlan(plan: TripPlan): TripPlan {
+  const pub = publicPlan(plan);
+  const chosen = (pub.chosen ?? [])
+    .filter((c) => c.step !== 'flights')
+    .map((c) => (c.priceKind === 'live' ? { ...c, priceKind: 'estimate' as const } : c));
+  return { ...pub, chosen };
+}
+
+// ---- library filters (Dec 20, 2026) -------------------------------------
+export const DAY_RANGES = { short: [1, 3], week: [4, 7], two: [8, 14], long: [15, 99] } as const;
+export type DayRange = keyof typeof DAY_RANGES;
+export type CardFilter = { days?: DayRange | null; budget?: string | null };
+
+export function parseCardFilter(params: URLSearchParams): CardFilter {
+  const d = params.get('days');
+  const b = params.get('budget');
+  return {
+    days: d && d in DAY_RANGES ? (d as DayRange) : null,
+    budget: b && ['budget', 'mid', 'luxury'].includes(b) ? b : null,
+  };
+}
+
+/** Library cards that fit the length and budget asked for. */
+export function filterCards(cards: LibraryCard[], f: CardFilter): LibraryCard[] {
+  return cards.filter((c) => {
+    if (f.days) {
+      const [lo, hi] = DAY_RANGES[f.days];
+      if (c.days < lo || c.days > hi) return false;
+    }
+    return !f.budget || c.budget === f.budget;
+  });
 }
