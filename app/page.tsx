@@ -4,6 +4,7 @@ import Home from '../components/home/Home';
 import { featuredPackages } from '../lib/packages';
 import { listPublicTrips, reviewsForRoots } from '../lib/tripStore';
 import { libraryCard, sortCards } from '../lib/tripLibrary';
+import { planLinkRequest } from '../lib/planLink';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,8 @@ const PLANNER_PARAMS = ['q', 'reuse', 'pdf', 'remix'];
 
 export default async function HomePage({ searchParams }: { searchParams?: Record<string, string | string[] | undefined> }) {
   const params = searchParams ?? {};
+  const planAsk = planLinkRequest(params);
+  if (planAsk) redirect(`/planner?q=${encodeURIComponent(planAsk)}`);
   if (PLANNER_PARAMS.some((k) => params[k] !== undefined)) {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) for (const one of Array.isArray(v) ? v : v === undefined ? [] : [v]) qs.append(k, one);

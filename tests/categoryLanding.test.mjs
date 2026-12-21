@@ -171,8 +171,9 @@ test('landing: rows are legs where the planner breaks one out, full-trip elsewhe
 });
 
 test('landing: homepage links to the landing pages', () => {
-  const app = read('components/FujinApp.tsx');
-  assert.ok(app.includes('categoryRouteFor(t.id)'), 'footer Book column links landing pages');
+  // The one site footer (Dec 21, 2026) links every booking page from the menu.
+  assert.ok(read('components/FujinApp.tsx').includes('<SiteFooter>'), 'the search page uses the site footer');
+  assert.ok(read('components/site/SiteFooter.tsx').includes('BOOK_MENU.map'), 'footer Book column links landing pages');
   const results = read('components/SearchResults.tsx');
   assert.ok(results.includes('categoryRouteFor(query.tab)'), 'per-tab results link their landing page');
   assert.ok(results.includes('See the {label} page →'));

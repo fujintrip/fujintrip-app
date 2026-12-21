@@ -2,22 +2,6 @@
 .page { min-height: 100vh; background: var(--surface); color: var(--ink); }
 .wrap { max-width: var(--wrap-max, 1200px); margin: 0 auto; padding: 0 20px; }
 
-/* Header: logo, categories, account, the AI Planner button. */
-.header { position: sticky; top: 0; z-index: 30; background: var(--card); border-bottom: 1px solid var(--line); }
-.headerRow { max-width: var(--wrap-max, 1200px); margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 18px; }
-.logo { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); font: 800 20px/1 var(--font-display), system-ui; letter-spacing: -0.02em; flex: 0 0 auto; }
-.logo b { color: var(--brand); font-weight: 800; }
-.logoMark { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--ink); color: var(--card); font-size: 17px; }
-.nav { display: flex; gap: 2px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.nav::-webkit-scrollbar { display: none; }
-.nav a, .navRow a { text-decoration: none; color: var(--ink); font-weight: 600; font-size: 14px; padding: 8px 11px; border-radius: 999px; white-space: nowrap; }
-.nav a:hover, .navRow a:hover { background: var(--accent-soft); color: var(--accent-ink); }
-.headerEnd { display: flex; align-items: center; gap: 14px; flex: 0 0 auto; font-size: 14px; }
-.myTrips { text-decoration: none; font-weight: 600; color: var(--ink); white-space: nowrap; }
-.aiButton { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; white-space: nowrap; color: #fff; font-weight: 700; font-size: 14px; padding: 10px 18px; border-radius: 999px; background: linear-gradient(135deg, #0066cc, #6d3fd8); box-shadow: 0 4px 14px rgba(77, 63, 216, 0.28); }
-.aiButton:hover { filter: brightness(1.08); }
-.navRow { display: none; }
-
 /* Hero: headline, the tabbed search card, the AI strip. */
 .hero { padding: 40px 0 28px; background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 100%); }
 .hero h1 { font: 800 clamp(30px, 4.4vw, 46px)/1.1 var(--font-display), system-ui; letter-spacing: -0.03em; margin: 0 0 8px; }
@@ -40,7 +24,7 @@
 .formNote a { color: var(--link); }
 
 .aiStrip { display: flex; align-items: center; gap: 10px; margin-top: 14px; background: var(--card); border: 1.5px solid transparent; border-radius: 999px; padding: 6px 6px 6px 8px; background-image: linear-gradient(var(--card), var(--card)), linear-gradient(135deg, #0066cc, #6d3fd8); background-origin: border-box; background-clip: padding-box, border-box; }
-.aiBadge { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #0066cc, #6d3fd8); padding: 6px 10px; border-radius: 999px; }
+.aiBadge { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #0066cc, #6d3fd8); padding: 6px 10px; border-radius: 999px; }
 .aiStrip input { flex: 1 1 auto; border: 0; background: transparent; padding: 10px 6px; font-size: 15px; min-width: 0; }
 .aiStrip input:focus-visible { outline: none; }
 .aiStrip:focus-within { box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -84,25 +68,11 @@
 /* AI band near the end. */
 .aiBand { margin: 44px 0 8px; padding: 26px 28px; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; border-radius: var(--r-lg); color: #fff; background: linear-gradient(135deg, #0b3d91, #5a2fc2); }
 .aiBand p { margin: 6px 0 0; max-width: 640px; color: #e6e9ff; }
-.aiButtonLg { background: #fff; color: #2b1d7a; font-weight: 800; text-decoration: none; padding: 13px 22px; border-radius: 999px; white-space: nowrap; }
+.aiButtonLg { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: #2b1d7a; font-weight: 800; text-decoration: none; padding: 13px 22px; border-radius: 999px; white-space: nowrap; }
 
-.footer { margin-top: 48px; border-top: 1px solid var(--line); background: var(--card); padding: 24px 0 36px; font-size: 13.5px; color: var(--muted); }
-.footer nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 10px; }
-.footer a { color: var(--ink); text-decoration: none; font-weight: 600; }
 
 /* Phone and small tablet. */
-@media (max-width: 1080px) {
-  .nav { display: none; }
-  .headerRow { justify-content: space-between; }
-  .navRow { display: flex; gap: 2px; overflow-x: auto; padding: 6px 12px 8px; scrollbar-width: none; background: var(--card); border-bottom: 1px solid var(--line); }
-  .navRow::-webkit-scrollbar { display: none; }
-}
 @media (max-width: 640px) {
-  .headerRow { padding: 8px 12px; gap: 8px; }
-  .logo { font-size: 18px; }
-  .myTrips { display: none; }
-  .headerEnd { gap: 8px; font-size: 13px; }
-  .aiButton { padding: 9px 12px; font-size: 13px; }
   .hero { padding: 24px 0 18px; }
   .wrap { padding: 0 14px; }
   .panel { padding: 8px; }

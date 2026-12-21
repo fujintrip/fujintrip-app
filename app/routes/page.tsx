@@ -2,7 +2,8 @@
 // data-backed A-to-B page, grouped by trip, so crawlers and
 // travellers reach each route page in one hop. Static; the list is
 // exactly lib/routePages.ts allRoutePages(), nothing more.
-import { AccountButton } from '../../components/AccountGate';
+import SiteTop from '../../components/site/SiteTop';
+import SiteFooter from '../../components/site/SiteFooter';
 import type { Metadata } from 'next';
 import { SITE_URL, allRoutePages } from '../../lib/routePages';
 
@@ -23,17 +24,7 @@ export default function RoutesIndexPage() {
   }
   return (
     <div>
-      <header>
-        <div className="wrap topbar">
-          <div>
-            <div className="logo">
-              Fujin<span>Trip</span>
-            </div>
-            <div className="tag">Ride the wind. Pay less. · fujintrip.com</div>
-          </div>
-          <AccountButton />
-        </div>
-      </header>
+      <SiteTop />
       <main className="route-page">
         <p className="route-eyebrow">Routes</p>
         <h1 className="route-title">Ways to travel between cities</h1>
@@ -57,17 +48,7 @@ export default function RoutesIndexPage() {
           </section>
         ))}
       </main>
-      <footer>
-        <div className="wrap">
-          <p>
-            <strong>FujinTrip</strong> — Ride the wind. Pay less. Named for Fujin, Japan’s wind
-            god.
-          </p>
-          <p>
-            <a href="/">Back to FujinTrip</a> · <a href="/privacy">Privacy Policy</a>
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

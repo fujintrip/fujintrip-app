@@ -1,5 +1,6 @@
 // Travelers' reels — the feed page (community round, design §6).
-import { AccountButton } from '../../components/AccountGate';
+import SiteTop from '../../components/site/SiteTop';
+import SiteFooter from '../../components/site/SiteFooter';
 import type { Metadata } from 'next';
 import ReelsFeed from '../../components/ReelsFeed';
 
@@ -10,16 +11,9 @@ export const metadata: Metadata = {
 
 export default function ReelsPage() {
   return (
+<>
+    <SiteTop />
     <div className="wrap" style={{ paddingTop: 24, paddingBottom: 48 }}>
-      <header style={{ marginBottom: 16 }}>
-        <span style={{ float: 'right' }}>
-          <AccountButton />
-        </span>
-        <div className="logo">
-          Fujin<span>Trip</span>
-        </div>
-        <p className="plan-muted">Ride the wind. Pay less. Travel globally, act locally.</p>
-      </header>
       <h1 style={{ fontSize: 28 }}>Travelers&apos; reels</h1>
       <p className="plan-muted">
         Photos and short reels from travelers who took the trip — not a review site, not a forum: posts from trips, attached to the trip they
@@ -28,8 +22,10 @@ export default function ReelsPage() {
       <ReelsFeed />
       <p style={{ marginTop: 24 }}>
         <a href="/community">Visit the Community →</a>{' '}
-        <a href="/">← Back to FujinTrip — plan a trip</a>
+        <a href="/planner">Plan a trip with Fujin AI →</a>
       </p>
     </div>
+    <SiteFooter />
+    </>
   );
 }

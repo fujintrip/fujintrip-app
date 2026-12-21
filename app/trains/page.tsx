@@ -21,6 +21,7 @@ export default function TrainsPage() {
   const omio = linkCarriesTracking('omio', config) ? (config.slots?.OMIO_AFFILIATE_LINK ?? '').trim() : '';
   return (
     <SimpleCategory
+      active="/trains"
       title="Trains"
       intro="Tell Fujin where you go and it plans the trains between your cities: the real line, about how long it takes, and the railway's own site to book it. Train fares are estimates until you see them on the booking site."
       placeholder="Where are you going by train?"

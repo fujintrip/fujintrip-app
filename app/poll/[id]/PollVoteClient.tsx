@@ -3,7 +3,8 @@
 // device: the voter token is a random id in this browser, not a
 // verified identity — the copy says so plainly.
 'use client';
-import { AccountButton } from '../../../components/AccountGate';
+import SiteTop from '../../../components/site/SiteTop';
+import SiteFooter from '../../../components/site/SiteFooter';
 import { useEffect, useState } from 'react';
 import type { PublicPoll } from '../../../lib/poll';
 
@@ -83,16 +84,10 @@ export default function PollVoteClient({ initial }: { initial: PublicPoll }) {
   };
 
   return (
+<>
+    <SiteTop />
     <div className="wrap" style={{ paddingTop: 24, paddingBottom: 48, maxWidth: 640 }}>
-      <header style={{ marginBottom: 16 }}>
-        <span style={{ float: 'right' }}>
-          <AccountButton />
-        </span>
-        <div className="logo">
-          Fujin<span>Trip</span>
-        </div>
-        <p className="plan-muted">A group vote on a trip plan — no account needed.</p>
-      </header>
+      <p className="plan-muted">A group vote on a trip plan — no account needed.</p>
       <h1 style={{ fontSize: 26 }}>{poll.question}</h1>
       {poll.context && <p className="plan-muted">{poll.context}</p>}
 
@@ -144,10 +139,12 @@ export default function PollVoteClient({ initial }: { initial: PublicPoll }) {
         </p>
       )}
       <p style={{ marginTop: 20 }}>
-        <a className="hero-cta" href="/">
+        <a className="hero-cta" href="/planner">
           Plan your own trip with Fujin AI
         </a>
       </p>
     </div>
+    <SiteFooter />
+    </>
   );
 }

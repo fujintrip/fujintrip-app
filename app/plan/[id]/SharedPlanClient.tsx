@@ -5,7 +5,8 @@
 // offline from here on. A "Plan this trip" link takes the traveler to
 // the homepage chat with the destination pre-seeded.
 'use client';
-import { AccountButton } from '../../../components/AccountGate';
+import SiteTop from '../../../components/site/SiteTop';
+import SiteFooter from '../../../components/site/SiteFooter';
 import { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { offlineKeyFor, parseTripCard } from '../../../lib/today';
@@ -33,16 +34,10 @@ export default function SharedPlanClient({
   }, [cardJson]);
   if (!card) return <p style={{ padding: 24 }}>This plan could not be read.</p>;
   return (
+<>
+    <SiteTop />
     <div className="wrap" style={{ paddingTop: 24, paddingBottom: 48 }}>
-      <header style={{ marginBottom: 16 }}>
-        <span style={{ float: 'right' }}>
-          <AccountButton />
-        </span>
-        <div className="logo">
-          Fujin<span>Trip</span>
-        </div>
-        <p className="plan-muted">A shared plan — a copy. The traveler&apos;s own edits stay on their device.</p>
-      </header>
+      <p className="plan-muted">A shared plan — a copy. The traveler&apos;s own edits stay on their device.</p>
       <h1 style={{ fontSize: 28 }}>
         {snapshot.days}-day {snapshot.destination} trip
       </h1>
@@ -69,5 +64,7 @@ export default function SharedPlanClient({
       </div>
       <p className="notice">Prices are planning estimates, not live quotes. No account needed to view this plan.</p>
     </div>
+    <SiteFooter />
+    </>
   );
 }

@@ -6,14 +6,15 @@
 // sourced Skyscanner price drops and partner links labelled exactly
 // "Search on <brand>". Ready-plan prices are the planner's estimates and
 // say so. Ad slots render nothing until AdSense IDs are set.
+import { Sparkles } from 'lucide-react';
 import Link from 'next/link';
-import { AccountButton } from '../AccountGate';
+import SiteTop from '../site/SiteTop';
+import SiteFooter from '../site/SiteFooter';
 import AdSlot from '../AdSlot';
 import HeroSearch from './HeroSearch';
 import { PartnerStrip, PackageTours } from '../partners/PartnerStrip';
 import type { ReadyTrip } from '../planner/Discover';
 import { photoCredit } from '../../lib/photoCredit';
-import { BOOK_MENU } from '../../lib/siteMenu';
 import { CITY_PHOTOS } from '../../lib/data';
 import { PRICE_DROPS, priceDropsSourceLabel } from '../../lib/priceDrops';
 import { formatUsd } from '../../lib/tripPlan';
@@ -46,51 +47,10 @@ function Photo({ src, alt }: { src: string | null | undefined; alt: string }) {
   );
 }
 
-function Header() {
-  return (
-    <>
-    <header className={s.header}>
-      <div className={s.headerRow}>
-        <Link href="/" className={s.logo} aria-label="FujinTrip home">
-          <span className={s.logoMark}>風</span>
-          <span>
-            Fujin<b>Trip</b>
-          </span>
-        </Link>
-        <nav className={s.nav} aria-label="Book by category">
-          {BOOK_MENU.map((m) => (
-            <Link key={m.href} href={m.href}>
-              {m.label}
-            </Link>
-          ))}
-        </nav>
-        <div className={s.headerEnd}>
-          <Link href="/trips?tab=mine" className={s.myTrips}>
-            My trips
-          </Link>
-          <AccountButton />
-          <Link href="/planner" className={s.aiButton} data-cta="ai-planner">
-            <span aria-hidden="true">✦</span> AI Planner
-          </Link>
-        </div>
-      </div>
-    </header>
-      {/* Phone: the categories as their own row under the header, scrolling sideways. */}
-      <nav className={s.navRow} aria-label="Book by category, phone">
-        {BOOK_MENU.map((m) => (
-          <Link key={m.href} href={m.href}>
-            {m.label}
-          </Link>
-        ))}
-      </nav>
-    </>
-  );
-}
-
 export default function Home({ packages, shared }: { packages: ReadyTrip[]; shared: LibraryCard[] }) {
   return (
     <div className={s.page}>
-      <Header />
+      <SiteTop active="/" />
       <main>
         <section className={s.hero} aria-label="Search">
           <div className={s.wrap}>
@@ -98,7 +58,9 @@ export default function Home({ packages, shared }: { packages: ReadyTrip[]; shar
             <p className={s.heroLead}>Search flights, stays, cars, cruises and things to do, or let Fujin AI plan the whole trip.</p>
             <HeroSearch />
             <form action="/planner" method="get" className={s.aiStrip} role="search" aria-label="Plan with Fujin AI">
-              <span className={s.aiBadge}>✦ Fujin AI</span>
+              <span className={s.aiBadge}>
+                <Sparkles size={13} aria-hidden /> Fujin AI
+              </span>
               <input name="q" type="search" required maxLength={300} placeholder="Describe your trip: “10 days in Japan in April, two adults, mid budget”" aria-label="Describe your trip to Fujin AI" />
               <button type="submit" className={s.aiGo}>
                 Plan my trip
@@ -206,27 +168,14 @@ export default function Home({ packages, shared }: { packages: ReadyTrip[]; shar
               <p>Flights, stays, getting around and every day, with Cheapest, Best value and Premium options, live prices where we have them, and a PDF to take with you.</p>
             </div>
             <Link href="/planner" className={s.aiButtonLg}>
-              ✦ Open the AI Planner
+              <Sparkles size={16} aria-hidden /> Open the AI Planner
             </Link>
           </section>
 
           <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_HOME_FOOTER ?? ''} envName="NEXT_PUBLIC_ADSENSE_SLOT_HOME_FOOTER" />
         </div>
       </main>
-      <footer className={s.footer}>
-        <div className={s.wrap}>
-          <nav aria-label="About FujinTrip">
-            <Link href="/about">About</Link>
-            <Link href="/faq">FAQ</Link>
-            <Link href="/contact">Contact</Link>
-            <Link href="/privacy">Privacy</Link>
-            <Link href="/routes">Routes</Link>
-            <Link href="/community">Community</Link>
-            <Link href="/search">Classic search</Link>
-          </nav>
-          <p>You book and pay on each partner&apos;s site. FujinTrip may earn a commission on partner links; it costs you nothing extra.</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

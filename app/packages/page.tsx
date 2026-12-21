@@ -24,6 +24,7 @@ export default async function PackagesPage() {
   const cards = sortCards(trips.map((t) => libraryCard(t, reviews.get(t.id) ?? [])), 'top').slice(0, 9);
   return (
     <SimpleCategory
+      active="/packages"
       title="Packages and ready-made trips"
       intro="A guided tour with one operator, or a day-by-day plan another traveler finished. Open a plan and make it yours: your dates, your city, live prices."
       placeholder="Where would you like a ready-made trip?"

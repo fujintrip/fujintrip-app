@@ -1,6 +1,7 @@
 // Trip library (Dec 12, 2026): trips earlier travelers planned with
 // Fujin AI, took, and chose to share — free to reuse, ranked by their
 // post-trip reviews.
+import SiteFooter from '../../components/site/SiteFooter';
 import type { Metadata } from 'next';
 import LibraryHeader from '../../components/library/LibraryHeader';
 import TripLibrary from '../../components/library/TripLibrary';
@@ -58,6 +59,7 @@ export default async function TripsPage({ searchParams }: { searchParams: { tab?
         )}
         <TripLibrary initialTab={tab} initialQuery={(searchParams.q ?? '').slice(0, 80)} />
       </div>
+      <SiteFooter />
     </div>
   );
 }

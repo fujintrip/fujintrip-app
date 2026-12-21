@@ -6,6 +6,7 @@
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import SiteHeader from '../../components/SiteHeader';
+import SiteFooter from '../../components/site/SiteFooter';
 import CheckoutFlow, { type CheckoutParams } from '../../components/CheckoutFlow';
 import { useTheme } from '../../lib/theme';
 
@@ -37,6 +38,7 @@ function CheckoutInner() {
       <main className="wrap">
         <CheckoutFlow params={paramsFromSearch(searchParams)} />
       </main>
+      <SiteFooter />
     </>
   );
 }

@@ -25,6 +25,7 @@ import ReelComposer from '../components/ReelComposer';
 import ShareMenu from '../components/ShareMenu';
 import { sharePathFor, shareTextFor } from '../lib/share';
 import SiteHeader from './SiteHeader';
+import SiteFooter from './site/SiteFooter';
 import SearchWidget from './SearchWidget';
 import SearchResults from './SearchResults';
 import PackagesSection, { TripOfTheWeekFeature } from './PackagesSection';
@@ -1256,94 +1257,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
       </main>
       )}
       {variant !== 'chat' && (
-      <footer>
-        <div className="wrap">
-          <div className="footer-cols">
-            <div className="footer-col">
-              <h3>Book</h3>
-              <ul>
-                {HOME_TABS.map((t) => (
-                  <li key={t.id}>
-                    {/* Category landing pages (Nov 25, 2026): the
-                        footer Book column links each category to its
-                        own landing page; the header nav still
-                        switches the hero widget tab in place. */}
-                    <a href={categoryRouteFor(t.id)}>{t.label}</a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="footer-col">
-              <h3>Company</h3>
-              <ul>
-                <li>
-                  <a href="/about">About</a>
-                </li>
-                <li>
-                  <a href="/community">Community</a>
-                </li>
-                <li>
-                  <a href="/contact">Contact</a>
-                </li>
-              </ul>
-            </div>
-            <div className="footer-col">
-              <h3>Help</h3>
-              <ul>
-                <li>
-                  <a href="/faq">FAQ</a>
-                </li>
-                <li>
-                  <a href="/faq#cancellation">Cancellation</a>
-                </li>
-                <li>
-                  <a href="/privacy">Privacy Policy</a>
-                </li>
-              </ul>
-            </div>
-            {/* Popular routes (Rome2rio lesson #4, Dec 9, 2026):
-                internal links to the static A-to-B route pages —
-                footer only, below the fold, so the first-viewport
-                budget is untouched. */}
-            <div className="footer-col">
-              <h3>Popular routes</h3>
-              <ul>
-                {popularRoutePages().map((p) => (
-                  <li key={p.slug}>
-                    <a href={`/routes/${p.slug}`}>
-                      {p.from} to {p.to}
-                    </a>
-                  </li>
-                ))}
-                <li>
-                  <a href="/routes">All routes</a>
-                </li>
-              </ul>
-            </div>
-            <div className="footer-col">
-              <h3>Account</h3>
-              <ul>
-                <li>
-                  <a href="/account">My Trips</a>
-                </li>
-                {/* Sign in (UX direction, Nov 19 2026 — P0-6): the
-                    link only renders once Clerk is configured — a
-                    dead "Sign in" that lands on "isn't set up yet"
-                    is worse than no link. The plan-PDF gate in
-                    FujinChat stays as-is. */}
-                {account.configured && (
-                  <li>
-                    <a href="/sign-in">Sign in</a>
-                  </li>
-                )}
-              </ul>
-            </div>
-          </div>
-          {/* Footer destinations (audit round, Nov 17, 2026 — gap
-              13): one link per destination, to its guide page. The
-              hub used to repeat all 7 category links under every
-              destination — 42 identical links — while the Book
-              column already links the 7 categories once. */}
+      <SiteFooter>
           <div className="footer-hub" aria-label="Top destinations">
             {discovery.slice(0, 6).map((d) => (
               <span key={d.key} className="footer-hub-dest">
@@ -1351,11 +1265,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
               </span>
             ))}
           </div>
-          <p><strong>FujinTrip</strong> — Ride the wind. Pay less. Travel globally, act locally.</p>
-          <p>No hidden margin on fares — the airline fare is passed through at cost. Our service fee is shown separately at checkout, so you always see fare + fee before you pay.</p>
-          <p>Fujin artwork: Ogata Korin, Wind God, c.1700 (public domain). Photo credits in the destination cards are from Unsplash / Wikimedia Commons.</p>
-        </div>
-      </footer>
+      </SiteFooter>
       )}
     </div>
   );

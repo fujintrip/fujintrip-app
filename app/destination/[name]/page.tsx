@@ -21,6 +21,7 @@ import { categoriesFor } from '../../../lib/tripCategories';
 import { useTheme } from '../../../lib/theme';
 import { searchHomeHref } from '../../../lib/landingNav';
 import SiteHeader from '../../../components/SiteHeader';
+import SiteFooter from '../../../components/site/SiteFooter';
 import { SafeImg } from '../../../components/FujinChat';
 
 const DiscoveryMap = dynamic(() => import('../../../components/DiscoveryMap'), {
@@ -71,8 +72,6 @@ export default function DestinationPage() {
       <SiteHeader
         theme={theme}
         onThemeToggle={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        onSelectCategory={(id) => router.push(searchHomeHref(`tab=${id}`))}
-        myTripsHref="/#mytrips"
       />
       <main className="wrap">
         {!info && !entry ? (
@@ -245,16 +244,7 @@ export default function DestinationPage() {
           </>
         )}
       </main>
-      <footer>
-        <div className="wrap">
-          <p>
-            <strong>FujinTrip</strong> — Ride the wind. Pay less. Named for Fujin, Japan’s wind god.
-          </p>
-          <p>
-            <a href="/">Back to FujinTrip</a> · <a href="/privacy">Privacy Policy</a>
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

@@ -6,6 +6,7 @@
 // trip bar above the box holds the route, the steps, the total and the
 // next action, and opens the whole trip at any time. The conversation is
 // kept in this browser (localStorage).
+import SiteTop from '../site/SiteTop';
 import { BOOK_MENU } from '../../lib/siteMenu';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -109,8 +110,8 @@ const NEW_SAVE: SaveInfo = { id: null, visibility: 'private', forkedFrom: null }
 const STORE_KEY = 'fujin-planner-v1';
 // Mirrors PLANNER_FREE_MESSAGES' default; the server is the real gate.
 const FREE_MESSAGES = 2;
-const signUpHref = `${CLERK_SIGN_UP_URL}?redirect_url=${encodeURIComponent('/')}`;
-const signInHref = `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent('/')}`;
+const signUpHref = `${CLERK_SIGN_UP_URL}?redirect_url=${encodeURIComponent('/planner')}`;
+const signInHref = `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent('/planner')}`;
 
 const BUILD = 'Just build it.';
 const isStep = (step?: string): step is string => Boolean(step && step !== 'plan' && step !== 'destination');
@@ -1066,37 +1067,13 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
 
   return (
     <div className={`${s.app} ${plannerFonts}`}>
-      <header className={s.header}>
-        <Link href="/" className={s.logo} aria-label="FujinTrip home">
-          <span className={s.logoMark}>風</span>
-          <span>
-            Fujin<b>Trip</b>
-          </span>
-        </Link>
-        {empty && (
-          <nav className={s.bookMenu} aria-label="Book by category">
-            {BOOK_MENU.filter((m) => m.href !== '/trips').map((m) => (
-              <Link key={m.href} href={m.href}>
-                {m.label}
-              </Link>
-            ))}
-          </nav>
-        )}
-        <div className={s.headerActions}>
-          {!empty && (
-            <button type="button" className={s.textBtn} onClick={reset}>
-              <Plus size={16} aria-hidden /> New trip
-            </button>
-          )}
-          {!empty && saved.length > 0 && (
-            <button type="button" className={s.textBtn} onClick={() => setSheet('saved')} aria-label={`Saved places, ${saved.length}`}>
-              <Heart size={16} aria-hidden />{` ${saved.length}`}
-            </button>
-          )}
-          <Link href="/trips" className={s.textBtn}>
-            Trips
-          </Link>
-          {mounted && account.signedIn ? (
+      <SiteTop
+        active="/planner"
+        theme={theme}
+        onThemeToggle={toggleTheme}
+        phoneRow={empty}
+        account={
+          mounted && account.signedIn ? (
             <AccountButton />
           ) : (
             <>
@@ -1107,21 +1084,20 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                 Sign up
               </a>
             </>
-          )}
-          <button type="button" className={s.iconBtn} onClick={toggleTheme} aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}>
-            {theme === 'dark' ? <Sun size={17} aria-hidden /> : <Moon size={17} aria-hidden />}
+          )
+        }
+      >
+        {!empty && (
+          <button type="button" className={s.textBtn} onClick={reset}>
+            <Plus size={16} aria-hidden /> New trip
           </button>
-        </div>
-      </header>
-      {empty && (
-        <nav className={s.bookMenuRow} aria-label="Book by category, phone">
-          {BOOK_MENU.map((m) => (
-            <Link key={m.href} href={m.href}>
-              {m.label}
-            </Link>
-          ))}
-        </nav>
-      )}
+        )}
+        {!empty && saved.length > 0 && (
+          <button type="button" className={s.textBtn} onClick={() => setSheet('saved')} aria-label={`Saved places, ${saved.length}`}>
+            <Heart size={16} aria-hidden />{` ${saved.length}`}
+          </button>
+        )}
+      </SiteTop>
 
       <main className={`${s.column} ${empty ? s.columnWide : ''}`} aria-label="Plan a trip with Fujin AI">
         {empty ? (

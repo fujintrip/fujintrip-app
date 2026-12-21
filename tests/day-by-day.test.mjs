@@ -164,7 +164,11 @@ test('PDF: the same days, counts and tracked links as the page; nobody gets one 
 test('Sign in and Sign up are in every header, whatever the host', () => {
   const html = renderToString(h(AccountButton));
   assert.match(html, /href="\/sign-in"[^>]*>Sign in<.*href="\/sign-up"[^>]*>Sign up</);
-  for (const f of ['components/SiteHeader.tsx', 'components/library/LibraryHeader.tsx', 'components/FujinApp.tsx', 'app/about/page.tsx', 'app/faq/page.tsx', 'app/contact/page.tsx', 'app/privacy/page.tsx', 'app/routes/page.tsx', 'app/routes/[slug]/page.tsx', 'app/hotels/[code]/page.tsx', 'app/activities/[code]/page.tsx', 'app/community/page.tsx', 'app/reels/page.tsx', 'app/reels/[id]/page.tsx', 'app/plan/[id]/SharedPlanClient.tsx', 'app/poll/[id]/PollVoteClient.tsx', 'components/planner/Planner.tsx']) assert.match(src(f), /<AccountButton \/>/, f);
+  for (const f of ['components/SiteHeader.tsx', 'components/library/LibraryHeader.tsx', 'components/FujinApp.tsx', 'app/about/page.tsx', 'app/faq/page.tsx', 'app/contact/page.tsx', 'app/privacy/page.tsx', 'app/routes/page.tsx', 'app/routes/[slug]/page.tsx', 'app/hotels/[code]/page.tsx', 'app/activities/[code]/page.tsx', 'app/community/page.tsx', 'app/reels/page.tsx', 'app/reels/[id]/page.tsx', 'app/plan/[id]/SharedPlanClient.tsx', 'app/poll/[id]/PollVoteClient.tsx', 'components/planner/Planner.tsx']) assert.match(src(f), /<AccountButton \/>|<SiteTop[\s/>]|<SiteHeader[\s/>]/, f);
+  // The one site header renders the account links unless a page passes its own (the planner's, which come back to /planner).
+  assert.match(src('components/site/SiteTop.tsx'), /\{account \?\? <AccountButton \/>\}/);
+  assert.match(src('components/planner/Planner.tsx'), /<AccountButton \/>/);
+  assert.match(src('components/planner/Planner.tsx'), /redirect_url=\$\{encodeURIComponent\('\/planner'\)\}/);
 });
 
 test('the owner is settled before the trip is read: right after sign-in the trip is already theirs', () => {

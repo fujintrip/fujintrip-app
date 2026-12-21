@@ -1,5 +1,6 @@
 // A trip page (Dec 12, 2026): the full plan, free to read and reuse,
 // with post-trip reviews from the travelers who took it.
+import SiteFooter from '../../../components/site/SiteFooter';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -405,6 +406,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
           </aside>
         </div>
       </div>
+      <SiteFooter />
     </div>
   );
 }

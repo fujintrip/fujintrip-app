@@ -31,6 +31,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SiteHeader from './SiteHeader';
+import SiteFooter from './site/SiteFooter';
 import SearchWidget from './SearchWidget';
 import PhotoCarousel from './PhotoCarousel';
 import { useTheme } from '../lib/theme';
@@ -257,8 +258,8 @@ export default function CategoryLanding({ tab }: { tab: HomeTabId }) {
       <SiteHeader
         theme={theme}
         onThemeToggle={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        onSelectCategory={handleTabChange}
         myTripsHref="/account"
+        active={categoryRouteFor(tab)}
       />
       {/* Photo hero (Wind & wander): the same .hero-booking the
           homepage uses — full-bleed photo, scrim, white headline,
@@ -398,63 +399,7 @@ export default function CategoryLanding({ tab }: { tab: HomeTabId }) {
           </div>
         </section>
       </main>
-      <footer>
-        <div className="wrap">
-          <div className="footer-cols">
-            <div className="footer-col">
-              <h3>Book</h3>
-              <ul>
-                {HOME_TABS.map((t) => (
-                  <li key={t.id}>
-                    <a href={categoryRouteFor(t.id)}>{t.label}</a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="footer-col">
-              <h3>Company</h3>
-              <ul>
-                <li>
-                  <a href="/about">About</a>
-                </li>
-                <li>
-                  <a href="/community">Community</a>
-                </li>
-                <li>
-                  <a href="/contact">Contact</a>
-                </li>
-              </ul>
-            </div>
-            <div className="footer-col">
-              <h3>Help</h3>
-              <ul>
-                <li>
-                  <a href="/faq">FAQ</a>
-                </li>
-                <li>
-                  <a href="/faq#cancellation">Cancellation</a>
-                </li>
-                <li>
-                  <a href="/privacy">Privacy Policy</a>
-                </li>
-              </ul>
-            </div>
-            <div className="footer-col">
-              <h3>Account</h3>
-              <ul>
-                <li>
-                  <a href="/account">My Trips</a>
-                </li>
-              </ul>
-            </div>
-          </div>
-          <p>
-            <strong>FujinTrip</strong> — Ride the wind. Pay less. Travel globally, act locally.
-          </p>
-          <p>Prices on this site are planning estimates unless marked live. fujintrip.com</p>
-          <p>Fujin artwork: Ogata Korin, Wind God, c.1700 (public domain). Photo credits in the destination cards are from Unsplash / Wikimedia Commons.</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

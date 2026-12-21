@@ -1,0 +1,37 @@
+/* The one site header (Dec 21, 2026). */
+.header { position: sticky; top: 0; z-index: 30; background: var(--card); border-bottom: 1px solid var(--line); }
+.headerRow { max-width: var(--wrap-max, 1200px); margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 18px; }
+.logo { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); font: 800 20px/1 var(--font-display), system-ui; letter-spacing: -0.02em; flex: 0 0 auto; }
+.logo b { color: var(--brand); font-weight: 800; }
+.logoMark { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--ink); color: var(--card); font-size: 17px; }
+.nav { display: flex; gap: 2px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.nav::-webkit-scrollbar { display: none; }
+.nav a, .navRow a { text-decoration: none; color: var(--ink); font-weight: 600; font-size: 14px; padding: 8px 11px; border-radius: 999px; white-space: nowrap; }
+.nav a:hover, .navRow a:hover { background: var(--accent-soft); color: var(--accent-ink); }
+.headerEnd { display: flex; align-items: center; gap: 14px; flex: 0 0 auto; font-size: 14px; }
+.myTrips { text-decoration: none; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.aiButton { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; white-space: nowrap; color: #fff; font-weight: 700; font-size: 14px; padding: 10px 18px; border-radius: 999px; background: linear-gradient(135deg, #0066cc, #6d3fd8); box-shadow: 0 4px 14px rgba(77, 63, 216, 0.28); }
+.aiButton:hover { filter: brightness(1.08); }
+.navRow { display: none; }
+
+.iconBtn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; flex: 0 0 auto; }
+.iconBtn:hover { border-color: var(--ink); }
+.nav a[aria-current='page'], .navRow a[aria-current='page'] { background: var(--accent-soft); color: var(--accent-ink); }
+.headerEnd :global(.account-links) a { color: var(--ink); font-weight: 600; }
+@media (max-width: 1080px) {
+  .nav { display: none; }
+  .headerRow { justify-content: space-between; }
+  .navRow { display: flex; gap: 2px; overflow-x: auto; padding: 6px 12px 8px; scrollbar-width: none; background: var(--card); border-bottom: 1px solid var(--line); }
+  .navRow::-webkit-scrollbar { display: none; }
+}
+@media (max-width: 640px) {
+  .headerRow { padding: 8px 12px; gap: 8px; }
+  .logo { font-size: 18px; }
+  .myTrips { display: none; }
+  .headerEnd { gap: 8px; font-size: 13px; }
+  .aiButton { padding: 9px 12px; font-size: 13px; }
+}
+@media (max-width: 400px) {
+  .logoMark { display: none; }
+  .iconBtn { width: 30px; height: 30px; }
+}

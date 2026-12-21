@@ -1,6 +1,7 @@
 // The Community page (social/community, Nov 15 2026) — travelers'
 // stories and reels, posted from FujinTrip, in one place.
-import { AccountButton } from '../../components/AccountGate';
+import SiteTop from '../../components/site/SiteTop';
+import SiteFooter from '../../components/site/SiteFooter';
 import type { Metadata } from 'next';
 import CommunityPage from '../../components/CommunityPage';
 
@@ -12,16 +13,9 @@ export const metadata: Metadata = {
 
 export default function Community() {
   return (
+<>
+    <SiteTop />
     <div className="wrap" style={{ paddingTop: 24, paddingBottom: 48 }}>
-      <header style={{ marginBottom: 16 }}>
-        <span style={{ float: 'right' }}>
-          <AccountButton />
-        </span>
-        <div className="logo">
-          Fujin<span>Trip</span>
-        </div>
-        <p className="plan-muted">Ride the wind. Pay less. Travel globally, act locally.</p>
-      </header>
       <h1 style={{ fontSize: 28 }}>Community</h1>
       <p className="plan-muted">
         Travel stories and reels from travelers who took the trip — posted here, from FujinTrip, attached to the trip they belong to. Share
@@ -30,8 +24,10 @@ export default function Community() {
       </p>
       <CommunityPage />
       <p style={{ marginTop: 24 }}>
-        <a href="/">← Back to FujinTrip — plan a trip</a>
+        <a href="/planner">Plan a trip with Fujin AI →</a>
       </p>
     </div>
+    <SiteFooter />
+    </>
   );
 }

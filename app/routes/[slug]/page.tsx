@@ -5,7 +5,8 @@
 // fetch on render (no billable calls): estimates are labeled
 // planning estimates with their ±15% band, and the traveller is
 // sent into the chat where Fujin AI re-checks live prices.
-import { AccountButton } from '../../../components/AccountGate';
+import SiteTop from '../../../components/site/SiteTop';
+import SiteFooter from '../../../components/site/SiteFooter';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ESTIMATE_RANGE_NOTE } from '../../../lib/priceRanges';
@@ -50,17 +51,7 @@ export default function RoutePage({ params }: { params: { slug: string } }) {
   if (!page) notFound();
   return (
     <div>
-      <header>
-        <div className="wrap topbar">
-          <div>
-            <div className="logo">
-              Fujin<span>Trip</span>
-            </div>
-            <div className="tag">Ride the wind. Pay less. · fujintrip.com</div>
-          </div>
-          <AccountButton />
-        </div>
-      </header>
+      <SiteTop />
       <main className="route-page">
         <p className="route-eyebrow">
           {page.destination} · {page.routeLine}
@@ -190,18 +181,7 @@ export default function RoutePage({ params }: { params: { slug: string } }) {
           </ul>
         </section>
       </main>
-      <footer>
-        <div className="wrap">
-          <p>
-            <strong>FujinTrip</strong> — Ride the wind. Pay less. Named for Fujin, Japan’s wind
-            god.
-          </p>
-          <p>
-            <a href="/">Back to FujinTrip</a> · <a href="/routes">Routes</a> ·{' '}
-            <a href="/privacy">Privacy Policy</a>
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: routeFaqJsonLd(page) }}

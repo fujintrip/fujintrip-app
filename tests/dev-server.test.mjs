@@ -154,7 +154,7 @@ test('/search: photo hero + search widget with 7 tabs, destinations, hero trust 
   assert.ok(html.includes('href="/faq#pricing"'), 'the honesty line links the pricing explainer');
   assert.ok(html.includes('how pricing works'), 'the honesty line names the explainer');
   // Exactly ONE AI entry point on the site — the header pill.
-  assert.equal((html.match(/Plan with AI/g) || []).length, 1, 'exactly one Plan with AI pill');
+  assert.equal((html.match(/data-cta="ai-planner"/g) || []).length, 1, 'exactly one AI Planner button, in the site header (Dec 21, 2026)');
   assert.equal((html.match(/Build full plan with AI/g) || []).length, 0, 'no big AI button under the hero');
   assert.equal((html.match(/Ask Fujin AI/g) || []).length, 1, 'one quiet Ask Fujin AI text link in the hero');
   assert.ok(html.includes('hero-ai-link'), 'the AI link sits in the hero');
@@ -1811,13 +1811,13 @@ test('account gate: the homepage, /chat and /account still work with no Clerk ke
   assert.ok(account.includes('href="/account"'), 'the header My Trips link points at the account page');
 });
 
-test('mobile: viewport meta is device-width and the hamburger is served', async () => {
+test('mobile: viewport meta is device-width and the phone category row is served', async () => {
   const r = await fetch(`${BASE}/search`);
   assert.equal(r.status, 200);
   const html = await r.text();
   assert.ok(html.includes('name="viewport"'), 'viewport meta is present');
   assert.ok(/content="width=device-width/.test(html), 'viewport is device-width');
-  assert.ok(html.includes('Open menu'), 'the hamburger button is served with its label');
+  assert.ok(html.includes('aria-label="Book by category, phone"'), 'the phone category row is served (Dec 21, 2026: replaces the hamburger)');
 });
 
 test('mobile: the served stylesheet carries the phone rules', async () => {
@@ -1886,7 +1886,7 @@ test('destination page: /destination/Paris renders the guide from lib data, neve
   assert.ok(html.includes('Best month to go:'), 'best-time line renders');
   assert.ok(html.includes('Local voices'), 'local voices section renders');
   assert.ok(html.includes('Related destinations'), 'related destinations render');
-  assert.ok(html.includes('Plan with AI'), 'the header pill is the only AI entry');
+  assert.ok(html.includes('data-cta="ai-planner"'), 'the header AI Planner button is the AI entry');
   assert.equal((html.match(/Book now/g) || []).length, 0, 'no Book now on a destination page');
 });
 

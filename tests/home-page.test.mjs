@@ -8,10 +8,11 @@ import { readFileSync } from 'node:fs';
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('home: the AI Planner button and every booking category are in the header', () => {
-  const home = src('../components/home/Home.tsx');
-  assert.match(home, /href="\/planner" className=\{s\.aiButton\}/);
-  assert.match(home, /AI Planner/);
-  assert.match(home, /BOOK_MENU\.map/);
+  assert.match(src('../components/home/Home.tsx'), /<SiteTop active="\/" \/>/);
+  const top = src('../components/site/SiteTop.tsx');
+  assert.match(top, /href="\/planner" className=\{s\.aiButton\}/);
+  assert.match(top, /AI Planner/);
+  assert.match(top, /BOOK_MENU\.map\(link\)/);
   for (const c of ['Flights', 'Hotels', 'Activities', 'Cars', 'Cruises', 'Trains', 'Food', 'Packages']) assert.match(src('../lib/siteMenu.ts'), new RegExp(`label: '${c}'`));
 });
 
@@ -52,4 +53,28 @@ test('home: two AdSense slots from env IDs, nothing shown to travelers until set
   assert.match(ad, /process\.env\.NODE_ENV !== 'production' \|\| process\.env\.NEXT_PUBLIC_ADSENSE_PLACEHOLDERS === 'on'/);
   assert.match(ad, /if \(!showPlaceholder\) return null;/);
   assert.ok(home.indexOf('NEXT_PUBLIC_ADSENSE_SLOT_HOME_MID') > home.indexOf('Popular destinations'), 'no ad in the hero or search');
+});
+
+test('site chrome: every inside page uses the one header and footer; no old header markup left', () => {
+  const pages = ['app/about/page.tsx', 'app/faq/page.tsx', 'app/contact/page.tsx', 'app/privacy/page.tsx', 'app/community/page.tsx', 'app/reels/page.tsx', 'app/reels/[id]/page.tsx', 'app/routes/page.tsx', 'app/routes/[slug]/page.tsx', 'app/hotels/[code]/page.tsx', 'app/activities/[code]/page.tsx', 'app/plan/[id]/SharedPlanClient.tsx', 'app/poll/[id]/PollVoteClient.tsx'];
+  for (const f of pages) {
+    const s = src(`../${f}`);
+    assert.match(s, /<SiteTop \/>/, `${f}: site header`);
+    assert.match(s, /<SiteFooter \/>/, `${f}: site footer`);
+    assert.ok(!/className="wrap topbar"|<header/.test(s), `${f}: no old header`);
+  }
+  for (const f of ['app/trips/page.tsx', 'app/trips/[id]/page.tsx', 'app/trips/d/[slug]/page.tsx', 'components/partners/SimpleCategory.tsx', 'components/CategoryLanding.tsx', 'app/destination/[name]/page.tsx']) assert.match(src(`../${f}`), /<SiteFooter/, f);
+  assert.match(src('../components/library/LibraryHeader.tsx'), /<SiteTop /);
+  assert.match(src('../components/SiteHeader.tsx'), /<SiteTop /);
+  assert.match(src('../components/planner/Planner.tsx'), /<SiteTop\n/);
+  assert.ok(!/myTripsHref="\/#mytrips"/.test(src('../app/destination/[name]/page.tsx')), 'no link to the gone #mytrips anchor');
+});
+
+test('deep links: ?plan= (MCP and route pages) becomes a filled-in planner request', async () => {
+  const { planLinkRequest } = await import('../lib/planLink.ts');
+  assert.equal(planLinkRequest({}), null);
+  assert.equal(planLinkRequest({ plan: 'France' }), 'Plan a trip to France, 2 travelers');
+  assert.equal(planLinkRequest({ plan: 'Japan', from: 'Boston', days: '9', travelers: '3', month: '4', tier: '2' }), 'Plan a trip to Japan from Boston in April for 9 days, 3 travelers, premium');
+  assert.equal(planLinkRequest({ plan: 'Rome', days: '999', month: '13', travelers: '50', tier: 'x' }), 'Plan a trip to Rome, 2 travelers', 'bad numbers are dropped');
+  assert.match(src('../app/page.tsx'), /if \(planAsk\) redirect\(`\/planner\?q=\$\{encodeURIComponent\(planAsk\)\}`\)/);
 });

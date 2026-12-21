@@ -8,7 +8,8 @@
 // amenities: only what the sandbox search returned. No "Book now":
 // sandbox hotels cannot be booked — the action is "Search stays
 // for this destination".
-import { AccountButton } from '../../../components/AccountGate';
+import SiteTop from '../../../components/site/SiteTop';
+import SiteFooter from '../../../components/site/SiteFooter';
 import { searchHomeHref } from '../../../lib/landingNav';
 import { CITY_INFO } from '../../../lib/tripCard';
 import {
@@ -23,29 +24,9 @@ export const dynamic = 'force-dynamic';
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div>
-      <header>
-        <div className="wrap topbar">
-          <div>
-            <div className="logo">
-              Fujin<span>Trip</span>
-            </div>
-            <div className="tag">Ride the wind. Pay less. · fujintrip.com</div>
-          </div>
-          <AccountButton />
-        </div>
-      </header>
+      <SiteTop />
       <main className="wrap">{children}</main>
-      <footer>
-        <div className="wrap">
-          <p>
-            <strong>FujinTrip</strong> — Ride the wind. Pay less. Named for Fujin, Japan’s wind god.
-          </p>
-          <p>
-            <a href="/">Back to FujinTrip</a> · <a href="/privacy">Privacy Policy</a>
-          </p>
-          <p>Prices on this site are planning estimates unless marked live. fujintrip.com</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

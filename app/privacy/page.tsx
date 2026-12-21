@@ -1,4 +1,5 @@
-import { AccountButton } from '../../components/AccountGate';
+import SiteTop from '../../components/site/SiteTop';
+import SiteFooter from '../../components/site/SiteFooter';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 export default function Privacy() {
   return (
     <div>
-      <header><div className="wrap topbar"><div><div className="logo">Fujin<span>Trip</span></div><div className="tag">Ride the wind. Pay less. · fujintrip.com</div></div><AccountButton /></div></header>
+      <SiteTop />
       <main className="wrap">
         <section>
           <h1>Privacy Policy</h1>
@@ -48,13 +49,7 @@ export default function Privacy() {
           <p>FujinTrip — fujintrip.com. Contact us at <a href="mailto:fujintrip@gmail.com">fujintrip@gmail.com</a> — see also our <a href="/contact">contact page</a>.</p>
         </section>
       </main>
-      <footer>
-        <div className="wrap">
-          <p><strong>FujinTrip</strong> — Ride the wind. Pay less. Named for Fujin, Japan&rsquo;s wind god.</p>
-          <p><a href="/">Back to FujinTrip</a> · <a href="/privacy">Privacy Policy</a></p>
-          <p>Prices on this site are planning estimates unless marked live. fujintrip.com</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

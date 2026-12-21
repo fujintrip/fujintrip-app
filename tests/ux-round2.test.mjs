@@ -231,6 +231,6 @@ test('round 2 P1: 390px — grids stack, the bar stacks, inputs stay 16px, no ho
   assert.ok(css.includes('.sw-suggestions{left:0;right:0;width:auto;min-width:0}'), 'the dropdown goes full-width on a phone');
   assert.ok(css.includes('.row-scroll>.card{flex:0 0 min(340px,86vw);scroll-snap-align:start}'), 'destination cards are 86vw scroll cards on a phone');
   assert.ok(css.includes('.pkg-card{grid-column:span 12}'), 'package cards are full-width at ≤640px');
-  assert.ok(css.includes('.feature-photo{grid-column:span 12;min-height:240px}'), 'the feature photo stacks above its body');
+  assert.ok(css.includes('.feature-photo{grid-column:span 12;min-height:240px;aspect-ratio:auto;min-width:0}'), 'the feature photo stacks above its body, and its 16:10 shape no longer widens a 360px screen (Dec 21, 2026)');
   assert.ok(css.includes('.hero-booking-inner{padding:56px 16px 40px}'), 'the photo hero keeps its air on a phone');
 });

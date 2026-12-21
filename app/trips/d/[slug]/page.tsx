@@ -2,6 +2,7 @@
 // /trips/d/lisbon — "Lisbon itineraries from real travelers". The page
 // search engines rank for "<city> itinerary"; each card links to the
 // full trip page.
+import SiteFooter from '../../../../components/site/SiteFooter';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -96,6 +97,7 @@ export default async function DestinationPage({ params }: { params: { slug: stri
           </Link>
         </div>
       </div>
+      <SiteFooter />
     </div>
   );
 }
