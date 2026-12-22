@@ -132,6 +132,7 @@ import HotelGallery from './HotelGallery';
 import { AirlineLogo } from './AirlineLogo';
 import { NoFaresBookLink } from './NoFaresBookLink';
 import ProviderCards from './ProviderCards';
+import { carDetailsLine, carProviderCards } from '../lib/carProviders';
 import { Icon } from './icons';
 
 // Discovery map (design #15) — same client-only pattern as the trip
@@ -2467,32 +2468,109 @@ function StayResults({
 function CarResults({
   query,
   carTier,
+  sort,
+  maxPrice,
   onSave,
+  onClearPrice,
 }: {
   query: SearchQuery;
   carTier: CarTier;
+  sort: RowSort;
+  maxPrice: number | null;
   onSave: (label: string) => void;
+  onClearPrice: () => void;
 }) {
   const known = isKnownPlace(query.dest);
-  const tiers = known ? carTierOptions(query.dest, query.travelers) : null;
+  const allTiers = known ? carTierOptions(query.dest, query.travelers) : null;
+  // The sidebar's sort and max price apply to the estimates (Dec 21,
+  // 2026 — they were ignored on this tab). Best value keeps the
+  // planner's pick first; Cheapest orders by price.
+  const tiers = allTiers
+    ? allTiers
+        .filter((t) => t.car > 0 && (maxPrice === null || t.perTraveler <= maxPrice))
+        .sort((a, b) => (sort === 'cheapest' ? a.car - b.car : (a.tier === 'best' ? -1 : 0) - (b.tier === 'best' ? -1 : 0) || a.car - b.car))
+    : null;
   const days = carDaysFor(query, query.dest || undefined);
   const dates = query.depart ? `${query.depart}${query.ret ? ` – ${query.ret}` : ''}` : 'Flexible dates';
   const travelers = `${query.travelers} traveler${query.travelers > 1 ? 's' : ''}`;
+  const providers = carProviderCards({
+    city: query.dest,
+    depart: query.depart,
+    ret: query.ret,
+    pickupTime: query.pickupTime,
+    dropoffTime: query.dropoffTime,
+    sameLocation: query.sameLocation,
+    dropoff: query.dropoff,
+  });
+  const details = carDetailsLine({
+    city: query.dest,
+    depart: query.depart,
+    ret: query.ret,
+    pickupTime: query.pickupTime,
+    dropoffTime: query.dropoffTime,
+    sameLocation: query.sameLocation,
+    dropoff: query.dropoff,
+  });
+  const [copied, setCopied] = useState(false);
+  const copyDetails = () => {
+    void navigator.clipboard?.writeText(details).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      },
+      () => setCopied(false)
+    );
+  };
   return (
     <div aria-label="Car rental results">
       <h3>
         Car rental · {query.dest || 'Anywhere'} · {dates}
         {days !== null ? ` · ${days} day${days > 1 ? 's' : ''}` : ''} · {travelers}
       </h3>
-      <p className="plan-muted">These are planning estimates, not live prices.</p>
-      <p className="plan-muted">
-        No company or model is attached to these prices. Live car prices aren’t shown here yet.
-      </p>
       {query.pickupTime && <p className="plan-muted">Pick-up {query.pickupTime}.</p>}
       {!query.sameLocation && query.dropoff && <p className="plan-muted">Drop-off in {query.dropoff}.</p>}
-      {tiers && (
+      <section className="car-providers" aria-label="Rental sites to compare">
+        <div className="car-providers-head">
+          <h4>Compare {providers.length} rental sites</h4>
+          {details && (
+            <button type="button" className="ghost car-copy" onClick={copyDetails}>
+              {copied ? 'Copied' : 'Copy my pick-up details'}
+            </button>
+          )}
+        </div>
+        <p className="plan-muted">
+          Live car prices aren’t shown here: each site shows its own cars and prices for your dates.
+        </p>
+        <ul className="car-provider-list">
+          {providers.map((c) => (
+            <li key={c.id} className="car-provider" data-provider={c.id}>
+              <div className="car-provider-main">
+                <strong>{c.name}</strong>
+                {c.prefilled === 'city' && <span className="car-provider-tag">Opens {query.dest}</span>}
+                <span className="plan-muted">{c.what}</span>
+                <span className="car-provider-enter">{c.enterThere}</span>
+              </div>
+              <a
+                className="primary car-provider-go"
+                href={c.href}
+                target="_blank"
+                rel="noopener noreferrer sponsored"
+                data-source={c.id}
+                data-partner-click={c.id}
+              >
+                {c.label}
+              </a>
+              <p className="car-provider-disclose">{c.disclosure}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      {tiers && tiers.length > 0 && (
         <>
-          <h4>Car rental in {query.dest}</h4>
+          <h4>Planning estimates for {query.dest}</h4>
+          <p className="plan-muted">
+            What the planner budgets for a car here: estimates, not live prices, with no company or model attached.
+          </p>
           <div className="result-cards">
             {tiers.map((t) => (
               <article key={t.tier} className={`result-card${t.tier === carTier ? ' result-match' : ''}`}>
@@ -2520,6 +2598,17 @@ function CarResults({
             ))}
           </div>
         </>
+      )}
+      {allTiers && tiers && tiers.length === 0 && maxPrice !== null && (
+        <p className="plan-muted">
+          No planning estimate under ${maxPrice.toLocaleString()} per traveler.{' '}
+          <button type="button" className="linklike" onClick={onClearPrice}>
+            Clear max price
+          </button>
+        </p>
+      )}
+      {!allTiers && query.dest && (
+        <p className="plan-muted">The planner has no car estimate for {query.dest} yet: compare the sites above.</p>
       )}
     </div>
   );
@@ -3801,7 +3890,9 @@ export default function SearchResults({
             ? 'Planning estimates from FujinTrip\u2019s planner — not live fares. Live fares appear once you pick a destination.'
             : query.tab === 'flights'
               ? 'Planning estimates from FujinTrip\u2019s planner, plus live fares from Ignav and LetsFG.'
-              : 'Planning estimates from FujinTrip\u2019s planner — not live prices. Live prices aren’t shown here yet.'}{' '}
+              : query.tab === 'cars'
+                ? 'Rental sites to compare, plus the planner\u2019s estimates where it has them — not live prices.'
+                : 'Planning estimates from FujinTrip\u2019s planner — not live prices. Live prices aren’t shown here yet.'}{' '}
           <a href="/faq#pricing">How pricing works →</a>
         </span>
         <button type="button" className="ghost" onClick={onEditSearch}>
@@ -3811,7 +3902,9 @@ export default function SearchResults({
           Clear search
         </button>
       </div>
-      {unknownPlace && query.tab !== 'flights' ? (
+      {/* Cars are exempt (Dec 21, 2026): its rental-site cards work for
+          any city, so an unknown city is never a dead end there. */}
+      {unknownPlace && query.tab !== 'flights' && query.tab !== 'cars' ? (
         <div>
           <p>
             No results for &ldquo;{primaryPlace}&rdquo; yet — try another destination or date. Live prices aren’t shown here yet.
@@ -3919,7 +4012,10 @@ export default function SearchResults({
               <CarResults
                 query={query}
                 carTier={carTier}
+                sort={sort}
+                maxPrice={maxPrice}
                 onSave={onSaveSearch}
+                onClearPrice={() => setMaxPrice(null)}
               />
             ) : query.tab === 'tours' ? (
               <TourResults

@@ -454,7 +454,8 @@ test('search deep link: car rental with dates renders per-destination rows with 
   const r = await fetch(`${BASE}/search?tab=cars&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2&time=10:00`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
-  assert.ok(html.includes('Car rental in Central Europe'), 'the tier cards name the searched destination');
+  assert.ok(html.includes('Planning estimates for Central Europe'), 'the tier cards name the searched destination');
+  assert.ok(html.includes('Compare 5 rental sites') && html.includes('Search on Economybookings') && html.includes('a_aid=fujintrip'), 'the tracked rental-site cards render (Dec 21, 2026)');
   assert.ok(html.includes('from $90 per traveler'), 'the Cheapest tier card is $90 per traveler');
   assert.ok(html.includes('from $252 per traveler'), 'the Premium tier card is $252 per traveler');
   assert.ok(html.includes('$288 total for 2 travelers'), 'the Best value total is the party leg, not the rounded share times two');
@@ -462,7 +463,7 @@ test('search deep link: car rental with dates renders per-destination rows with 
   assert.ok(html.includes('Pick-up 10:00.'), 'the pick-up time from the link renders');
   assert.ok(html.includes('· planning estimate'), 'the tier-card prices are labeled planning estimates');
   assert.ok(html.includes('Car price'), 'the tier filter renders');
-  assert.ok(html.includes('These are planning estimates, not live prices.') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
+  assert.ok(html.includes('estimates, not live prices, with no company or model attached') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
   assert.ok(html.includes('Save this search'), 'the primary action is Save this search');
   assert.ok(!html.includes('Book now'), 'no Book now in the Car rental results');
   assert.ok(!html.includes('Car class (example)'), 'no invented car-class example line in the results');
@@ -506,7 +507,7 @@ test('search deep link: attractions with dates renders per-destination rows with
   assert.ok(html.includes('13 days'), 'the heading and cards name the searched visit days');
   assert.ok(html.includes('· planning estimate'), 'the tier-card prices are labeled planning estimates');
   assert.ok(html.includes('Attraction price'), 'the tier filter renders');
-  assert.ok(html.includes('These are planning estimates, not live prices.') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
+  assert.ok(html.includes('estimates, not live prices, with no company or model attached') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
   assert.ok(html.includes('Save this search'), 'the primary action is Save this search');
   assert.ok(!html.includes('Book now'), 'no Book now in the Attractions results');
 });
@@ -596,7 +597,7 @@ test('search deep link: cruises renders the honest not-broken-out note and full-
   assert.ok(html.includes('Full trip · planning estimate'), 'the rows say they are full-trip totals');
   assert.ok(html.includes('from $1,800 per traveler'), 'Central Europe full trip $1,800 per traveler');
   assert.ok(html.includes('Save this search'), 'the primary action is Save this search');
-  assert.ok(html.includes('These are planning estimates, not live prices.') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
+  assert.ok(html.includes('estimates, not live prices, with no company or model attached') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
   assert.ok(!html.includes('Book now'), 'no Book now in the Cruises results');
 });
 
@@ -647,7 +648,7 @@ test('search deep link: buses renders the honest not-broken-out note and full-tr
   assert.ok(html.includes('from $1,800 per traveler'), 'Central Europe full trip $1,800 per traveler');
   assert.ok(html.includes('2027-01-15 – 2027-01-22'), 'the heading shows the searched dates');
   assert.ok(html.includes('Save this search'), 'the primary action is Save this search');
-  assert.ok(html.includes('These are planning estimates, not live prices.') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
+  assert.ok(html.includes('estimates, not live prices, with no company or model attached') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
   assert.ok(!html.includes('Book now'), 'no Book now in the Buses results');
 });
 
@@ -702,7 +703,7 @@ test('search deep link: taxis renders the honest not-broken-out note and full-tr
   assert.ok(html.includes('from $1,800 per traveler'), 'Central Europe full trip $1,800 per traveler');
   assert.ok(html.includes('2027-01-15 · 09:30'), 'the heading shows the searched date and time');
   assert.ok(html.includes('Save this search'), 'the primary action is Save this search');
-  assert.ok(html.includes('These are planning estimates, not live prices.') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
+  assert.ok(html.includes('estimates, not live prices, with no company or model attached') && !html.includes('suppliers connect'), 'the honest line renders, no setup text');
   assert.ok(!html.includes('Book now'), 'no Book now in the Taxis results');
 });
 
