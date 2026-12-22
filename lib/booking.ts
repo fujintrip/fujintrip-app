@@ -831,6 +831,9 @@ export async function fetchCachedFares(opts: {
   oneWay?: boolean; // default: round-trip when returnDate is given
   market?: string;
   currency?: string;
+  // How many tickets to ask for (default 5). The fare calendar asks
+  // for a whole month's worth so every day can show its cheapest.
+  limit?: number;
 }): Promise<{ configured: boolean; ok: boolean; fares: CachedFare[]; label: string; checkedAt: string }> {
   const token = process.env.TRAVELPAYOUTS_TOKEN;
   const checkedAt = new Date().toISOString().slice(0, 10);
@@ -845,11 +848,12 @@ export async function fetchCachedFares(opts: {
     departure_at: departureAt,
     ...(opts.returnDate ? { return_at: opts.returnDate } : {}),
     ...(roundTrip ? { one_way: 'false' } : {}),
+    ...(opts.oneWay === true && !opts.returnDate ? { one_way: 'true' } : {}),
     market: opts.market || 'us',
     currency: opts.currency || 'USD',
     cy: opts.currency || 'usd',
     sorting: 'price',
-    limit: '5',
+    limit: String(Math.min(1000, Math.max(1, Math.floor(opts.limit ?? 5)))),
   });
   try {
     const res = await fetch(`https://api.travelpayouts.com/aviasales/v3/prices_for_dates?${params}`, {

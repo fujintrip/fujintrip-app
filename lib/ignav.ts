@@ -797,6 +797,37 @@ export function cachedIgnavFares(input: IgnavSearchInput): IgnavSearchResult | n
   return searchCache.get(key)?.result ?? null;
 }
 
+// Cache-only scan for the fare calendar (Dec 21, 2026): every one-way
+// Ignav search still in this server's cache for origin → destination
+// with a departure in `month` (YYYY-MM). Never starts a search — Ignav
+// is billed per request, so the calendar only reuses what a traveler
+// already searched in the last few minutes. Each day carries the
+// cheapest itinerary's party total and party size, so the caller can
+// show a per-traveler price, plus Ignav's own observedAt.
+export function cachedIgnavOneWayDays(
+  origin: string,
+  destination: string,
+  month: string
+): { date: string; partyTotal: number; travelers: number; currency: string; observedAt: string | null }[] {
+  const out = new Map<string, { date: string; partyTotal: number; travelers: number; currency: string; observedAt: string | null }>();
+  const now = Date.now();
+  for (const [key, hit] of searchCache) {
+    if (now - hit.ts >= CACHE_TTL_MS) continue;
+    const [kind, tripType, o, d, date, , , travelers, cabin] = key.split('|');
+    // Economy only — a business fare would paint a day red for no reason.
+    if (kind !== 'search' || tripType !== 'oneway' || o !== origin || d !== destination || cabin !== 'economy') continue;
+    if (!date || date.slice(0, 7) !== month) continue;
+    const party = Number.parseInt(travelers, 10);
+    const best = [...hit.result.itineraries].filter((it) => it.price > 0).sort((a, b) => a.price - b.price)[0];
+    if (!best || !(party >= 1)) continue;
+    const prev = out.get(date);
+    if (!prev || best.price / party < prev.partyTotal / prev.travelers) {
+      out.set(date, { date, partyTotal: best.price, travelers: party, currency: best.currency, observedAt: hit.result.observedAt });
+    }
+  }
+  return [...out.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export async function fetchIgnavBookingLinks(opts: {
   ignavId: string;
   origin?: string;

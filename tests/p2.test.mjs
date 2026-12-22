@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { featuredPackages, isoWeekOfYear, tripOfTheWeek, tripOfTheWeekPreview } from '../lib/packages.ts';
 import { buildPlan } from '../lib/planner.ts';
 import { assignPhotos, ALT_CITY_PHOTOS, CITY_PHOTOS, GLOBAL_DESTINATIONS, HIDDEN_GEMS } from '../lib/data.ts';
@@ -95,12 +95,19 @@ function walkFiles(dir, out = []) {
   return out;
 }
 
-test('P2-2 (deferred): no fare-calendar / price-trend code exists', () => {
-  const priceTool = /fare[-_ ]?calendar|price[-_ ]?trend/i;
+test('P2-2 (fare calendar built Dec 21 2026): cached fares only, never estimates, no trend line', () => {
+  // The deferral is lifted by the owner's Dec 21 request: a per-day
+  // price calendar from CACHED Aviasales / Ignav fares. The rules the
+  // deferral protected still hold: no planner estimate ever feeds it,
+  // and no trend is drawn from data that has no history.
   const files = [...walkFiles(join(root, 'components')), ...walkFiles(join(root, 'lib')), ...walkFiles(join(root, 'app'))];
-  const offenders = files.filter((f) => priceTool.test(f));
-  assert.deepEqual(offenders, [], `price-tool files must not exist while P2-2 is deferred: ${offenders.join(', ')}`);
-  assert.ok(!priceTool.test(searchResultsSrc), 'flight results render no fare calendar or price trend');
+  const priceTool = /fare[-_ ]?calendar|price[-_ ]?trend/i;
+  const toolFiles = files.filter((f) => priceTool.test(f)).map((f) => relative(root, f)).sort();
+  assert.deepEqual(toolFiles, ['app/api/fare-calendar/route.ts', 'components/FareCalendar.tsx', 'lib/fareCalendar.ts', 'lib/fareCalendarGrid.ts']);
+  for (const f of toolFiles) {
+    const src = readFileSync(join(root, f), 'utf8');
+    assert.ok(!/priceFor\(|planner(Totals|Estimate)|displayTotals|priceAnchor/.test(src), `${f} must not use planner estimates`);
+  }
   assert.ok(!searchResultsSrc.includes('trendLine'), 'flight results never compute a trend — a trend needs live-fare history, not estimates');
 });
 

@@ -6,6 +6,7 @@
 // then the known list. A typed place the app does not know is handled
 // honestly by the results, never invented.
 'use client';
+import FareCalendar from './FareCalendar';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { HOME_TABS, type HomeTabId } from '../lib/homeTabs';
@@ -400,9 +401,15 @@ export default function SearchWidget({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const submit = (e?: React.FormEvent) => {
+  // The price calendar picks a date and searches in one click, before
+  // the state update lands — so submit takes the picked dates directly.
+  const departState = depart;
+  const retState = ret;
+  const submit = (e?: React.FormEvent, over?: { depart?: string; ret?: string }) => {
     e?.preventDefault();
     setNote(null);
+    const depart = over?.depart ?? departState;
+    const ret = over?.ret ?? retState;
     // A route needs both ends — the old check only failed when both
     // were empty, while the message already promised both.
     if (tab === 'flights' && tripType === 'multicity') {
@@ -929,6 +936,29 @@ export default function SearchWidget({
         </>
         )}
       </form>
+      {tab === 'flights' && tripType !== 'multicity' && (
+        <FareCalendar
+          from={from}
+          to={place}
+          fromIata={fromIata}
+          toIata={toIata}
+          roundTrip={tripType === 'roundtrip'}
+          depart={depart}
+          ret={ret}
+          onPick={(leg, date) => {
+            if (leg === 'out') {
+              // A return before the new departure is dropped, not searched.
+              const keepRet = tripType === 'roundtrip' && ret && ret > date ? ret : '';
+              setDepart(date);
+              setRet(keepRet);
+              submit(undefined, { depart: date, ret: keepRet });
+            } else {
+              setRet(date);
+              submit(undefined, { ret: date });
+            }
+          }}
+        />
+      )}
       {note && (
         <p className="sw-note" role="status">
           {note}
