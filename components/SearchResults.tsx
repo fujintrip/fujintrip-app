@@ -131,6 +131,7 @@ import { SafeImg } from './FujinChat';
 import HotelGallery from './HotelGallery';
 import { AirlineLogo } from './AirlineLogo';
 import { NoFaresBookLink } from './NoFaresBookLink';
+import ProviderCards from './ProviderCards';
 import { Icon } from './icons';
 
 // Discovery map (design #15) — same client-only pattern as the trip
@@ -1717,7 +1718,33 @@ function FlightResults({
           filter is on). The "Showing X of Y" line lives in the
           count row above the list, not here. Multi-city keeps its
           per-leg lists below. */}
-      <div className="fare-live-list">
+      {tripType !== 'multicity' && liveSettled && (
+        <ProviderCards
+          input={{
+            tripType,
+            travelers: query.travelers,
+            typedDates: Boolean(query.depart),
+            ignav: ignav.data
+              ? { live: ignav.data.live, cheapest: cheapestIgnavItinerary(ignav.data.itineraries), currency: ignav.data.itineraries[0]?.currency, observedAt: ignav.data.observedAt, count: ignav.data.itineraries.length }
+              : undefined,
+            letsfg: letsfg.data
+              ? { live: letsfg.data.live, cheapest: cheapestLetsfgItinerary(letsfg.data.itineraries), currency: letsfg.data.itineraries[0]?.currency, observedAt: letsfg.data.observedAt, count: letsfg.data.itineraries.length }
+              : undefined,
+            aviasalesFare: competitor.data
+              ? { available: competitor.data.available, total: competitor.data.total, currency: competitor.data.currency, checkedAt: competitor.data.checkedAt }
+              : undefined,
+          }}
+          typed={{
+            from: query.from.trim(),
+            to: (query.to || query.dest).trim(),
+            depart: query.depart || null,
+            ret: tripType === 'roundtrip' && query.depart ? query.ret || null : null,
+            adults: query.travelers,
+          }}
+          onSeeFares={() => document.getElementById('fare-live-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        />
+      )}
+      <div className="fare-live-list" id="fare-live-list">
         {/* One loading state (UX direction, Nov 19 2026 — P0-8):
             the results bar above carries the single "Checking live
             fares…" line while the first live data is still on its
@@ -1943,8 +1970,17 @@ function FlightResults({
             <p>{letsfgEmptyMessage(letsfg.data.reason)}</p>
           )}
           {letsfg.status === 'done' && !letsfg.data && <p>Could not check live fares from LetsFG right now.</p>}
+          {/* Only what the traveller typed goes into the link: the planner's
+              default origin (New York) and suggested dates are never sent
+              to a partner as if they were the traveller's choice. */}
           {liveSettled && !fares.data?.live && !ignav.data?.live && !letsfg.data?.live && (
-            <NoFaresBookLink from={ctx.origin} to={ctx.destination} depart={ctx.depart || null} ret={ctx.return || null} adults={query.travelers} />
+            <NoFaresBookLink
+              from={query.from.trim()}
+              to={(query.to || query.dest).trim()}
+              depart={query.depart || null}
+              ret={tripType === 'roundtrip' && query.depart ? query.ret || null : null}
+              adults={query.travelers}
+            />
           )}
           {letsfg.status === 'done' && letsfg.data?.live && (
             <p className="plan-muted">

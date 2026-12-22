@@ -349,6 +349,19 @@ export function expediaSearchUrl(
   return `https://www.expedia.com/affiliate?${wrapper.toString()}`;
 }
 
+// Expedia home, for "Search on Expedia" (flights: no verified Expedia
+// flight-search deep link is on file, so the traveller searches there).
+// Same Creator Toolbox wrapper as the stay search when a camref is set.
+export function expediaHomeUrl(config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  const home = 'https://www.expedia.com/';
+  const id = clean(config.expediaId);
+  if (!id) return home;
+  const wrapper = new URLSearchParams({ siteid: '1', landingPage: home, camref: id });
+  const creativeRef = clean(config.expediaCreativeRef);
+  if (creativeRef) wrapper.set('creativeref', creativeRef);
+  return `https://www.expedia.com/affiliate?${wrapper.toString()}`;
+}
+
 // Dashboard-template links (FareHarbor, Walks & Devour): the env
 // value is a tracked link copied from the partner dashboard, with
 // {city} where the city belongs. Without a template the link is

@@ -4,6 +4,7 @@ import './globals.css';
 import ServiceWorkerRegister from '../components/ServiceWorkerRegister';
 import { AuthProvider } from '../components/AccountGate';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
+import { GtmBody, GtmHead } from '../components/Gtm';
 
 // Type system (Nov 15, 2026; display face changed Nov 21 — UX
 // direction round 2, P0-2; light 300 added Nov 21 — Dribbble
@@ -60,8 +61,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <GtmHead />
       </head>
       <body>
+        <GtmBody />
         {/* Offline plan: registers public/sw.js so the app shell loads
             with no connection and the saved plan opens offline. */}
         <ServiceWorkerRegister />

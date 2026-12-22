@@ -173,7 +173,7 @@ test('Omio FIRSTTRIP10: off by default; only Dec 25, 2026 – Mar 31, 2027 when 
 
 test('no dead ends, no leaks: tracked link when no live fares, plain error text, robots blocks /api/, Viator on /status', () => {
   const sr = src('../components/SearchResults.tsx');
-  assert.match(sr, /<NoFaresBookLink /);
+  assert.match(sr, /<NoFaresBookLink\s/);
   const nf = src('../components/NoFaresBookLink.tsx');
   assert.match(nf, /linkCarriesTracking\('aviasales', config\)/, 'only a tracked link, never an untracked one');
   assert.doesNotMatch(src('../lib/travelpayouts.ts'), /add the free Travelpayouts token/);
