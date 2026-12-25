@@ -42,7 +42,7 @@ const SIGNUPS = {
   thefork: 'THEFORK_AFFILIATE_LINK', opentable: 'OPENTABLE_AFFILIATE_LINK', eatwith: 'EATWITH_AFFILIATE_LINK',
   cookly: 'COOKLY_AFFILIATE_LINK', ferryhopper: 'FERRYHOPPER_AFFILIATE_LINK', '12go': 'TWELVEGO_AFFILIATE_LINK',
   safetywing: 'SAFETYWING_AFFILIATE_LINK', visitorscoverage: 'VISITORSCOVERAGE_AFFILIATE_LINK', ekta: 'EKTA_AFFILIATE_LINK',
-  bounce: 'BOUNCE_AFFILIATE_LINK', sherpa: 'SHERPA_AFFILIATE_LINK',
+  sherpa: 'SHERPA_AFFILIATE_LINK', // Bounce went live Dec 24, 2026 (built-in link)
 };
 
 test('sign-up checklist suppliers: all pending with a slot, no link until a real https link', () => {

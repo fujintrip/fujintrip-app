@@ -267,9 +267,9 @@ export const LINK_SOURCES: LinkSource[] = [
     note: 'No link until approved.',
   },
   {
-    id: 'bounce', name: 'Bounce', category: 'extras', status: 'pending',
-    role: 'Luggage storage', env: [], slotEnv: 'BOUNCE_AFFILIATE_LINK', via: 'Bounce affiliate',
-    note: 'No link until approved.',
+    id: 'bounce', name: 'Bounce', category: 'extras', status: 'live',
+    role: 'Luggage storage', env: [], via: 'Bounce affiliate (commission confirmed by the owner, Dec 24, 2026)',
+    note: 'Built-in tracked link https://go.bounce.com/FUJINTRIP85682564936. Opens Bounce, not a search: no price is shown.',
   },
   {
     id: 'sherpa', name: 'Sherpa', category: 'extras', status: 'pending',

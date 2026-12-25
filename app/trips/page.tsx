@@ -7,7 +7,8 @@ import LibraryHeader from '../../components/library/LibraryHeader';
 import TripLibrary from '../../components/library/TripLibrary';
 import Link from 'next/link';
 import s from '../../components/library/Library.module.css';
-import { listDestinations } from '../../lib/tripStore';
+import { listDestinations, listPublicTrips, reviewsForRoots } from '../../lib/tripStore';
+import { libraryCard, sortCards, type LibraryCard } from '../../lib/tripLibrary';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,22 @@ export const metadata: Metadata = {
 export default async function TripsPage({ searchParams }: { searchParams: { tab?: string; q?: string } }) {
   const tab = searchParams.tab === 'mine' ? 'mine' : 'library';
   const destinations = tab === 'library' ? (await listDestinations(24).catch(() => [])) : [];
+  // The first page of public trips, read on the server (same query as
+  // /api/library), so the list is there without the browser's fetch.
+  const q = (searchParams.q ?? '').slice(0, 80);
+  let initialCards: LibraryCard[] | null = null;
+  let initialError = '';
+  if (tab === 'library') {
+    try {
+      const trips = await listPublicTrips(q, 60, 'top');
+      const reviews = await reviewsForRoots(trips.map((t) => t.id));
+      initialCards = sortCards(trips.map((t) => libraryCard(t, reviews.get(t.id) ?? [])), 'top').slice(0, 60);
+    } catch (e) {
+      console.error('[trips] library list failed', e);
+      initialCards = [];
+      initialError = 'The library is unavailable right now.';
+    }
+  }
   return (
     <div className={s.page}>
       <LibraryHeader active={tab} />
@@ -57,7 +74,7 @@ export default async function TripsPage({ searchParams }: { searchParams: { tab?
             ))}
           </nav>
         )}
-        <TripLibrary initialTab={tab} initialQuery={(searchParams.q ?? '').slice(0, 80)} />
+        <TripLibrary initialTab={tab} initialQuery={q} initialCards={initialCards} initialError={initialError} />
       </div>
       <SiteFooter />
     </div>

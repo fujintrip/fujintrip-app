@@ -20,6 +20,10 @@ import { SafeImg } from '../../../components/FujinChat';
 
 export const dynamic = 'force-dynamic';
 
+// Audit fix (Dec 24, 2026): sandbox pages are test data — never indexed,
+// and labelled as test data in the heading itself.
+export const metadata = { robots: { index: false, follow: false } };
+
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div>
@@ -97,7 +101,8 @@ export default async function ActivityDetailPage({
         <p>
           <a href={searchHref}>← Back to attractions{dest ? ` in ${dest}` : ''}</a>
         </p>
-        <h1>{activity.name}</h1>
+        <p className="results-note" data-test-data="true">Test data: a sandbox activity, not a real listing. It cannot be booked.</p>
+        <h1>Test activity: {activity.name}</h1>
         <p className="sub">{[activity.destinationName, activity.countryName].filter(Boolean).join(' · ')}</p>
         {activity.imageUrl && (
           <SafeImg src={activity.imageUrl} alt={activity.name} label={activity.name} className="result-photo" />

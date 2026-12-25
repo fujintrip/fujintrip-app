@@ -23,10 +23,12 @@ export type ProviderCardInput = {
   letsfg?: { live: boolean; cheapest: number; currency?: string; observedAt: string | null; count: number };
   aviasales?: { available: boolean; total: number | null; currency: string; checkedAt: string; link: string | null; deep: boolean; disclosure: string };
   expedia?: { link: string | null; disclosure: string };
+  // Awin fixed click link (owner, Dec 24, 2026): no prefill, no price.
+  alternativeAirlines?: { link: string; disclosure: string };
 };
 
 export type ProviderCard = {
-  id: 'ignav' | 'letsfg' | 'aviasales' | 'expedia';
+  id: 'ignav' | 'letsfg' | 'aviasales' | 'expedia' | 'alternativeairlines';
   name: string;
   price: number | null;
   currency: string;
@@ -91,6 +93,18 @@ export function providerCards(input: ProviderCardInput): ProviderCard[] {
       freshness: 'No price shown here: search there',
       action: { type: 'link', href: input.expedia.link, label: 'Search on Expedia ↗' },
       disclosure: input.expedia.disclosure,
+    });
+  }
+  if (input.alternativeAirlines?.link) {
+    cards.push({
+      id: 'alternativeairlines',
+      name: 'Alternative Airlines',
+      price: null,
+      currency: 'USD',
+      kind: 'none',
+      freshness: 'No price shown here: enter your route and dates there',
+      action: { type: 'link', href: input.alternativeAirlines.link, label: 'Search on Alternative Airlines ↗' },
+      disclosure: input.alternativeAirlines.disclosure,
     });
   }
   cards.sort((a, b) => (a.price === null ? 1 : 0) - (b.price === null ? 1 : 0) || (a.price ?? 0) - (b.price ?? 0));

@@ -19,6 +19,7 @@
 
 import { discovercarsTrack, type AffiliateConfig } from './bookLinks';
 import { TP_PARTNERS } from './partnerLinks';
+import { FIXED_PARTNERS } from './partnerCatalog';
 
 export const DISCOVERCARS_CITY_PAGES: Record<string, string> = {
   Paris: 'https://www.discovercars.com/france/paris',
@@ -77,7 +78,7 @@ export type CarSearchDetails = {
 };
 
 export type CarProviderCard = {
-  id: 'discovercars' | 'economybookings' | 'autoeurope' | 'qeeq' | 'localrent';
+  id: 'discovercars' | 'economybookings' | 'autoeurope' | 'qeeq' | 'localrent' | 'carla' | 'vipcars' | 'expediacj';
   name: string;
   what: string;
   href: string;
@@ -135,6 +136,20 @@ export function carProviderCards(q: CarSearchDetails, config: AffiliateConfig = 
       id,
       name: p.name,
       what: p.what,
+      href: p.url,
+      label: `Search on ${p.name} ↗`,
+      prefilled: null,
+      enterThere: details ? `Enter there: ${details}` : 'Enter your pick-up city and dates there.',
+      disclosure: COMMISSION(p.name),
+    });
+  }
+  // CJ click links (owner, Dec 24, 2026): fixed links, nothing prefilled.
+  for (const id of ['carla', 'vipcars', 'expediacj'] as const) {
+    const p = FIXED_PARTNERS[id];
+    cards.push({
+      id,
+      name: p.name,
+      what: id === 'expediacj' ? 'Rental cars, plus hotels and packages' : p.what,
       href: p.url,
       label: `Search on ${p.name} ↗`,
       prefilled: null,

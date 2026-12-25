@@ -987,7 +987,8 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   // A ready-made trip nobody has picked from is a plan already, not an open step.
   const readyMade = planShown && !choices.length;
   const toGo = trip && !readyMade ? nextStep(choices, trip) : null;
-  const extras = useMemo(() => tripExtras(affiliates), [affiliates]);
+  const firstCity = trip?.stops?.[0]?.city;
+  const extras = useMemo(() => tripExtras(affiliates, firstCity), [affiliates, firstCity]);
   const failed = Boolean(messages[messages.length - 1]?.error);
   // An earlier reply's total goes once the trip's own is another one.
   const realSums = [chosenTotal(choices).totalUsd, ...(trip?.budgetUsd ? [trip.budgetUsd] : [])];

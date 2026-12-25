@@ -428,11 +428,16 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   const [showAllTrips, setShowAllTrips] = useState(false);
   const selectCategory = (id: HomeTabId) => {
     setWidgetTab(id);
+    setSearch((cur) => (cur && cur.tab !== id ? null : cur));
     try { router.replace(searchHomeHref(`tab=${id}`), { scroll: false }); } catch {}
     document.getElementById('search-widget')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+  // Audit fix (Dec 24, 2026): a tab switch never leaves the previous
+  // tab's results on screen — results from another tab are cleared, so
+  // the Stays tab can never show a flight search's results.
   const changeTab = (id: HomeTabId) => {
     setWidgetTab(id);
+    setSearch((cur) => (cur && cur.tab !== id ? null : cur));
     try { router.replace(searchHomeHref(`tab=${id}`), { scroll: false }); } catch {}
   };
   const handleSearchSubmit = (q: SearchQuery) => {
@@ -1040,6 +1045,9 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
       {variant === 'home' && search && (
         <div className="wrap">
           <SearchResults
+            // A new search remounts the results: no state (fares, filters,
+            // partner fetches) from the previous search survives it.
+            key={searchQueryToParams(search)}
             query={search}
             dark={theme === 'dark'}
             onSaveSearch={(label) => saveTrip(label, 'Request saved')}

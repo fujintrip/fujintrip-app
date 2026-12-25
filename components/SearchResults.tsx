@@ -130,9 +130,12 @@ import { countFlightCards, mergeFlightOptions, type FlightOption } from '../lib/
 import { SafeImg } from './FujinChat';
 import HotelGallery from './HotelGallery';
 import { AirlineLogo } from './AirlineLogo';
-import { NoFaresBookLink } from './NoFaresBookLink';
+import { NoFaresBookLink, affiliates } from './NoFaresBookLink';
+import { commissionDisclosure, cruiseboundUrl } from '../lib/bookLinks';
 import ProviderCards from './ProviderCards';
 import { carDetailsLine, carProviderCards } from '../lib/carProviders';
+import { fixedCard, stay22Cards, tripDetailsLine, type TravellerSearch } from '../lib/partnerCatalog';
+import PartnerCardList from './PartnerCardList';
 import { Icon } from './icons';
 
 // Discovery map (design #15) — same client-only pattern as the trip
@@ -2365,6 +2368,11 @@ function HotelbedsStays({
   );
 }
 
+// The traveller's own search, for partner links: only what they entered.
+function travellerSearch(city: string, q: SearchQuery, adults: number): TravellerSearch {
+  return { city, checkin: q.depart || undefined, checkout: q.ret || undefined, adults };
+}
+
 // Stays results (Nov 15, 2026 — the Stays section, same standard as
 // the Flights section): the searched destination's three planner
 // tiers as stay cards, then the per-destination stay list in the
@@ -2411,9 +2419,15 @@ function StayResults({
       <p className="plan-muted">
         No named property is attached to these prices. Live stay prices aren’t shown here yet.
       </p>
+      <PartnerCardList
+        title="Check live prices on these sites"
+        label="Stay sites to compare"
+        cards={stay22Cards('hotels', travellerSearch(query.dest, query, query.guests))}
+        note="Each link opens that site’s own search for your place, dates and guests. No prices are shown here: no live rate feed is connected for these sites."
+      />
       {tiers && (
         <>
-          <h4>Stays in {query.dest}</h4>
+          <h4>Planning estimates for stays in {query.dest}</h4>
           <div className="result-cards">
             {tiers.map((t) => (
               <article key={t.tier} className={`result-card${t.tier === stayTier ? ' result-match' : ''}`}>
@@ -2744,6 +2758,14 @@ function HotelbedsActivities({
   }, [activities, maxPrice, sort, modality, duration]);
   const anyFilter = maxPrice !== null || modality !== null || duration !== 'any';
   return (
+    // Audit fix (Dec 24, 2026): sandbox activities sit behind a closed,
+    // clearly labelled disclosure, like the sample stays — test data is
+    // never presented as a real attraction.
+    <details className="sample-stays sample-activities">
+      <summary>
+        <span className="details-heading">Sample activities (test data)</span>
+        <span className="plan-muted"> — test activities (sample data), not live quotes, and they cannot be booked.</span>
+      </summary>
     <div aria-label="Hotelbeds sandbox activities">
       <h4>Activities in {query.dest || 'your destination'} — Hotelbeds sandbox</h4>
       <p className="plan-muted">
@@ -2820,6 +2842,7 @@ function HotelbedsActivities({
         </>
       )}
     </div>
+    </details>
   );
 }
 
@@ -2851,6 +2874,19 @@ function TourResults({
       <p className="plan-muted">
         No attraction, tour, or operator is attached to these prices. Live attraction prices aren’t shown here yet.
       </p>
+      <PartnerCardList
+        title="Find tours and tickets on these sites"
+        label="Attraction sites to compare"
+        cards={
+          query.dest
+            ? [
+                ...stay22Cards('tours', travellerSearch(query.dest, query, query.travelers)),
+                fixedCard('expediacj', tripDetailsLine(travellerSearch(query.dest, query, query.travelers))),
+              ]
+            : []
+        }
+        details={tripDetailsLine(travellerSearch(query.dest, query, query.travelers))}
+      />
       {tiers && (
         <>
           <h4>Attractions in {query.dest}</h4>
@@ -2911,19 +2947,53 @@ function CruiseResults({
   const monthLabel = query.month ? MONTH_NAMES[Number(query.month) - 1] : 'Flexible month';
   const travelers = `${query.travelers} traveler${query.travelers > 1 ? 's' : ''}`;
   const note = noLegNote('cruises');
+  // Cruisebound (Impact link, when configured): opened as given, no search
+  // parameters added — the traveller's details are shown to enter there.
+  const [cruiseLink, setCruiseLink] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void affiliates().then((c) => live && setCruiseLink(cruiseboundUrl(c)));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const cruiseDetails = [query.dest, query.month ? monthLabel : ''].filter(Boolean).join(' · ');
   return (
     <div aria-label="Cruises results">
       <h3>
         Cruises · {query.dest || 'Anywhere'} · {monthLabel} · {travelers}
       </h3>
+      <p className="results-note cruise-general" data-cruise-general="true">
+        No live cruise sailings are connected, so nothing below is a sailing for {query.dest || 'your destination'}
+        {query.month ? ` in ${monthLabel}` : ''}. The figures are general planning estimates.
+      </p>
       <p className="plan-muted">These are planning estimates, not live prices.</p>
       {note && <p className="results-note">{note}</p>}
       <p className="plan-muted">
         These are full-trip totals, not cruise prices, and no cruise line, ship, or sailing is attached to them. Live cruise prices aren’t shown here yet.
       </p>
+      {cruiseLink && (
+        <PartnerCardList
+          title="Search real sailings"
+          label="Cruise sites to compare"
+          cards={[
+            {
+              id: 'cruisebound',
+              name: 'Cruisebound',
+              what: 'Cruise sailings from many lines',
+              href: cruiseLink,
+              label: 'Search on Cruisebound ↗',
+              enterThere: cruiseDetails ? `Enter there: ${cruiseDetails}` : 'Enter your destination and month there.',
+              prefilled: false,
+              disclosure: commissionDisclosure('cruisebound', { cruiseboundLink: cruiseLink }),
+            },
+          ]}
+          details={cruiseDetails}
+        />
+      )}
       {tiers && (
         <>
-          <h4>Cruises in {query.dest}</h4>
+          <h4>General planning estimates for a {query.dest} trip (not cruise prices)</h4>
           <div className="result-cards">
             {tiers.map((t) => (
               <article key={t.tier} className={`result-card${t.tier === cruiseTier ? ' result-match' : ''}`}>
@@ -2988,6 +3058,12 @@ function BusResults({
       <p className="plan-muted">
         These are full-trip totals, not bus prices, and no bus operator, route, or timetable is attached to them. Live bus prices aren’t shown here yet.
       </p>
+      <PartnerCardList
+        title="Search trains, buses and ferries"
+        label="Ground transport sites to compare"
+        cards={stay22Cards('buses', travellerSearch(query.to, query, query.travelers))}
+        note={`Each link opens that site’s search for ${query.to || 'your destination'}${query.depart ? ' and your dates' : ''}; set your departure city there. No prices are shown here.`}
+      />
       {tiers && (
         <>
           <h4>Buses to {query.to}</h4>

@@ -16,6 +16,7 @@
 // Where only the partner's tracked homepage is verified, the label says
 // what to search there — a destination URL is never guessed.
 import { TP_BY_CATEGORY, TP_PARTNERS, tpLabel, type TpPartner } from './partnerLinks';
+import { FIXED_PARTNERS, stay22Url } from './partnerCatalog';
 import { OMIO_PROMO, omioPromoActive } from './omioPromo';
 import { trackedProductUrl } from './viator';
 import {
@@ -313,7 +314,7 @@ export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config
       return url ? link('cruise', 'cruisebound', url, config, { hint: place ? `Search “${place}” there.` : undefined }) : null;
     }
     case 'extras':
-      return tripExtras(config).find((x) => x.label === choice.label)?.link ?? null;
+      return tripExtras(config, trip?.stops?.[0]?.city).find((x) => x.label === choice.label)?.link ?? null;
     default:
       return null;
   }
@@ -355,15 +356,17 @@ export type Extra = { label: string; detail: string; source: BookSource; link: B
  * Extras with a tracked link right now. A program that is still pending has
  * no link, so its card does not exist. No price is claimed for any of them.
  */
-export function tripExtras(config: AffiliateConfig): Extra[] {
+export function tripExtras(config: AffiliateConfig, city?: string): Extra[] {
   const slots = config.slots ?? {};
   const out: Extra[] = [];
   const add = (source: BookSource, url: string | null, label: string, detail: string) => {
     if (url) out.push({ label, detail, source, link: link('extras', source, url, config) });
   };
-  add('airalo', linkCarriesTracking('airalo', config) ? travelpayoutsUrl('airalo', config) : null, 'Travel eSIM', 'Mobile data from the moment you land, without a new SIM card.');
+  // Airalo: the Travelpayouts link when its marker is set, else Stay22's
+  // Allez link for the trip's first city (owner, Dec 24, 2026).
+  add('airalo', linkCarriesTracking('airalo', config) ? travelpayoutsUrl('airalo', config) : city ? stay22Url('airalo', { city }) : null, 'Travel eSIM', 'Mobile data from the moment you land, without a new SIM card.');
   add('safetywing', slotLink('safetywing', slots), 'Travel medical insurance', 'Read what the policy covers and excludes before you buy.');
-  add('bounce', slotLink('bounce', slots), 'Luggage storage', 'Leave your bags near the sights on your first or last day.');
+  add('bounce', FIXED_PARTNERS.bounce.url, 'Luggage storage', 'Leave your bags near the sights on your first or last day.');
   add('prioritypass', linkCarriesTracking('prioritypass', config) && config.travelpayoutsPrograms?.prioritypass ? travelpayoutsUrl('prioritypass', config) : null, 'Airport lounge', 'A quiet seat before the flight. Check which lounges your airport has.');
   // Travelpayouts short links (Dec 20, 2026): each opens the partner's site.
   const tp = (id: TpPartner, label: string, detail: string) => {

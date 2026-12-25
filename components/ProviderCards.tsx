@@ -7,6 +7,7 @@ import { aviasalesUrl, commissionDisclosure, expediaHomeUrl, linkCarriesTracking
 import { CITY_IATA } from '../lib/duffel';
 import { providerCards, type ProviderCardInput } from '../lib/providerCards';
 import { affiliates } from './NoFaresBookLink';
+import { FIXED_PARTNERS, partnerDisclosure } from '../lib/partnerCatalog';
 
 function money(n: number, currency: string): string {
   try {
@@ -21,7 +22,7 @@ export default function ProviderCards({
   typed,
   onSeeFares,
 }: {
-  input: Omit<ProviderCardInput, 'aviasales' | 'expedia'> & {
+  input: Omit<ProviderCardInput, 'aviasales' | 'expedia' | 'alternativeAirlines'> & {
     aviasalesFare?: { available: boolean; total: number | null; currency: string; checkedAt: string };
   };
   // What the traveller typed — the only values a partner link carries.
@@ -58,6 +59,7 @@ export default function ProviderCards({
       config && linkCarriesTracking('expedia', config)
         ? { link: expediaHomeUrl(config), disclosure: commissionDisclosure('expedia', config) }
         : undefined,
+    alternativeAirlines: { link: FIXED_PARTNERS.alternativeairlines.url, disclosure: partnerDisclosure('Alternative Airlines') },
   });
   if (cards.length < 2) return null;
   return (

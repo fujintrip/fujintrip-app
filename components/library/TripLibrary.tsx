@@ -20,19 +20,32 @@ type MineRow = {
   reviewed: boolean;
 };
 
-export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 'library' | 'mine'; initialQuery: string }) {
+export default function TripLibrary({
+  initialTab,
+  initialQuery,
+  initialCards = null,
+  initialError = '',
+}: {
+  initialTab: 'library' | 'mine';
+  initialQuery: string;
+  // Audit fix (Dec 24, 2026): the server lists the public trips itself,
+  // so the library never shows 0 while public trip pages exist just
+  // because the browser's fetch failed.
+  initialCards?: LibraryCard[] | null;
+  initialError?: string;
+}) {
   // The address is the tab: "My trips" in the header selects it here too.
   const router = useRouter();
   const asked = useSearchParams()?.get('tab');
   const tab = asked === undefined ? initialTab : asked === 'mine' ? 'mine' : 'library';
   const [q, setQ] = useState(initialQuery);
-  const [cards, setCards] = useState<LibraryCard[] | null>(null);
+  const [cards, setCards] = useState<LibraryCard[] | null>(initialCards);
   const [sort, setSort] = useState<LibrarySort>('top');
   const [days, setDays] = useState('');
   const [budget, setBudget] = useState('');
   const [mine, setMine] = useState<MineRow[] | null>(null);
   const [signup, setSignup] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialError);
 
   useEffect(() => {
     if (tab !== 'library') return;
@@ -40,10 +53,19 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
       fetch(`/api/library?q=${encodeURIComponent(q)}&sort=${sort}${days ? `&days=${days}` : ''}${budget ? `&budget=${budget}` : ''}`)
         .then((r) => r.json())
         .then((j: { trips?: LibraryCard[]; error?: string }) => {
+          // A failed refresh keeps the trips already shown, never blanks them.
+          if (j.error && !j.trips?.length) {
+            setError(j.error);
+            setCards((cur) => cur ?? []);
+            return;
+          }
           setCards(j.trips ?? []);
-          setError(j.error ?? '');
+          setError('');
         })
-        .catch(() => setError('The library is unavailable right now.'));
+        .catch(() => {
+          setError('The library is unavailable right now.');
+          setCards((cur) => cur ?? []);
+        });
     }, 250);
     return () => clearTimeout(t);
   }, [q, tab, sort, days, budget]);
@@ -116,8 +138,24 @@ export default function TripLibrary({ initialTab, initialQuery }: { initialTab: 
             <p className={s.muted}>Loading trips…</p>
           ) : cards.length === 0 ? (
             <div className={s.empty}>
-              <b>{q || days || budget ? `No shared trips${q ? ` for “${q}”` : ''} with these filters yet` : 'The library is just getting started'}</b>
-              Plan a trip with Fujin AI and share it here — you&apos;ll be the first traveler others learn from.
+              <b>
+                {error
+                  ? 'The library could not be loaded'
+                  : q || days || budget
+                    ? `No shared trips${q ? ` for “${q}”` : ''} with these filters yet`
+                    : 'No public trips yet'}
+              </b>
+              {error ? (
+                <span data-library-empty="error">
+                  The trip list could not be read just now, so this is not a real “0”. Trip pages you have a link to still open. Try again in a minute.
+                </span>
+              ) : (
+                <span data-library-empty="none">
+                  Only trips their travelers chose to make public are listed here. A saved trip stays private until its traveler makes it
+                  public, so a private trip can open from its own link and still not appear in this list. Your own saved trips are under{' '}
+                  <Link href="/trips?tab=mine">My trips</Link>.
+                </span>
+              )}
               <p style={{ marginTop: 14 }}>
                 <Link className={s.cta} href="/planner">
                   Plan a trip

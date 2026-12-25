@@ -9,15 +9,16 @@ import { isTpShortLink } from '../lib/partnerLinks.ts';
 
 const q = (over = {}) => ({ city: 'Rome', depart: '2027-03-10', ret: '2027-03-13', pickupTime: '10:00', dropoffTime: '', sameLocation: true, dropoff: '', ...over });
 
-test('five tracked partners, in order, every search', () => {
+test('tracked partners, in order, every search: the five, then Carla, VIP Cars, Expedia (CJ)', () => {
   for (const input of [q(), q({ city: 'Reykjavik' }), q({ city: '', depart: '', ret: '', pickupTime: '' })]) {
     const cards = carProviderCards(input);
-    assert.deepEqual(cards.map((c) => c.id), ['discovercars', 'economybookings', 'autoeurope', 'qeeq', 'localrent']);
+    assert.deepEqual(cards.map((c) => c.id), ['discovercars', 'economybookings', 'autoeurope', 'qeeq', 'localrent', 'carla', 'vipcars', 'expediacj']);
     const dc = new URL(cards[0].href);
     assert.equal(dc.hostname, 'www.discovercars.com');
     assert.equal(dc.searchParams.get('a_aid'), 'fujintrip');
     for (const c of cards.slice(1)) {
-      assert.ok(isTpShortLink(c.href), `${c.id} uses its Travelpayouts short link`);
+      if (c.id.startsWith('carla') || c.id === 'vipcars' || c.id === 'expediacj') assert.match(c.href, /^https:\/\/www\.(dpbolvw\.net|tkqlhce\.com)\/click-101959577-\d+$/, `${c.id}: the CJ click link as given`);
+      else assert.ok(isTpShortLink(c.href), `${c.id} uses its Travelpayouts short link`);
       assert.equal(c.label, `Search on ${c.name} ↗`);
       assert.equal(c.prefilled, null);
     }

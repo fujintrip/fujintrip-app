@@ -269,5 +269,6 @@ test('Travelpayouts: the active short links, each "Search on X", pending program
   const acts = otherLinks('activities', 'Rome', trip, {}, null).map((l) => l.label);
   for (const l of ['Search on KKday ↗', 'Search on WeGoTrip ↗', 'Search on Go City ↗']) assert.ok(acts.includes(l), l);
   const extras = tripExtras({}).map((x) => x.link.label);
-  for (const l of ['Search on Radical Storage ↗', 'Search on Go City ↗', 'Search on Yesim ↗', 'Search on AirHelp ↗']) assert.ok(extras.includes(l), l);
+  // Bounce is live (Dec 24, 2026) and takes the one luggage card from Radical Storage.
+  for (const l of ['Search on Bounce ↗', 'Search on Go City ↗', 'Search on Yesim ↗', 'Search on AirHelp ↗']) assert.ok(extras.includes(l), l);
 });

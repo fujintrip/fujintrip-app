@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import SimpleCategory from '../../components/partners/SimpleCategory';
 import { PackageTours } from '../../components/partners/PartnerStrip';
+import { FIXED_PARTNERS, partnerDisclosure } from '../../lib/partnerCatalog';
 import ps from '../../components/partners/Partners.module.css';
 import { listPublicTrips, reviewsForRoots } from '../../lib/tripStore';
 import { formatUsd } from '../../lib/tripPlan';
@@ -31,6 +32,18 @@ export default async function PackagesPage() {
       example="7 days in Japan, first time"
     >
       <PackageTours all title="Guided tour packages" />
+      {/* Expedia CJ click link (owner, Dec 24, 2026): flight + hotel packages.
+          A fixed link: nothing prefilled, no price. */}
+      <section className={ps.strip} aria-label="Flight and hotel packages">
+        <h2>Flight + hotel packages</h2>
+        <div className={ps.grid}>
+          <a className={ps.card} href={FIXED_PARTNERS.expediacj.url} target="_blank" rel="sponsored noopener noreferrer" data-source="expediacj" data-partner-click="expediacj" title={partnerDisclosure('Expedia')}>
+            <b>Search on Expedia ↗</b>
+            <span>Build a flight + hotel package there: enter your cities and dates on Expedia.</span>
+          </a>
+        </div>
+        <p className={ps.note}>{partnerDisclosure('Expedia')} No price is shown here: you see it on Expedia.</p>
+      </section>
       {cards.length > 0 && (
         <section className={ps.strip} aria-label="Ready-made plans">
           <h2>Ready-made plans from travelers</h2>

@@ -215,7 +215,7 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
     case 'vrbo':
       return isLinkTemplate(config.slots?.VRBO_AFFILIATE_LINK);
     case 'bounce':
-      return isLinkTemplate(config.slots?.BOUNCE_AFFILIATE_LINK);
+      return true; // commission confirmed Dec 24, 2026; tracked link built in (lib/partnerCatalog.ts)
     case 'walksdevour':
       return isLinkTemplate(config.walksDevourLink);
     case 'tiqets':

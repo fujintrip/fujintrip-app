@@ -21,6 +21,10 @@ import HotelGallery from '../../../components/HotelGallery';
 
 export const dynamic = 'force-dynamic';
 
+// Audit fix (Dec 24, 2026): sandbox pages are test data — never indexed,
+// and labelled as test data in the heading itself.
+export const metadata = { robots: { index: false, follow: false } };
+
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div>
@@ -110,8 +114,9 @@ export default async function HotelDetailPage({
         <p>
           <a href={searchHref}>← Back to stays{dest ? ` in ${dest}` : ''}</a>
         </p>
+        <p className="results-note" data-test-data="true">Test data: a sandbox hotel, not a real listing. It cannot be booked.</p>
         <h1>
-          {hotel.name}
+          Test hotel: {hotel.name}
           {stars !== null ? ` · ${'★'.repeat(stars)}` : ''}
         </h1>
         <p className="sub">{[hotel.categoryName, hotel.zoneName, hotel.destinationName].filter(Boolean).join(' · ')}</p>
