@@ -31,8 +31,9 @@ import {
   type StayTier,
   type TaxiTier,
   type TourTier,
+  cruiseMonthLabel,
+  cruiseMonthOptions,
 } from '../lib/searchPlaces';
-import { MONTH_NAMES } from '../lib/planner';
 import PlaceField from './PlaceField';
 import { Icon, type IconName } from './icons';
 
@@ -533,8 +534,8 @@ export default function SearchWidget({
     // to check on this tab (cruises carry a month, not dates), so
     // cruises skip it.
     if (tab === 'cruises') {
-      if (month && Number(month) < Number(now.slice(5, 7))) {
-        setNote('That month has already passed — pick this month or a later one.');
+      if (month && !cruiseMonthOptions(now).some((o) => o.value === month)) {
+        setNote('Pick a month from this month to 18 months ahead.');
         return;
       }
     }
@@ -878,9 +879,12 @@ export default function SearchWidget({
               <Field label="Departure month" icon="calendar">
                 <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Departure month">
                   <option value="">Any month</option>
-                  {MONTH_NAMES.map((m, i) => (
-                    <option key={m} value={String(i + 1)}>
-                      {m}
+                  {/* Month AND year, the next 18 months (Dec 25, 2026). The list
+                      waits for the traveller's local today (set after mount) so
+                      server and browser render the same options. */}
+                  {(today ? cruiseMonthOptions(today) : month ? [{ value: month, label: cruiseMonthLabel(month) }] : []).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
                     </option>
                   ))}
                 </select>

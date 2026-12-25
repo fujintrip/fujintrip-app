@@ -344,3 +344,82 @@ test('wiring: the Attractions tab gates the section on the toggle and keeps its 
   assert.ok(route.includes('CITY_INFO'), 'the route resolves city names via lat/lng, never a guessed code');
   assert.ok(route.includes("sandbox: true"), 'the route marks every response sandbox');
 });
+
+// ---- Dec 25, 2026: preview showed "could not be reached" with keys in place ----
+// The catch-all 'error' hid the cause. Each failure now has its own reason
+// category + the upstream status/code (no key, no signature), and an HTTP 400
+// retries ONCE with the other documented GPS filter form.
+test('activities failure categories: 400 → request_rejected (after one retry), 404 → endpoint_not_found, no answer → network', async () => {
+  const ROME = { latitude: 41.9028, longitude: 12.4964, destination: 'Rome', from: '2027-05-10', to: '2027-05-14', travelers: 2 };
+  try {
+    enable();
+    withKeys();
+    const bodies = [];
+    globalThis.fetch = async (url, init) => {
+      bodies.push(JSON.parse(init.body));
+      assert.equal(url, 'https://api.test.hotelbeds.com/activity-api/3.0/activities/availability');
+      assert.ok(!JSON.stringify(init.headers).includes('test-act-secret'), 'the secret is never sent as-is');
+      return new Response(JSON.stringify({ errors: [{ code: 'E_REQUEST_UNKNOWNFILTER', text: 'Unknown filter' }] }), { status: 400 });
+    };
+    const orig = console.error;
+    const logs = [];
+    console.error = (m) => logs.push(String(m));
+    let r;
+    try {
+      r = await searchHotelbedsActivities(ROME);
+    } finally {
+      console.error = orig;
+    }
+    assert.equal(r.reason, 'request_rejected');
+    assert.deepEqual(r.upstream, { status: 400, code: 'E_REQUEST_UNKNOWNFILTER', text: 'Unknown filter', filter: 'gps-latlng' });
+    assert.equal(bodies.length, 2, 'exactly one retry');
+    assert.deepEqual(bodies[0].filters[0].searchFilterItems[0], { type: 'GPS', value: '41.9028, 12.4964' });
+    assert.deepEqual(bodies[1].filters[0].searchFilterItems[0], { type: 'gps', latitude: 41.9028, longitude: 12.4964 });
+    assert.equal(bodies[0].from, '2027-05-10');
+    assert.equal(bodies[0].to, '2027-05-14');
+    assert.ok(logs.some((l) => l.includes('status=400 code=E_REQUEST_UNKNOWNFILTER')), 'server log names status and code');
+    assert.ok(!logs.join().includes('test-act'), 'no key in logs');
+    assert.equal(hotelbedsActivitiesEmptyMessage('request_rejected'), 'Hotelbeds refused the activities search request, so no test activities were checked.');
+
+    clearHotelbedsActivitiesCache();
+    let n = 0;
+    globalThis.fetch = async () => (n++, new Response('{}', { status: 404 }));
+    const nf = await searchHotelbedsActivities(ROME);
+    assert.equal(nf.reason, 'endpoint_not_found');
+    assert.equal(n, 1, 'no retry on 404');
+
+    clearHotelbedsActivitiesCache();
+    globalThis.fetch = async () => {
+      throw new Error('ECONNRESET');
+    };
+    console.error = () => {};
+    const net = await searchHotelbedsActivities(ROME).finally(() => (console.error = orig));
+    assert.equal(net.reason, 'network');
+    assert.equal(hotelbedsActivitiesEmptyMessage('network'), 'Hotelbeds could not be reached (no answer from its server).');
+    assert.equal(net.live, false);
+    assert.deepEqual(net.activities, [], 'no activity invented on failure');
+  } finally {
+    restore();
+  }
+});
+
+test('activities: a 400 then a good answer on the second GPS form shows sandbox activities, labelled test data', async () => {
+  try {
+    enable();
+    withKeys();
+    let n = 0;
+    globalThis.fetch = async () =>
+      ++n === 1
+        ? new Response('{"errors":[{"code":"E_REQUEST_MISSINGFILTERVALUE"}]}', { status: 400 })
+        : new Response(JSON.stringify({ activities: [{ activityCode: 'A1', content: { name: 'Colosseum test tour', currency: 'EUR' }, amountsFrom: [{ paxType: 'ADULT', amount: 40 }] }] }), { status: 200 });
+    const orig = console.error;
+    console.error = () => {};
+    const r = await searchHotelbedsActivities({ latitude: 41.9, longitude: 12.5, destination: 'Rome', from: '2027-05-10', to: '2027-05-14', travelers: 2 }).finally(() => (console.error = orig));
+    assert.equal(r.live, true);
+    assert.equal(r.sandbox, true);
+    assert.equal(r.activities[0].total, 80);
+    assert.match(hotelbedsActivitiesSandboxTag(r.checkedAt), /Sandbox — test data, not a bookable activity/);
+  } finally {
+    restore();
+  }
+});

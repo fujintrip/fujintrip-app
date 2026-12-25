@@ -620,8 +620,8 @@ test('search deep link: a tiered cruise link renders that tier on first paint', 
   assert.ok(html.includes('Best value · Our pick'), 'Best value carries Our pick');
 });
 
-test('search deep link: a stale cruise month falls back to a flexible month', async () => {
-  const r = await fetch(`${BASE}/search?tab=cruises&dest=Central%20Europe&month=1&travelers=2`);
+test('search deep link: a passed cruise month falls back to a flexible month', async () => {
+  const r = await fetch(`${BASE}/search?tab=cruises&dest=Central%20Europe&month=2020-01&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('Flexible month'), 'a past month drops and the heading says Flexible month');
@@ -2114,4 +2114,20 @@ test('reels: an empty poster token can neither edit nor delete the seeded reel (
   const single = await fetch(`${BASE}/api/reels/${id}`);
   assert.equal(single.status, 200);
   assert.equal((await single.json()).post.id, id);
+});
+
+test('cruises (preview audit Dec 25): month + year picker, Mediterranean May 2027 and Miami show estimates and the exact Cruisebound link', async () => {
+  const form = (await (await fetch(`${BASE}/search?tab=cruises&dest=Mediterranean&month=2027-05&travelers=2`)).text()).replace(/<!-- -->/g, '').replace(/&amp;/g, '&');
+  assert.ok(form.includes('Cruises · Mediterranean · May 2027 · 2 travelers'), 'heading names month AND year');
+  assert.ok(form.includes('href="https://cruisebound.sjv.io/VOGqAM"'), 'exact Cruisebound href');
+  assert.ok(form.includes('Enter there: Mediterranean · May 2027'));
+  assert.ok(form.includes('data-cruise-estimates="true"'), 'estimates for a region the planner has no own figure for');
+  assert.ok(form.includes('used for any region without its own figure — not specific to Mediterranean'), 'honest basis label');
+  assert.ok(form.includes('Full trip · planning estimate'));
+  assert.ok(form.includes('value="2027-05"'), 'May 2027 is selectable');
+  assert.ok(!form.includes('Month 5'));
+  const miami = (await (await fetch(`${BASE}/search?tab=cruises&dest=Miami&month=5&travelers=2`)).text()).replace(/<!-- -->/g, '');
+  assert.ok(/Cruises · Miami · May 20\d\d · 2 travelers/.test(miami), 'a bare month means its next occurrence, with the year');
+  assert.ok(miami.includes('href="https://cruisebound.sjv.io/VOGqAM"'));
+  assert.ok(miami.includes('data-cruise-estimates="true"'));
 });

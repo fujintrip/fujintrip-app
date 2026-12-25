@@ -143,22 +143,22 @@ test('Tiqets: tracked search with our partner id; the dashboard link can overrid
   assert.match(tour.url, /pid=P00333805/);
 });
 
-test('Cruisebound: the Impact link exactly as given, only for a chosen cruise; none without the link', () => {
-  const link = 'https://cruisebound.pxf.io/abc123';
-  const cfg = affiliatesFromEnv({ CRUISEBOUND_AFFILIATE_LINK: link });
-  assert.equal(cruiseboundUrl(cfg), link);
-  assert.equal(cruiseboundUrl({ cruiseboundLink: 'http://x' }), null, 'https only');
-  assert.ok(!linkCarriesTracking('cruisebound', {}));
+test('Cruisebound: the built-in Impact link exactly, only for a chosen cruise', () => {
+  const link = 'https://cruisebound.sjv.io/VOGqAM';
+  const cfg = affiliatesFromEnv({ CRUISEBOUND_AFFILIATE_LINK: 'https://cruisebound.pxf.io/abc123' });
+  assert.equal(cruiseboundUrl(cfg), link, 'env value does not replace the built-in link');
+  assert.equal(cruiseboundUrl({}), link);
+  assert.ok(linkCarriesTracking('cruisebound', {}));
   const plain = trip('Miami');
   assert.equal(planBookings(plain, cfg).items.some((i) => i.source === 'cruisebound'), false, 'no cruise chosen → no cruise link');
   const withCruise = { ...plain, chosen: [{ step: 'cruise', label: 'Wonder of the Seas · 7 nights', usd: 3200, priceKind: 'estimate', own: false }] };
   const it = planBookings(withCruise, cfg).items.find((i) => i.source === 'cruisebound');
   assert.equal(it.url, link);
   assert.equal(it.step, 'cruise');
-  assert.match(planBookings(withCruise, {}).missing.map((m) => m.reason).join(), /Cruise booking isn’t available yet/);
+  assert.equal(planBookings(withCruise, {}).items.find((i) => i.source === 'cruisebound').url, link, 'no env needed');
   const pick = chosenBookLink({ step: 'cruise', place: 'Wonder of the Seas', city: 'Miami' }, plain, cfg);
   assert.equal(pick.url, link);
-  assert.equal(chosenBookLink({ step: 'cruise', place: 'Wonder of the Seas' }, plain, {}), null);
+  assert.equal(chosenBookLink({ step: 'cruise', place: 'Wonder of the Seas' }, plain, {}).url, link, 'built-in link, no env needed');
 });
 
 // ---- stay photos -----------------------------------------------------------

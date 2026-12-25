@@ -13,7 +13,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { comparisonFor, MONTH_NAMES, ROUTE_STOPS, routeKeyForDestination } from '../lib/planner';
+import { comparisonFor, hasOwnPlannerFigure, ROUTE_STOPS, routeKeyForDestination } from '../lib/planner';
 import { cheapestDestinations, discoveryDestinations, type DiscoveryEntry } from '../lib/discovery';
 import { fareSavedKey, tripSavedKey, type SavedDetail } from '../lib/savedTrips';
 import {
@@ -69,6 +69,7 @@ import {
   type StayTier,
   type TaxiTier,
   type TourTier,
+  cruiseMonthLabel,
 } from '../lib/searchPlaces';
 import type { CompetitorFares } from '../lib/travelpayouts';
 import type { DuffelFareOffer } from '../lib/duffel';
@@ -130,7 +131,7 @@ import { countFlightCards, mergeFlightOptions, type FlightOption } from '../lib/
 import { SafeImg } from './FujinChat';
 import HotelGallery from './HotelGallery';
 import { AirlineLogo } from './AirlineLogo';
-import { NoFaresBookLink, affiliates } from './NoFaresBookLink';
+import { NoFaresBookLink } from './NoFaresBookLink';
 import { commissionDisclosure, cruiseboundUrl } from '../lib/bookLinks';
 import ProviderCards from './ProviderCards';
 import { carDetailsLine, carProviderCards } from '../lib/carProviders';
@@ -989,7 +990,7 @@ function searchSummary(q: SearchQuery): string {
     case 'tours':
       return `${q.dest || 'Anywhere'} · ${dates} · ${travelers}`;
     case 'cruises':
-      return `${q.dest || 'Anywhere'} · ${q.month ? `Month ${q.month}` : 'Flexible month'} · ${travelers}`;
+      return `${q.dest || 'Anywhere'} · ${q.month ? cruiseMonthLabel(q.month) || 'Flexible month' : 'Flexible month'} · ${travelers}`;
     case 'buses':
       return `${q.from || 'Anywhere'} → ${q.to || 'Anywhere'} · ${dates} · ${travelers}`;
     case 'taxis':
@@ -2949,21 +2950,17 @@ function CruiseResults({
   cruiseTier: CruiseTier;
   onSave: (label: string) => void;
 }) {
-  const known = isKnownPlace(query.dest);
-  const tiers = known ? cruiseTierOptions(query.dest, query.travelers) : null;
-  const monthLabel = query.month ? MONTH_NAMES[Number(query.month) - 1] : 'Flexible month';
+  // Dec 25, 2026: the planner's general figures show for ANY region
+  // (Mediterranean, Miami, Alaska…), not only known cities. They are
+  // the same general full-trip figures everywhere, and say so.
+  const tiers = cruiseTierOptions(query.dest || 'Anywhere', query.travelers);
+  const monthLabel = cruiseMonthLabel(query.month) || 'Flexible month';
   const travelers = `${query.travelers} traveler${query.travelers > 1 ? 's' : ''}`;
   const note = noLegNote('cruises');
-  // Cruisebound (Impact link, when configured): opened as given, no search
-  // parameters added — the traveller's details are shown to enter there.
-  const [cruiseLink, setCruiseLink] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void affiliates().then((c) => live && setCruiseLink(cruiseboundUrl(c)));
-    return () => {
-      live = false;
-    };
-  }, []);
+  // Cruisebound: the built-in tracked Impact link, always shown, opened
+  // as given (no search parameters added) — the traveller's details are
+  // shown to enter there.
+  const cruiseLink = cruiseboundUrl();
   const cruiseDetails = [query.dest, query.month ? monthLabel : ''].filter(Boolean).join(' · ');
   return (
     <div aria-label="Cruises results">
@@ -2979,8 +2976,7 @@ function CruiseResults({
       <p className="plan-muted">
         These are full-trip totals, not cruise prices, and no cruise line, ship, or sailing is attached to them. Live cruise prices aren’t shown here yet.
       </p>
-      {cruiseLink && (
-        <PartnerCardList
+      <PartnerCardList
           title="Search real sailings"
           label="Cruise sites to compare"
           cards={[
@@ -2997,10 +2993,15 @@ function CruiseResults({
           ]}
           details={cruiseDetails}
         />
-      )}
-      {tiers && (
+      {tiers.length > 0 && (
         <>
-          <h4>General planning estimates for a {query.dest} trip (not cruise prices)</h4>
+          <h4 data-cruise-estimates="true">General planning estimates (not cruise prices)</h4>
+          <p className="plan-muted" data-cruise-estimate-basis="true">
+            {query.dest && hasOwnPlannerFigure(query.dest)
+              ? `FujinTrip’s planner figures for a ${query.dest} trip.`
+              : `FujinTrip’s general planner figures, used for any region without its own figure${query.dest ? ` — not specific to ${query.dest}` : ''}.`}{' '}
+            They are not a cruise fare, line, ship or sailing.
+          </p>
           <div className="result-cards">
             {tiers.map((t) => (
               <article key={t.tier} className={`result-card${t.tier === cruiseTier ? ' result-match' : ''}`}>
@@ -4001,8 +4002,10 @@ export default function SearchResults({
         </button>
       </div>
       {/* Cars are exempt (Dec 21, 2026): its rental-site cards work for
-          any city, so an unknown city is never a dead end there. */}
-      {unknownPlace && query.tab !== 'flights' && query.tab !== 'cars' ? (
+          any city, so an unknown city is never a dead end there. Cruises
+          too (Dec 25, 2026): a cruise region (Mediterranean, Miami, Alaska)
+          gets the Cruisebound card and honestly labelled general estimates. */}
+      {unknownPlace && query.tab !== 'flights' && query.tab !== 'cars' && query.tab !== 'cruises' ? (
         <div>
           <p>
             No results for &ldquo;{primaryPlace}&rdquo; yet — try another destination or date. Live prices aren’t shown here yet.

@@ -78,7 +78,16 @@ export type HotelbedsActivitiesReason =
   | 'rate_limited'
   | 'upstream_unavailable'
   | 'bad_response'
+  // Dec 25, 2026 (preview: "could not be reached" with keys in place):
+  // the old catch-all 'error' is split so the label names the cause.
+  | 'request_rejected' // HTTP 400/406/415: Hotelbeds refused the request itself
+  | 'endpoint_not_found' // HTTP 404/596
+  | 'network' // no HTTP answer at all (DNS, TLS, timeout)
   | 'error';
+
+/** What Hotelbeds actually answered, for /status and the logs: an HTTP
+ *  status and Hotelbeds' own error code/text. Never a key or a signature. */
+export type HotelbedsUpstream = { status: number | null; code?: string; text?: string; filter?: 'GPS-value' | 'gps-latlng' };
 
 export type HotelbedsActivitiesResult = {
   live: boolean;
@@ -94,6 +103,7 @@ export type HotelbedsActivitiesResult = {
   travelers: number;
   activities: HotelbedsActivity[];
   reason?: HotelbedsActivitiesReason;
+  upstream?: HotelbedsUpstream;
 };
 
 export type HotelbedsActivitiesInput = {
@@ -184,6 +194,12 @@ export function hotelbedsActivitiesEmptyMessageRaw(reason?: HotelbedsActivitiesR
       return 'Hotelbeds did not answer — try again shortly.';
     case 'bad_response':
       return 'Hotelbeds answered in a shape we could not read — nothing was shown rather than guessed.';
+    case 'request_rejected':
+      return 'Hotelbeds refused the activities search request, so no test activities were checked.';
+    case 'endpoint_not_found':
+      return 'Hotelbeds did not recognise the activities search address, so no test activities were checked.';
+    case 'network':
+      return 'Hotelbeds could not be reached (no answer from its server).';
     default:
       return 'Hotelbeds could not be reached right now.';
   }
@@ -367,6 +383,31 @@ export function mapAvailabilityActivities(value: unknown, travelers: number): Ho
 
 // --- Live calls ------------------------------------------------------
 
+/** HTTP status → reason category (the shared mapping, plus the causes
+ *  the old catch-all hid). */
+export function activitiesErrorReason(status: number): HotelbedsActivitiesReason {
+  if (status === 400 || status === 406 || status === 415) return 'request_rejected';
+  if (status === 404 || status === 596) return 'endpoint_not_found';
+  return hotelbedsErrorReason(status);
+}
+
+/** Hotelbeds' own error code/text from an error body ({errors:[{code,text}]}
+ *  or {error:'…'}), trimmed. Nothing else from the body is kept. */
+export function upstreamError(json: unknown): { code?: string; text?: string } {
+  const o = isObj(json) ? json : {};
+  const first = Array.isArray(o.errors) ? (o.errors as unknown[]).find(isObj) : null;
+  const code = first ? asStr(first.code) : undefined;
+  const text = (first ? asStr(first.text) ?? asStr(first.message) : undefined) ?? asStr(o.error) ?? asStr(o.message);
+  return { ...(code ? { code: code.slice(0, 60) } : {}), ...(text ? { text: text.slice(0, 200) } : {}) };
+}
+
+function logUpstream(input: HotelbedsActivitiesInput, status: number | null, json: unknown, filter: string): void {
+  const e = upstreamError(json);
+  console.error(
+    `[hotelbeds-activities] ${input.destination} ${input.from}..${input.to} filter=${filter} status=${status ?? 'no-answer'}${e.code ? ` code=${e.code}` : ''}${e.text ? ` text=${JSON.stringify(e.text)}` : ''}`
+  );
+}
+
 const searchCache = new Map<string, { ts: number; result: HotelbedsActivitiesResult }>();
 let quotaBlockedUntil = 0;
 
@@ -407,28 +448,44 @@ export async function searchHotelbedsActivities(input: HotelbedsActivitiesInput)
   // The form collects a party size, not ages — every pax is an
   // adult (30), disclosed here, not hidden in the request.
   const paxes = Array.from({ length: Math.max(1, input.travelers) }, () => ({ age: 30 }));
-  const body = {
-    filters: [{ searchFilterItems: [{ type: 'GPS', value: `${input.latitude}, ${input.longitude}` }] }],
+  const body = (gps: Record<string, unknown>) => ({
+    filters: [{ searchFilterItems: [gps] }],
     from: input.from,
     to: input.to,
     paxes,
     language: 'en',
     pagination: { itemsPerPage: 10, page: 1 },
     order: 'PRICE',
-  };
-  const r = await hotelbedsFetch(
-    `${HOTELBEDS_API}/activity-api/3.0/activities/availability`,
-    {
-      method: 'POST',
-      headers: { ...(await hotelbedsAuthHeaders(creds.apiKey, creds.secret)), 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    },
-    FETCH_TIMEOUT_MS
-  );
-  if (!r) return { ...base, reason: 'error' };
+  });
+  // The docs show the GPS filter two ways: the availability page as
+  // {type:'GPS', value:'lat, lng'}, the search-filters page as
+  // {type:'gps', latitude, longitude}. The first is tried; only an
+  // HTTP 400 (request refused) tries the second, once.
+  const call = async (gps: Record<string, unknown>) =>
+    hotelbedsFetch(
+      `${HOTELBEDS_API}/activity-api/3.0/activities/availability`,
+      {
+        method: 'POST',
+        headers: { ...(await hotelbedsAuthHeaders(creds.apiKey, creds.secret)), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body(gps)),
+      },
+      FETCH_TIMEOUT_MS
+    );
+  let filter: HotelbedsUpstream['filter'] = 'GPS-value';
+  let r = await call({ type: 'GPS', value: `${input.latitude}, ${input.longitude}` });
+  if (r && r.status === 400) {
+    logUpstream(input, r.status, r.json, filter);
+    filter = 'gps-latlng';
+    r = await call({ type: 'gps', latitude: input.latitude, longitude: input.longitude });
+  }
+  if (!r) {
+    logUpstream(input, null, null, filter);
+    return { ...base, reason: 'network', upstream: { status: null, filter } };
+  }
   if (!r.ok) {
     if (r.status === 403) quotaBlockedUntil = Date.now() + CACHE_TTL_MS;
-    return { ...base, reason: hotelbedsErrorReason(r.status) };
+    logUpstream(input, r.status, r.json, filter);
+    return { ...base, reason: activitiesErrorReason(r.status), upstream: { status: r.status, ...upstreamError(r.json), filter } };
   }
   const activities = mapAvailabilityActivities(r.json, input.travelers);
   if (!activities) return { ...base, reason: 'bad_response' };

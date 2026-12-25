@@ -168,8 +168,8 @@ export const LINK_SOURCES: LinkSource[] = [
   // ---- cruises ----
   {
     id: 'cruisebound', name: 'Cruisebound', category: 'cruises', status: 'live',
-    role: 'Cruises (cruise choice cards and the Cruises tab)', env: ['CRUISEBOUND_AFFILIATE_LINK'], slotEnv: 'CRUISEBOUND_AFFILIATE_LINK', via: 'Impact',
-    note: 'The tracked Impact link in CRUISEBOUND_AFFILIATE_LINK is used exactly as given (no cruise search parameters added). Empty → no Cruisebound link. No cruise prices are fetched: cruise cards show planning estimates only.',
+    role: 'Cruises (cruise choice cards and the Cruises tab)', env: [], via: 'Impact',
+    note: 'Tracked Impact link built in: https://cruisebound.sjv.io/VOGqAM, used exactly as given (no cruise search parameters added). CRUISEBOUND_AFFILIATE_LINK no longer changes it. No cruise prices are fetched: cruise cards show planning estimates only.',
   },
   // ---- traveller experience (data, no commission) ----
   {

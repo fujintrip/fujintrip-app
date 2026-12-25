@@ -175,8 +175,9 @@ export type AffiliateConfig = {
   // (TIQETS_AFFILIATE_LINK). Its partner= value, when present, overrides
   // the built-in TIQETS_PARTNER_ID.
   tiqetsLink?: string;
-  // Cruisebound: the tracked Impact link (CRUISEBOUND_AFFILIATE_LINK),
-  // used exactly as given — no search parameters are added to it.
+  // Cruisebound: read from CRUISEBOUND_AFFILIATE_LINK for the status
+  // page only. Since Dec 25, 2026 the card always uses the built-in
+  // CRUISEBOUND_LINK, whatever this holds.
   cruiseboundLink?: string;
 };
 
@@ -224,7 +225,7 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
     case 'tiqets':
       return Boolean(tiqetsPartner(config));
     case 'cruisebound':
-      return isLinkTemplate(config.cruiseboundLink);
+      return true; // tracked Impact link built in (CRUISEBOUND_LINK), Dec 25, 2026
     case 'airalo':
     case 'welcomepickups':
     case 'prioritypass':
@@ -563,10 +564,14 @@ export function tiqetsSearchUrl(query: string, config: AffiliateConfig = EMPTY_A
   return `https://www.tiqets.com/en/search?${params.toString()}`;
 }
 
-/** Cruisebound: the tracked Impact link exactly as configured, else none. */
-export function cruiseboundUrl(config: AffiliateConfig = EMPTY_AFFILIATES): string | null {
-  const v = clean(config.cruiseboundLink);
-  return v && /^https:\/\/[^\s]+$/i.test(v) ? v : null;
+/** Cruisebound's tracked Impact link, owner-given Dec 25, 2026. Used exactly
+ *  as given: no search parameters are added. */
+export const CRUISEBOUND_LINK = 'https://cruisebound.sjv.io/VOGqAM';
+
+/** Cruisebound: always the built-in tracked link (the env value no longer
+ *  changes it, so a stale or placeholder env link can't replace it). */
+export function cruiseboundUrl(_config: AffiliateConfig = EMPTY_AFFILIATES): string {
+  return CRUISEBOUND_LINK;
 }
 
 // Klook search for a city, tracked. Verified Dec 16, 2026: the page

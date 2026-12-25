@@ -25,12 +25,12 @@ const files = (dir) => readdirSync(join(root, dir)).flatMap((f) => (statSync(joi
 const trip = (city, extra = {}) =>
   sanitizeTrip({ title: `Trip to ${city}`, summary: 's', origin: 'New York', startDate: '2027-01-10', endDate: '2027-01-14', adults: 2, children: 0, budget: 'mid', pace: 'moderate', stops: [{ city, country: 'X', nights: 4, lat: 1, lng: 1, stayArea: 'c' }], days: [{ date: null, city, title: 'Day 1', summary: '', activities: [] }], tiers: [], tips: [], food: [], ...extra });
 const chosen = (step, label, extra = {}) => ({ step, label, usd: 100, priceKind: 'estimate', source: null, checkedAt: null, bookUrl: null, city: null, place: null, own: false, ...extra });
-const CRUISE = 'https://cruisebound.pxf.io/from-env';
+const CRUISE = 'https://cruisebound.sjv.io/VOGqAM'; // built in since Dec 25, 2026; the env value no longer changes it
 
 // ---- partner ids ------------------------------------------------------------
 
 test('every partner link the app emits carries our own id, whatever the env says', () => {
-  const cfg = affiliatesFromEnv({ GETYOURGUIDE_PARTNER_ID: 'Q5UDK7G', VIATOR_PID: 'P00000001', TIQETS_AFFILIATE_LINK: 'https://www.tiqets.com/?partner=car_source_llc-192442', CRUISEBOUND_AFFILIATE_LINK: CRUISE });
+  const cfg = affiliatesFromEnv({ GETYOURGUIDE_PARTNER_ID: 'Q5UDK7G', VIATOR_PID: 'P00000001', TIQETS_AFFILIATE_LINK: 'https://www.tiqets.com/?partner=car_source_llc-192442', CRUISEBOUND_AFFILIATE_LINK: 'https://cruisebound.pxf.io/from-env' });
   const t = { ...trip('Lisbon'), chosen: [chosen('cruise', 'MSC Seaside')] };
   const links = [...planBookings(t, cfg).items, ...otherLinks('activities', 'Lisbon', t, cfg, null)];
   for (const [step, place] of [['activities', 'Alfama walking tour'], ['activities', 'Belém Tower'], ['food', 'Time Out Market'], ['cruise', 'MSC Seaside']]) links.push(chosenBookLink({ step, place, city: 'Lisbon' }, t, cfg));
@@ -39,7 +39,8 @@ test('every partner link the app emits carries our own id, whatever the env says
     assert.ok(of(host).length >= 2, host);
     for (const u of of(host)) assert.equal(u.searchParams.get(param), id, u.href);
   }
-  assert.ok(of('cruisebound.pxf.io').length >= 2);
+  assert.ok(of('cruisebound.sjv.io').length >= 2);
+  for (const u of of('cruisebound.sjv.io')) assert.equal(u.href, CRUISE, 'exact built-in Cruisebound link, env ignored');
   for (const l of links) assert.match(l.disclosure, /may earn a commission|earns nothing|LetsFG/);
 });
 
@@ -49,14 +50,15 @@ test('no other Viator pid or GetYourGuide id in the code; links are built only b
     for (const pid of code.match(/\bP00\d{6}\b/g) ?? []) assert.equal(pid, 'P00333805', f);
     assert.ok(!code.includes('Q5UDK7G'), f);
     if (!['lib/bookLinks.ts', 'lib/viator.ts'].includes(f)) assert.doesNotMatch(code, /https:\/\/www\.viator\.com/, `${f}: use viatorSearchUrl`);
-    assert.doesNotMatch(code, /pxf\.io/, `${f}: the Cruisebound link comes from its env var only`);
+    assert.doesNotMatch(code, /pxf\.io/, `${f}: no placeholder Impact link`);
+    if (f !== 'lib/bookLinks.ts' && f !== 'lib/linkSources.ts') assert.ok(!code.includes('cruisebound.sjv.io'), `${f}: Cruisebound link only via cruiseboundUrl`);
   }
   assert.equal(new URL(viatorSearchUrl('Rome')).searchParams.get('pid'), 'P00333805');
 });
 
-test('Cruisebound: nothing without the env var; a cruise trip gets it, a dinner cruise does not', () => {
-  assert.equal(chosenBookLink({ step: 'cruise', city: 'Miami' }, null, affiliatesFromEnv({})), null);
-  assert.equal(chosenBookLink({ step: 'cruise', city: 'Miami' }, null, affiliatesFromEnv({ CRUISEBOUND_AFFILIATE_LINK: CRUISE })).url, CRUISE);
+test('Cruisebound: the built-in link with or without the env var; a cruise trip gets it, a dinner cruise does not', () => {
+  assert.equal(chosenBookLink({ step: 'cruise', city: 'Miami' }, null, affiliatesFromEnv({})).url, CRUISE);
+  assert.equal(chosenBookLink({ step: 'cruise', city: 'Miami' }, null, affiliatesFromEnv({ CRUISEBOUND_AFFILIATE_LINK: 'https://cruisebound.pxf.io/other' })).url, CRUISE);
   assert.equal(tripInvolvesCruise({ title: 'Caribbean cruise from Miami', summary: '' }), true);
   assert.equal(tripInvolvesCruise({ title: 'Paris weekend', summary: 'With a Seine river cruise and a dinner cruise.' }), false);
   assert.equal(tripInvolvesCruise({ title: 'Cruise week', summary: '', chosen: [chosen('cruise', 'Skipped', { own: true })] }), false);

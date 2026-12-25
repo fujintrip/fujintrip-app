@@ -17,6 +17,9 @@ import {
   cruiseTierLabel,
   cruiseTierOptions,
   cruiseTierRows,
+  cleanCruiseMonth,
+  cruiseMonthLabel,
+  cruiseMonthOptions,
   emptySearchQuery,
   formValuesFromQuery,
   searchQueryFromParams,
@@ -107,7 +110,7 @@ test('searchQueryFromParams: a full cruise deep link parses, month and tier and 
   assert.ok(q, 'a cruise link parses');
   assert.equal(q?.tab, 'cruises');
   assert.equal(q?.dest, 'Central Europe');
-  assert.equal(q?.month, '12');
+  assert.equal(q?.month, '2026-12', 'a bare month becomes month + year');
   assert.equal(q?.travelers, 2);
   assert.equal(q?.cruiseTier, 'premium');
   // Round-trip through the serializer.
@@ -126,27 +129,39 @@ test('searchQueryFromParams: a full cruise deep link parses, month and tier and 
   );
 });
 
-test('searchQueryFromParams: a stale cruise month drops, the current month and later months stay', () => {
-  // TODAY is 2026-11-15, so January is a month that already passed.
-  const stale = searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '1', travelers: '2' }, TODAY);
-  assert.equal(stale?.month, '', 'a past month drops');
-  assert.ok(stale, 'the link still counts as a search from its destination');
-  // A link carrying only a past month is a bare tab, not a search.
-  assert.equal(searchQueryFromParams({ tab: 'cruises', month: '1' }, TODAY), null, 'a month-only stale link is not a search');
-  assert.equal(
-    searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '11' }, TODAY)?.month,
-    '11',
-    'the current month stays — a cruise this month is still a trip'
-  );
-  assert.equal(
-    searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '12' }, TODAY)?.month,
-    '12',
-    'a later month stays'
-  );
-  // Out-of-range months never parse in the first place.
+test('searchQueryFromParams: cruise month is month + year within the next 18 months', () => {
+  // TODAY is 2026-11-15. A bare month from an older link means its next occurrence.
+  const jan = searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '1', travelers: '2' }, TODAY);
+  assert.equal(jan?.month, '2027-01', 'January in November is next January, not a passed month');
+  assert.equal(searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '11' }, TODAY)?.month, '2026-11', 'the current month stays');
+  assert.equal(searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '12' }, TODAY)?.month, '2026-12');
+  // Month + year links: inside the window stay, outside drop.
+  assert.equal(searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '2027-05' }, TODAY)?.month, '2027-05');
+  assert.equal(searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '2028-04' }, TODAY)?.month, '2028-04', '18th month stays');
+  assert.equal(searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '2028-05' }, TODAY)?.month, '', '19th month drops');
+  assert.equal(searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '2026-10' }, TODAY)?.month, '', 'a passed month drops');
+  // Junk never parses.
   assert.equal(searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '13' }, TODAY)?.month, '');
   assert.equal(searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '0' }, TODAY)?.month, '');
   assert.equal(searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: 'June' }, TODAY)?.month, '');
+  assert.equal(searchQueryFromParams({ tab: 'cruises', dest: 'Caribbean', month: '2027-13' }, TODAY)?.month, '');
+});
+
+test('cruise months in December 2026: May 2027 is selectable and parses (preview audit Dec 25)', () => {
+  const DEC = '2026-12-25';
+  const opts = cruiseMonthOptions(DEC);
+  assert.equal(opts.length, 18);
+  assert.deepEqual(opts[0], { value: '2026-12', label: 'December 2026' });
+  assert.deepEqual(opts[5], { value: '2027-05', label: 'May 2027' });
+  assert.deepEqual(opts[17], { value: '2028-05', label: 'May 2028' });
+  assert.ok(opts.every((o) => /^\w+ \d{4}$/.test(o.label)), 'every option names its year');
+  assert.equal(cleanCruiseMonth('5', DEC), '2027-05', 'May picked in December is next May');
+  assert.equal(cleanCruiseMonth('2027-05', DEC), '2027-05');
+  const q = searchQueryFromParams({ tab: 'cruises', dest: 'Mediterranean', month: '2027-05', travelers: '2' }, DEC);
+  assert.equal(q?.month, '2027-05');
+  assert.ok(searchQueryToParams(q).includes('month=2027-05'));
+  assert.equal(cruiseMonthLabel('2027-05'), 'May 2027');
+  assert.equal(cruiseMonthLabel(''), '');
 });
 
 test('formValuesFromQuery + emptySearchQuery: the cruise values round-trip through the widget', () => {
@@ -163,7 +178,7 @@ test('formValuesFromQuery + emptySearchQuery: the cruise values round-trip throu
   assert.ok(q);
   const v = formValuesFromQuery(q);
   assert.equal(v.place, 'Caribbean', 'the destination is the shared place');
-  assert.equal(v.month, '12');
+  assert.equal(v.month, '2026-12');
   assert.equal(v.travelers, 4);
   assert.equal(v.cruiseTier, 'cheapest', 'the tier survives the widget re-sync');
   const empty = emptySearchQuery('cruises');

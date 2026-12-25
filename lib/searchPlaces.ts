@@ -628,7 +628,7 @@ export type SearchQuery = {
   dropoffTime: string;
   sameLocation: boolean;
   dropoff: string;
-  month: string; // '' = any month, else '1'..'12'
+  month: string; // '' = any month, else 'YYYY-MM' within the next 18 months
   // Flights only: the trip type + the multi-city legs. For round-trip
   // and one-way the legs are empty and from/to/depart/ret carry the
   // trip; for multi-city legs[0] mirrors from/to/depart so every
@@ -739,6 +739,48 @@ export function formValuesFromQuery(q: SearchQuery | null): {
   };
 }
 
+// Cruise departure months (Dec 25, 2026): month AND year, the next
+// CRUISE_MONTHS months starting with the current one. A bare month
+// name with no year made May unreachable in December.
+export const CRUISE_MONTHS = 18;
+const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+export function cruiseMonthOptions(todayIso: string, count = CRUISE_MONTHS): { value: string; label: string }[] {
+  let y = Number(todayIso.slice(0, 4));
+  let m = Number(todayIso.slice(5, 7));
+  const out: { value: string; label: string }[] = [];
+  for (let i = 0; i < count; i++) {
+    out.push({ value: `${y}-${String(m).padStart(2, '0')}`, label: `${MONTH_LONG[m - 1]} ${y}` });
+    m++;
+    if (m > 12) {
+      m = 1;
+      y++;
+    }
+  }
+  return out;
+}
+
+/** 'YYYY-MM' → 'May 2027'; anything else → ''. */
+export function cruiseMonthLabel(value: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(value || '');
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return '';
+  return `${MONTH_LONG[Number(m[2]) - 1]} ${m[1]}`;
+}
+
+/** A month from a link or form: 'YYYY-MM' in the window, or a bare 1–12 as its next occurrence; else ''. */
+export function cleanCruiseMonth(raw: unknown, todayIso: string): string {
+  const v = typeof raw === 'string' ? raw.trim() : '';
+  const allowed = cruiseMonthOptions(todayIso).map((o) => o.value);
+  if (/^\d{4}-\d{2}$/.test(v)) return allowed.includes(v) ? v : '';
+  if (/^\d{1,2}$/.test(v)) {
+    const n = Number(v);
+    if (n < 1 || n > 12) return '';
+    const y = Number(todayIso.slice(0, 4)) + (n < Number(todayIso.slice(5, 7)) ? 1 : 0);
+    return `${y}-${String(n).padStart(2, '0')}`;
+  }
+  return '';
+}
+
 export function emptySearchQuery(tab: HomeTabId): SearchQuery {
   return {
     tab,
@@ -841,14 +883,11 @@ export function searchQueryFromParams(
     typeof params.time2 === 'string' && /^\d{2}:\d{2}$/.test(params.time2) ? params.time2 : '';
   q.sameLocation = params.same !== '0';
   q.dropoff = cleanPlace(params.dropoff);
-  const month = cleanInt(params.month, 1, 12, 0);
-  q.month = month ? String(month) : '';
-  // A month number is this year's month — a link naming a month
-  // that already passed is stale, so it drops and the search falls
-  // back to a flexible month instead of showing results for a
-  // month that has already gone. The current month itself stays:
-  // a cruise this month is still a trip.
-  if (q.month && Number(q.month) < Number(todayIso.slice(5, 7))) q.month = '';
+  // Cruise month (Dec 25, 2026): 'YYYY-MM' within the next 18
+  // months (this month included). A bare month number from an older
+  // link means its next occurrence (May in December → next May). A
+  // month outside the window drops to a flexible month.
+  q.month = cleanCruiseMonth(params.month, todayIso);
   // Flights trip type + multi-city legs (Nov 15, 2026): ?type=oneway
   // | roundtrip | multicity, and ?legs=from|to|date,from|to|date.
   // Junk type falls back to round-trip; fewer than 2 clean legs is

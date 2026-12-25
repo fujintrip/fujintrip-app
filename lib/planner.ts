@@ -139,6 +139,12 @@ export function allInFlightLine(flightLeg: number): string {
   return `Flight $${flightLeg.toLocaleString()} + service fee $${fee.toLocaleString()} (per flight order, shown separately at checkout) = $${(flightLeg + fee).toLocaleString()} all-in — that is the total you pay for the flights.`;
 }
 
+/** True when the planner has its own base figure for this destination
+ *  (otherwise buildPlan uses its general default). */
+export function hasOwnPlannerFigure(destination: string): boolean {
+  return Object.prototype.hasOwnProperty.call(BASE, destination);
+}
+
 export function buildPlan(destination: string, travelers: number, days = 3, party?: Party): Plan {
   const base = BASE[destination] ?? 1500;
   // The flight leg prices by adult-equivalents (child fares above); the

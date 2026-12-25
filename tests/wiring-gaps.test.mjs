@@ -70,7 +70,7 @@ test('link sources: owner-reported statuses', () => {
 });
 
 test('link sources: pending = no link (except Booking.com plain link), fare sources never link', () => {
-  for (const id of ['civitatis', 'walksdevour', 'fareharbor', 'omio', 'mozio', 'raileurope', 'cruisebound', 'etraveli']) {
+  for (const id of ['civitatis', 'walksdevour', 'fareharbor', 'omio', 'mozio', 'raileurope', 'etraveli']) {
     assert.equal(linkAllowed(id, {}), false, id);
   }
   assert.equal(linkAllowed('booking', {}), true, 'plain Booking.com link, disclosed as earning nothing');
@@ -89,7 +89,7 @@ test('status rows: one per link source, with the env vars each needs', () => {
   assert.equal(rows.length, LINK_SOURCES.length);
   for (const r of rows) assert.ok(r.env.length > 0, `${r.name} lists its env`);
   const by = (n) => rows.find((r) => r.name === n);
-  assert.equal(by('Cruisebound').state, 'missing', 'live, but no Impact link set → no link');
+  assert.equal(by('Cruisebound').state, 'ok', 'built-in tracked link, no env needed (Dec 25, 2026)');
   assert.equal(sourceStatusRows({ CRUISEBOUND_AFFILIATE_LINK: 'https://cruisebound.pxf.io/x' }).find((r) => r.name === 'Cruisebound').state, 'ok');
   for (const n of ['Rail Europe', 'Mozio']) {
     assert.equal(by(n).state, 'pending', n);
