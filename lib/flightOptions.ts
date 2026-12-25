@@ -79,6 +79,73 @@ export function ignavItineraryDuration(it: IgnavItinerary): number {
   return it.legs.reduce((sum, l) => sum + (l.durationMinutes ?? Infinity), 0);
 }
 
+// A card's stop count for the "Fewest stops" sort — the same rule the
+// stops filter uses: a Duffel pair counts its worse leg; an Ignav or
+// LetsFG trip counts its outbound (ignavItineraryStops /
+// letsfgItineraryStops); a hacker combo counts its outbound one-way.
+export function flightOptionStops(o: FlightOption): number {
+  switch (o.kind) {
+    case 'duffel-pair':
+      return Math.max(o.out.stops, o.back.stops);
+    case 'duffel-oneway':
+      return o.offer.stops;
+    case 'ignav':
+      return ignavItineraryStops(o.itinerary);
+    case 'letsfg':
+      return letsfgItineraryStops(o.itinerary);
+    case 'hacker':
+      return ignavItineraryStops(o.comparison.out);
+  }
+}
+
+// Dedupe within ONE provider (owner request, Dec 25 2026). Two trips
+// are the same trip when every leg has the same flights (carrier +
+// flight number per segment, or, when the source gives no segments,
+// airline + departure/arrival times + stops + duration) AND the same
+// party total. The first (cheapest after sorting) is kept. Trips from
+// different providers are never merged into one card.
+type LegLike = {
+  airline: string;
+  stops: number;
+  departTime?: string;
+  arriveTime?: string;
+  durationMinutes?: number;
+  segments?: { carrierCode?: string; carrierName: string; flightNumber?: string; from: string; to: string; departIso?: string; departTime?: string }[];
+};
+export function tripIdentity(it: { price: number; currency?: string; legs: LegLike[] }): string {
+  const leg = (l: LegLike) =>
+    l.segments && l.segments.length
+      ? l.segments.map((g) => `${g.carrierCode || g.carrierName}${g.flightNumber ?? ''}@${g.from}-${g.to}@${g.departIso || g.departTime || ''}`).join('+')
+      : `${l.airline}|${l.departTime ?? ''}|${l.arriveTime ?? ''}|${l.stops}|${l.durationMinutes ?? ''}`;
+  return `${it.currency ?? ''}${it.price}#${it.legs.map(leg).join('//')}`;
+}
+export function dedupeTrips<T extends { price: number; currency?: string; legs: LegLike[] }>(list: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const it of list) {
+    const k = tripIdentity(it);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(it);
+  }
+  return out;
+}
+
+// The grid shows 20 cards, then "Show more" adds 20 at a time until
+// every card is shown (owner request, Dec 25 2026): 100+ live trips
+// never render at once on a phone.
+export const FLIGHT_PAGE_SIZE = 20;
+export function flightPage<T>(list: T[], shown: number): { items: T[]; shown: number; total: number; more: number } {
+  const n = Math.max(FLIGHT_PAGE_SIZE, Math.min(shown, list.length));
+  const items = list.slice(0, n);
+  return { items, shown: items.length, total: list.length, more: Math.min(FLIGHT_PAGE_SIZE, list.length - items.length) };
+}
+
+// The header line per provider: the real count, never a cap.
+export function liveTripsHeader(provider: 'Ignav' | 'LetsFG', n: number): string {
+  return `${n} live trip${n === 1 ? '' : 's'} from ${provider}`;
+}
+
 export function mergeFlightOptions(args: {
   tripType: 'roundtrip' | 'oneway';
   out: DuffelFareOffer[];
@@ -184,6 +251,7 @@ export function mergeFlightOptions(args: {
     testRank(a) - testRank(b) || cmp(a, b);
   if (args.sort === 'duration') return options.sort(byRankThen(byDuration));
   if (args.sort === 'departure') return options.sort(byRankThen(byDeparture));
+  if (args.sort === 'stops') return options.sort(byRankThen((a, b) => flightOptionStops(a) - flightOptionStops(b) || byTotal(a, b)));
   // 'cheapest' and 'best' both order live fares by trip total — the
   // planner's best-value order applies to estimate rows, not fares.
   return options.sort(byRankThen((a, b) => byTotal(a, b) || byDuration(a, b) || byDeparture(a, b)));

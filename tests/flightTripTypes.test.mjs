@@ -240,7 +240,7 @@ test('one-way form: the return field is hidden, not disabled-and-visible', () =>
   // The Return field renders only for round-trip — a one-way form has
   // no return input at all in the tree.
   assert.ok(src.includes("tripType === 'roundtrip' &&"), 'the Return field is gated on round-trip');
-  const retField = src.match(/tripType === 'roundtrip' && \([\s\S]*?<Field label="Return"/);
+  const retField = src.match(/tripType === 'roundtrip' && \([\s\S]*?<Field label=\{fareFieldLabel\('Return'/);
   assert.ok(retField, 'the Return field lives inside the round-trip gate');
   // No *field* is disabled-and-visible: the one-way form hides the
   // return instead of disabling it. Stepper buttons disable at their

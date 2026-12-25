@@ -173,23 +173,12 @@ test('(g) searchQueryFromParams: the widget’s own names win when both are pres
 
 // --- (a) the results copy, (e) the test-fare checkout gate -----------------
 
-test('(a) "Showing the N cheapest" is one template literal, so the space cannot collapse', () => {
-  assert.ok(
-    searchResultsSrc.includes('`Showing the ${IGNAV_MAX_ITINERARIES} cheapest live trips from Ignav.`'),
-    'the Ignav line keeps its spaces inside one string'
-  );
-  assert.ok(
-    searchResultsSrc.includes('`Showing the ${LETSFG_MAX_ITINERARIES} cheapest live trips from LetsFG.`'),
-    'the LetsFG line keeps its spaces inside one string'
-  );
-  assert.ok(
-    !searchResultsSrc.includes('Showing the {IGNAV_MAX_ITINERARIES} cheapest'),
-    'no JSX-interpolation form of the Ignav line survives'
-  );
-  assert.ok(
-    !searchResultsSrc.includes('Showing the {LETSFG_MAX_ITINERARIES} cheapest'),
-    'no JSX-interpolation form of the LetsFG line survives'
-  );
+test('(a) the live-trip lines show the real counts in one template literal, never "the N cheapest" (cap removed Dec 25 2026)', () => {
+  assert.ok(searchResultsSrc.includes('`Showing ${flightPage(mergedOptions, shownCards).shown} of ${mergedOptions.length}`'));
+  assert.ok(searchResultsSrc.includes("liveTripsHeader('Ignav', ignavAll.length)"));
+  assert.ok(searchResultsSrc.includes("liveTripsHeader('LetsFG', letsfgAll.length)"));
+  assert.ok(!/cheapest live trips from/.test(searchResultsSrc), 'no "Showing the 3 cheapest" line survives');
+  assert.ok(!/MAX_ITINERARIES/.test(searchResultsSrc), 'no display cap constant survives');
 });
 
 test('(e) a Duffel test-fare card never renders a checkout link', () => {

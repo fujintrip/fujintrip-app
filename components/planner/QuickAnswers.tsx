@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import type { Ask } from '../../lib/plannerAgent';
 import s from './Planner.module.css';
+import { datePickerProps } from '../../lib/datePicker';
 
 function months(now = new Date()): string[] {
   return [1, 2, 3, 4].map((n) => new Date(now.getFullYear(), now.getMonth() + n, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
@@ -46,10 +47,10 @@ export function QuickAnswers({ ask, adults, children, busy, onAnswer }: { ask: A
           <summary className={s.chipSm}>Exact dates</summary>
           <span className={s.quickForm}>
             <label>
-              Leave <input type="date" min={today} value={start} onChange={(e) => setStart(e.target.value)} />
+              Leave <input type="date" {...datePickerProps()} aria-label="Leave date" min={today} value={start} onChange={(e) => setStart(e.target.value)} />
             </label>
             <label>
-              Return <input type="date" min={start || today} value={end} onChange={(e) => setEnd(e.target.value)} />
+              Return <input type="date" {...datePickerProps()} aria-label="Return date" min={start || today} value={end} onChange={(e) => setEnd(e.target.value)} />
             </label>
             <button type="button" className={s.smallBtn} disabled={busy || !start || !end || end < start} onClick={() => onAnswer(`My dates: ${nice(start)} to ${nice(end)}`)}>
               Use these

@@ -582,8 +582,8 @@ test('search deep link: flights with past dates falls back to flexible dates (Fl
   const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
   assert.ok(!visible.includes('2020-01-04'), 'the past departure never appears in visible content');
   assert.ok(!visible.includes('2020-01-17'), 'the past return never appears in visible content');
-  assert.ok(visible.includes('aria-label="Departure date" value=""'), 'the Depart field is empty, not pre-filled with a past date');
-  assert.ok(visible.includes('aria-label="Return date" value=""'), 'the Return field is empty, not pre-filled with a past date');
+  assert.ok(/aria-label="Departure date"[^>]*value=""/.test(visible), 'the Depart field is empty, not pre-filled with a past date');
+  assert.ok(/aria-label="Return date"[^>]*value=""/.test(visible), 'the Return field is empty, not pre-filled with a past date');
   assert.ok(html.includes('Plan flight budget'), 'the results still render with the planner budget');
   assert.ok(html.includes('Checking live fares'), 'the live-fares loading state still renders');
   assert.ok(!html.includes('Popular destinations'), 'no browse shelf below the results');
@@ -679,8 +679,8 @@ test('search deep link: buses with past dates falls back to flexible dates', asy
   assert.ok(!visible.includes('2020-01-04'), 'the past departure never appears in visible content');
   assert.ok(!visible.includes('2020-01-17'), 'the past return never appears in visible content');
   assert.ok(visible.includes('Flexible dates'), 'the heading falls back to flexible dates');
-  assert.ok(visible.includes('aria-label="Departure date" value=""'), 'the Departure field is empty, not pre-filled with a past date');
-  assert.ok(visible.includes('aria-label="Return date" value=""'), 'the Return field is empty, not pre-filled with a past date');
+  assert.ok(/aria-label="Departure date"[^>]*value=""/.test(visible), 'the Departure field is empty, not pre-filled with a past date');
+  assert.ok(/aria-label="Return date"[^>]*value=""/.test(visible), 'the Return field is empty, not pre-filled with a past date');
   assert.ok(html.includes('Save this search'), 'the primary action is still Save this search');
 });
 
@@ -733,7 +733,7 @@ test('search deep link: taxis with past dates falls back to flexible dates', asy
   const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
   assert.ok(!visible.includes('2020-01-04'), 'the past ride date never appears in visible content');
   assert.ok(visible.includes('Flexible dates'), 'the heading falls back to flexible dates');
-  assert.ok(visible.includes('aria-label="Date" value=""'), 'the Date field is empty, not pre-filled with a past date');
+  assert.ok(/aria-label="Date"[^>]*value=""/.test(visible), 'the Date field is empty, not pre-filled with a past date');
   assert.ok(html.includes('Save this search'), 'the primary action is still Save this search');
 });
 

@@ -23,11 +23,10 @@ import { CITY_PHOTOS } from '../../lib/data';
 import { PRICE_DROPS, priceDropsSourceLabel } from '../../lib/priceDrops';
 import { formatUsd } from '../../lib/tripPlan';
 import type { LibraryCard } from '../../lib/tripLibrary';
+import HeroPhoto from './HeroPhoto';
+import { pickHero } from '../../lib/heroImages';
 import s from './Home.module.css';
 
-// From the verified photo pool (lib/data.ts GLOBAL_DESTINATIONS / the
-// /search hero), at a hero size.
-const HERO_PHOTO = 'https://images.unsplash.com/photo-1514282401047-d79a71a590e8?auto=format&fit=crop&w=1800&q=60';
 const PROMO_AI_PHOTO = 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1200&q=70';
 const PROMO_PACKAGES_PHOTO = 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=1200&q=70';
 
@@ -62,13 +61,15 @@ function Photo({ src, alt, ratio = 'wide' }: { src: string | null | undefined; a
 }
 
 export default function Home({ packages, shared }: { packages: ReadyTrip[]; shared: LibraryCard[] }) {
+  // A new hero photo on every load (the page is force-dynamic); the
+  // no-repeat check against the tab's last photo runs in HeroPhoto.
+  const hero = pickHero(null, Math.random());
   return (
     <div className={s.page}>
       <SiteTop active="/" />
       <main>
         <section className={s.hero} aria-label="Search">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className={s.heroPhoto} src={HERO_PHOTO} alt="" fetchPriority="high" />
+          <HeroPhoto image={hero} />
           <div className={s.heroShade} aria-hidden="true" />
           <div className={s.wrap}>
             <h1>Where to next?</h1>
@@ -84,7 +85,6 @@ export default function Home({ packages, shared }: { packages: ReadyTrip[]; shar
               </button>
             </form>
           </div>
-          <small className={s.heroCredit}>Photo: Unsplash</small>
         </section>
 
         <div className={s.wrap}>

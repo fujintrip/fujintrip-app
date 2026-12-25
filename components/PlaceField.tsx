@@ -25,6 +25,7 @@
 //   good: the value change it causes must not re-open it.
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import AnchoredPopover from './AnchoredPopover';
 import {
   autocompleteKeyDown,
   fetchPlaceSuggestions,
@@ -76,6 +77,7 @@ export default function PlaceField({
   // in this field — selection and destination-card prefill set the
   // value without typing, and must not pop the listbox open.
   const typedRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const seqRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -132,6 +134,10 @@ export default function PlaceField({
     // prices…" disclaimer under the search card).
     typedRef.current = false;
     if (timerRef.current) clearTimeout(timerRef.current);
+    // A fetch already in flight must not reopen the list after the
+    // pick (seen in the Dec 25 2026 browser check): bumping the
+    // sequence makes its result stale.
+    seqRef.current += 1;
     onChange(s.value);
     onPick?.(s);
     setOpen(false);
@@ -177,6 +183,7 @@ export default function PlaceField({
   return (
     <>
       <input
+        ref={inputRef}
         id={id}
         value={value}
         onChange={(e) => {
@@ -201,7 +208,9 @@ export default function PlaceField({
         aria-autocomplete="list"
       />
       {open && (
-        <div className="sw-suggestions" id={listId}>
+        // Drawn on <body> and placed against the field, so the hero
+        // and search card can no longer cut it off (owner, Dec 25 2026).
+        <AnchoredPopover anchorRef={inputRef} className="sw-suggestions" id={listId} width={360} minWidth={260}>
           {loading && (
             <p className="sw-sug-status" role="status">
               Searching…
@@ -235,7 +244,7 @@ export default function PlaceField({
               ))}
             </ul>
           )}
-        </div>
+        </AnchoredPopover>
       )}
     </>
   );

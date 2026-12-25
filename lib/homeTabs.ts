@@ -191,3 +191,15 @@ export function noFareMessage(reason: string | undefined, plannerFlight: number,
     return `Live fares need a departure city, a destination and trip dates.${budget}`;
   return `Live fares aren't available right now.${budget}`;
 }
+
+// True when Ignav or LetsFG has finished and is showing at least one
+// live fare. The general no-fare line (noFareMessage) speaks for the
+// Duffel price check only, so it is hidden while this is true — it
+// must never sit under live fares and contradict them (owner request,
+// Dec 25 2026).
+type LiveSourceState = { status: string; data: { live: boolean; itineraries?: unknown[] } | null };
+export function liveFaresShown(...sources: LiveSourceState[]): boolean {
+  return sources.some(
+    (s) => s.status === 'done' && Boolean(s.data?.live) && (s.data?.itineraries?.length ?? 0) > 0,
+  );
+}

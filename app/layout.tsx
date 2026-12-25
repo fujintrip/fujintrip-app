@@ -40,10 +40,11 @@ const inter = Inter({
   display: 'swap',
 });
 
-// The theme script runs BEFORE first paint (no flash): a stored choice
-// beats the OS preference, because the traveler chose it on purpose.
-// Kept in sync with lib/theme.ts (readTheme/applyTheme).
-const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('fujintrip-theme');if(!t)t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();`;
+// The theme script runs BEFORE first paint (no flash): light unless the
+// traveller explicitly saved 'dark' with the toggle. The OS dark
+// preference is never read (owner request, Dec 25 2026). Kept in sync
+// with lib/theme.ts (resolveTheme/readTheme/applyTheme).
+const THEME_SCRIPT = `(function(){var t='light';try{if(localStorage.getItem('fujintrip-theme')==='dark')t='dark';}catch(e){}document.documentElement.setAttribute('data-theme',t);})();`;
 
 export const metadata: Metadata = {
   title: 'FujinTrip — Ride the wind. Pay less.',
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang="en"
       className={`${jakarta.variable} ${inter.variable}`}
+      data-theme="light"
       suppressHydrationWarning
     >
       <head>

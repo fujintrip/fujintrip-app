@@ -37,7 +37,10 @@ test('wind palette: warm paper surfaces, navy ink, one blue primary', () => {
   assert.ok(css.includes('--accent-text:#0052a3'), 'small-text blue');
   assert.ok(css.includes('--accent-ink:#003d7a'), 'deep blue for AAA text');
   assert.ok(css.includes('--link:#0066cc'), 'links are the blue');
-  assert.ok(css.includes('body{margin:0;background:var(--surface)'), 'the page sits on the warm paper');
+  // Owner, Dec 25 2026: "default light is white" — the page is #ffffff;
+  // the warm paper stays as the surface token for boxes and pills.
+  assert.ok(css.includes('body{margin:0;background:#ffffff'), 'the light page is white');
+  assert.ok(css.includes('--surface:#f7f3ec'), 'warm paper stays as the surface token');
   // The Dribbble palette is gone from the stylesheet.
   assert.ok(!css.includes('#4a3f4b'), 'no plum remains');
   assert.ok(!css.includes('#060609'), 'no near-black remains');

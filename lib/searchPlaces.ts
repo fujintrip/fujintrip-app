@@ -1097,7 +1097,7 @@ export function searchButtonLabel(tab: HomeTabId): string {
   }
 }
 
-export type RowSort = 'best' | 'cheapest' | 'duration' | 'departure';
+export type RowSort = 'best' | 'cheapest' | 'duration' | 'departure' | 'stops';
 
 // Best value first = the planner's own order (the discovery order);
 // cheapest first = per-traveler price ascending. Never a second
@@ -1164,6 +1164,7 @@ export function sortFareOffers(offers: DuffelFareOffer[], sort: RowSort): Duffel
       (a, b) => (a.departMinutes ?? Infinity) - (b.departMinutes ?? Infinity) || a.price - b.price
     );
   }
+  if (sort === 'stops') return [...offers].sort((a, b) => a.stops - b.stops || a.price - b.price);
   return [...offers].sort((a, b) => a.price - b.price);
 }
 

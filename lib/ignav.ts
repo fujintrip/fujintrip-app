@@ -52,7 +52,9 @@ const POSTIGNAV_MAX_ATTEMPTS = 2;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 // The panel shows the cheapest few itineraries, like Duffel's 3
 // offers per direction — a longer list is noise, not choice.
-export const IGNAV_MAX_ITINERARIES = 3;
+// No display cap (owner directive Dec 20 2026, report Dec 25: "all
+// options per category, sortable — never only 3"). Every live trip
+// Ignav returns is listed; the grid pages them 20 at a time.
 
 export type IgnavTripType = 'oneway' | 'roundtrip' | 'multicity';
 
@@ -462,6 +464,7 @@ export function sortIgnavItineraries(list: IgnavItinerary[], sort: RowSort): Ign
       (a, b) => (a.legs[0]?.departMinutes ?? Infinity) - (b.legs[0]?.departMinutes ?? Infinity) || a.price - b.price
     );
   }
+  if (sort === 'stops') return [...list].sort((a, b) => ignavItineraryStops(a) - ignavItineraryStops(b) || a.price - b.price);
   return [...list].sort((a, b) => a.price - b.price);
 }
 

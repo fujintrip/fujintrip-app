@@ -1,10 +1,10 @@
-// Theme (Layla-interface direction §6): light by default, dark by
-// preference — never forced. The inline script in layout.tsx sets
-// data-theme on <html> BEFORE first paint, so there is no flash;
-// everything below keeps that same decision in sync.
-//
-//   Stored choice (localStorage 'fujin-trip-theme') beats the OS
-//   preference, because the traveler chose it on purpose.
+// Theme: light (white page) by default. Dark only when the traveller
+// explicitly picks it with the toggle; that saved choice persists.
+// The OS/browser prefers-color-scheme setting is NOT read (owner
+// request, Dec 25 2026: "default light is white", no auto-switch to
+// dark). The inline script in layout.tsx sets data-theme on <html>
+// BEFORE first paint, so there is no flash of dark; everything below
+// keeps that same decision in sync.
 
 import { useEffect, useLayoutEffect, useState } from 'react';
 
@@ -19,12 +19,11 @@ export type Theme = 'light' | 'dark';
 export const THEME_KEY = 'fujintrip-theme';
 
 // Pure theme decision, shared by readTheme and the pre-paint script in
-// layout.tsx: a stored choice beats the OS preference, because the
-// traveler chose it on purpose; anything else (no stored value, or a
-// stored value that is not 'light'/'dark') falls through to the OS.
-export function resolveTheme(stored: string | null, osDark: boolean): Theme {
-  if (stored === 'dark' || stored === 'light') return stored;
-  return osDark ? 'dark' : 'light';
+// layout.tsx: a saved explicit choice ('light'/'dark') wins; anything
+// else (no stored value, or a bogus one) is light. The OS preference
+// is deliberately not an input.
+export function resolveTheme(stored: string | null): Theme {
+  return stored === 'dark' ? 'dark' : 'light';
 }
 
 export function readTheme(): Theme {
@@ -35,11 +34,9 @@ export function readTheme(): Theme {
   try {
     stored = localStorage.getItem(THEME_KEY);
   } catch {
-    // storage unavailable — fall through to the OS preference
+    // storage unavailable — light
   }
-  const osDark =
-    typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-  return resolveTheme(stored, Boolean(osDark));
+  return resolveTheme(stored);
 }
 
 export function applyTheme(theme: Theme): void {

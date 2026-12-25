@@ -9,6 +9,7 @@
 // configured at all, the page says so instead of showing a card form.
 'use client';
 import { useEffect, useMemo, useState } from 'react';
+import { datePickerProps } from '../lib/datePicker';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 
@@ -389,7 +390,7 @@ export default function CheckoutFlow({ params }: { params: CheckoutParams }) {
                 </label>
                 <label>
                   Date of birth
-                  <input type="date" value={p.born_on} onChange={(e) => setPassenger(i, { born_on: e.target.value })} />
+                  <input type="date" {...datePickerProps()} value={p.born_on} onChange={(e) => setPassenger(i, { born_on: e.target.value })} />
                 </label>
                 <label>
                   Gender

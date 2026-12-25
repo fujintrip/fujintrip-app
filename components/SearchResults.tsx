@@ -19,6 +19,7 @@ import { fareSavedKey, tripSavedKey, type SavedDetail } from '../lib/savedTrips'
 import {
   DUFFEL_TEST_FARE_WARNING,
   HOME_TABS,
+  liveFaresShown,
   noFareMessage,
   noLegNote,
   tabRowsFor,
@@ -77,7 +78,6 @@ import { canonicalAirlineName, flightBreakdownParts, formatMinutes, layoversFor,
 import type { IgnavBookingLink, IgnavFaresResponse, IgnavItinerary, IgnavLegOffer } from '../lib/ignav';
 import {
   cheapestIgnavItinerary,
-  IGNAV_MAX_ITINERARIES,
   ignavBookingContext,
   ignavBookingContextForOffer,
   ignavEmptyMessage,
@@ -94,7 +94,6 @@ import { createPriceAlert, priceAlertKey, type PriceAlert } from '../lib/priceAl
 import type { LetsfgFaresResponse, LetsfgItinerary } from '../lib/letsfg';
 import {
   cheapestLetsfgItinerary,
-  LETSFG_MAX_ITINERARIES,
   letsfgEmptyMessage,
   letsfgItineraryMatches,
   letsfgSourceTag,
@@ -127,7 +126,7 @@ import {
   transferTypeOptions,
 } from '../lib/hotelbeds-transfers';
 import { serviceFee } from '../lib/planner';
-import { countFlightCards, mergeFlightOptions, type FlightOption } from '../lib/flightOptions';
+import { countFlightCards, dedupeTrips, FLIGHT_PAGE_SIZE, flightPage, liveTripsHeader, mergeFlightOptions, type FlightOption } from '../lib/flightOptions';
 import { SafeImg } from './FujinChat';
 import HotelGallery from './HotelGallery';
 import { AirlineLogo } from './AirlineLogo';
@@ -427,6 +426,10 @@ function IgnavBookingLinks({
 // one FareCard per leg with the price hidden (a per-card price
 // would double-count the trip), and the booking options for the
 // whole itinerary below.
+// Per-card disclosure (owner, Dec 24–25 2026): live fare data only.
+const IGNAV_CARD_DISCLOSURE = 'Live fare data from Ignav. FujinTrip earns nothing on this fare.';
+const LETSFG_CARD_DISCLOSURE = 'Live fare from LetsFG. FujinTrip earns nothing on this fare.';
+
 function IgnavItineraryGroup({
   itinerary,
   travelers,
@@ -508,6 +511,7 @@ function IgnavItineraryGroup({
         )}
         <IgnavBookingLinks key={itinerary.ignavId ?? itinerary.price} context={ignavBookingContext(itinerary)} travelers={travelers} />
       </div>
+      <p className="fare-earns">{IGNAV_CARD_DISCLOSURE}</p>
     </div>
   );
 }
@@ -665,6 +669,7 @@ function LetsfgItineraryGroup({
           </div>
         ) : null}
       </div>
+      <p className="fare-earns">{LETSFG_CARD_DISCLOSURE}</p>
     </div>
   );
 }
@@ -1438,15 +1443,17 @@ function FlightResults({
     // itinerary lists are the whole-trip itineraries (one-way,
     // round-trip, 2-leg multi-city); the per-leg lists are the 3–4-leg
     // multi-city legs, each with its own fares.
+    // Every live trip is listed (no cap — owner, Dec 25 2026), with
+    // identical trips inside one provider shown once (dedupeTrips).
     const ignavFiltered = ignav.data
       ? sortIgnavItineraries(
-          ignav.data.itineraries.filter(
+          dedupeTrips(ignav.data.itineraries).filter(
             (it) => ignavItineraryMatches(it, stopsFilter, airlinesFilter, timesFilter) && passesPrice(it.price)
           ),
           sort
         )
       : [];
-    const ignavItineraries = ignavFiltered.slice(0, IGNAV_MAX_ITINERARIES);
+    const ignavItineraries = ignavFiltered;
     const ignavLegLists = (ignav.data?.legs ?? []).map((leg) => ({
       ...leg,
       offers: sortFareOffers(leg.out.filter(passesOffer), sort),
@@ -1457,13 +1464,13 @@ function FlightResults({
     // this list — LetsFG has no multi-city endpoint.
     const letsfgFiltered = letsfg.data
       ? sortLetsfgItineraries(
-          letsfg.data.itineraries.filter(
+          dedupeTrips(letsfg.data.itineraries).filter(
             (it) => letsfgItineraryMatches(it, stopsFilter, airlinesFilter, timesFilter) && passesPrice(it.price)
           ),
           sort
         )
       : [];
-    const letsfgItineraries = letsfgFiltered.slice(0, LETSFG_MAX_ITINERARIES);
+    const letsfgItineraries = letsfgFiltered;
     return { out, back, legLists, ignavFiltered, ignavItineraries, ignavLegLists, letsfgFiltered, letsfgItineraries };
   }, [fares.data, ignav.data, letsfg.data, stopsFilter, airlinesFilter, timesFilter, maxPrice, sort, query.travelers]);
   const { out, back, legLists, ignavFiltered, ignavItineraries, ignavLegLists, letsfgFiltered, letsfgItineraries } = visibleLive;
@@ -1501,6 +1508,17 @@ function FlightResults({
     return hackerComparison;
   }, [hackerComparison, stopsFilter, airlinesFilter, timesFilter, maxPrice, query.travelers]);
 
+  // Unfiltered, deduped inventories: the totals the counts and the
+  // provider header lines speak for.
+  const ignavAll = useMemo(() => dedupeTrips(ignav.data?.itineraries ?? []), [ignav.data]);
+  const letsfgAll = useMemo(() => dedupeTrips(letsfg.data?.itineraries ?? []), [letsfg.data]);
+  // "Show more": 20 cards at first, 20 more per click. A new search,
+  // sort or filter starts again at 20.
+  const [shownCards, setShownCards] = useState(FLIGHT_PAGE_SIZE);
+  useEffect(() => {
+    setShownCards(FLIGHT_PAGE_SIZE);
+  }, [ignav.data, letsfg.data, fares.data, sort, stopsFilter, airlinesFilter, timesFilter, maxPrice, tripType]);
+
   // The merged card grid (Nov 16, 2026): one list, sources
   // interleaved by the active sort — Duffel pairs + Ignav trips +
   // LetsFG trips. Multi-city has no merged view; its legs stay
@@ -1529,9 +1547,9 @@ function FlightResults({
       (fares.data?.out.length ?? 0) +
       (fares.data?.back.length ?? 0) +
       (fares.data?.legs ?? []).reduce((n, l) => n + l.out.length, 0) +
-      Math.min(ignav.data?.itineraries.length ?? 0, IGNAV_MAX_ITINERARIES) +
+      ignavAll.length +
       (ignav.data?.legs ?? []).reduce((n, l) => n + l.out.length, 0) +
-      Math.min(letsfg.data?.itineraries.length ?? 0, LETSFG_MAX_ITINERARIES);
+      letsfgAll.length;
     const base = liveFilterOptions({
       shownOffers: [
         ...visibleLive.out,
@@ -1546,7 +1564,7 @@ function FlightResults({
         ...(fares.data?.legs ?? []).flatMap((l) => l.out),
         ...(ignav.data?.legs ?? []).flatMap((l) => l.out),
       ],
-      allItineraries: [...(ignav.data?.itineraries ?? []), ...(letsfg.data?.itineraries ?? [])],
+      allItineraries: [...ignavAll, ...letsfgAll],
       totalVisible,
       travelers: query.travelers,
     });
@@ -1563,17 +1581,20 @@ function FlightResults({
       tripType,
       out: fares.data?.out ?? [],
       back: fares.data?.back ?? [],
-      ignavItineraries: (ignav.data?.itineraries ?? []).slice(0, IGNAV_MAX_ITINERARIES),
-      letsfgItineraries: (letsfg.data?.itineraries ?? []).slice(0, LETSFG_MAX_ITINERARIES),
+      ignavItineraries: ignavAll,
+      letsfgItineraries: letsfgAll,
       hackerComparison: hackerForMerge,
       sort,
       duffelTest,
     }).length;
     return { ...base, counts: countFlightCards(mergedOptions, query.travelers), shownOptions: mergedOptions.length, totalOptions };
-  }, [visibleLive, fares.data, ignav.data, letsfg.data, query.travelers, tripType, sort, mergedOptions]);
+  }, [visibleLive, fares.data, ignavAll, letsfgAll, query.travelers, tripType, sort, mergedOptions]);
   // Settled: every live source answered, so an empty result is an
   // honest "no live fares", never an endless "Checking live fares…".
   const liveSettled = fares.status !== 'loading' && ignav.status !== 'loading' && letsfg.status !== 'loading';
+  // True when Ignav or LetsFG is showing at least one live fare, so a
+  // general "no live fares" line would contradict the cards on screen.
+  const otherLiveFaresShown = liveFaresShown(ignav, letsfg);
   useEffect(() => {
     onLiveSettled?.(liveSettled);
   }, [liveSettled, onLiveSettled]);
@@ -1757,9 +1778,20 @@ function FlightResults({
             gone, so the line never appears twice. */}
         {tripType !== 'multicity' && (fares.status === 'done' || ignav.status === 'done') && (
           <>
+            {(ignavAll.length > 0 || letsfgAll.length > 0) && (
+              <p className="plan-muted live-trip-counts" data-testid="live-trip-counts">
+                {[
+                  ignavAll.length > 0 ? liveTripsHeader('Ignav', ignavAll.length) : '',
+                  letsfgAll.length > 0 ? liveTripsHeader('LetsFG', letsfgAll.length) : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                {liveFiltersActive ? ` · ${mergedOptions.length} match the filters` : ''}
+              </p>
+            )}
             {mergedOptions.length > 0 ? (
               <ul className="flight-card-grid">
-                {mergedOptions.map((opt) => {
+                {flightPage(mergedOptions, shownCards).items.map((opt) => {
                   if (opt.kind === 'duffel-pair') {
                     return (
                       <DuffelPairCard
@@ -1881,7 +1913,7 @@ function FlightResults({
                 })}
               </ul>
             ) : (
-              (fares.data?.live || ignav.data?.live) && (
+              (fares.data?.live || ignav.data?.live || letsfg.data?.live) && (
                 <p className="plan-muted">
                   {liveFiltersActive ? 'No fares match the filters.' : 'No live fares for this search right now.'}{' '}
                   {liveFiltersActive && (
@@ -1892,11 +1924,17 @@ function FlightResults({
                 </p>
               )
             )}
-            {ignavFiltered.length > IGNAV_MAX_ITINERARIES && (
-              <p className="plan-muted">{`Showing the ${IGNAV_MAX_ITINERARIES} cheapest live trips from Ignav.`}</p>
-            )}
-            {letsfgFiltered.length > LETSFG_MAX_ITINERARIES && (
-              <p className="plan-muted">{`Showing the ${LETSFG_MAX_ITINERARIES} cheapest live trips from LetsFG.`}</p>
+            {mergedOptions.length > FLIGHT_PAGE_SIZE && (
+              <div className="flight-pager" data-testid="flight-pager">
+                <p className="plan-muted" aria-live="polite">
+                  {`Showing ${flightPage(mergedOptions, shownCards).shown} of ${mergedOptions.length}`}
+                </p>
+                {flightPage(mergedOptions, shownCards).more > 0 && (
+                  <button type="button" className="secondary" onClick={() => setShownCards((n) => n + FLIGHT_PAGE_SIZE)}>
+                    {`Show ${flightPage(mergedOptions, shownCards).more} more`}
+                  </button>
+                )}
+              </div>
             )}
             <p>
               <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query))}>
@@ -1956,10 +1994,17 @@ function FlightResults({
               Nov 14 2026: it read as a stray paragraph on the results
               page). The API still returns it — the chat's trip card
               uses it where it belongs. */}
-          {fares.status === 'done' && fares.data && !fares.data.live && (
+          {/* The general no-fare line speaks for the Duffel price check
+              only. It is hidden whenever Ignav or LetsFG is showing live
+              fares on this page (owner request, Dec 25 2026: "Live fares
+              aren't available right now" sat under live Ignav/LetsFG
+              cards on New York–London and contradicted them). Ignav's and
+              LetsFG's own unavailable lines below are named after them
+              and appear only when that source returned no live fares. */}
+          {fares.status === 'done' && fares.data && !fares.data.live && !otherLiveFaresShown && (
             <p>{noFareMessage(fares.data.reason, budgetFlight, budget.qualifier)}</p>
           )}
-          {fares.status === 'done' && !fares.data && (
+          {fares.status === 'done' && !fares.data && !otherLiveFaresShown && (
             <p>
               Could not check live fares right now.
               {known && tripType === 'roundtrip'
@@ -2027,9 +2072,7 @@ function FlightResults({
                     {query.travelers > 1 ? 's' : ''}
                   </p>
                 )}
-                {ignavFiltered.length > IGNAV_MAX_ITINERARIES && (
-                  <p className="plan-muted">{`Showing the ${IGNAV_MAX_ITINERARIES} cheapest live trips from Ignav.`}</p>
-                )}
+                <p className="plan-muted">{liveTripsHeader('Ignav', ignavFiltered.length)}</p>
               </>
             )}
             {ignav.status === 'done' && ignav.data?.live && tripType === 'multicity' && ignavLegLists.length > 0 && (
@@ -3670,6 +3713,7 @@ export default function SearchResults({
               <option value="cheapest">Cheapest first</option>
               {query.tab === 'flights' && <option value="duration">Shortest first</option>}
               {query.tab === 'flights' && <option value="departure">Earliest departure</option>}
+              {query.tab === 'flights' && <option value="stops">Fewest stops</option>}
             </select>
           </div>
           <div className="filter-group">

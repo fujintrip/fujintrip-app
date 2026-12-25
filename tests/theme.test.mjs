@@ -9,16 +9,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveTheme, readTheme, applyTheme, THEME_KEY } from '../lib/theme.ts';
 
-test('resolveTheme: a stored choice beats the OS preference', () => {
-  assert.equal(resolveTheme('dark', false), 'dark');
-  assert.equal(resolveTheme('light', true), 'light');
+test('resolveTheme: an explicit saved choice persists', () => {
+  assert.equal(resolveTheme('dark'), 'dark');
+  assert.equal(resolveTheme('light'), 'light');
 });
 
-test('resolveTheme: no stored choice (or a bogus one) falls through to the OS', () => {
-  assert.equal(resolveTheme(null, true), 'dark');
-  assert.equal(resolveTheme(null, false), 'light');
-  assert.equal(resolveTheme('banana', true), 'dark');
-  assert.equal(resolveTheme('', false), 'light');
+test('resolveTheme: no saved choice (or a bogus one) is light — default light is white (owner, Dec 25 2026)', () => {
+  assert.equal(resolveTheme(null), 'light');
+  assert.equal(resolveTheme('banana'), 'light');
+  assert.equal(resolveTheme(''), 'light');
 });
 
 // Minimal browser stubs: the lib only touches document/window/
@@ -80,7 +79,7 @@ test('readTheme: the <html> attribute wins when present', () => {
   }
 });
 
-test('readTheme: no attribute falls back to the stored choice, then the OS', () => {
+test('readTheme: no attribute falls back to the stored choice, then light — the OS dark preference is never read', () => {
   const s = installStubs({ attr: null, stored: 'dark', osDark: false });
   try {
     assert.equal(readTheme(), 'dark');
@@ -89,7 +88,7 @@ test('readTheme: no attribute falls back to the stored choice, then the OS', () 
   }
   const s2 = installStubs({ attr: null, stored: null, osDark: true });
   try {
-    assert.equal(readTheme(), 'dark');
+    assert.equal(readTheme(), 'light', 'OS dark + cleared storage is still light');
   } finally {
     s2.restore();
   }
@@ -113,4 +112,46 @@ test('applyTheme: writes the attribute, persists the choice, and notifies listen
   } finally {
     s.restore();
   }
+});
+
+test('applyTheme: an explicit light choice is saved too, so it returns white after dark', () => {
+  const s = installStubs({ attr: 'dark', stored: 'dark', osDark: true });
+  try {
+    applyTheme('light');
+    assert.deepEqual(s.calls.setAttr, [['data-theme', 'light']]);
+    assert.deepEqual(s.calls.setItem, [[THEME_KEY, 'light']]);
+  } finally {
+    s.restore();
+  }
+});
+
+test('pre-paint script and CSS: light default, no prefers-color-scheme, white light page background', async () => {
+  const fs = await import('node:fs');
+  const layout = fs.readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  const script = layout.match(/const THEME_SCRIPT = `([^`]+)`/)[1];
+  assert.ok(!script.includes('prefers-color-scheme'), 'the OS dark preference is not read');
+  assert.ok(!script.includes('matchMedia'));
+  assert.ok(layout.includes('data-theme="light"'), 'SSR default is light');
+  // Run the script against stubs: cleared storage is light, saved dark is dark.
+  for (const [stored, want] of [[null, 'light'], ['dark', 'dark'], ['light', 'light'], ['x', 'light']]) {
+    let set = null;
+    const fn = new Function('localStorage', 'document', 'window', script);
+    fn({ getItem: () => stored }, { documentElement: { setAttribute: (_k, v) => { set = v; } } }, { matchMedia: () => ({ matches: true }) });
+    assert.equal(set, want, `stored=${stored}`);
+  }
+  assert.match(css, /(^|\n)body\{margin:0;background:#ffffff;/, 'light page background is #ffffff');
+  assert.ok(!/@media\s*\(prefers-color-scheme/.test(css), 'no OS-driven dark CSS');
+});
+
+test('liveFaresShown: the general no-fare line hides while Ignav or LetsFG shows live fares', async () => {
+  const { liveFaresShown, noFareMessage } = await import('../lib/homeTabs.ts');
+  const live = { status: 'done', data: { live: true, itineraries: [{}] } };
+  const none = { status: 'done', data: { live: false, itineraries: [] } };
+  assert.equal(liveFaresShown(live, none), true, 'Ignav live → hide');
+  assert.equal(liveFaresShown(none, live), true, 'LetsFG live → hide');
+  assert.equal(liveFaresShown(none, none), false, 'nothing live → show');
+  assert.equal(liveFaresShown({ status: 'loading', data: null }, none), false);
+  assert.equal(liveFaresShown({ status: 'done', data: { live: true, itineraries: [] } }, none), false, 'live but zero fares is not "shown"');
+  assert.match(noFareMessage(undefined, 0), /^Live fares aren't available right now\./);
 });

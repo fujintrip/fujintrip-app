@@ -7,12 +7,25 @@
 .lead { color: var(--muted); margin: -8px 0 16px; font-size: 15px; }
 
 /* Hero: full-bleed photo, white headline, the white search card on it. */
-.hero { position: relative; padding: 48px 0 40px; overflow: hidden; isolation: isolate; }
-.heroPhoto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
-.heroShade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(8, 20, 48, 0.55) 0%, rgba(8, 20, 48, 0.25) 45%, rgba(8, 20, 48, 0.45) 100%); }
-.hero h1 { color: #fff; font: 800 clamp(30px, 4.2vw, 44px)/1.1 var(--font-display), system-ui; letter-spacing: -0.03em; margin: 0 0 6px; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.25); }
-.heroLead { color: #eef3ff; margin: 0 0 20px; font-size: 17px; max-width: 640px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3); }
-.heroCredit { position: absolute; right: 10px; bottom: 6px; font-size: 10.5px; color: rgba(255, 255, 255, 0.8); }
+.hero { position: relative; padding: 48px 0 44px; overflow: hidden; isolation: isolate; background: #eef3f9; }
+.heroPicture { position: absolute; inset: 0; z-index: -2; display: block; }
+.heroPhoto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Readability first (owner, Dec 25 2026): a white wash over every photo,
+   strongest behind the headline, so the dark headline and the white card
+   read on the lightest and the darkest photo alike. */
+.heroShade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.58) 34%, rgba(255, 255, 255, 0.22) 70%, rgba(255, 255, 255, 0.45) 100%); }
+.hero h1 { color: #0d1b3a; font: 800 clamp(30px, 4.2vw, 44px)/1.1 var(--font-display), system-ui; letter-spacing: -0.03em; margin: 0 0 6px; }
+.heroLead { color: #24324f; margin: 0 0 20px; font-size: 17px; max-width: 640px; font-weight: 500; }
+.heroCaption { position: absolute; left: 12px; bottom: 6px; margin: 0; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); color: #0d1b3a; font-size: 12px; font-weight: 600; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heroCredit { position: absolute; right: 12px; bottom: 6px; max-width: 50%; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heroCredit a { color: #24324f; text-decoration: none; }
+.heroCredit a:hover { text-decoration: underline; }
+:global([data-theme='dark']) .hero { background: #1b1712; }
+:global([data-theme='dark']) .heroShade { background: linear-gradient(180deg, rgba(8, 20, 48, 0.70) 0%, rgba(8, 20, 48, 0.45) 45%, rgba(8, 20, 48, 0.60) 100%); }
+:global([data-theme='dark']) .hero h1 { color: #fff; }
+:global([data-theme='dark']) .heroLead { color: #eef3ff; }
+:global([data-theme='dark']) .heroCaption, :global([data-theme='dark']) .heroCredit { background: rgba(13, 16, 35, 0.75); color: #f2ede4; }
+:global([data-theme='dark']) .heroCredit a { color: #f2ede4; }
 
 .searchCard { background: var(--card); border-radius: 16px; box-shadow: 0 2px 4px rgba(12, 14, 28, 0.08), 0 12px 32px rgba(12, 14, 28, 0.22); overflow: hidden; }
 .tabs { display: flex; justify-content: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
@@ -143,7 +156,9 @@
 /* Phone. */
 @media (max-width: 640px) {
   .wrap { padding: 0 14px; }
-  .hero { padding: 24px 0 24px; }
+  .hero { padding: 24px 0 40px; }
+  .heroCaption { max-width: 40%; font-size: 11px; }
+  .heroCredit { max-width: 56%; font-size: 9.5px; }
   .tabs { justify-content: flex-start; padding: 0 4px; }
   .tab { min-width: 70px; padding: 12px 8px 8px; font-size: 13px; }
   .panel { padding: 12px; }

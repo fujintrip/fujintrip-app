@@ -280,15 +280,18 @@ test('grid helpers: Monday-first cells, month shifting across years', () => {
   assert.equal(shiftMonth('2027-01', -1), '2026-12');
 });
 
-test('wiring: route resolves codes server-side; widget shows the calendar for one-way/round-trip flights and searches on pick', () => {
+test('wiring: route resolves codes server-side; the flight date fields open the calendar and a pick fills the field (Dec 25 2026)', () => {
   const route = readFileSync(new URL('../app/api/fare-calendar/route.ts', import.meta.url), 'utf8');
   assert.match(route, /resolveAirportCode/);
   assert.match(route, /fetchFareCalendar/);
   assert.doesNotMatch(route, /X-Access-Token|IGNAV_API_KEY/);
   const w = readFileSync(new URL('../components/SearchWidget.tsx', import.meta.url), 'utf8');
-  assert.match(w, /tab === 'flights' && tripType !== 'multicity' && \(\s*<FareCalendar/);
-  assert.match(w, /submit\(undefined, \{ depart: date, ret: keepRet \}\)/);
-  assert.match(w, /submit\(undefined, \{ ret: date \}\)/);
+  assert.match(w, /tab === 'flights' && tripType !== 'multicity' && fareCal\.open && \(\s*<FareCalendar/);
+  assert.match(w, /onOpen=\{\(via\) => openFareCal\('out', via\)\}/, 'Depart field opens the calendar');
+  assert.match(w, /onOpen=\{\(via\) => openFareCal\('back', via\)\}/, 'Return field opens the calendar');
+  assert.match(w, /setDepart\(date\);/);
+  assert.match(w, /setFareCal\(\{ open: true, leg: 'back'/, 'round trip advances to the return date');
+  assert.doesNotMatch(w, /Price calendar: cheapest days/, 'no separate hidden link any more');
   const c = readFileSync(new URL('../components/FareCalendar.tsx', import.meta.url), 'utf8');
   assert.match(c, /No cached price/);
   assert.match(c, /\/api\/fare-calendar\?/);

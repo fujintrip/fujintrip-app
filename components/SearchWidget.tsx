@@ -6,8 +6,9 @@
 // then the known list. A typed place the app does not know is handled
 // honestly by the results, never invented.
 'use client';
-import FareCalendar from './FareCalendar';
-import { useEffect, useRef, useState } from 'react';
+import FareCalendar, { shortMoney, type FareLeg } from './FareCalendar';
+import { datePickerProps } from '../lib/datePicker';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { HOME_TABS, type HomeTabId } from '../lib/homeTabs';
 import { searchHomeHref } from '../lib/landingNav';
@@ -76,28 +77,65 @@ function DateField({
   value,
   onChange,
   ariaLabel,
+  inputRef,
+  onOpen,
+  expanded,
 }: {
   type?: 'date' | 'time';
   min?: string;
   value: string;
   onChange: (v: string) => void;
   ariaLabel: string;
+  // Flight dates: the field opens the fare calendar instead of the
+  // browser's own picker (owner request, Dec 25 2026).
+  inputRef?: React.MutableRefObject<HTMLInputElement | null>;
+  onOpen?: (via: 'click' | 'key') => void;
+  expanded?: boolean;
 }) {
-  const ref = useRef<HTMLInputElement>(null);
+  const ref = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (el && el.value !== value) el.value = value;
   }, [value]);
+  // Every other date field: clicking anywhere in it opens the
+  // browser's calendar (lib/datePicker.ts).
+  const open = onOpen
+    ? {
+        onClick: () => onOpen('click'),
+        onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+          if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            onOpen('key');
+          }
+        },
+        'aria-haspopup': 'dialog' as const,
+        'aria-expanded': Boolean(expanded),
+        'aria-controls': 'fare-cal-panel',
+        'data-date-picker': 'fare-calendar',
+      }
+    : type === 'date'
+      ? datePickerProps()
+      : {};
   return (
     <input
-      ref={ref}
+      ref={(el) => {
+        ref.current = el;
+        if (inputRef) inputRef.current = el;
+      }}
       type={type}
       min={type === 'date' ? min : undefined}
       defaultValue={value}
       onChange={(e) => onChange(e.target.value)}
       aria-label={ariaLabel}
+      {...open}
     />
   );
+}
+
+// The field label with the picked day's cached price, e.g.
+// "Depart · $247 cached", when there is one.
+function fareFieldLabel(label: string, price: string): string {
+  return price ? `${label} · ${price}` : label;
 }
 
 // The trip-type segmented control (Nov 15, 2026): One-way /
@@ -237,6 +275,15 @@ export default function SearchWidget({
   const [toIata, setToIata] = useState(initialSearch?.toIata ?? '');
   const [depart, setDepart] = useState(initialSearch?.depart || '');
   const [ret, setRet] = useState(initialSearch?.ret || '');
+  // The flight fare calendar opens from the Depart / Return fields
+  // (owner request, Dec 25 2026). farePrice is the cached price of the
+  // picked day, shown beside the field label; any typed change clears it.
+  const departRef = useRef<HTMLInputElement | null>(null);
+  const retRef = useRef<HTMLInputElement | null>(null);
+  const [fareCal, setFareCal] = useState<{ open: boolean; leg: FareLeg; viaKey: boolean }>({ open: false, leg: 'out', viaKey: false });
+  const [farePrice, setFarePrice] = useState<{ out: string; back: string }>({ out: '', back: '' });
+  const openFareCal = (leg: FareLeg, via: 'click' | 'key') => setFareCal({ open: true, leg, viaKey: via === 'key' });
+  const closeFareCal = useCallback(() => setFareCal((c) => ({ ...c, open: false, viaKey: false })), []);
   const [travelers, setTravelers] = useState(initialSearch?.travelers ?? 2);
   const [cabin, setCabin] = useState(initialSearch?.cabin || 'Economy');
   const [guests, setGuests] = useState(initialSearch?.guests ?? 2);
@@ -808,12 +855,34 @@ export default function SearchWidget({
                   ]}
                 />
               </Field>
-              <Field label="Depart" icon="calendar">
-                <DateField min={today || undefined} value={depart} onChange={setDepart} ariaLabel="Departure date" />
+              <Field label={fareFieldLabel('Depart', farePrice.out)} icon="calendar">
+                <DateField
+                  min={today || undefined}
+                  value={depart}
+                  onChange={(v) => {
+                    setDepart(v);
+                    setFarePrice((p) => ({ ...p, out: '' }));
+                  }}
+                  ariaLabel="Departure date"
+                  inputRef={departRef}
+                  onOpen={(via) => openFareCal('out', via)}
+                  expanded={fareCal.open && fareCal.leg === 'out'}
+                />
               </Field>
               {tripType === 'roundtrip' && (
-                <Field label="Return" icon="calendar">
-                  <DateField min={today || undefined} value={ret} onChange={setRet} ariaLabel="Return date" />
+                <Field label={fareFieldLabel('Return', farePrice.back)} icon="calendar">
+                  <DateField
+                    min={today || undefined}
+                    value={ret}
+                    onChange={(v) => {
+                      setRet(v);
+                      setFarePrice((p) => ({ ...p, back: '' }));
+                    }}
+                    ariaLabel="Return date"
+                    inputRef={retRef}
+                    onOpen={(via) => openFareCal('back', via)}
+                    expanded={fareCal.open && fareCal.leg === 'back'}
+                  />
                 </Field>
               )}
               <TravelersSelect value={travelers} onChange={setTravelers} label="Travelers" />
@@ -940,8 +1009,9 @@ export default function SearchWidget({
         </>
         )}
       </form>
-      {tab === 'flights' && tripType !== 'multicity' && (
+      {tab === 'flights' && tripType !== 'multicity' && fareCal.open && (
         <FareCalendar
+          anchorRef={fareCal.leg === 'back' && tripType === 'roundtrip' ? retRef : departRef}
           from={from}
           to={place}
           fromIata={fromIata}
@@ -949,16 +1019,25 @@ export default function SearchWidget({
           roundTrip={tripType === 'roundtrip'}
           depart={depart}
           ret={ret}
-          onPick={(leg, date) => {
+          leg={tripType === 'roundtrip' ? fareCal.leg : 'out'}
+          focusGrid={fareCal.viaKey}
+          onLegChange={(leg) => setFareCal((c) => ({ ...c, leg }))}
+          onClose={closeFareCal}
+          onPick={(leg, date, day) => {
+            const price = day ? `${shortMoney(day.price, day.currency)} cached` : '';
             if (leg === 'out') {
-              // A return before the new departure is dropped, not searched.
+              // A return before the new departure is dropped.
               const keepRet = tripType === 'roundtrip' && ret && ret > date ? ret : '';
               setDepart(date);
               setRet(keepRet);
-              submit(undefined, { depart: date, ret: keepRet });
+              setFarePrice({ out: price, back: keepRet ? farePrice.back : '' });
+              // Round trip: advance to the return date; one-way: done.
+              if (tripType === 'roundtrip') setFareCal({ open: true, leg: 'back', viaKey: fareCal.viaKey });
+              else closeFareCal();
             } else {
               setRet(date);
-              submit(undefined, { ret: date });
+              setFarePrice((p) => ({ ...p, back: price }));
+              closeFareCal();
             }
           }}
         />

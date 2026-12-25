@@ -594,7 +594,7 @@ test('wiring: SearchResults fetches LetsFG, renders its group, tags hide with fi
   assert.ok(src.includes('See booking options on LetsFG'), 'the booking link-out is on the card');
   assert.ok(src.includes('letsfgEmptyMessage'), 'the honest empty state is rendered');
   assert.ok(src.includes("letsfgItineraryMatches"), 'LetsFG trips pass the panel filters');
-  assert.ok(src.includes('LETSFG_MAX_ITINERARIES'), 'LetsFG trips are capped like Ignav');
+  assert.ok(!src.includes('LETSFG_MAX_ITINERARIES'), 'LetsFG trips are no longer capped at 3 (owner, Dec 25 2026)');
 });
 
 test('wiring: merge interleaves LetsFG trips; route guards multi-city', () => {

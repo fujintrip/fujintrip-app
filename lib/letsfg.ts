@@ -61,7 +61,10 @@ const POLL_INTERVAL_MS = 5000;
 const MAX_POLLS = 18;
 // The panel shows the cheapest few itineraries, like Ignav's 3 —
 // a longer list is noise, not choice.
-export const LETSFG_MAX_ITINERARIES = 3;
+// No display cap (owner directive Dec 20 2026, report Dec 25): every
+// live trip LetsFG returns is listed. The search asks LetsFG for up to
+// LETSFG_RESULT_LIMIT offers (it was 10).
+export const LETSFG_RESULT_LIMIT = 50;
 
 export type LetsfgTripType = 'oneway' | 'roundtrip';
 
@@ -413,6 +416,7 @@ export function sortLetsfgItineraries(list: LetsfgItinerary[], sort: RowSort): L
       (a, b) => (a.legs[0]?.departMinutes ?? Infinity) - (b.legs[0]?.departMinutes ?? Infinity) || a.price - b.price
     );
   }
+  if (sort === 'stops') return [...list].sort((a, b) => letsfgItineraryStops(a) - letsfgItineraryStops(b) || a.price - b.price);
   return [...list].sort((a, b) => a.price - b.price);
 }
 
@@ -555,7 +559,7 @@ async function runLetsfgSearch(
     date_to: input.departDate,
     adults: seats,
     currency: 'USD',
-    limit: 10,
+    limit: LETSFG_RESULT_LIMIT,
     sort: 'price',
     cabin_class: letsfgCabinClass(cabin),
   };
