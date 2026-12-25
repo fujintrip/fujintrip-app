@@ -10,18 +10,20 @@ const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const base = { tripType: 'roundtrip', travelers: 2, typedDates: true };
 const live = (cheapest, count = 3) => ({ live: true, cheapest, currency: 'USD', observedAt: '2026-12-21T15:00:00Z', count });
 const av = { available: true, total: 905, currency: 'USD', checkedAt: '2026-12-21', link: 'https://tp.media/r?marker=1&u=x', deep: true, disclosure: 'You book and pay on Aviasales. FujinTrip may earn a commission…' };
-const ex = { link: 'https://www.expedia.com/affiliate?camref=x', disclosure: 'You book and pay on Expedia…' };
+const ex = [{ id: 'alternativeairlines', name: 'Alternative Airlines', link: 'https://www.awin1.com/cread.php?awinmid=28351&awinaffid=3193770', label: 'Search on Alternative Airlines ↗', prefilled: false, enterThere: 'Enter there: New York → Rome', disclosure: 'You book and pay on Alternative Airlines…' }];
 
 test('cards: cheapest first, unpriced last, one "Cheapest here" badge', () => {
-  const cards = providerCards({ ...base, ignav: live(980), letsfg: live(860, 2), aviasales: av, expedia: ex });
-  assert.deepEqual(cards.map((c) => [c.id, c.price]), [['letsfg', 860], ['aviasales', 905], ['ignav', 980], ['expedia', null]]);
+  const cards = providerCards({ ...base, ignav: live(980), letsfg: live(860, 2), aviasales: av, partners: ex });
+  assert.deepEqual(cards.map((c) => [c.id, c.price]), [['letsfg', 860], ['aviasales', 905], ['ignav', 980], ['alternativeairlines', null]]);
   assert.deepEqual(cards.filter((c) => c.cheapest).map((c) => c.id), ['letsfg']);
   assert.equal(cards[0].action.type, 'scroll');
   assert.equal(cards[0].action.label, 'See 2 fares');
   assert.match(cards[1].freshness, /^Cached fare, checked 2026-12-21 · round trip for 2 travelers · not a live quote$/);
   assert.match(cards[2].freshness, /^Live fare, checked Dec 21, 3:00 PM UTC · total for 2 travelers$/);
-  assert.equal(cards[3].action.label, 'Search on Expedia ↗');
-  assert.match(cards[2].disclosure, /earns nothing/);
+  assert.equal(cards[3].action.label, 'Search on Alternative Airlines ↗');
+  assert.equal(cards[3].enterThere, 'Enter there: New York → Rome');
+  assert.match(cards[2].disclosure, /FujinTrip earns nothing on this fare\./);
+  assert.match(cards[0].disclosure, /FujinTrip earns nothing on this fare\./, 'LetsFG: live fare data only');
 });
 
 test('cards: the cached round-trip price shows only on a round trip with typed dates', () => {
@@ -34,8 +36,8 @@ test('cards: the cached round-trip price shows only on a round trip with typed d
 });
 
 test('cards: no live fare → no live card; failed cache → link only; mixed currencies → no badge', () => {
-  const cards = providerCards({ ...base, ignav: { ...live(0), live: false }, letsfg: undefined, aviasales: { ...av, available: false, total: null }, expedia: ex });
-  assert.deepEqual(cards.map((c) => [c.id, c.price]), [['aviasales', null], ['expedia', null]]);
+  const cards = providerCards({ ...base, ignav: { ...live(0), live: false }, letsfg: undefined, aviasales: { ...av, available: false, total: null }, partners: ex });
+  assert.deepEqual(cards.map((c) => [c.id, c.price]), [['aviasales', null], ['alternativeairlines', null]]);
   const mixed = providerCards({ ...base, ignav: live(900), letsfg: { ...live(800), currency: 'EUR' } });
   assert.equal(mixed.some((c) => c.cheapest), false);
 });
@@ -68,7 +70,8 @@ test('provider cards are wired into flights (not multi-city) and only for tracke
   assert.match(r, /tripType !== 'multicity' && liveSettled && \(\s*<ProviderCards/);
   const c = src('components/ProviderCards.tsx');
   assert.match(c, /linkCarriesTracking\('aviasales', config\)/);
-  assert.match(c, /linkCarriesTracking\('expedia', config\)/);
+  assert.doesNotMatch(c, /linkCarriesTracking\('expedia', config\)/, 'Expedia is not a flight card (CJ air pays 0%)');
+  assert.match(c, /flightPartnerCards\(/);
   assert.match(c, /rel="noopener noreferrer sponsored"/);
 });
 

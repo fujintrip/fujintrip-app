@@ -167,12 +167,14 @@ test('weatherapi: used first when set, honest range (free plan = 3 days), attrib
     const u = seen[0];
     assert.equal(u.origin + u.pathname, 'https://api.weatherapi.com/v1/forecast.json');
     assert.equal(u.searchParams.get('q'), '38.7,-9.1');
-    assert.equal(u.searchParams.get('days'), '5');
+    assert.equal(u.searchParams.get('days'), '3', 'free plan: never more than 3 days asked for');
     const later = await tripWeather({ lat: 38.7, lng: -9.1, startDate: '2026-12-20', endDate: '2026-12-20' }, fake, now);
     assert.equal(later.state, 'too_far');
-    assert.match(later.reason, /runs to 2026-12-18/);
+    assert.match(later.reason, /only the next 3 days/, '4 days out: past the free plan, told when it opens');
     const far = await tripWeather({ lat: 38.7, lng: -9.1, startDate: '2027-02-01', endDate: '2027-02-03' }, fake, now);
     assert.equal(far.state, 'too_far');
+    assert.match(far.reason, /only the next 3 days/);
+    assert.ok(!/14|16/.test(far.reason), 'no longer range promised');
     const bad = await tripWeather({ lat: 1, lng: 2, startDate: '2026-12-17', endDate: '2026-12-17' }, async () => json({ error: { code: 2006 } }, 401), now);
     assert.equal(bad.state, 'unavailable');
   });

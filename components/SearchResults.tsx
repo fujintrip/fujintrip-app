@@ -134,7 +134,7 @@ import { NoFaresBookLink, affiliates } from './NoFaresBookLink';
 import { commissionDisclosure, cruiseboundUrl } from '../lib/bookLinks';
 import ProviderCards from './ProviderCards';
 import { carDetailsLine, carProviderCards } from '../lib/carProviders';
-import { fixedCard, stay22Cards, tripDetailsLine, type TravellerSearch } from '../lib/partnerCatalog';
+import { fixedCard, isCityPassCity, stay22Cards, tripDetailsLine, type TravellerSearch } from '../lib/partnerCatalog';
 import PartnerCardList from './PartnerCardList';
 import { Icon } from './icons';
 
@@ -2422,8 +2422,13 @@ function StayResults({
       <PartnerCardList
         title="Check live prices on these sites"
         label="Stay sites to compare"
-        cards={stay22Cards('hotels', travellerSearch(query.dest, query, query.guests))}
-        note="Each link opens that site’s own search for your place, dates and guests. No prices are shown here: no live rate feed is connected for these sites."
+        cards={[
+          ...stay22Cards('hotels', travellerSearch(query.dest, query, query.guests)),
+          { ...fixedCard('bookingcj', tripDetailsLine(travellerSearch(query.dest, query, query.guests))), what: 'Hotels and apartments' },
+          fixedCard('tripcomhotels', tripDetailsLine(travellerSearch(query.dest, query, query.guests))),
+        ]}
+        details={tripDetailsLine(travellerSearch(query.dest, query, query.guests))}
+        note="“Check price” links open that site’s own search for your place, dates and guests; “Search on” links open the site, where you enter the details shown. No prices are shown here: no live rate feed is connected for these sites."
       />
       {tiers && (
         <>
@@ -2881,7 +2886,9 @@ function TourResults({
           query.dest
             ? [
                 ...stay22Cards('tours', travellerSearch(query.dest, query, query.travelers)),
+                ...(isCityPassCity(query.dest) ? [fixedCard('citypass', tripDetailsLine(travellerSearch(query.dest, query, query.travelers)))] : []),
                 fixedCard('expediacj', tripDetailsLine(travellerSearch(query.dest, query, query.travelers))),
+                { ...fixedCard('bookingcj', tripDetailsLine(travellerSearch(query.dest, query, query.travelers))), what: 'Attractions and tours' },
               ]
             : []
         }
@@ -3346,6 +3353,21 @@ function TaxiResults({
       <p className="plan-muted">
         These are full-trip totals, not taxi prices, and no taxi company, route, or timetable is attached to them. Live taxi prices aren’t shown here yet.
       </p>
+      <PartnerCardList
+        title="Book an airport taxi"
+        label="Taxi sites to compare"
+        cards={[
+          {
+            ...fixedCard(
+              'bookingcj',
+              [query.from && query.dropoff ? `${query.from} → ${query.dropoff}` : query.from || query.dropoff, query.depart ? `${query.depart}${query.pickupTime ? ` ${query.pickupTime}` : ''}` : '', `${query.travelers} passenger${query.travelers > 1 ? 's' : ''}`]
+                .filter(Boolean)
+                .join(' · ')
+            ),
+            what: 'Airport taxis',
+          },
+        ]}
+      />
       {tiers && (
         <>
           <h4>Taxis to {dropOff}</h4>

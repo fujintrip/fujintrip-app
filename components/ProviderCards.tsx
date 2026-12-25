@@ -3,11 +3,11 @@
 // per site, cheapest first, the way Kayak and Skyscanner list "where to
 // book". Rules live in lib/providerCards.ts.
 import { useEffect, useState } from 'react';
-import { aviasalesUrl, commissionDisclosure, expediaHomeUrl, linkCarriesTracking, type AffiliateConfig } from '../lib/bookLinks';
+import { aviasalesUrl, commissionDisclosure, linkCarriesTracking, type AffiliateConfig } from '../lib/bookLinks';
 import { CITY_IATA } from '../lib/duffel';
 import { providerCards, type ProviderCardInput } from '../lib/providerCards';
 import { affiliates } from './NoFaresBookLink';
-import { FIXED_PARTNERS, partnerDisclosure } from '../lib/partnerCatalog';
+import { flightDetailsLine, flightPartnerCards } from '../lib/partnerCatalog';
 
 function money(n: number, currency: string): string {
   try {
@@ -22,7 +22,7 @@ export default function ProviderCards({
   typed,
   onSeeFares,
 }: {
-  input: Omit<ProviderCardInput, 'aviasales' | 'expedia' | 'alternativeAirlines'> & {
+  input: Omit<ProviderCardInput, 'aviasales' | 'partners'> & {
     aviasalesFare?: { available: boolean; total: number | null; currency: string; checkedAt: string };
   };
   // What the traveller typed — the only values a partner link carries.
@@ -42,6 +42,17 @@ export default function ProviderCards({
     config && linkCarriesTracking('aviasales', config)
       ? aviasalesUrl({ origin: iata(typed.from), destination: iata(typed.to), depart: typed.depart, ret: typed.ret, adults: typed.adults }, config)
       : null;
+  const partnerCards = flightPartnerCards({ from: typed.from, to: typed.to, depart: typed.depart, ret: typed.ret, adults: typed.adults });
+  const details = flightDetailsLine({ from: typed.from, to: typed.to, depart: typed.depart, ret: typed.ret, adults: typed.adults });
+  const [copied, setCopied] = useState(false);
+  const copy = () =>
+    void navigator.clipboard?.writeText(details).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      },
+      () => setCopied(false)
+    );
   const cards = providerCards({
     ...input,
     aviasales: av
@@ -55,16 +66,20 @@ export default function ProviderCards({
           disclosure: commissionDisclosure('aviasales', config ?? {}),
         }
       : undefined,
-    expedia:
-      config && linkCarriesTracking('expedia', config)
-        ? { link: expediaHomeUrl(config), disclosure: commissionDisclosure('expedia', config) }
-        : undefined,
-    alternativeAirlines: { link: FIXED_PARTNERS.alternativeairlines.url, disclosure: partnerDisclosure('Alternative Airlines') },
+    // Expedia is not offered on flights: its CJ air commission is 0%.
+    partners: partnerCards.map((c) => ({ id: c.id, name: c.name, link: c.href, label: c.label, prefilled: c.prefilled, enterThere: c.enterThere, disclosure: c.disclosure })),
   });
   if (cards.length < 2) return null;
   return (
     <section className="provider-cards" aria-label="Compare sites">
-      <h4>Compare sites</h4>
+      <div className="car-providers-head">
+        <h4>Compare sites</h4>
+        {details && (
+          <button type="button" className="ghost car-copy" onClick={copy}>
+            {copied ? 'Copied' : 'Copy my flight details'}
+          </button>
+        )}
+      </div>
       <ul>
         {cards.map((c) => (
           <li key={c.id} className={`provider-card${c.cheapest ? ' is-cheapest' : ''}`} data-provider={c.id}>
@@ -72,6 +87,7 @@ export default function ProviderCards({
               <strong className="provider-card-name">{c.name}</strong>
               {c.cheapest && <span className="provider-card-badge">Cheapest here</span>}
               <span className="provider-card-fresh">{c.freshness}</span>
+              {c.enterThere && <span className="provider-card-enter">{c.enterThere}</span>}
             </div>
             <div className="provider-card-price">
               {c.price !== null ? (

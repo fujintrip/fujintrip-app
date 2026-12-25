@@ -17,7 +17,8 @@
 // say "may earn a commission". No rate is ever printed to travellers.
 // Expedia's CJ link pays nothing on air or cruises (owner, Dec 24), so it
 // is never offered on the flights or cruises tabs.
-// Not here on purpose: Trip.com (approved, no tracked link yet).
+// Not here on purpose: Lufthansa / Brussels Airlines (pending approval).
+// Booking.com's CJ link pays per session only; no car commission is claimed.
 
 export const STAY22_AID = 'fujintrip';
 
@@ -40,7 +41,9 @@ export type Stay22Provider = keyof typeof STAY22_PROVIDERS;
 
 /** Which Stay22 providers each search tab offers, in order. */
 export const STAY22_BY_TAB: Record<string, Stay22Provider[]> = {
-  hotels: ['booking', 'expedia', 'hotels', 'vrbo', 'agoda'],
+  // Booking.com on stays is its CJ link now (addendum 2); Stay22's Booking
+  // path was the interim and is dropped there to avoid two Booking cards.
+  hotels: ['expedia', 'hotels', 'vrbo', 'agoda'],
   tours: ['getyourguide', 'viator', 'klook', 'tripadvisor'],
   buses: ['omio', 'kiwi'],
   extras: ['airalo'],
@@ -90,6 +93,38 @@ export const FIXED_PARTNERS = {
     url: 'https://www.awin1.com/cread.php?awinmid=28351&awinaffid=3193770',
     what: 'Flights from many airlines, with flexible payment options',
     network: 'Awin',
+  },
+  // Addendum, Dec 24 late (owner-verified CJ / Trip.com links, used as given;
+  // no destination URL is hand-built even where CJ allows deep links).
+  iberia: {
+    name: 'Iberia',
+    url: 'https://www.anrdoezrs.net/click-101959577-15736018',
+    what: 'Flights on Iberia, the Spanish airline',
+    network: 'CJ',
+  },
+  citypass: {
+    name: 'CityPASS',
+    url: 'https://www.tkqlhce.com/click-101959577-15733674',
+    what: 'Save with a pass: several top attractions for one ticket',
+    network: 'CJ',
+  },
+  tripcomflights: {
+    name: 'Trip.com',
+    url: 'https://www.trip.com/flights/?Allianceid=11799950&SID=338868825&trip_sub1=&trip_sub3=D22637589',
+    what: 'Flights from many airlines',
+    network: 'Trip.com',
+  },
+  tripcomhotels: {
+    name: 'Trip.com',
+    url: 'https://www.trip.com/hotels/?Allianceid=11799950&SID=338868825&trip_sub1=&trip_sub3=D22637589',
+    what: 'Hotels worldwide',
+    network: 'Trip.com',
+  },
+  bookingcj: {
+    name: 'Booking.com',
+    url: 'https://www.kqzyfj.com/click-101959577-17293139',
+    what: 'Hotels, flights, attractions and airport taxis',
+    network: 'CJ',
   },
   bounce: {
     name: 'Bounce',
@@ -158,4 +193,59 @@ export function tripDetailsLine(s: TravellerSearch): string {
   if (a || b) parts.push(a && b ? `${a} – ${b}` : a || `until ${b}`);
   if (s.adults && s.adults >= 1) parts.push(`${s.adults} adult${s.adults > 1 ? 's' : ''}`);
   return parts.join(' · ');
+}
+
+// ---- flights (owner, Dec 24, 2026) ----------------------------------------
+// Earning flight sites: Alternative Airlines (Awin, fixed link) and Kiwi.com
+// through Stay22 (prefilled with the destination, dates and adults the
+// traveller entered). Neither shows a price. Expedia is never a flight card
+// here: its CJ air commission is 0%.
+
+export type FlightSearchTyped = {
+  from: string;
+  to: string;
+  depart?: string | null;
+  ret?: string | null;
+  adults?: number;
+};
+
+/** "New York → Rome · Mar 10 – Mar 17 · 1 adult", typed values only. */
+export function flightDetailsLine(f: FlightSearchTyped): string {
+  const route = [f.from?.trim(), f.to?.trim()].filter(Boolean).join(' → ');
+  const a = f.depart ? fmtDay(f.depart) : '';
+  const b = f.ret ? fmtDay(f.ret) : '';
+  const parts = [route];
+  if (a) parts.push(b ? `${a} – ${b}` : `${a}, one way`);
+  if (f.adults && f.adults >= 1) parts.push(`${f.adults} adult${f.adults > 1 ? 's' : ''}`);
+  return parts.filter(Boolean).join(' · ');
+}
+
+/** CityPASS cities named by the owner (Dec 24); no other city is guessed. */
+export const CITYPASS_CITIES = ['New York', 'Chicago', 'Boston', 'Seattle', 'San Francisco', 'Houston'];
+
+export function isCityPassCity(city: string): boolean {
+  const c = (city ?? '').trim().toLowerCase().replace(/,.*$/, '').replace(/^nyc$|^new york city$/, 'new york');
+  return CITYPASS_CITIES.some((x) => x.toLowerCase() === c);
+}
+
+export function flightPartnerCards(f: FlightSearchTyped): PartnerCard[] {
+  const details = flightDetailsLine(f);
+  const out: PartnerCard[] = [];
+  const kiwi = stay22Url('kiwi', { city: f.to, checkin: f.depart ?? undefined, checkout: f.ret ?? undefined, adults: f.adults });
+  if (kiwi) {
+    out.push({
+      id: 'stay22-kiwi',
+      name: 'Kiwi.com',
+      what: 'Flights, including combinations of airlines other sites miss',
+      href: kiwi,
+      label: 'Check price on Kiwi.com ↗',
+      enterThere: f.from?.trim() ? `Opens flights to ${f.to.trim()}: set ${f.from.trim()} as your departure there.` : undefined,
+      prefilled: true,
+      disclosure: partnerDisclosure('Kiwi.com'),
+    });
+  }
+  for (const id of ['alternativeairlines', 'iberia', 'tripcomflights', 'bookingcj'] as const) {
+    out.push({ ...fixedCard(id, details), ...(id === 'bookingcj' ? { what: 'Flights' } : {}), enterThere: details ? `Enter there: ${details}` : 'Enter your route and dates there.' });
+  }
+  return out;
 }

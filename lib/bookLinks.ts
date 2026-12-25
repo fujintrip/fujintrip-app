@@ -99,6 +99,7 @@ export type BookSource =
   | 'safetywing'
   | 'vrbo'
   | 'bounce'
+  | 'alternativeairlines' // Awin fixed link (lib/partnerCatalog.ts)
   | 'rail' // a railway's own site: no commission
   | 'tourradar' // curated Share links only (lib/tourRadarLinks.ts)
   | TpPartner; // Travelpayouts short links (lib/partnerLinks.ts)
@@ -138,6 +139,7 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   safetywing: 'SafetyWing',
   vrbo: 'Vrbo',
   bounce: 'Bounce',
+  alternativeairlines: 'Alternative Airlines',
   rail: 'the railway',
   tourradar: 'TourRadar',
   ...(Object.fromEntries(TP_PARTNER_IDS.map((id) => [id, TP_PARTNERS[id].name])) as Record<TpPartner, string>),
@@ -215,6 +217,7 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
     case 'vrbo':
       return isLinkTemplate(config.slots?.VRBO_AFFILIATE_LINK);
     case 'bounce':
+    case 'alternativeairlines': // Awin, joined Dec 22, 2026; tracked link built in
       return true; // commission confirmed Dec 24, 2026; tracked link built in (lib/partnerCatalog.ts)
     case 'walksdevour':
       return isLinkTemplate(config.walksDevourLink);
@@ -246,10 +249,10 @@ function isLinkTemplate(value: string | undefined): boolean {
 export function commissionDisclosure(source: BookSource, config: AffiliateConfig = EMPTY_AFFILIATES): string {
   const name = BOOK_SOURCE_NAMES[source];
   if (source === 'ignav') {
-    return 'You book and pay on the provider’s site — FujinTrip earns nothing on this link.';
+    return 'You book and pay on the provider’s site. FujinTrip earns nothing on this fare.';
   }
   if (source === 'letsfg') {
-    return 'You book and pay on LetsFG’s site.';
+    return 'You book and pay on LetsFG’s site. FujinTrip earns nothing on this fare.';
   }
   if (linkCarriesTracking(source, config)) {
     return `You book and pay on ${name}. FujinTrip may earn a commission if you book through this link — it costs you nothing extra.`;

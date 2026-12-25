@@ -237,7 +237,14 @@ export function tripAirports(trip: TripPlan): { from: string | null; to: string 
 }
 
 function flightSearch(trip: TripPlan, config: AffiliateConfig): BookItem | null {
-  if (!linkCarriesTracking('aviasales', config)) return null;
+  // Without the Aviasales marker, flights still reach an earning site: the
+  // Alternative Airlines fixed link, with the route and dates to enter there.
+  if (!linkCarriesTracking('aviasales', config)) {
+    const dest = trip.stops[0]?.city;
+    const route = trip.origin && dest ? `${trip.origin} to ${dest}` : '';
+    const when = trip.startDate ? `, ${trip.startDate}${trip.endDate ? ` to ${trip.endDate}` : ''}` : '';
+    return link('flights', 'alternativeairlines', FIXED_PARTNERS.alternativeairlines.url, config, { hint: route ? `Enter ${route}${when} there.` : 'Enter your route and dates there.' });
+  }
   const code = tripAirports(trip);
   // Children of 2 and older (or of unknown age) need a seat.
   const seats = trip.adults + Math.max(0, trip.children - (trip.childAges ?? []).filter((a) => a < 2).length);

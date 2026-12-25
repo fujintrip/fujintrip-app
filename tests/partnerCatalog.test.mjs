@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   FIXED_PARTNERS,
+  flightDetailsLine,
+  flightPartnerCards,
+  isCityPassCity,
   STAY22_PROVIDERS,
   STAY22_BY_TAB,
   fixedCard,
@@ -38,7 +41,8 @@ test('Stay22: the documented Allez template, typed values only', () => {
 
 test('Stay22 cards: "Check price on X", no price, tracked disclosure', () => {
   const cards = stay22Cards('hotels', { city: 'Rome', checkin: '2027-03-10', checkout: '2027-03-13', adults: 2 });
-  assert.deepEqual(cards.map((c) => c.name), ['Booking.com', 'Expedia', 'Hotels.com', 'Vrbo', 'Agoda']);
+  // Booking.com on stays is its CJ link now; Stay22 Booking was the interim.
+  assert.deepEqual(cards.map((c) => c.name), ['Expedia', 'Hotels.com', 'Vrbo', 'Agoda']);
   for (const c of cards) {
     assert.match(c.label, /^Check price on .+ ↗$/);
     assert.ok(c.href.startsWith('https://www.stay22.com/allez/') && c.href.includes('aid=fujintrip'));
@@ -70,13 +74,20 @@ test('cars: the five tracked sites plus Carla, VIP Cars and Expedia (CJ)', () =>
   assert.match(carla.enterThere, /Pick-up Rome/);
 });
 
-test('flights: Alternative Airlines card, fixed link, no price; Expedia CJ never on flights or cruises', () => {
-  const cards = providerCards({
-    tripType: 'roundtrip',
-    travelers: 1,
-    typedDates: true,
-    alternativeAirlines: { link: FIXED_PARTNERS.alternativeairlines.url, disclosure: 'x' },
-  });
+test('flights: Kiwi via Stay22 prefilled, then Alternative Airlines, Iberia, Trip.com, Booking.com fixed; no price; never Expedia', () => {
+  const f = flightPartnerCards({ from: 'New York', to: 'Rome', depart: '2027-03-10', ret: '2027-03-17', adults: 1 });
+  assert.deepEqual(f.map((c) => c.id), ['stay22-kiwi', 'alternativeairlines', 'iberia', 'tripcomflights', 'bookingcj']);
+  assert.equal(f[0].href, 'https://www.stay22.com/allez/kiwi?aid=fujintrip&address=Rome&checkin=2027-03-10&checkout=2027-03-17&adults=1');
+  assert.equal(f[0].label, 'Check price on Kiwi.com ↗');
+  for (const c of f.slice(1)) {
+    assert.equal(c.href, FIXED_PARTNERS[c.id].url, `${c.id}: exactly as given`);
+    assert.equal(c.enterThere, 'Enter there: New York → Rome · Mar 10 – Mar 17 · 1 adult');
+    assert.equal(c.prefilled, false);
+  }
+  assert.ok(!f.some((c) => /expedia/i.test(c.href)));
+  assert.equal(flightDetailsLine({ from: 'New York', to: 'Rome' }), 'New York → Rome', 'no dates invented');
+  assert.ok(!flightPartnerCards({ from: 'New York', to: 'Rome' })[0].href.includes('checkin'));
+  const cards = providerCards({ tripType: 'roundtrip', travelers: 1, typedDates: true, partners: f.map((c) => ({ id: c.id, name: c.name, link: c.href, label: c.label, prefilled: c.prefilled, enterThere: c.enterThere, disclosure: c.disclosure })) });
   const alt = cards.find((c) => c.id === 'alternativeairlines');
   assert.equal(alt.price, null);
   assert.equal(alt.action.href, FIXED_PARTNERS.alternativeairlines.url);
@@ -96,10 +107,22 @@ test('Bounce: live with the owner’s link, in trip extras, no price', () => {
   assert.ok(!tripExtras({}).some((x) => x.source === 'radicalstorage'), 'one luggage card');
 });
 
+test('addendum links exactly as given; CityPASS only in the owner’s cities', () => {
+  assert.equal(FIXED_PARTNERS.iberia.url, 'https://www.anrdoezrs.net/click-101959577-15736018');
+  assert.equal(FIXED_PARTNERS.citypass.url, 'https://www.tkqlhce.com/click-101959577-15733674');
+  assert.equal(FIXED_PARTNERS.tripcomflights.url, 'https://www.trip.com/flights/?Allianceid=11799950&SID=338868825&trip_sub1=&trip_sub3=D22637589');
+  assert.equal(FIXED_PARTNERS.tripcomhotels.url, 'https://www.trip.com/hotels/?Allianceid=11799950&SID=338868825&trip_sub1=&trip_sub3=D22637589');
+  assert.equal(FIXED_PARTNERS.bookingcj.url, 'https://www.kqzyfj.com/click-101959577-17293139');
+  for (const c of ['New York', 'NYC', 'Chicago', 'Boston', 'Seattle', 'San Francisco', 'Houston']) assert.ok(isCityPassCity(c), c);
+  for (const c of ['Rome', 'Lisbon', 'Los Angeles', '']) assert.ok(!isCityPassCity(c), c);
+  const sr = src('../components/SearchResults.tsx');
+  assert.match(sr, /isCityPassCity\(query\.dest\)/);
+  assert.ok(!/lufthansa|brussels/i.test(src('../lib/partnerCatalog.ts').replace(/Not here on purpose:[^\n]*/, '')));
+});
+
 test('Airalo via Stay22 in extras only with a trip city; Trip.com nowhere', () => {
   assert.ok(!tripExtras({}).some((x) => x.source === 'airalo'));
   assert.equal(tripExtras({}, 'Rome').find((x) => x.source === 'airalo').link.url, 'https://www.stay22.com/allez/airalo?aid=fujintrip&address=Rome');
-  assert.ok(!/trip\.com/i.test(src('../lib/partnerCatalog.ts').replace(/Not here on purpose: Trip\.com[^\n]*/, '')));
 });
 
 test('audit fixes are in place', () => {
@@ -117,4 +140,21 @@ test('audit fixes are in place', () => {
   const lib = src('../app/trips/page.tsx');
   assert.ok(lib.includes('listPublicTrips(q, 60') && lib.includes('initialCards={initialCards}'), 'library listed on the server');
   assert.ok(src('../components/library/TripLibrary.tsx').includes('data-library-empty="none"'), 'empty state explains why');
+});
+
+test('planner flight step: without the Aviasales marker, flights still reach Alternative Airlines; LetsFG/Ignav earn nothing', async () => {
+  const { otherLinks } = await import('../lib/planBookings.ts');
+  const { commissionDisclosure } = await import('../lib/bookLinks.ts');
+  // Only the fields the flight link reads.
+  const t = { origin: 'New York', startDate: '2027-03-10', endDate: '2027-03-17', adults: 1, children: 0, childAges: [], stops: [{ city: 'Rome' }], airports: null };
+
+  const f = otherLinks('flights', 'Rome', t, {}, null);
+  assert.equal(f[0].source, 'alternativeairlines');
+  assert.equal(f[0].url, FIXED_PARTNERS.alternativeairlines.url);
+  assert.equal(f[0].hint, 'Enter New York to Rome, 2027-03-10 to 2027-03-17 there.');
+  assert.match(f[0].disclosure, /may earn a commission/);
+  assert.equal(commissionDisclosure('letsfg'), 'You book and pay on LetsFG’s site. FujinTrip earns nothing on this fare.');
+  assert.match(commissionDisclosure('ignav'), /FujinTrip earns nothing on this fare\./);
+  const cf = src('../components/planner/ChoiceFlow.tsx');
+  assert.match(cf, /step === 'flights' && trip && [\s\S]{0,80}<PartnerCardList[\s\S]{0,120}flightPartnerCards\(/, 'flight sites shown in the planner flight step');
 });

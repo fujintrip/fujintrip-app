@@ -31,7 +31,9 @@ export const WEATHERAPI_ATTRIBUTION = { text: 'Powered by WeatherAPI.com', url: 
 // WeatherAPI's terms require a disclaimer when data is passed to end users.
 export const WEATHERAPI_DISCLAIMER = 'Weather information displayed here is provided for general informational purposes only.';
 const WEATHERAPI_FORECAST = 'https://api.weatherapi.com/v1/forecast.json';
-const WEATHERAPI_MAX_DAYS = 14;
+// Free plan (owner, Dec 24, 2026): today plus the next 2 days — 3 days in all.
+// Never promise more: a trip further out is told when the forecast opens.
+const WEATHERAPI_MAX_DAYS = 3;
 
 export type DayWeather = {
   date: string;
@@ -104,7 +106,7 @@ async function weatherApiForecast(
   const endAhead = daysAhead(input.endDate, now);
   if (endAhead < 0) return { state: 'past', reason: 'These dates have passed.' };
   if (startAhead > WEATHERAPI_MAX_DAYS - 1) {
-    return { state: 'too_far', reason: `The forecast opens closer to your trip — at most ${WEATHERAPI_MAX_DAYS} days before (fewer on our current plan).` };
+    return { state: 'too_far', reason: `Weather forecasts here cover only the next ${WEATHERAPI_MAX_DAYS} days. Check again ${WEATHERAPI_MAX_DAYS} days before your trip.` };
   }
   const days = Math.min(WEATHERAPI_MAX_DAYS, Math.max(1, endAhead + 1));
   const key = `wa|${input.lat.toFixed(2)}|${input.lng.toFixed(2)}|${days}|${now.toISOString().slice(0, 10)}`;

@@ -15,6 +15,8 @@
 // box has a fixed ratio and a skeleton, so nothing shifts while cards
 // load, and a designed fallback when there is no licensed photo.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import PartnerCardList from '../PartnerCardList';
+import { flightDetailsLine, flightPartnerCards } from '../../lib/partnerCatalog';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Heart } from 'lucide-react';
 import type { ActivitiesResult, ActivityCard, FlightCard, FlightsResult, OfferedOption, OfferedOptions, StayCard, StaysResult } from '../../lib/plannerAgent';
 import { liveOptions, missingTiers, orderByTier, resolveOption, type ResolvedOption } from '../../lib/choices';
@@ -689,6 +691,25 @@ export function ChoiceCards({
         <p className={s.quietLine}>{`No ${noTier.join(' or ')} option came back for this step${trip?.startDate ? ' and these dates' : ''}.`}</p>
       )}
       {step === 'flights' && flights && !flights.live && <p className={s.noFares}>No live fares for this route right now. These are planning estimates; the search button on each card shows real fares.</p>}
+      {/* Earning flight sites (owner, Dec 24, 2026): shown with or without
+          live fares, never priced. Kiwi.com opens its own search for the
+          plan's destination and dates; the others open their site and show
+          the route and dates to enter there. */}
+      {step === 'flights' && trip && (trip.stops[0]?.city || flights?.to) && (
+        <PartnerCardList
+          title="Compare flight sites"
+          label="Flight sites to compare"
+          cards={flightPartnerCards({
+            from: flights?.from || trip.origin || '',
+            to: flights?.to || trip.stops[0]?.city || '',
+            depart: trip.startDate,
+            ret: trip.endDate,
+            adults: trip.adults,
+          })}
+          details={flightDetailsLine({ from: flights?.from || trip.origin || '', to: flights?.to || trip.stops[0]?.city || '', depart: trip.startDate, ret: trip.endDate, adults: trip.adults })}
+          note="No prices here: each site shows its own live fares. FujinTrip may earn a commission on these links."
+        />
+      )}
       {testRates && !resolved.some((r) => r.priceKind === 'live') && <p className={s.noFares}>Live hotel prices aren&apos;t on yet (test data only, so we don&apos;t show it). These are planning estimates.</p>}
       <Disclosure links={[...links, vrbo].filter((l): l is BookItem => Boolean(l))} />
       <div className={s.choiceActions}>
