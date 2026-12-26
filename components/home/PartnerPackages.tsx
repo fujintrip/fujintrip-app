@@ -81,7 +81,8 @@ function Card({ p }: { p: PartnerPackage }) {
             </Link>
           )}
         </div>
-        <small className={s.disclosure}>{partnerDisclosure(p.partner)}</small>
+        {/* TourRadar credit is unconfirmed (no cbpid in the Share links): no earning claim until verified (owner, Dec 25 2026). */}
+        <small className={s.disclosure}>{p.partner === 'TourRadar' ? `You book and pay on TourRadar, with ${p.operator ?? 'the tour operator'}.` : partnerDisclosure(p.partner)}</small>
       </div>
     </article>
   );
@@ -113,7 +114,7 @@ export default function PartnerPackages({ title = 'Complete packages from our pa
           </select>
         </label>
       </div>
-      <p className={s.lead}>Ready-to-book trips run by tour operators and travel sites: hotels, transport and guided visits in one booking. You book on the partner&apos;s site; Fujin may earn a commission.</p>
+      <p className={s.lead}>Ready-to-book trips run by tour operators and travel sites: hotels, transport and guided visits in one booking. You book and pay on the partner&apos;s site.</p>
       <div className={s.chips} role="group" aria-label="Filter packages">
         {PACKAGE_REGIONS.map((r) => chip('region', r, r))}
         {DAY_BANDS.map((d) => chip('days', d.id, d.label))}

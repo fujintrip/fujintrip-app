@@ -63,6 +63,9 @@ test('partner packages render: exact hrefs in the raw DOM, Book primary, Customi
   assert.match(html, /Customise with Fujin AI/);
   assert.ok(!/\$\d/.test(html), 'no price anywhere on the shelf');
   assert.match(html, /4\.8<\/b>/);
+  // TourRadar attribution unconfirmed: no earning claim on its cards (owner, Dec 25 2026).
+  for (const card of html.split('data-testid="partner-package"').slice(1).filter((c) => c.includes('data-partner="TourRadar"') || /Book on TourRadar/.test(c))) assert.ok(!/commission|may earn/i.test(card), 'no earning claim on a TourRadar card');
+  assert.ok(!/Fujin may earn/.test(html.slice(0, html.indexOf('data-testid="partner-package"'))), 'no earning claim in the shelf intro');
 });
 
 test('home: partner packages replace the ready-plans shelf; packages page lists partners first', () => {
