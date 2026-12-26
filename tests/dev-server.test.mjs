@@ -1282,7 +1282,7 @@ test('interface round S0 busy budget: at most 11 interactive elements in the fir
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
   const interactive = html.match(/<(button|input|select|textarea|a)([\s>])/g) || [];
-  // 11 since Dec 20, 2026: the owner wants both Sign in and Sign up visible in every header.
+  // 11 since Dec 20, 2026 (Dec 25: one Sign in pill, so fewer now).
   assert.ok(interactive.length <= 11, `S0 first viewport has ${interactive.length} interactive elements (budget 11): ${interactive.join(' ')}`);
   // And the one that must be there is.
   assert.ok(html.includes('Start planning'), 'the Start planning action is in the first viewport');

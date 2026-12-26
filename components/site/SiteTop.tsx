@@ -12,7 +12,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, ty
 import { BedDouble, Car, ChevronDown, Map, Moon, Package, Plane, Ship, Sparkles, Sun, Ticket, TrainFront, Utensils } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AccountButton } from '../AccountGate';
+import { AccountButton, useAccount, useMounted } from '../AccountGate';
 import { TRAVEL_MENU, activeTravelItem, type TravelIcon } from '../../lib/siteMenu';
 import { useTheme } from '../../lib/theme';
 import type { HomeTabId } from '../../lib/homeTabs';
@@ -48,6 +48,10 @@ export default function SiteTop({
   const theme = themeProp ?? ownTheme;
   const toggle = onThemeToggle ?? (() => setOwnTheme(ownTheme === 'dark' ? 'light' : 'dark'));
   const pathname = usePathname();
+  // Signed out, the header keeps one "Sign in" pill: My trips appears once
+  // there is an account to hold trips (owner, Dec 25 2026).
+  const { signedIn } = useAccount();
+  const mounted = useMounted();
   const current = active ?? pathname ?? undefined;
   // "My trips" (/trips?tab=mine) is not the public Trips library.
   const section = current === myTripsHref ? undefined : activeTravelItem(current);
@@ -188,9 +192,11 @@ export default function SiteTop({
         </div>
         <div className={s.headerEnd}>
           {children}
-          <Link href={myTripsHref} className={s.myTrips} aria-current={current === myTripsHref ? 'page' : undefined}>
-            My trips
-          </Link>
+          {mounted && signedIn && (
+            <Link href={myTripsHref} className={s.myTrips} aria-current={current === myTripsHref ? 'page' : undefined}>
+              My trips
+            </Link>
+          )}
           {account ?? <AccountButton />}
           <button type="button" className={s.iconBtn} onClick={toggle} aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}>
             {theme === 'dark' ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}

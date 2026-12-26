@@ -17,28 +17,27 @@
 //
 // Sign-in must never gate the chat: these components only appear on
 // the Save/Download path (the plan panel) and in My Trips.
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import {
-  ClerkFailed,
-  ClerkProvider,
-  SignInButton,
-  SignUpButton,
-  UserButton,
-  useUser,
-} from '@clerk/nextjs';
+import { ClerkFailed, ClerkProvider, useClerk, useUser } from '@clerk/nextjs';
+import { FolderHeart, LogOut, Map, Settings } from 'lucide-react';
 import {
   CLERK_SIGN_IN_URL,
   CLERK_SIGN_UP_URL,
   clerkUsableOnHost,
   isClerkConfigured,
 } from '../lib/auth';
+import { avatarInitial } from '../lib/authPanel';
+import { AuthUiProvider, useAuthUi } from './auth/AuthUi';
+import authStyles from './auth/Auth.module.css';
 
 export interface AccountState {
   configured: boolean;
   signedIn: boolean;
   userId: string | null;
   email: string | null;
+  name?: string | null;
+  signOut?: () => Promise<void>;
 }
 
 const AccountContext = createContext<AccountState>({
@@ -84,6 +83,7 @@ const CLERK_BRAND_TEXT = {
 // ever run under a ClerkProvider, so it lives in this branch alone.
 function ClerkAccount({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn, user } = useUser();
+  const clerk = useClerk();
   // If Clerk can't load (blocked, outage), sign-up can't work: lift the
   // free limits instead of locking days behind a form that won't draw.
   const [failed, setFailed] = useState(false);
@@ -92,13 +92,15 @@ function ClerkAccount({ children }: { children: ReactNode }) {
     signedIn: isLoaded && !!isSignedIn,
     userId: user?.id ?? null,
     email: user?.primaryEmailAddress?.emailAddress ?? null,
+    name: user?.fullName ?? user?.firstName ?? null,
+    signOut: () => clerk.signOut({ redirectUrl: '/' }),
   };
   return (
     <AccountContext.Provider value={state}>
       <ClerkFailed>
         <MarkFailed onFail={() => setFailed(true)} />
       </ClerkFailed>
-      {children}
+      <AuthUiProvider clerk={!failed}>{children}</AuthUiProvider>
     </AccountContext.Provider>
   );
 }
@@ -113,7 +115,7 @@ function NoClerkAccount({ children }: { children: ReactNode }) {
     <AccountContext.Provider
       value={{ configured: false, signedIn: false, userId: null, email: null }}
     >
-      {children}
+      <AuthUiProvider clerk={false}>{children}</AuthUiProvider>
     </AccountContext.Provider>
   );
 }
@@ -134,18 +136,83 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// Account control in every header: Sign in and Sign up while signed out,
-// the account menu once signed in. Plain links, also where sign-in can't
-// work (the preview): the page they open says so and what to do.
+// Account control in every header (owner, Dec 25 2026): signed out, ONE
+// "Sign in" pill that opens the sign-in panel (a real link to /sign-in
+// without JavaScript); the panel itself toggles to "Create account".
+// Signed in: an initial-circle button with a small menu.
 export function AccountButton() {
   const { signedIn } = useAccount();
   const mounted = useMounted();
-  if (mounted && signedIn) return <UserButton />;
+  const { open } = useAuthUi();
+  if (mounted && signedIn) return <AccountMenu />;
   return (
-    <span className="account-links" style={{ display: 'inline-flex', gap: 12, alignItems: 'center', whiteSpace: 'nowrap' }}>
-      <a href={CLERK_SIGN_IN_URL}>Sign in</a>
-      <a href={CLERK_SIGN_UP_URL}>Sign up</a>
-    </span>
+    <a
+      href={CLERK_SIGN_IN_URL}
+      className={authStyles.signInPill}
+      data-testid="header-sign-in"
+      onClick={(e) => {
+        e.preventDefault();
+        open({ mode: 'sign-in' });
+      }}
+    >
+      Sign in
+    </a>
+  );
+}
+
+export function AccountMenu() {
+  const { name, email, signOut } = useAccount();
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const close = useCallback((refocus: boolean) => {
+    setOpen(false);
+    if (refocus) btn.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => wrap.current && !wrap.current.contains(e.target as Node) && close(false);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && close(true);
+    document.addEventListener('pointerdown', down);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', down);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open, close]);
+  return (
+    <div className={authStyles.avatarWrap} ref={wrap}>
+      <button
+        ref={btn}
+        type="button"
+        className={authStyles.avatar}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Account menu${email ? ` for ${email}` : ''}`}
+        data-testid="account-avatar"
+        onClick={() => setOpen((o) => !o)}
+      >
+        {avatarInitial(name, email)}
+      </button>
+      <div className={authStyles.menu} role="menu" aria-label="Account" hidden={!open}>
+        <div className={authStyles.menuWho}>
+          {name && <strong>{name}</strong>}
+          {email && <small>{email}</small>}
+        </div>
+        <a role="menuitem" className={authStyles.menuItem} href="/trips?tab=mine">
+          <FolderHeart size={16} aria-hidden /> My trips
+        </a>
+        <a role="menuitem" className={authStyles.menuItem} href="/trips">
+          <Map size={16} aria-hidden /> Public trip plans
+        </a>
+        <a role="menuitem" className={authStyles.menuItem} href="/account">
+          <Settings size={16} aria-hidden /> Account and preferences
+        </a>
+        <button role="menuitem" type="button" className={authStyles.menuItem} onClick={() => void signOut?.()}>
+          <LogOut size={16} aria-hidden /> Sign out
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -154,51 +221,25 @@ export function AccountButton() {
 // closes on the same page) they tap Save as PDF again — the notice says
 // so. When Clerk isn't wired yet, it says that plainly instead of
 // offering a sign-in that cannot work.
-export function SavePdfGateNotice({ onDismiss }: { onDismiss?: () => void }) {
-  const { configured } = useAccount();
-  if (!configured) {
-    return (
-      <div style={{ fontSize: 13, color: '#111', marginTop: 8 }}>
-        <p style={{ margin: '4px 0' }}>
-          Saving your plan as a PDF needs a free account — and sign-in
-          isn&apos;t set up yet. The site owner connects Clerk first;
-          until then your plan stays saved here and nothing is charged.
-        </p>
+export function SavePdfGateNotice({ onDismiss, returnTo }: { onDismiss?: () => void; returnTo?: string }) {
+  const { open } = useAuthUi();
+  return (
+    <div className={authStyles.gate} style={{ marginTop: 8 }} data-testid="pdf-gate">
+      <b>Sign in to download your plan</b>
+      <p>Downloading your plan as a PDF needs a free account. We email you a sign-in link — no password.</p>
+      <div className={authStyles.gateBtns}>
+        <button type="button" className={authStyles.primary} onClick={() => open({ mode: 'sign-in', context: 'pdf', returnTo })}>
+          Sign in
+        </button>
+        <button type="button" className={authStyles.secondary} onClick={() => open({ mode: 'sign-up', context: 'pdf', returnTo })}>
+          Create free account
+        </button>
         {onDismiss ? (
-          <p style={{ margin: '4px 0' }}>
-            <button type="button" className="ghost" onClick={onDismiss}>
-              Dismiss
-            </button>
-          </p>
+          <button type="button" className={authStyles.secondary} onClick={onDismiss}>
+            Not now
+          </button>
         ) : null}
       </div>
-    );
-  }
-  return (
-    <div style={{ fontSize: 13, color: '#111', marginTop: 8 }}>
-      <p style={{ margin: '4px 0' }}>
-        Saving your plan as a PDF needs a free account — sign in with a
-        magic link (no password) and it&apos;s ready to download. The
-        download itself is $1 unless you booked with us.
-      </p>
-      <p style={{ margin: '4px 0' }}>
-        <SignInButton mode="modal">
-          <button type="button" className="ghost">
-            Sign in with a magic link
-          </button>
-        </SignInButton>{' '}
-        <a href={CLERK_SIGN_UP_URL} className="ghost" style={{ textDecoration: 'none' }}>
-          Create a free account
-        </a>
-        {onDismiss ? (
-          <>
-            {' '}
-            <button type="button" className="ghost" onClick={onDismiss}>
-              Dismiss
-            </button>
-          </>
-        ) : null}
-      </p>
     </div>
   );
 }

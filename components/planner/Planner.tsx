@@ -44,7 +44,9 @@ import { withoutOldTotals } from '../../lib/sayGuard';
 import { tripExtras, type Extra } from '../../lib/planBookings';
 import { draftPick, type Idea } from '../../lib/planAssembly';
 import { countedTurns, nextStep, ownPicks, pruneChoices, samePlace, stayCity } from '../../lib/offerGuard';
-import { CLERK_SIGN_IN_URL, CLERK_SIGN_UP_URL } from '../../lib/auth';
+import { CLERK_SIGN_UP_URL } from '../../lib/auth';
+import { useAuthUi } from '../auth/AuthUi';
+import authStyles from '../auth/Auth.module.css';
 import { AccountButton, useAccount, useMounted } from '../AccountGate';
 import { ArrowUp, Heart, Mic, Moon, Plus, Square, Sun, X } from 'lucide-react';
 import s from './Planner.module.css';
@@ -110,8 +112,10 @@ const NEW_SAVE: SaveInfo = { id: null, visibility: 'private', forkedFrom: null }
 const STORE_KEY = 'fujin-planner-v1';
 // Mirrors PLANNER_FREE_MESSAGES' default; the server is the real gate.
 const FREE_MESSAGES = 2;
+// Sign-in / sign-up open the one Fujin panel (Dec 25 2026) and come
+// back to /planner; without JavaScript these links open the same panel
+// as a page.
 const signUpHref = `${CLERK_SIGN_UP_URL}?redirect_url=${encodeURIComponent('/planner')}`;
-const signInHref = `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent('/planner')}`;
 
 const BUILD = 'Just build it.';
 const isStep = (step?: string): step is string => Boolean(step && step !== 'plan' && step !== 'destination');
@@ -206,6 +210,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const fillNext = useRef(false);
   const stopped = useRef(false);
   const account = useAccount();
+  const authUi = useAuthUi();
   const mounted = useMounted();
   // The gate only applies where sign-up works (Clerk configured for this host).
   const unlocked = !account.configured || account.signedIn;
@@ -963,7 +968,10 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     const saved = await fetch('/api/trips', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const at: string = saved?.trip?.id ?? id;
     if (at !== id) setSave((v) => ({ ...v, id: at }));
-    window.location.assign(account.signedIn ? `/api/trips/${at}/download` : `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent(`/?pdf=${at}`)}`);
+    // Not signed in: the sign-in panel, titled for the download, which
+    // comes back to /?pdf=<id> and so straight into the download.
+    if (account.signedIn) window.location.assign(`/api/trips/${at}/download`);
+    else authUi.open({ mode: 'sign-in', context: 'pdf', returnTo: `/?pdf=${at}` });
   };
   useEffect(() => {
     if (!wantsPdf || !account.signedIn) return;
@@ -1072,21 +1080,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         active="/planner"
         theme={theme}
         onThemeToggle={toggleTheme}
-        phoneRow={empty}
-        account={
-          mounted && account.signedIn ? (
-            <AccountButton />
-          ) : (
-            <>
-              <a href={signInHref} className={s.textBtn}>
-                Sign in
-              </a>
-              <a href={signUpHref} className={`${s.textBtn} ${s.signUpBtn}`}>
-                Sign up
-              </a>
-            </>
-          )
-        }
+        account={<AccountButton />}
       >
         {!empty && (
           <button type="button" className={s.textBtn} onClick={reset}>
@@ -1284,7 +1278,15 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
             {!unlocked && !gated && counted > 0 ? (
               <p className={s.freeLeft}>
                 {freeLeft > 0 ? `${freeLeft} typed message${freeLeft === 1 ? '' : 's'} left; tapping cards is free · ` : 'Keep tapping cards for free · '}
-                <a href={signUpHref}>Sign up free for unlimited planning</a>
+                <a
+                  href={signUpHref}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    authUi.open({ mode: 'sign-up', context: 'planner', returnTo: '/planner' });
+                  }}
+                >
+                  Sign up free for unlimited planning
+                </a>
               </p>
             ) : (
               <p className={s.fineprint}>Fujin AI can make mistakes. Prices are estimates unless marked live.</p>
@@ -1437,17 +1439,18 @@ function Composer({
 }
 
 function SignUpCard() {
+  const { open } = useAuthUi();
   return (
-    <div className={s.gateCard}>
-      <b>{`You've used your ${FREE_MESSAGES} free typed messages`}</b>
-      <p>Create a free account to keep chatting and download your trip as a PDF. No password: we email you a sign-in link. Your plan and choices stay here either way.</p>
-      <div className={s.unlockBtns}>
-        <a className={s.bookBtn} href={signUpHref}>
-          Sign up free
-        </a>
-        <a className={s.linkBtn} href={signInHref}>
+    <div className={authStyles.gate} data-testid="planner-gate">
+      <b>Create free account to continue planning</b>
+      <p>{`You've used your ${FREE_MESSAGES} free typed messages. A free account keeps the chat going and lets you download your trip as a PDF. No password: we email you a sign-in link. Your plan and choices stay here either way.`}</p>
+      <div className={authStyles.gateBtns}>
+        <button type="button" className={authStyles.primary} onClick={() => open({ mode: 'sign-up', context: 'planner', returnTo: '/planner' })}>
+          Create free account
+        </button>
+        <button type="button" className={authStyles.secondary} onClick={() => open({ mode: 'sign-in', context: 'planner', returnTo: '/planner' })}>
           Sign in
-        </a>
+        </button>
       </div>
     </div>
   );

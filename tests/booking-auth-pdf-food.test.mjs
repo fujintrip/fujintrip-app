@@ -73,12 +73,10 @@ test('auth: a production key works only on its domain; dev keys anywhere; never 
   assert.equal(clerkUsableOnHost(`pk_test_${b64('neat-cat-12.clerk.accounts.dev$')}`, 'localhost:3000'), true);
   assert.equal(clerkUsableOnHost('', 'fujintrip.com'), false);
   const page = src('../components/auth/AuthPage.tsx');
-  assert.match(page, /if \(!clerkUsableOnHost\(pk, requestHost\(\)\)\)/);
-  assert.match(page, /works on \{domain\}/);
-  const box = src('../components/auth/ClerkAuthBox.tsx');
-  for (const s of ['<ClerkLoading>', '<ClerkFailed>', "didn&apos;t load", '12_000']) assert.ok(box.includes(s), s);
-  assert.match(src('../app/sign-in/[[...sign-in]]/page.tsx'), /<AuthPage mode="sign-in" \/>/);
-  assert.match(src('../app/sign-up/[[...sign-up]]/page.tsx'), /<AuthPage mode="sign-up" \/>/);
+  assert.match(page, /!clerkUsableOnHost\(pk, requestHost\(\)\) \? 'wrong-host'/);
+  assert.match(src('../components/auth/AuthPanel.tsx'), /Sign-in works on \$\{status\.domain\}/);
+  assert.match(src('../app/sign-in/[[...sign-in]]/page.tsx'), /<AuthPage mode="sign-in" returnTo=/);
+  assert.match(src('../app/sign-up/[[...sign-up]]/page.tsx'), /<AuthPage mode="sign-up" returnTo=/);
 });
 
 test('free limit only where sign-up works: host-aware gate, provider and Clerk failure', () => {

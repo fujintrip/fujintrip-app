@@ -158,16 +158,18 @@ test('PDF: the same days, counts and tracked links as the page; nobody gets one 
   const route = src('app/api/trips/[id]/download/route.ts');
   assert.match(route, /const signedIn = auth && Boolean\(await signedInUserId\(\)\);/);
   const page = src('components/planner/Planner.tsx');
-  assert.match(page, /account\.signedIn \? `\/api\/trips\/\$\{at\}\/download` : `\$\{CLERK_SIGN_IN_URL\}\?redirect_url=/);
+  assert.match(page, /if \(account\.signedIn\) window\.location\.assign\(`\/api\/trips\/\$\{at\}\/download`\);\s*else authUi\.open\(\{ mode: 'sign-in', context: 'pdf', returnTo: `\/\?pdf=\$\{at\}` \}\);/);
 });
 
-test('Sign in and Sign up are in every header, whatever the host', () => {
+test('one Sign in pill is in every header, whatever the host (Dec 25 2026: no separate Sign up link)', () => {
   const html = renderToString(h(AccountButton));
-  assert.match(html, /href="\/sign-in"[^>]*>Sign in<.*href="\/sign-up"[^>]*>Sign up</);
+  assert.match(html, /<a href="\/sign-in"[^>]*data-testid="header-sign-in"[^>]*>Sign in<\/a>/);
+  assert.ok(!/Sign up|href="\/sign-up"/.test(html), 'no Sign up link in the header');
   for (const f of ['components/SiteHeader.tsx', 'components/library/LibraryHeader.tsx', 'components/FujinApp.tsx', 'app/about/page.tsx', 'app/faq/page.tsx', 'app/contact/page.tsx', 'app/privacy/page.tsx', 'app/routes/page.tsx', 'app/routes/[slug]/page.tsx', 'app/hotels/[code]/page.tsx', 'app/activities/[code]/page.tsx', 'app/community/page.tsx', 'app/reels/page.tsx', 'app/reels/[id]/page.tsx', 'app/plan/[id]/SharedPlanClient.tsx', 'app/poll/[id]/PollVoteClient.tsx', 'components/planner/Planner.tsx']) assert.match(src(f), /<AccountButton \/>|<SiteTop[\s/>]|<SiteHeader[\s/>]/, f);
   // The one site header renders the account links unless a page passes its own (the planner's, which come back to /planner).
   assert.match(src('components/site/SiteTop.tsx'), /\{account \?\? <AccountButton \/>\}/);
   assert.match(src('components/planner/Planner.tsx'), /<AccountButton \/>/);
+  assert.match(src('components/planner/Planner.tsx'), /account=\{<AccountButton \/>\}/);
   assert.match(src('components/planner/Planner.tsx'), /redirect_url=\$\{encodeURIComponent\('\/planner'\)\}/);
 });
 

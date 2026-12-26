@@ -9,7 +9,7 @@
 /* Travel menu + Plan (owner, Dec 25 2026): no category row any more. */
 .primary { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
 .travelWrap { position: relative; }
-.travelBtn { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 8px 12px 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 700 14px/1 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
+.travelBtn { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 8px 12px 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1; cursor: pointer; white-space: nowrap; }
 .travelBtn:hover, .travelBtn[aria-expanded='true'] { border-color: var(--ink); }
 .travelBtn[data-active='true'] { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }
 .travelCurrent { font-weight: 600; }
@@ -30,7 +30,6 @@
 :global([data-theme='dark']) .travelPanel { background: var(--card); }
 .iconBtn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; flex: 0 0 auto; }
 .iconBtn:hover { border-color: var(--ink); }
-.headerEnd :global(.account-links) a { color: var(--ink); font-weight: 600; }
 @media (max-width: 900px) {
   .myTrips { display: none; }
 }
@@ -56,6 +55,4 @@
   .headerEnd { gap: 6px; }
   .planBtn { padding: 8px 10px; }
   .travelBtn { padding: 8px 8px 8px 10px; }
-  /* Narrow phones: Sign in stays; Sign up is one tap away inside it. */
-  .headerEnd :global(.account-links) a + a { display: none; }
 }

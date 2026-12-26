@@ -17,7 +17,7 @@ import { DIETARY_OPTIONS, parseProfile, profileSummary, type TravelerProfile } f
 import { useTheme } from '../lib/theme';
 import { mergeOfferNeeded, readMergeRecord, recordMerge, type MergeRecord } from '../lib/auth';
 import { AccountButton, useAccount } from '../components/AccountGate';
-import { SignInButton, SignUpButton } from '@clerk/nextjs';
+import { useAuthUi } from './auth/AuthUi';
 import AdSlot from '../components/AdSlot';
 import PhotoCarousel from '../components/PhotoCarousel';
 import ReelsFeed from '../components/ReelsFeed';
@@ -307,6 +307,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   // only records the link on this device (each trip stamped with the
   // account id + a merge record per account), and the UI says so.
   const account = useAccount();
+  const authUi = useAuthUi();
   const [mergeRecord, setMergeRecord] = useState<MergeRecord | null>(null);
   useEffect(() => {
     if (!account.userId) { setMergeRecord(null); return; }
@@ -792,12 +793,8 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
                 <strong>Save your trips to a free account</strong>
                 <p className="plan-muted">Sign in with a magic link (no password) and your trips move to your account. Browsing, the tabs and the chat stay free either way.</p>
                 <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <SignInButton mode="modal">
-                    <button type="button" className="primary">Sign in with a magic link</button>
-                  </SignInButton>
-                  <SignUpButton mode="modal">
-                    <button type="button" className="ghost">Create a free account</button>
-                  </SignUpButton>
+                  <button type="button" className="primary" onClick={() => authUi.open({ mode: 'sign-in' })}>Sign in with a magic link</button>
+                  <button type="button" className="ghost" onClick={() => authUi.open({ mode: 'sign-up' })}>Create a free account</button>
                 </p>
               </>
             ) : (
