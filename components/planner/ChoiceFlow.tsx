@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import PartnerCardList from '../PartnerCardList';
 import { flightDetailsLine, flightPartnerCards } from '../../lib/partnerCatalog';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Heart } from 'lucide-react';
+import { PRICE_ONLY_LABEL } from '../CardActions';
 import type { ActivitiesResult, ActivityCard, FlightCard, FlightsResult, OfferedOption, OfferedOptions, StayCard, StaysResult } from '../../lib/plannerAgent';
 import { liveOptions, missingTiers, orderByTier, resolveOption, type ResolvedOption } from '../../lib/choices';
 import { bestPick, partyLine, partySize, termsOf } from '../../lib/plannerUi';
@@ -432,7 +433,7 @@ export function SearchingCards({ line, onCancel }: { line: string; onCancel: () 
 }
 
 /** Said where a card has nothing to book ahead. */
-const PAID_LATER: Record<string, string> = { arrival: 'Pay on the spot, nothing to book', ground: 'Buy tickets from the local operator', food: 'Ask the restaurant for a table', cruise: 'No booking partner for this yet', stay: 'No booking partner for this yet', flights: 'No booking partner for this yet' };
+const PAID_LATER: Record<string, string> = { arrival: 'Pay on the spot, nothing to book', ground: 'Buy tickets from the local operator', food: 'Ask the restaurant for a table', cruise: PRICE_ONLY_LABEL, stay: PRICE_ONLY_LABEL, flights: PRICE_ONLY_LABEL };
 
 const still = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

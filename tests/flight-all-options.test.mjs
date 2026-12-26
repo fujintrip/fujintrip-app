@@ -87,7 +87,7 @@ test('dedupe: identical trips inside one provider are shown once; different pric
 
 test('earns-nothing and booking labels stay on the cards', () => {
   const src = readFileSync(new URL('../components/SearchResults.tsx', import.meta.url), 'utf8');
-  assert.match(src, /See booking options on LetsFG/, 'LetsFG card links to its own booking page when given');
+  assert.match(src, /bookLabel\('LetsFG'\)/, 'LetsFG card links to its own booking page when given');
   assert.match(src + readFileSync(new URL('../lib/ignav.ts', import.meta.url), 'utf8') + readFileSync(new URL('../lib/letsfg.ts', import.meta.url), 'utf8'), /earns nothing/i);
   assert.match(src, /flight-pager/);
   assert.match(src, /<option value="stops">Fewest stops<\/option>/);

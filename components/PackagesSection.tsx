@@ -13,6 +13,7 @@
 // (sandbox test data, labeled as such) or a live supplier fare
 // replaces it. Never "Book now" — checkout is not built.
 'use client';
+import { SaveIconButton } from './CardActions';
 import { bundleHotelLabel, packagePrice, readyMadePackages, tripOfTheWeek, tripOfTheWeekPreview, type LivePackageFare, type Package } from '../lib/packages';
 import { packageSavedKey } from '../lib/savedTrips';
 import { shareTextFor } from '../lib/share';
@@ -116,9 +117,7 @@ export function PackageCard({
         <div className="pkg-actions">
           <a className="primary" href={`/destination/${encodeURIComponent(pkg.destination)}`}>View trip</a>
           {onSavePackage && (
-            <button type="button" className="ghost" disabled={saved} onClick={() => onSavePackage(pkg, price)}>
-              {saved ? 'Saved ✓' : '♥ Save'}
-            </button>
+            <SaveIconButton label="Save this trip" saved={saved} onSave={() => onSavePackage(pkg, price)} />
           )}
         </div>
       </div>
@@ -203,9 +202,7 @@ export function TripOfTheWeekFeature({
           <div className="pkg-actions">
             <a className="primary" href={`/destination/${encodeURIComponent(weekTrip.destination)}`}>View trip</a>
             {onSavePackage && (
-              <button type="button" className="ghost" disabled={saved} onClick={() => onSavePackage(weekTrip, price)}>
-                {saved ? 'Saved ✓' : '♥ Save'}
-              </button>
+              <SaveIconButton label="Save this trip" saved={saved} onSave={() => onSavePackage(weekTrip, price)} />
             )}
           </div>
         </div>

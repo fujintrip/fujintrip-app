@@ -18,6 +18,7 @@ import { useTheme } from '../lib/theme';
 import { mergeOfferNeeded, readMergeRecord, recordMerge, type MergeRecord } from '../lib/auth';
 import { AccountButton, useAccount } from '../components/AccountGate';
 import { useAuthUi } from './auth/AuthUi';
+import { SaveIconButton } from './CardActions';
 import AdSlot from '../components/AdSlot';
 import PhotoCarousel from '../components/PhotoCarousel';
 import ReelsFeed from '../components/ReelsFeed';
@@ -1116,15 +1117,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
                   )}
                   <a className="primary" href={`/destination/${encodeURIComponent(e.name)}`}>View trip</a>
                   {total !== null && perTraveler !== null && (
-                    <button
-                      type="button"
-                      className="ghost"
-                      style={{ marginTop: 8, alignSelf: 'flex-start' }}
-                      disabled={saved}
-                      onClick={() => saveDestination(e.name, total)}
-                    >
-                      {saved ? 'Saved ✓' : '♥ Save'}
-                    </button>
+                    <SaveIconButton label="Save this trip" saved={saved} onSave={() => saveDestination(e.name, total)} />
                   )}
                 </div>
               </article>
@@ -1179,15 +1172,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
                   </details>
                   <a className="primary" href={`/destination/${encodeURIComponent(d.name)}`}>View trip</a>
                   {cardInfo[d.name]?.total !== undefined && cardInfo[d.name]?.total !== null && (
-                    <button
-                      type="button"
-                      className="ghost"
-                      style={{ marginTop: 8, alignSelf: 'flex-start' }}
-                      disabled={savedKeys.has(tripSavedKey(d.name, Math.round((cardInfo[d.name]?.total ?? 0) / 2)))}
-                      onClick={() => saveDestination(d.name, cardInfo[d.name]?.total ?? 0)}
-                    >
-                      {savedKeys.has(tripSavedKey(d.name, Math.round((cardInfo[d.name]?.total ?? 0) / 2))) ? 'Saved ✓' : '♥ Save'}
-                    </button>
+                    <SaveIconButton label="Save this trip" saved={savedKeys.has(tripSavedKey(d.name, Math.round((cardInfo[d.name]?.total ?? 0) / 2)))} onSave={() => saveDestination(d.name, cardInfo[d.name]?.total ?? 0)} />
                   )}
                 </div>
               </article>

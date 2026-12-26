@@ -591,7 +591,7 @@ test('wiring: SearchResults fetches LetsFG, renders its group, tags hide with fi
   assert.ok(src.includes("fetch('/api/letsfg-fares'"), 'FlightResults fetches /api/letsfg-fares');
   assert.ok(src.includes('LetsfgItineraryGroup'), 'the LetsFG itinerary group is rendered');
   assert.ok(src.includes('letsfgTagShown'), 'the LetsFG tag follows hideSourceTags');
-  assert.ok(src.includes('See booking options on LetsFG'), 'the booking link-out is on the card');
+  assert.ok(src.includes("{bookLabel('LetsFG')}"), 'the booking link-out is on the card');
   assert.ok(src.includes('letsfgEmptyMessage'), 'the honest empty state is rendered');
   assert.ok(src.includes("letsfgItineraryMatches"), 'LetsFG trips pass the panel filters');
   assert.ok(!src.includes('LETSFG_MAX_ITINERARIES'), 'LetsFG trips are no longer capped at 3 (owner, Dec 25 2026)');

@@ -367,11 +367,10 @@ test('audit round Nov 17: every flight card has one primary pill + one text link
     assert.ok(src.includes(`function ${group}({`), `${group} exists`);
     assert.ok(src.includes('onSaveFare: (fareLabel: string) => void'), `${group} takes the save action`);
   }
-  assert.equal((src.match(/\{saved \? 'Saved ✓' : 'Save this fare'\}/g) || []).length, 5, 'Duffel pair + one-way + Ignav + LetsFG + Hacker all offer Save this fare');
+  // Dec 25 2026 (owner): Book is the primary action; Save is a heart icon.
+  assert.equal((src.match(/<SaveIconButton\s+label="Save this fare"/g) || []).length, 5, 'Duffel pair + one-way + Ignav + LetsFG + Hacker all offer Save as an icon');
   assert.ok(src.includes('onSaveFare={onSaveFare}'), 'the merged grid passes Save to every group');
-  // Ignav's booking lookup is the text link now, not a second
-  // primary pill; LetsFG's link-out already was one.
-  assert.ok(src.includes('<button type="button" className="linklike" onClick={load}>'), 'See booking options is a text link');
-  assert.ok(src.includes('See booking options on LetsFG'), 'the LetsFG link-out is still on the card');
-  assert.ok(!src.includes('<button type="button" className="primary" onClick={load}>'), 'no primary booking-lookup button remains');
+  assert.ok(src.includes('<button type="button" className="book-cta" data-cta="book" onClick={load}>'), 'Ignav: Book opens the deals');
+  assert.ok(src.includes("{bookLabel('LetsFG')}"), 'LetsFG: Book on LetsFG');
+  assert.ok(!src.includes("'Save this fare'}"), 'no Save this fare text button remains');
 });

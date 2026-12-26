@@ -182,8 +182,9 @@ test('(a) the live-trip lines show the real counts in one template literal, neve
 });
 
 test('(e) a Duffel test-fare card never renders a checkout link', () => {
-  const gated = searchResultsSrc.match(/\{checkoutHref && !testFare && \(/g) ?? [];
-  assert.equal(gated.length, 2, 'both Duffel cards (pair + one-way) gate checkout on !testFare');
+  // Dec 25 2026: the checkout link is the card's Book button; a test fare shows "Price only" instead.
+  const gated = searchResultsSrc.match(/\{checkoutHref && !testFare \? \(\s*<a className="book-cta" data-cta="book" href=\{checkoutHref\}>\s*Book\s*<\/a>\s*\) : \(\s*<PriceOnly \/>/g) ?? [];
+  assert.equal(gated.length, 2, 'both Duffel cards (pair + one-way) gate Book on !testFare');
   assert.ok(!searchResultsSrc.includes('{checkoutHref && ('), 'no ungated Duffel checkout link survives');
   assert.ok(searchResultsSrc.includes('Continue to checkout'), 'live fares keep their checkout link');
 });

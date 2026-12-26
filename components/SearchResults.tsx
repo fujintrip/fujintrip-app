@@ -137,6 +137,7 @@ import { carDetailsLine, carProviderCards } from '../lib/carProviders';
 import { fixedCard, isCityPassCity, stay22Cards, tripDetailsLine, type TravellerSearch } from '../lib/partnerCatalog';
 import PartnerCardList from './PartnerCardList';
 import { Icon } from './icons';
+import { PriceOnly, SaveIconButton, bookLabel } from './CardActions';
 
 // Discovery map (design #15) — same client-only pattern as the trip
 // map. Used only by the Stays "Show on map" toggle.
@@ -352,9 +353,12 @@ function FareCard({
 // the traveler books and pays there, never on Fujin, and no
 // commission is claimed.
 function IgnavBookingLinks({
+  label = 'Book',
   context,
   travelers,
 }: {
+  /** The button that opens the deals ("Book", or "Book outbound" on a two-ticket fare). */
+  label?: string;
   context: ReturnType<typeof ignavBookingContext> | ReturnType<typeof ignavBookingContextForOffer>;
   travelers: number;
 }) {
@@ -379,10 +383,10 @@ function IgnavBookingLinks({
     }
   };
   return (
-    <div className="booking-links">
+    <div className="booking-links" data-deals={state.status}>
       {state.status === 'idle' && (
-        <button type="button" className="linklike" onClick={load}>
-          See booking options
+        <button type="button" className="book-cta" data-cta="book" onClick={load}>
+          {label}
         </button>
       )}
       {state.status === 'loading' && <p className="plan-muted">Checking booking options…</p>}
@@ -394,26 +398,28 @@ function IgnavBookingLinks({
           </button>
         </p>
       )}
-      {state.status === 'done' && state.links.length === 0 && (
-        <p className="plan-muted">No booking links for this itinerary right now.</p>
-      )}
+      {state.status === 'done' && state.links.length === 0 && <PriceOnly />}
       {state.status === 'done' && state.links.length > 0 && (
         <>
-          <ul>
+          <ul className="deal-links">
             {state.links.map((l) => (
-              <li key={l.url}>
-                <a href={l.url} target="_blank" rel="noreferrer">
-                  {l.specificity === 'search_results' ? `See it on ${l.providerName}` : `Book with ${l.providerName}`}
+              <li key={l.url} className="deal-row">
+                <span className="deal-meta">
+                  {l.providerName}
                   {l.providerType === 'airline' ? ' · Airline' : l.providerType === 'third_party' ? ' · Travel site' : ''}
-                  {l.price !== undefined ? ` — from $${l.price.toLocaleString()}` : ''}
+                  {l.price !== undefined ? ` · from $${l.price.toLocaleString()}` : ''}
+                  {l.fareName ? ` · ${l.fareName}` : ''}
+                </span>
+                {/* A link to the provider's search page is not a booking link: say so. */}
+                <a href={l.url} target="_blank" rel="noreferrer" className={l.specificity === 'search_results' ? 'linklike' : 'book-cta'} data-cta={l.specificity === 'search_results' ? 'search' : 'book'}>
+                  {l.specificity === 'search_results' ? `Search on ${l.providerName}` : bookLabel(l.providerName)}
                   <Icon name="externalLink" size={14} />
                 </a>
-                {l.fareName && <span className="plan-muted"> · {l.fareName}</span>}
               </li>
             ))}
           </ul>
           <p className="plan-muted">
-            Opens the provider&apos;s site — you book and pay there, not on Fujin. Prices can change.
+            Opens the provider&apos;s site — you book and pay there, not on Fujin. Fujin earns nothing on these Ignav links. Prices can change.
           </p>
         </>
       )}
@@ -485,17 +491,15 @@ function IgnavItineraryGroup({
       ))}
       <FlightPriceBreakdown total={itinerary.price} travelers={travelers} />
       <div className="flight-option-actions">
-        <button
-          type="button"
-          className="primary"
-          disabled={saved}
-          onClick={() => {
+        <IgnavBookingLinks key={itinerary.ignavId ?? itinerary.price} context={ignavBookingContext(itinerary)} travelers={travelers} />
+        <SaveIconButton
+          label="Save this fare"
+          saved={saved}
+          onSave={() => {
             onSaveFare(`${itinerary.legs[0]?.airline ?? 'Ignav'} · $${itinerary.price.toLocaleString()}`);
             setSaved(true);
           }}
-        >
-          {saved ? 'Saved ✓' : 'Save this fare'}
-        </button>
+        />
         {onSetAlert && (
           <button
             type="button"
@@ -509,7 +513,6 @@ function IgnavItineraryGroup({
             {alerted || alertSet ? 'Alert set ✓' : 'Set price alert'}
           </button>
         )}
-        <IgnavBookingLinks key={itinerary.ignavId ?? itinerary.price} context={ignavBookingContext(itinerary)} travelers={travelers} />
       </div>
       <p className="fare-earns">{IGNAV_CARD_DISCLOSURE}</p>
     </div>
@@ -575,19 +578,17 @@ function HackerFareCard({
       </div>
       <FlightPriceBreakdown total={c.combinedTotal} travelers={travelers} />
       <div className="flight-option-actions">
-        <button
-          type="button"
-          className="primary"
-          disabled={saved}
-          onClick={() => {
+        {/* Two separate tickets: one Book per ticket. */}
+        <IgnavBookingLinks label="Book outbound" key={c.out.ignavId ?? c.out.price} context={ignavBookingContext(c.out)} travelers={travelers} />
+        <IgnavBookingLinks label="Book return" key={c.back.ignavId ?? c.back.price} context={ignavBookingContext(c.back)} travelers={travelers} />
+        <SaveIconButton
+          label="Save this fare"
+          saved={saved}
+          onSave={() => {
             onSaveFare(`${outAirline} + ${backAirline} · $${c.combinedTotal.toLocaleString()}`);
             setSaved(true);
           }}
-        >
-          {saved ? 'Saved ✓' : 'Save this fare'}
-        </button>
-        <IgnavBookingLinks key={c.out.ignavId ?? c.out.price} context={ignavBookingContext(c.out)} travelers={travelers} />
-        <IgnavBookingLinks key={c.back.ignavId ?? c.back.price} context={ignavBookingContext(c.back)} travelers={travelers} />
+        />
       </div>
     </div>
   );
@@ -642,33 +643,25 @@ function LetsfgItineraryGroup({
       ))}
       <FlightPriceBreakdown total={itinerary.price} travelers={travelers} />
       <div className="flight-option-actions">
-        <button
-          type="button"
-          className="primary"
-          disabled={saved}
-          onClick={() => {
+        {itinerary.bookingUrl ? (
+          <a className="book-cta" data-cta="book" href={itinerary.bookingUrl} target="_blank" rel="noreferrer">
+            {bookLabel('LetsFG')}
+            <Icon name="externalLink" size={14} />
+          </a>
+        ) : (
+          <PriceOnly />
+        )}
+        <SaveIconButton
+          label="Save this fare"
+          saved={saved}
+          onSave={() => {
             onSaveFare(`${itinerary.legs[0]?.airline ?? 'LetsFG'} · $${itinerary.price.toLocaleString()}`);
             setSaved(true);
           }}
-        >
-          {saved ? 'Saved ✓' : 'Save this fare'}
-        </button>
-        {itinerary.bookingUrl ? (
-          <div className="booking-links">
-            <ul>
-              <li>
-                <a href={itinerary.bookingUrl} target="_blank" rel="noreferrer">
-                  See booking options on LetsFG
-                  <Icon name="externalLink" size={14} />
-                </a>
-              </li>
-            </ul>
-            <p className="plan-muted">
-              Opens letsfg.co — you book and pay there with your Revolut method, not on Fujin. Prices can change.
-            </p>
-          </div>
-        ) : null}
+        />
+
       </div>
+      {itinerary.bookingUrl && <p className="plan-muted">Opens letsfg.co — you book and pay there with your Revolut method, not on Fujin. Prices can change.</p>}
       <p className="fare-earns">{LETSFG_CARD_DISCLOSURE}</p>
     </div>
   );
@@ -801,22 +794,21 @@ function DuffelPairCard({
       </ul>
       <FlightPriceBreakdown total={total} travelers={travelers} fee={fee} />
       <div className="flight-option-actions">
-        <button
-          type="button"
-          className="primary"
-          disabled={saved}
-          onClick={() => {
+        {checkoutHref && !testFare ? (
+          <a className="book-cta" data-cta="book" href={checkoutHref}>
+            Book
+          </a>
+        ) : (
+          <PriceOnly />
+        )}
+        <SaveIconButton
+          label="Save this fare"
+          saved={saved}
+          onSave={() => {
             onSaveFare(`${out.airline} + ${back.airline} · $${total.toLocaleString()}`);
             setSaved(true);
           }}
-        >
-          {saved ? 'Saved ✓' : 'Save this fare'}
-        </button>
-        {checkoutHref && !testFare && (
-          <a className="ghost" href={checkoutHref}>
-            Continue to checkout
-          </a>
-        )}
+        />
       </div>
     </li>
   );
@@ -869,22 +861,21 @@ function DuffelOneWayCard({
       </ul>
       <FlightPriceBreakdown total={offer.price} travelers={travelers} fee={fee} />
       <div className="flight-option-actions">
-        <button
-          type="button"
-          className="primary"
-          disabled={saved}
-          onClick={() => {
+        {checkoutHref && !testFare ? (
+          <a className="book-cta" data-cta="book" href={checkoutHref}>
+            Book
+          </a>
+        ) : (
+          <PriceOnly />
+        )}
+        <SaveIconButton
+          label="Save this fare"
+          saved={saved}
+          onSave={() => {
             onSaveFare(`${offer.airline} · $${offer.price.toLocaleString()}`);
             setSaved(true);
           }}
-        >
-          {saved ? 'Saved ✓' : 'Save this fare'}
-        </button>
-        {checkoutHref && !testFare && (
-          <a className="ghost" href={checkoutHref}>
-            Continue to checkout
-          </a>
-        )}
+        />
       </div>
     </li>
   );
@@ -955,9 +946,7 @@ function EverywhereResults({
                 <p className="plan-muted">Planning estimate · Best value · 2 travelers</p>
                 <div className="flight-option-actions">
                   <a className="primary" href={`/destination/${encodeURIComponent(t.destination)}`}>View trip</a>
-                  <button type="button" className="ghost" disabled={saved} onClick={save}>
-                    {saved ? 'Saved ✓' : '♥ Save'}
-                  </button>
+                  <SaveIconButton label="Save this trip" saved={saved} onSave={save} />
                 </div>
               </li>
             );
@@ -965,7 +954,7 @@ function EverywhereResults({
         </ul>
       )}
       <p>
-        <button type="button" className="primary" onClick={() => onSaveSearch(searchRequestLabel(query))}>
+        <button type="button" className="ghost" onClick={() => onSaveSearch(searchRequestLabel(query))}>
           Save this search
         </button>
       </p>
@@ -1937,7 +1926,7 @@ function FlightResults({
               </div>
             )}
             <p>
-              <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query))}>
+              <button type="button" className="ghost" onClick={() => onSave(searchRequestLabel(query))}>
                 Save this search
               </button>
             </p>
@@ -1984,7 +1973,7 @@ function FlightResults({
                 </p>
               )}
               <p>
-                <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query))}>
+                <button type="button" className="ghost" onClick={() => onSave(searchRequestLabel(query))}>
                   Save this search
                 </button>
               </p>
@@ -2201,9 +2190,10 @@ function EstimateCard({
           from ${row.pricePerTraveler.toLocaleString()} per traveler{' '}
           <span className="plan-muted">· {row.kind === 'leg' ? 'Best value · planning estimate' : 'Full trip · planning estimate'}</span>
         </p>
-        <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query, row.destination))}>
-          Save this search
-        </button>
+        <div className="card-actions">
+          <PriceOnly estimate />
+          <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, row.destination))} />
+        </div>
       </div>
     </article>
   );
@@ -2268,9 +2258,10 @@ function HotelbedsHotelCard({
         <p className="plan-muted">
           {money(hotel.perNight)}/night · {money(hotel.perTraveler)} per traveler
         </p>
-        <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query, query.dest))}>
-          Save this search
-        </button>
+        <div className="card-actions">
+          <PriceOnly />
+          <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, query.dest))} />
+        </div>
       </div>
     </article>
   );
@@ -2496,9 +2487,10 @@ function StayResults({
                   <p className="plan-muted">
                     ${t.hotel.toLocaleString()} total for {guests}
                   </p>
-                  <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query, query.dest))}>
-                    Save this search
-                  </button>
+                  <div className="card-actions">
+                    <PriceOnly estimate />
+                    <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, query.dest))} />
+                  </div>
                 </div>
               </article>
             ))}
@@ -2653,9 +2645,10 @@ function CarResults({
                   <p className="plan-muted">
                     ${t.car.toLocaleString()} total for {travelers}
                   </p>
-                  <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query, query.dest))}>
-                    Save this search
-                  </button>
+                  <div className="card-actions">
+                    <PriceOnly estimate />
+                    <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, query.dest))} />
+                  </div>
                 </div>
               </article>
             ))}
@@ -2729,9 +2722,10 @@ function HotelbedsActivityCard({
           </span>
         </p>
         <p className="fare-card-source">{hotelbedsActivitiesSandboxTag(checkedAt)}</p>
-        <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query, query.dest))}>
-          Save this search
-        </button>
+        <div className="card-actions">
+          <PriceOnly />
+          <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, query.dest))} />
+        </div>
       </div>
     </article>
   );
@@ -2960,9 +2954,10 @@ function TourResults({
                   <p className="plan-muted">
                     ${t.activities.toLocaleString()} total for {travelers}
                   </p>
-                  <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query, query.dest))}>
-                    Save this search
-                  </button>
+                  <div className="card-actions">
+                    <PriceOnly estimate />
+                    <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, query.dest))} />
+                  </div>
                 </div>
               </article>
             ))}
@@ -3064,9 +3059,10 @@ function CruiseResults({
                   <p className="plan-muted">
                     ${t.total.toLocaleString()} total for {travelers}
                   </p>
-                  <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query, query.dest))}>
-                    Save this search
-                  </button>
+                  <div className="card-actions">
+                    <PriceOnly estimate />
+                    <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, query.dest))} />
+                  </div>
                 </div>
               </article>
             ))}
@@ -3137,9 +3133,10 @@ function BusResults({
                   <p className="plan-muted">
                     ${t.total.toLocaleString()} total for {travelers}
                   </p>
-                  <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query, query.to))}>
-                    Save this search
-                  </button>
+                  <div className="card-actions">
+                    <PriceOnly estimate />
+                    <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, query.to))} />
+                  </div>
                 </div>
               </article>
             ))}
@@ -3205,9 +3202,10 @@ function HotelbedsTransferCard({
           </span>
         </p>
         <p className="fare-card-source">{hotelbedsTransfersSandboxTag(checkedAt)}</p>
-        <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query, query.dropoff || query.from))}>
-          Save this search
-        </button>
+        <div className="card-actions">
+          <PriceOnly />
+          <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, query.dropoff || query.from))} />
+        </div>
       </div>
     </article>
   );
@@ -3434,9 +3432,10 @@ function TaxiResults({
                   <p className="plan-muted">
                     ${t.total.toLocaleString()} total for {travelers}
                   </p>
-                  <button type="button" className="primary" onClick={() => onSave(searchRequestLabel(query, dropOff))}>
-                    Save this search
-                  </button>
+                  <div className="card-actions">
+                    <PriceOnly estimate />
+                    <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, dropOff))} />
+                  </div>
                 </div>
               </article>
             ))}
@@ -3985,13 +3984,10 @@ export default function SearchResults({
               from ${selectedHotel.price.toLocaleString()} total · ${selectedHotel.perNight.toLocaleString()}/night
             </p>
             <p className="plan-muted">{hotelbedsSandboxTag(null)}</p>
-            <button
-              type="button"
-              className="primary"
-              onClick={() => onSaveSearch(searchRequestLabel(query, selectedHotel.name))}
-            >
-              Save this search
-            </button>
+            <div className="card-actions">
+              <PriceOnly />
+              <SaveIconButton label="Save this search" onSave={() => onSaveSearch(searchRequestLabel(query, selectedHotel.name))} />
+            </div>
           </div>
         </article>
       ) : (
@@ -4004,13 +4000,10 @@ export default function SearchResults({
                 {selectedMapEntry.days} days · {selectedMapEntry.nights} nights · Best value · 2 travelers · planning estimate
               </p>
               {selectedMapEntry.price !== null && <p className="price">from ${selectedMapEntry.price.toLocaleString()} total</p>}
-              <button
-                type="button"
-                className="primary"
-                onClick={() => onSaveSearch(searchRequestLabel(query, selectedMapEntry.destination))}
-              >
-                Save this search
-              </button>
+              <div className="card-actions">
+                <PriceOnly estimate />
+                <SaveIconButton label="Save this search" onSave={() => onSaveSearch(searchRequestLabel(query, selectedMapEntry.destination))} />
+              </div>
             </div>
           </article>
         )
@@ -4055,7 +4048,7 @@ export default function SearchResults({
             No results for &ldquo;{primaryPlace}&rdquo; yet — try another destination or date. Live prices aren’t shown here yet.
           </p>
           <p>
-            <button type="button" className="primary" onClick={() => onSaveSearch(searchRequestLabel(query))}>
+            <button type="button" className="ghost" onClick={() => onSaveSearch(searchRequestLabel(query))}>
               Save this search
             </button>
           </p>
