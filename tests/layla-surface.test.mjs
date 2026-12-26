@@ -37,8 +37,9 @@ test('party line: kids by age once the ages are known, by number until then', ()
 test('route, dates and the four facts', () => {
   const t = trip();
   assert.equal(routeLine(t), 'New York → Lisbon');
-  assert.equal(dateLine(t), 'May 10–14');
-  assert.equal(dateLine({ startDate: '2027-05-30', endDate: '2027-06-03' }), 'May 30 – Jun 3');
+  assert.equal(dateLine(t), 'May 10–14, 2027', 'always with the year (Dec 25)');
+  assert.equal(dateLine({ startDate: '2027-05-30', endDate: '2027-06-03' }), 'May 30 – Jun 3, 2027');
+  assert.equal(dateLine({ startDate: '2027-12-30', endDate: '2028-01-03' }), 'Dec 30, 2027 – Jan 3, 2028');
   assert.equal(dateLine({ startDate: null, endDate: null }), 'Dates flexible');
   const g = atAGlance(t, [pick('arrival', 50), pick('flights', 1000)]);
   assert.equal(g.length, 4, 'four facts only');

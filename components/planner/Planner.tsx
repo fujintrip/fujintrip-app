@@ -36,7 +36,7 @@ import { FUJIN_ART, ROTATING, Welcome } from './Welcome';
 import type { ReadyTrip } from './Discover';
 import { readSaved, toggleSaved, writeSaved, type SavedPlace } from './saved';
 import { plannerFonts } from './fonts';
-import { bestPick, changeNote, pickNote, termsOf, tripAction, waitLine, stepCount } from '../../lib/plannerUi';
+import { bestPick, changeNote, pickNote, termsOf, tripAction, waitLine, stepCount, planStatus } from '../../lib/plannerUi';
 import { chosenFrom, orderByTier, resolveOption } from '../../lib/choices';
 import { dayBoard, freeDay, isMeal, mergeDayOptions, openDays, picksOn, placePicks, slotsToFill, type DayOption, type DayOptions } from '../../lib/dayPlan';
 import { DayBoard } from './DayBoard';
@@ -1014,7 +1014,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const planReady = !busy && !openOffer && !toGo && !extrasOpen && boardDay === null;
   const planAnchor = trip && planReady ? lastAi : null;
   const action = tripAction(trip, choices, openedBooking, Boolean(save.id));
-  const spoken = choices.length ? `${stepCount(trip, choices).done} of ${stepCount(trip, choices).of} steps chosen. Total ${formatUsd(chosenTotal(choices).totalUsd)}.${toGo ? ` Next: ${nounOf(toGo)}.` : ''}` : '';
+  const spoken = choices.length ? `${planStatus(trip, choices) ?? `${stepCount(trip, choices).done} of ${stepCount(trip, choices).of} steps chosen`}. Total ${formatUsd(chosenTotal(choices).totalUsd)}.${toGo ? ` Next: ${nounOf(toGo)}.` : ''}` : '';
   const lineOf = (c: ChosenItem) => (
     <ChosenLine key={slotOf(c)} item={c} trip={trip} affiliates={affiliates} busy={busy} onReopen={reopen} onAdd={MULTI_STEPS.has(c.step) && !c.own && c === [...choices].reverse().find((x) => x.step === c.step) ? () => addMore(c.step) : undefined} onBooked={() => setOpenedBooking(true)} />
   );

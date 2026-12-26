@@ -40,6 +40,7 @@ import {
 import { CITY_IATA } from './duffel';
 import { slotLink } from './linkSources';
 import { omioSells, railFor, TRAIN } from './railRoutes';
+import { normPlace } from './normPlace';
 import type { TripPlan } from './tripPlan';
 import { stopDates } from './tripPlan';
 
@@ -259,7 +260,25 @@ const PASS = /\b(pass|passes|metro card|travel ?card|metro|subway|tram|city card
 /** The stay alternative offered beside the cards while the Vrbo link is set. */
 export const VRBO_CHOICE = 'A whole home on Vrbo';
 
-export type LinkChoice = { step: string; label?: string; place?: string | null; city?: string | null; liveUrl?: string | null };
+export type LinkChoice = { step: string; label?: string; place?: string | null; city?: string | null; liveUrl?: string | null; usd?: number | null };
+
+// A free sight — a park, a square, a viewpoint, a stroll — has nothing to
+// book: never a Viator search (owner, Dec 25 2026).
+const FREE_SIGHT = /\b(park|parque|garden|gardens|jardin|jardim|square|plaza|praça|piazza|place des|viewpoint|miradouro|mirador|lookout|belvedere|beach|promenade|stroll|wander|neighbou?rhood walk|old town walk|waterfront|riverside|boardwalk|free (entry|museum|admission))\b/i;
+const PAID_THING = /\b(tour|guided|tickets?|skip|class|cruise|admission|entry ticket|pass|tasting|show)\b/i;
+export const isFreeSight = (text: string, usd?: number | null): boolean => usd === 0 || (FREE_SIGHT.test(text) && !PAID_THING.test(text));
+
+/** The leg a ground pick names ("Train Madrid → Barcelona"): the two adjacent stops in the text, in order. */
+export function legOfText(text: string, trip: TripPlan | null): { from: string; to: string } | null {
+  const stops = trip?.stops ?? [];
+  const t = normPlace(text);
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = t.indexOf(normPlace(stops[i].city));
+    const b = t.indexOf(normPlace(stops[i + 1].city));
+    if (a >= 0 && b > a) return { from: stops[i].city, to: stops[i + 1].city };
+  }
+  return null;
+}
 
 /**
  * The tracked link for ONE choice, on its card and later on its plan line.
@@ -293,13 +312,15 @@ export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config
     }
     case 'activities': {
       const q = place || choice.label || '';
+      if (isFreeSight(text, choice.usd)) return null;
       if (q && prefersTiqets(q)) return link('activities', 'tiqets', tiqetsSearchUrl(near(q), config), config, { city });
       return link('activities', 'viator', viatorSearchUrl(near(q || city)), config, { city });
     }
     case 'food':
       // No restaurant-booking partner yet, so this is a food tour search and says so.
+      // A restaurant is never sent to a food-tour search (owner, Dec 25 2026): no link until a restaurant partner exists.
       if (TOURISH.test(text) && !/\bdinner\b/i.test(text)) return link('food', 'viator', viatorSearchUrl(near(place || choice.label || '')), config, { city });
-      return city ? link('food', 'viator', viatorSearchUrl(`${city} food tour`), config, { city, what: 'food tours' }) : null;
+      return null;
     case 'ground': {
       const rail = TRAIN.test(text) && !CAR.test(choice.label ?? '') ? railFor(trip, text) : null;
       if (rail?.line.url) {
@@ -311,7 +332,9 @@ export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config
       const omio = slotLink('omio', config.slots ?? {});
       const covered = !trip?.stops.length || trip.stops.some((x) => omioSells(x.country ?? ''));
       if (omio && covered && linkCarriesTracking('omio', config)) {
-        const legs = rail ? `${rail.from} to ${rail.to}` : (trip?.stops ?? []).map((x) => x.city).slice(0, 2).join(' to ');
+        // The leg this pick is for, never the trip's first two cities (Dec 25: the hint named the wrong route).
+        const named = legOfText(text, trip);
+        const legs = rail ? `${rail.from} to ${rail.to}` : named ? `${named.from} to ${named.to}` : (trip?.stops.length ?? 0) === 2 ? trip!.stops.map((x) => x.city).join(' to ') : '';
         return link('ground', 'omio', omio, config, { hint: legs ? `Enter ${legs} and your date there.` : undefined, ...(omioPromoActive(Boolean(config.omioPromo)) ? { offer: OMIO_PROMO.text } : {}) });
       }
       return null;

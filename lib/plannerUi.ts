@@ -8,6 +8,7 @@ import { nextStep, openStays } from './offerGuard';
 import { openDays } from './dayPlan';
 import { hasGround } from './railRoutes';
 import { chosenTotal, tripNights, type ChosenItem, type TripPlan } from './tripPlan';
+import { legPick, tripLegs, validatePlan } from './tripLogic';
 
 export type StepKey = 'arrival' | 'flights' | 'stay' | 'activities' | 'cruise' | 'food' | 'ground' | 'extras';
 export const STEP_SHORT: Record<StepKey, string> = {
@@ -47,7 +48,17 @@ export function doneSteps(trip: TripPlan | null, chosen: ChosenItem[]): Set<stri
   const done = new Set(chosen.map((c) => c.step));
   if (trip && openStays(trip, chosen).length) done.delete('stay');
   if (trip?.days.length) done[openDays(trip, chosen).length ? 'delete' : 'add']('activities');
+  // Ground is done only when every leg between cities has its own pick (Dec 25: no bundled "ground" price).
+  if (trip && trip.stops.length > 1 && tripLegs(trip).some((l) => l.kind === 'between' && !legPick(l, chosen))) done.delete('ground');
+  // Flights can't be chosen for real without a departure city.
+  if (trip && !trip.origin) done.delete('flights');
   return done;
+}
+
+/** "Draft — needs departure and dates" until the plan has both and every required leg is priced; null when ready. */
+export function planStatus(trip: TripPlan | null, chosen: ChosenItem[]): string | null {
+  if (!trip) return null;
+  return validatePlan(trip, chosen).draftReason;
 }
 
 /** "2 adults + kids 7 & 10" — ages shown once they are known. */
@@ -66,15 +77,17 @@ export function routeLine(t: TripPlan): string {
   return [t.origin, ...cities].filter(Boolean).join(' → ');
 }
 
-/** "May 10–14" / "May 30 – Jun 3" / "Dates flexible" */
+/** "May 10–14, 2027" / "May 30 – Jun 3, 2027" / "Dates flexible": always with the year (Dec 25). */
 export function dateLine(t: Pick<TripPlan, 'startDate' | 'endDate'>): string {
   if (!t.startDate) return 'Dates flexible';
   const d = (iso: string) => new Date(`${iso}T12:00:00Z`);
   const md = (x: Date) => x.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const a = d(t.startDate);
-  if (!t.endDate || t.endDate === t.startDate) return md(a);
+  const y = (x: Date) => x.getUTCFullYear();
+  if (!t.endDate || t.endDate === t.startDate) return `${md(a)}, ${y(a)}`;
   const b = d(t.endDate);
-  return a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear() ? `${md(a)}–${b.getUTCDate()}` : `${md(a)} – ${md(b)}`;
+  if (y(a) !== y(b)) return `${md(a)}, ${y(a)} – ${md(b)}, ${y(b)}`;
+  return a.getUTCMonth() === b.getUTCMonth() ? `${md(a)}–${b.getUTCDate()}, ${y(a)}` : `${md(a)} – ${md(b)}, ${y(a)}`;
 }
 
 export type Glance = { label: string; value: string }[];
@@ -87,7 +100,8 @@ export function atAGlance(t: TripPlan, chosen: ChosenItem[]): Glance {
   return [
     { label: 'Length', value: `${days} day${days === 1 ? '' : 's'} · ${nights} night${nights === 1 ? '' : 's'}` },
     { label: t.stops.length === 1 ? 'Stop' : 'Stops', value: String(t.stops.length || 1) },
-    { label: 'Chosen', value: `${done}/${of}` },
+    // Never "everything chosen" on a plan with no departure or dates (Dec 25).
+    planStatus(t, chosen)?.startsWith('Draft — needs') ? { label: 'Status', value: (planStatus(t, chosen) as string).replace('Draft — ', 'Draft: ') } : { label: 'Chosen', value: `${done}/${of}` },
     { label: 'Total so far', value: total > 0 ? `$${total.toLocaleString('en-US')}` : '—' },
   ];
 }

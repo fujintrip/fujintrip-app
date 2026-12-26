@@ -99,7 +99,7 @@ export function DayBoard({
     const photos = (a.imageUrls ?? (a.imageUrl ? [a.imageUrl] : [])).map((url): CardPhoto => ({ url, source: 'Viator', credit: null, creditUrl: a.bookUrl, license: null }));
     return { photo: photos[0] ?? null, photos, rating: a.rating !== null ? { value: a.rating, count: a.reviewCount, source: 'Viator', url: a.bookUrl, imageUrl: null } : null, priceLevel: null, checkedAt: r.checkedAt ?? '' };
   };
-  const linkOf = (r: ResolvedOption) => chosenBookLink({ step: isMeal((r.option as DayOption).slot) ? 'food' : 'activities', label: r.option.label, place: r.option.place ?? r.activity?.title, city: d.city, liveUrl: r.activity?.bookUrl ?? null }, trip, affiliates);
+  const linkOf = (r: ResolvedOption) => chosenBookLink({ step: isMeal((r.option as DayOption).slot) ? 'food' : 'activities', label: r.option.label, place: r.option.place ?? r.activity?.title, city: d.city, liveUrl: r.activity?.bookUrl ?? null, usd: r.usd }, trip, affiliates);
   const people = partySize(trip);
   const sum = chosenTotal(mine).totalUsd;
   const card = (r: ResolvedOption, i: number) => {

@@ -29,6 +29,8 @@ import { KindIcon } from './kinds';
 import type { Focus } from './PlannerMap';
 import { LocalGuide, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type SaveInfo } from './TripExtras';
 import { useTick } from './TripBar';
+import { PlanCheck, TotalSplit, TripLegs } from './TripLegs';
+import { accurateTitle, legPick, totalSplit, tripLegs } from '../../lib/tripLogic';
 import s from './Planner.module.css';
 
 const PlannerMap = dynamic(() => import('./PlannerMap'), {
@@ -125,7 +127,9 @@ export function TripView({
   const lines = useMemo(() => plan.days.flatMap((d) => d.lines), [plan]);
   const photos = useLinePhotos(lines);
   const weather = useTripWeather(trip);
-  const covers = coverage(chosen, coveredNights(trip, chosen));
+  const between = tripLegs(trip).filter((l) => l.kind === 'between');
+  const covers = coverage(chosen, coveredNights(trip, chosen), { priced: between.filter((l) => legPick(l, chosen)?.usd != null).length, of: between.length });
+  const excludedLegs = totalSplit(trip, chosen).excluded.length;
   const perDay = perDayLine(trip, chosen);
   const links = [...lines, ...plan.extras].flatMap((l) => (l.link ? [l.link] : []));
   // Ratings are looked up only for a day whose guide the traveler opens
@@ -201,7 +205,7 @@ export function TripView({
       <div className={s.hero} style={photo ? { backgroundImage: `linear-gradient(180deg,rgba(20,14,10,0) 30%,rgba(20,14,10,.8)),url(${photo})` } : undefined}>
         {busy && <div className={s.updating}>Updating…</div>}
         <div className={s.heroText}>
-          <h2>{trip.title}</h2>
+          <h2>{accurateTitle(trip.title, trip.stops)}</h2>
           <p>{routeLine(trip)}</p>
           <p>
             {`${dateLine(trip)} · ${nights} night${nights === 1 ? '' : 's'} · ${partyLine(trip)}`}
@@ -230,6 +234,7 @@ export function TripView({
         <p className={s.permission}>A ready-made plan. Nothing in it is chosen or priced for you yet: tell me your dates and start city to make it yours.</p>
       )}
 
+      <PlanCheck trip={trip} chosen={chosen} />
       {sum.totalUsd > 0 && (
         <div className={s.totalBlock}>
           <div>
@@ -241,8 +246,9 @@ export function TripView({
           <small>
             {[sum.liveUsd > 0 && `${formatUsd(sum.liveUsd)} live`, sum.estimateUsd > 0 && `${formatUsd(sum.estimateUsd)} estimated`, sum.unpriced > 0 && `${sum.unpriced} not priced`].filter(Boolean).join(' · ')}
             <br />
-            {overBudget(trip, chosen) ?? (plan.extras.length ? 'Extras are not included.' : 'Nothing hidden: this is the sum of the lines below.')}
+            {overBudget(trip, chosen) ?? (excludedLegs ? `Not in this total: ${excludedLegs} required part${excludedLegs === 1 ? '' : 's'} not priced yet (see below).` : plan.extras.length ? 'Extras are not included.' : 'Nothing hidden: this is the sum of the lines below.')}
           </small>
+          <TotalSplit trip={trip} chosen={chosen} />
         </div>
       )}
 
@@ -275,6 +281,8 @@ export function TripView({
           </div>
         </div>
       )}
+
+      <TripLegs trip={trip} chosen={chosen} onChoose={onStep} />
 
       <div className={s.block} ref={daysRef}>
         <h3 className={s.blockTitle}>Day by day</h3>

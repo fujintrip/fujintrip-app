@@ -707,17 +707,16 @@ test('restructure: the header nav and the widget tabs share one icon key per cat
 
 test('restructure: fonts are Inter + Plus Jakarta Sans — Jakarta display, Inter body, no Bricolage (UX direction round 2, Nov 21 2026 — P0-2)', () => {
   const layout = readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8');
-  assert.ok(layout.includes('Plus_Jakarta_Sans'), 'display font is Plus Jakarta Sans');
+  // Dec 25, 2026 (modern redesign): ONE family, Inter variable, self-hosted via next/font/local; no Google font fetch.
+  assert.ok(layout.includes("from 'next/font/local'") && layout.includes('InterVariable-latin.woff2') && !layout.includes('next/font/google'), 'one self-hosted Inter variable face');
   assert.ok(!layout.includes('DM_Sans'), 'DM Sans is dropped — it spoke in the same voice as Inter');
   assert.ok(layout.includes('Inter'), 'body font is Inter');
   assert.ok(!layout.includes('Bricolage_Grotesque'), 'Bricolage Grotesque is dropped');
   assert.ok(!layout.includes('JetBrains_Mono'), 'no JetBrains Mono — prices use the display face with tabular-nums');
   const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
-  assert.ok(css.includes('Plus Jakarta Sans'), 'Plus Jakarta Sans is the display fallback in the CSS');
   assert.ok(!css.includes('Bricolage'), 'no Bricolage fallback in the CSS');
   assert.ok(!css.includes('JetBrains'), 'no JetBrains fallback in the CSS');
-  assert.ok(css.includes("--font-display:'Plus Jakarta Sans'"), 'the display token is Plus Jakarta Sans');
-  assert.ok(css.includes("--font-body:'Inter'"), 'the body token is Inter');
+  assert.ok(css.includes('--font-display:var(--font-body)'), 'display and body are the same family');
   assert.ok(!css.includes('--font-mono'), 'no mono font token');
 });
 
@@ -776,8 +775,8 @@ test('dribbble makeover: wide container, one radius scale, airy grids', () => {
   }
   assert.ok(css.includes('--gap:24px'), 'one 24px gap token drives every grid');
   assert.ok(css.includes('footer{border-top:1px solid var(--line);padding:48px 0 32px;color:var(--muted);font-size:13px;background:var(--surface)}'), 'the footer is a surface-1 band with tightened bottom padding');
-  assert.ok(css.includes("--font-display:'Plus Jakarta Sans'"), 'the display face is Plus Jakarta Sans, not Expedia’s');
-  assert.ok(css.includes("--font-body:'Inter'"), 'the body face is still Inter');
+  assert.ok(css.includes('--font-display:var(--font-body)'), 'one family for display and body (Dec 25 redesign)');
+  assert.ok(readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8').includes('InterVariable-latin.woff2'), 'the body face is still Inter, now self-hosted');
 });
 
 // Review fixes (Nov 16, 2026 — second pair of eyes on the interface

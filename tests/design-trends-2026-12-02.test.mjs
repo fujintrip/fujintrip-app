@@ -33,7 +33,8 @@ const chat2 = readFileSync(join(__dirname, '..', 'components', 'FujinChat2.tsx')
 test('design trends 2026-12-02: the serif is the Georgia system stack, not a download', () => {
   assert.ok(css.includes("--font-serif:Georgia,'Times New Roman',serif"), 'the --font-serif token is the Georgia system stack');
   assert.ok(!layout.includes('Fraunces('), 'no downloaded serif face — a next/font/google serif needs a runtime fonts.gstatic.com fetch that stalls the dev-server tests and the build behind approval (the name may still appear in comments)');
-  assert.ok(layout.includes('Plus_Jakarta_Sans'), 'Plus Jakarta Sans is still the display face');
+  // Dec 25, 2026 (modern redesign): ONE family, Inter variable, self-hosted via next/font/local; no Google font fetch.
+  assert.ok(layout.includes("from 'next/font/local'") && layout.includes('InterVariable-latin.woff2') && !layout.includes('next/font/google'), 'one self-hosted Inter variable face');
 });
 
 test('design trends 2026-12-02: the greeting headline is a regular-weight serif', () => {
@@ -57,5 +58,6 @@ test('design trends 2026-12-02: the direction did not change', () => {
   assert.ok(css.includes('--surface:#f7f3ec'), 'warm paper is still the surface');
   assert.ok(css.includes('.hero-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}'), 'the hero is still a full-bleed photo');
   assert.ok(css.includes('.hero-booking-inner h1{color:#fff;font-size:clamp(38px,8.5vw,72px);font-weight:800'), 'the search-hero headline is still the big sans 800');
-  assert.ok(layout.includes('Plus_Jakarta_Sans'), 'the display face is unchanged');
+  // Dec 25, 2026 (modern redesign): ONE family, Inter variable, self-hosted via next/font/local; no Google font fetch.
+  assert.ok(layout.includes("from 'next/font/local'") && layout.includes('InterVariable-latin.woff2') && !layout.includes('next/font/google'), 'one self-hosted Inter variable face');
 });

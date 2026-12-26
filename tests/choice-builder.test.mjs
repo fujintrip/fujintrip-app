@@ -112,12 +112,17 @@ test('"Book on" only for that very offer; every other tracked link is called a s
     [{ step: 'arrival', label: 'Private transfer', city: 'Lisbon' }, 'Search on Welcome Pickups ↗'],
     [{ step: 'arrival', label: 'Rental car', city: 'Lisbon' }, 'Search on DiscoverCars ↗'],
     [{ step: 'ground', label: 'Fast train', city: 'Lisbon' }, 'Search on Omio ↗'],
-    [{ step: 'food', label: 'Belcanto', place: 'Belcanto', city: 'Lisbon' }, 'Search food tours on Viator ↗'],
+    [{ step: 'food', label: 'Lisbon food tour', city: 'Lisbon' }, 'Search on Viator ↗'],
   ]) {
     assert.equal(l(x).label, label);
     assert.equal(l(x).exact, false);
   }
   assert.equal(l({ step: 'arrival', label: 'Metro, on my own', city: 'Lisbon' }), null, 'the metro has nothing to book');
+  // Dec 25, 2026: a restaurant is never sent to a food-tour search; a free sight never to Viator.
+  assert.equal(l({ step: 'food', label: 'Belcanto', place: 'Belcanto', city: 'Lisbon' }), null, 'a restaurant is not a food tour');
+  assert.equal(l({ step: 'activities', label: 'Stroll the Jardim da Estrela park', city: 'Lisbon' }), null, 'a free park has nothing to book');
+  assert.equal(l({ step: 'activities', label: 'Miradouro de Santa Luzia', city: 'Lisbon', usd: 0 }), null, 'free is free');
+  assert.equal(l({ step: 'activities', label: 'Sintra guided tour', city: 'Lisbon' }).source, 'viator');
   assert.deepEqual(otherLinks('activities', 'Lisbon', t, CFG, 'viator').map((x) => x.source), ['tiqets', 'klook', 'getyourguide', 'kkday', 'wegotrip', 'gocity']);
   assert.ok(otherLinks('activities', 'Lisbon', t, CFG, 'viator').filter((x) => ['kkday', 'wegotrip', 'gocity'].includes(x.source)).every((x) => /^Search on /.test(x.label)), 'a partner homepage is a search');
 });
@@ -163,7 +168,9 @@ test('final plan: only picks, each on one line with its link; total = the lines;
 test('a ready-made plan: every line has its link, travel and beds included', () => {
   const p = assemblePlan(trip(['Lisbon', 'Porto']), [], CFG);
   const lines = p.days.flatMap((d) => d.lines);
-  assert.ok(lines.every((l) => l.link), lines.filter((l) => !l.link).map((l) => l.title).join());
+  // Restaurants have no booking partner: no link rather than a food-tour search (Dec 25, 2026).
+  assert.ok(lines.filter((l) => l.step !== 'food').every((l) => l.link), lines.filter((l) => !l.link && l.step !== 'food').map((l) => l.title).join());
+  assert.ok(lines.filter((l) => l.step === 'food').every((l) => !l.link || l.link.source !== 'viator'));
   for (const step of ['flights', 'arrival', 'stay', 'ground', 'activities', 'food']) assert.ok(lines.some((l) => l.step === step), step);
   assert.equal(p.fromPicks, false);
 });
@@ -182,7 +189,7 @@ test('"Just build it": every open step gets a pick from the draft, decided ones 
   assert.ok(all.every((x) => x.priceKind !== 'live'));
   assert.equal(all.find((x) => x.step === 'arrival').usd, null, 'no estimate, so no price');
   const p = assemblePlan(t, all, CFG);
-  assert.ok(p.days.flatMap((d) => d.lines).every((l) => l.link));
+  assert.ok(p.days.flatMap((d) => d.lines).filter((l) => l.step !== 'food').every((l) => l.link));
   assert.ok(!JSON.stringify(all).includes('New York'), 'labels never carry the start city into a shared trip');
   assert.deepEqual(parseSettled({ picks: [{ step: 'stay', label: 'A', city: 'Lisbon', est_usd: 1 }, { step: 'stay', label: 'B', city: 'Lisbon' }, { step: 'activities', label: 'x', city: 'y' }, { step: 'stay', label: 'C', city: 'Porto' }] }).map((x) => x.option.label), ['A', 'C']);
   assert.ok(TOOLS.some((x) => x.name === 'settle_steps'));

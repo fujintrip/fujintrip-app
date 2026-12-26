@@ -81,7 +81,7 @@ export function assemblePlan(trip: TripPlan, chosen: ChosenItem[], config: Affil
   const at = (n: number) => days.find((d) => d.day === n) ?? days[0];
   const picks = chosen.filter((c) => !c.own);
   const fromPicks = chosen.length > 0;
-  const linkFor = (c: Pick<ChosenItem, 'step' | 'label' | 'place' | 'city'> & { bookUrl?: string | null }) => chosenBookLink({ step: c.step, label: c.label, place: c.place, city: c.city, liveUrl: c.bookUrl }, trip, config);
+  const linkFor = (c: Pick<ChosenItem, 'step' | 'label' | 'place' | 'city'> & { bookUrl?: string | null; usd?: number | null }) => chosenBookLink({ step: c.step, label: c.label, place: c.place, city: c.city, liveUrl: c.bookUrl, usd: c.usd }, trip, config);
 
   if (!fromPicks) {
     // A ready-made plan nobody has picked from yet: its own days are the

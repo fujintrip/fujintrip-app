@@ -3,7 +3,7 @@
 // running total and the one next action.
 import { useEffect, useRef, useState } from 'react';
 import { chosenTotal, formatUsd, type ChosenItem, type TripPlan } from '../../lib/tripPlan';
-import { doneSteps, STEP_SHORT, dateLine, overBudget, partyLine, routeLine, stepCount, tripSteps, type StepKey } from '../../lib/plannerUi';
+import { doneSteps, STEP_SHORT, dateLine, overBudget, partyLine, planStatus, routeLine, stepCount, tripSteps, type StepKey } from '../../lib/plannerUi';
 import s from './Planner.module.css';
 
 /** Counts to the new total; instantly when motion is reduced. */
@@ -57,14 +57,16 @@ export function TripBar({
   const count = stepCount(trip, chosen, current);
   const done = new Set([...doneSteps(trip, chosen)].filter((k) => k !== current));
   const over = overBudget(trip, chosen);
+  const draft = planStatus(trip, chosen);
   return (
     <div className={`${s.tripBar} ${slim ? s.tripBarSlim : ''}`} data-testid="trip-bar">
-      <button type="button" className={s.tripBarMain} onClick={onOpen} aria-label={`Open your trip: ${routeLine(trip)}, ${count.done} of ${count.of} steps chosen`}>
+      <button type="button" className={s.tripBarMain} onClick={onOpen} aria-label={`Open your trip: ${routeLine(trip)}, ${draft ?? `${count.done} of ${count.of} steps chosen`}`}>
         <span className={s.tripBarText}>
           <b>{routeLine(trip)}</b>
           <small>
             {`${dateLine(trip)} · ${partyLine(trip)}`}
           </small>
+          {draft && <small className={`${s.warnText} ${s.tripBarDraft}`} data-testid="plan-draft">{draft}</small>}
         </span>
         <ol className={s.dots} aria-label="Planning steps">
           {steps.map((k) => (

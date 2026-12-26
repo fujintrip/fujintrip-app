@@ -166,9 +166,9 @@ test('the words of a stay step, word for word', () => {
   const text = pieces(renderToString(screens.cards()));
   for (const want of ['Where will you stay in Jeddah?', '~$400', 'for 2 adults + kids 7 & 10 · $100 each · lowest here', 'Estimate by Fujin AI, not a quote. Taxes and fees may be extra.', '5 nights · Pool', 'Search on Vrbo\u00a0↗', 'Houses and apartments in Jeddah, good for families and groups. Photos and prices are on Vrbo.']) assert.ok(text.includes(want), `${want}\nin ${JSON.stringify(text)}`);
   assert.deepEqual(pieces(renderToString(screens.chosen())).slice(0, 3), ['Stay in Jeddah', 'Al-Hamra · 5 nights', 'Fujin picked the middle option.']);
-  assert.ok(pieces(renderToString(screens.bar())).includes('Jan 10–18 · 2 adults + kids 7 & 10'));
+  assert.ok(pieces(renderToString(screens.bar())).includes('Jan 10–18, 2027 · 2 adults + kids 7 & 10'));
   const card = pieces(renderToString(screens.trip())).join(' ');
-  assert.match(card, /Jan 10–18 · 8 nights · 2 adults \+ kids 7 & 10/);
+  assert.match(card, /Jan 10–18, 2027 · 8 nights · 2 adults \+ kids 7 & 10/);
   assert.match(card, /9 days · 8 nights/);
   assert.match(card, /Covered: airport transfer, flights, 8 nights,/);
 });

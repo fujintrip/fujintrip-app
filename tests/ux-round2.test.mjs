@@ -51,9 +51,10 @@ test('round 2 P0-1: the hero is a photo, one headline, one line, AI as a quiet t
 
 test('round 2 P0-2: Plus Jakarta Sans display, one scale — hero 38–72, sections 32, cards 20, prices 24, body 16', () => {
   const layout = readFileSync(join(root, 'app/layout.tsx'), 'utf8');
-  assert.ok(layout.includes('Plus_Jakarta_Sans'), 'the display face loads via next/font/google');
+  // Dec 25, 2026 (modern redesign): ONE family, Inter variable, self-hosted via next/font/local; no Google font fetch.
+  assert.ok(layout.includes("from 'next/font/local'") && layout.includes('InterVariable-latin.woff2') && !layout.includes('next/font/google'), 'one self-hosted Inter variable face');
   assert.ok(!layout.includes('DM_Sans'), 'DM Sans is dropped');
-  assert.ok(css.includes("--font-display:'Plus Jakarta Sans'"), 'the display token is Plus Jakarta Sans');
+  assert.ok(css.includes('--font-display:var(--font-body)'), 'display and body are one family');
   assert.ok(css.includes('.hero-booking-inner h1{color:#fff;font-size:clamp(38px,8.5vw,72px);font-weight:800'), 'the hero headline scales 38–72px at weight 800');
   assert.ok(css.includes('.home-section h2{margin:0 0 6px;font-size:32px;font-weight:800}'), 'section titles are 32px/800');
   assert.ok(css.includes('.pkg-body h3{margin:10px 0 2px;font-size:20px'), 'card titles are 20px');

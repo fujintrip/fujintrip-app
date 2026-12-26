@@ -31,7 +31,8 @@ export function feesLine(p: Priced): string {
 }
 
 /** What the picks cover and what they leave out: shown before the plan. */
-export function coverage(chosen: ChosenItem[], nights: number): { covered: string; not: string } {
+/** `legs`: legs between cities with a priced pick, out of all of them (Dec 25: never "travel between places" covered while legs are open). */
+export function coverage(chosen: ChosenItem[], nights: number, legs?: { priced: number; of: number }): { covered: string; not: string } {
   const real = chosen.filter((c) => !c.own && c.step !== 'extras');
   const n = (step: string) => real.filter((c) => c.step === step).length;
   const many = (count: number, one: string, more = `${one}s`) => (count ? `${count} ${count === 1 ? one : more}` : '');
@@ -42,9 +43,10 @@ export function coverage(chosen: ChosenItem[], nights: number): { covered: strin
     many(n('activities'), 'activity', 'activities'),
     n('cruise') && 'cruise',
     many(n('food'), 'meal'),
-    n('ground') && 'travel between places',
+    legs && legs.of ? legs.priced > 0 && (legs.priced === legs.of ? `all ${legs.of} legs between cities` : `${legs.priced} of ${legs.of} legs between cities`) : n('ground') && 'travel between places',
   ].filter(Boolean) as string[];
   const not = [
+    legs && legs.of > legs.priced && `${legs.of - legs.priced} leg${legs.of - legs.priced === 1 ? '' : 's'} between cities (not priced yet)`,
     !n('arrival') && 'airport transfer',
     !n('flights') && 'flights',
     !n('stay') && 'stays',

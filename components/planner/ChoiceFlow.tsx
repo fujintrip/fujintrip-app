@@ -372,7 +372,7 @@ export function ChosenLine({
   busy: boolean;
 }) {
   const meta = STEP[item.step];
-  const link = item.own ? null : chosenBookLink({ step: item.step, label: item.label, place: item.place, city: item.city, liveUrl: item.bookUrl }, trip, affiliates);
+  const link = item.own ? null : chosenBookLink({ step: item.step, label: item.label, place: item.place, city: item.city, liveUrl: item.bookUrl, usd: item.usd }, trip, affiliates);
   const where = item.step === 'stay' && item.city && (trip?.stops.length ?? 0) > 1 ? ` in ${item.city}` : '';
   return (
     <div className={s.chosenLine} data-step={item.step}>
@@ -534,7 +534,7 @@ export function ChoiceCards({
   const people = trip ? partySize(trip) : 0;
   const ask = offer.ask ?? (trip && trip.children > 0 && !trip.childAges?.length ? 'child_ages' : undefined);
   const off = busy || answered;
-  const linkOf = (r: ResolvedOption) => chosenBookLink({ step, label: r.option.label, place: r.option.place ?? r.activity?.title, city: r.option.city ?? stepCity, liveUrl: r.flight?.bookUrl ?? r.activity?.bookUrl ?? null }, trip, affiliates);
+  const linkOf = (r: ResolvedOption) => chosenBookLink({ step, label: r.option.label, place: r.option.place ?? r.activity?.title, city: r.option.city ?? stepCity, liveUrl: r.flight?.bookUrl ?? r.activity?.bookUrl ?? null, usd: r.usd }, trip, affiliates);
   // An area photo shows the neighborhood, so it is not kept as the pick's own.
   const keep = (r: ResolvedOption) => { const p = mediaOf(r)?.photo; return p && !p.area ? keptPhoto(p) : undefined; };
   const links = resolved.map(linkOf);

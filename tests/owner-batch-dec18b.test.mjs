@@ -33,7 +33,7 @@ test('every partner link the app emits carries our own id, whatever the env says
   const cfg = affiliatesFromEnv({ GETYOURGUIDE_PARTNER_ID: 'Q5UDK7G', VIATOR_PID: 'P00000001', TIQETS_AFFILIATE_LINK: 'https://www.tiqets.com/?partner=car_source_llc-192442', CRUISEBOUND_AFFILIATE_LINK: 'https://cruisebound.pxf.io/from-env' });
   const t = { ...trip('Lisbon'), chosen: [chosen('cruise', 'MSC Seaside')] };
   const links = [...planBookings(t, cfg).items, ...otherLinks('activities', 'Lisbon', t, cfg, null)];
-  for (const [step, place] of [['activities', 'Alfama walking tour'], ['activities', 'Belém Tower'], ['food', 'Time Out Market'], ['cruise', 'MSC Seaside']]) links.push(chosenBookLink({ step, place, city: 'Lisbon' }, t, cfg));
+  for (const [step, place] of [['activities', 'Alfama walking tour'], ['activities', 'Belém Tower'], ['food', 'Lisbon food tour'], ['cruise', 'MSC Seaside']]) links.push(chosenBookLink({ step, place, city: 'Lisbon' }, t, cfg));
   const of = (host) => links.map((l) => new URL(l.url)).filter((u) => u.hostname.endsWith(host));
   for (const [host, param, id] of [['viator.com', 'pid', 'P00333805'], ['getyourguide.com', 'partner_id', 'OAG9JIZ'], ['tiqets.com', 'partner', 'car_source_llc-192442']]) {
     assert.ok(of(host).length >= 2, host);
