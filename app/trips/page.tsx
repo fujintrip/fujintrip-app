@@ -13,7 +13,7 @@ import { libraryCard, sortCards, type LibraryCard } from '../../lib/tripLibrary'
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Trip library — shared itineraries | FujinTrip',
+  title: 'Fujin — Trip library: shared itineraries',
   description:
     'Day-by-day trip plans other travelers took and shared, with honest post-trip reviews: did it go as planned, was the budget right, what would they change. Reuse any trip free.',
 };

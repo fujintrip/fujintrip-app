@@ -153,8 +153,8 @@ test('planner flight step: without the Aviasales marker, flights still reach Alt
   assert.equal(f[0].url, FIXED_PARTNERS.alternativeairlines.url);
   assert.equal(f[0].hint, 'Enter New York to Rome, 2027-03-10 to 2027-03-17 there.');
   assert.match(f[0].disclosure, /may earn a commission/);
-  assert.equal(commissionDisclosure('letsfg'), 'You book and pay on LetsFG’s site. FujinTrip earns nothing on this fare.');
-  assert.match(commissionDisclosure('ignav'), /FujinTrip earns nothing on this fare\./);
+  assert.equal(commissionDisclosure('letsfg'), 'You book and pay on LetsFG’s site. Fujin earns nothing on this fare.');
+  assert.match(commissionDisclosure('ignav'), /Fujin earns nothing on this fare\./);
   const cf = src('../components/planner/ChoiceFlow.tsx');
   assert.match(cf, /step === 'flights' && trip && [\s\S]{0,80}<PartnerCardList[\s\S]{0,120}flightPartnerCards\(/, 'flight sites shown in the planner flight step');
 });

@@ -1,5 +1,5 @@
 // Hero search suggestions (TripAdvisor homepage build): the matcher
-// over the places FujinTrip already knows — the 21 discovery routes
+// over the places Fujin already knows — the 21 discovery routes
 // plus the six global destinations. Never invents a place: a query
 // with no match returns no suggestions, and the chat still takes the
 // typed text as a pending message. A suggestion carries the route's

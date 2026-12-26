@@ -346,11 +346,11 @@ export default function TodayView({
               </p>
               {/* Social share-out (Nov 15, 2026): the same plan link,
                   opened in the network the traveler picks — posting
-                  happens there, never by FujinTrip. */}
+                  happens there, never by Fujin. */}
               <div style={{ marginTop: 8 }}>
                 <ShareMenu
                   url={shareUrl}
-                  text={`${destination} trip — ${days} day${days === 1 ? '' : 's'}, ${travelers} traveler${travelers === 1 ? '' : 's'} — planned with FujinTrip`}
+                  text={`${destination} trip — ${days} day${days === 1 ? '' : 's'}, ${travelers} traveler${travelers === 1 ? '' : 's'} — planned with Fujin`}
                 />
               </div>
             </>

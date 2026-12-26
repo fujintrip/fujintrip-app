@@ -296,7 +296,7 @@ test('wiring: single column, no split screen, resources + booking sheet + sticky
   assert.match(resources, /Your trip resources/);
   assert.match(resources, /Check live fares again/);
   const sheet = src('../components/fujin2/BookingSheet.tsx');
-  assert.match(sheet, /Ask the FujinTrip team to book it for me/);
+  assert.match(sheet, /Ask the Fujin team to book it for me/);
   assert.match(sheet, /ApprovalGate/);
   const expander = src('../components/fujin2/Expander.tsx');
   assert.match(expander, /defaultOpen = false/);

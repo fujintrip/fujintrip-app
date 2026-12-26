@@ -5,7 +5,7 @@ import { clientIp, rateLimitOk } from '../../../lib/serverStore';
 /**
  * POST /api/mcp — the Fujin MCP (Dec 6 weekly learning #3, picked
  * Dec 9, 2026): Streamable HTTP MCP endpoint so a plan made inside
- * ChatGPT/Claude lands in FujinTrip. Stateless JSON-RPC 2.0 —
+ * ChatGPT/Claude lands in Fujin. Stateless JSON-RPC 2.0 —
  * initialize, ping, tools/list, tools/call (plan_trip,
  * search_flights, list_packages). Read-only: nothing books or takes
  * payment here; booking is the site's provider links.
@@ -35,14 +35,14 @@ export async function OPTIONS() {
 
 export async function GET() {
   return NextResponse.json(
-    { message: 'FujinTrip MCP is POST-only (stateless Streamable HTTP). See docs/fujin-mcp.md.' },
+    { message: 'Fujin MCP is POST-only (stateless Streamable HTTP). See docs/fujin-mcp.md.' },
     { status: 405, headers: { ...CORS, Allow: 'POST, OPTIONS' } }
   );
 }
 
 export async function DELETE() {
   return NextResponse.json(
-    { message: 'No session to terminate — the FujinTrip MCP is stateless.' },
+    { message: 'No session to terminate — the Fujin MCP is stateless.' },
     { status: 405, headers: { ...CORS, Allow: 'POST, OPTIONS' } }
   );
 }

@@ -304,7 +304,7 @@ test('duffel fare labels: live key gets live labels, anything else gets test lab
   assert.equal(duffelFareQualifier(undefined), 'test fare');
   assert.match(duffelFareNote('live'), /Live Duffel fare/);
   assert.match(duffelFareNote('live'), /real-time price/);
-  assert.match(duffelFareNote('live'), /Booking through FujinTrip opens once checkout is ready/);
+  assert.match(duffelFareNote('live'), /Booking through Fujin opens once checkout is ready/);
   assert.doesNotMatch(duffelFareNote('live'), /test fare/i, 'the live note never says test fare');
   assert.equal(
     duffelFareNote('test'),

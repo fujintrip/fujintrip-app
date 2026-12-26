@@ -234,7 +234,7 @@ export function Disclosure({ links }: { links: BookItem[] }) {
   const earning = links.some((l) => l.source !== 'letsfg' && l.source !== 'rail');
   const official = links.some((l) => l.source === 'rail');
   return (
-    <p className={s.disclosure}>{`You book and pay on ${names.join(', ')}.${earning ? ' FujinTrip may earn a commission on these links. It costs you nothing extra.' : ''}${official ? ' FujinTrip earns nothing on the official railway link.' : ''}`}
+    <p className={s.disclosure}>{`You book and pay on ${names.join(', ')}.${earning ? ' Fujin may earn a commission on these links. It costs you nothing extra.' : ''}${official ? ' Fujin earns nothing on the official railway link.' : ''}`}
     </p>
   );
 }
@@ -280,7 +280,7 @@ export function OtherPlaces({ links, trip, step }: { links: BookItem[]; trip: Tr
         </a>
       ))}
       {tours.map((t) => (
-        <a key={t.url} href={t.url} target="_blank" rel="sponsored noopener noreferrer" data-source="tourradar" title="You book and pay on TourRadar. FujinTrip may earn a commission. It costs you nothing extra.">
+        <a key={t.url} href={t.url} target="_blank" rel="sponsored noopener noreferrer" data-source="tourradar" title="You book and pay on TourRadar. Fujin may earn a commission. It costs you nothing extra.">
           {`${t.title}${t.days ? `, ${t.days} days` : ''} on TourRadar ↗`}</a>
       ))}
     </div>
@@ -707,7 +707,7 @@ export function ChoiceCards({
             adults: trip.adults,
           })}
           details={flightDetailsLine({ from: flights?.from || trip.origin || '', to: flights?.to || trip.stops[0]?.city || '', depart: trip.startDate, ret: trip.endDate, adults: trip.adults })}
-          note="No prices here: each site shows its own live fares. FujinTrip may earn a commission on these links."
+          note="No prices here: each site shows its own live fares. Fujin may earn a commission on these links."
         />
       )}
       {testRates && !resolved.some((r) => r.priceKind === 'live') && <p className={s.noFares}>Live hotel prices aren&apos;t on yet (test data only, so we don&apos;t show it). These are planning estimates.</p>}

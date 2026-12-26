@@ -1,6 +1,6 @@
 // Fujin MCP — Dec 6 weekly learning #3 (picked by the user Dec 9,
 // 2026): a plan made inside ChatGPT/Claude (or any MCP client) lands
-// in FujinTrip. The endpoint is plan-first, like Etraveli's Flight
+// in Fujin. The endpoint is plan-first, like Etraveli's Flight
 // MCP is search-first: tools are read-only, nothing books or takes
 // payment here — the traveller ends up on fujintrip.com with the plan
 // seeded, where the resources list and the provider book links live.
@@ -14,7 +14,7 @@
 // buildPlan + displayTotals so they match the site exactly; a
 // destination the planner does not price gets no invented total;
 // live fares are Ignav's, labeled with the checked time, booked on
-// the provider's site, and FujinTrip earns nothing on Ignav links.
+// the provider's site, and Fujin earns nothing on Ignav links.
 // Duffel test fares never appear here.
 
 import { resolveAirportCode } from './airportCodes';
@@ -89,16 +89,16 @@ const TIER_KEYS = ['cheapest', 'best_value', 'premium'] as const;
 export const MCP_TOOLS = [
   {
     name: 'plan_trip',
-    title: 'Plan a trip with FujinTrip',
+    title: 'Plan a trip with Fujin',
     description:
-      'Build a FujinTrip plan (Cheapest / Best value / Premium all-in totals, planning estimates) and return a link that opens the plan in the FujinTrip chat, where flights, stay, activities and car resources carry book-on-provider links. Read-only: nothing is booked or paid here.',
+      'Build a Fujin plan (Cheapest / Best value / Premium all-in totals, planning estimates) and return a link that opens the plan in the Fujin chat, where flights, stay, activities and car resources carry book-on-provider links. Read-only: nothing is booked or paid here.',
     inputSchema: {
       type: 'object',
       properties: {
         destination: {
           type: 'string',
           description:
-            'Destination or route, e.g. "France", "Paris", "Japan", "Kyoto", "Central Europe". A city on a FujinTrip route plans that route.',
+            'Destination or route, e.g. "France", "Paris", "Japan", "Kyoto", "Central Europe". A city on a Fujin route plans that route.',
         },
         origin: { type: 'string', description: 'Departure city, e.g. "New York". Optional.' },
         nights: { type: 'integer', minimum: 1, maximum: 29, description: 'Trip length in nights. Optional; default 6.' },
@@ -119,7 +119,7 @@ export const MCP_TOOLS = [
     name: 'search_flights',
     title: 'Search live flight fares',
     description:
-      'Search live flight fares via Ignav for a route and dates. Every fare is labeled with its source and checked time; booking happens on the airline/OTA site via the returned link, and FujinTrip earns nothing on Ignav links. Read-only: no booking or payment here.',
+      'Search live flight fares via Ignav for a route and dates. Every fare is labeled with its source and checked time; booking happens on the airline/OTA site via the returned link, and Fujin earns nothing on Ignav links. Read-only: no booking or payment here.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -135,9 +135,9 @@ export const MCP_TOOLS = [
   },
   {
     name: 'list_packages',
-    title: 'List FujinTrip ready-made trips',
+    title: 'List Fujin ready-made trips',
     description:
-      'List FujinTrip ready-made trips: route, nights, and per-traveler Cheapest / Best value / Premium totals (planning estimates), each with a link that opens the trip in the FujinTrip chat.',
+      'List Fujin ready-made trips: route, nights, and per-traveler Cheapest / Best value / Premium totals (planning estimates), each with a link that opens the trip in the Fujin chat.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -237,9 +237,9 @@ function planTrip(args: Json): ToolResult {
   if (!resolved) {
     const known = [...KNOWN_DESTINATIONS].sort().join(', ');
     return textResult(
-      `FujinTrip does not price "${requested}" yet, so no total is quoted for it — an invented price would not be honest. ` +
+      `Fujin does not price "${requested}" yet, so no total is quoted for it — an invented price would not be honest. ` +
         `Priced destinations and routes: ${known}. ` +
-        `You can still open it in the FujinTrip chat and plan it there: ${planDeepLink({ destination: requested })}`,
+        `You can still open it in the Fujin chat and plan it there: ${planDeepLink({ destination: requested })}`,
       { destination: requested, priced: false, link: planDeepLink({ destination: requested }) },
       true
     );
@@ -280,7 +280,7 @@ function planTrip(args: Json): ToolResult {
   });
   if (!card) {
     return textResult(
-      `FujinTrip could not build a plan card for "${destination}" just now. Open it in the chat instead: ${planDeepLink({ destination })}`,
+      `Fujin could not build a plan card for "${destination}" just now. Open it in the chat instead: ${planDeepLink({ destination })}`,
       undefined,
       true
     );
@@ -314,7 +314,7 @@ function planTrip(args: Json): ToolResult {
     `What's covered (${TIER_NAMES[tier]}):`,
     ...covered.map((l) => `- ${l}`),
     '',
-    `Open this plan in FujinTrip — resources with book-on-provider links, day by day, and live fare checks live there. Nothing is booked or paid through this tool:`,
+    `Open this plan in Fujin — resources with book-on-provider links, day by day, and live fare checks live there. Nothing is booked or paid through this tool:`,
     link,
   ].join('\n');
 
@@ -349,8 +349,8 @@ function planTrip(args: Json): ToolResult {
 // --- search_flights ----------------------------------------------------
 
 const PUBLIC_REASON: Record<string, string> = {
-  no_key: 'Live fares aren’t available on FujinTrip right now, so no fare was checked.',
-  no_airport_code: 'FujinTrip has no airport code for one of those places, so no live fare was checked. Try a nearby city or its IATA code.',
+  no_key: 'Live fares aren’t available on Fujin right now, so no fare was checked.',
+  no_airport_code: 'Fujin has no airport code for one of those places, so no live fare was checked. Try a nearby city or its IATA code.',
   no_offers: 'Ignav found no live fares for these dates.',
   rate_limited: 'The fare source is busy right now — try again shortly.',
   upstream_unavailable: 'The fare source did not answer — try again shortly.',
@@ -382,7 +382,7 @@ async function searchFlights(args: Json, deps: McpDeps): Promise<ToolResult> {
   const chatLink = planDeepLink({ destination: destinationName, origin: originName, travelers });
   if (!originCode || !destinationCode) {
     return textResult(
-      `${PUBLIC_REASON.no_airport_code} Plan it in the FujinTrip chat instead: ${chatLink}`,
+      `${PUBLIC_REASON.no_airport_code} Plan it in the Fujin chat instead: ${chatLink}`,
       { live: false, reason: 'no_airport_code', link: chatLink },
       true
     );
@@ -403,7 +403,7 @@ async function searchFlights(args: Json, deps: McpDeps): Promise<ToolResult> {
     const reason = result?.reason ?? 'error';
     const message = PUBLIC_REASON[reason] ?? 'Live fares could not be checked right now.';
     return textResult(
-      `${message} No fare is quoted rather than an invented one. Plan the trip in the FujinTrip chat: ${chatLink}`,
+      `${message} No fare is quoted rather than an invented one. Plan the trip in the Fujin chat: ${chatLink}`,
       { live: false, reason, origin: originCode, destination: destinationCode, link: chatLink },
       true
     );
@@ -411,7 +411,7 @@ async function searchFlights(args: Json, deps: McpDeps): Promise<ToolResult> {
 
   // Booking links are fetched for the fares shown (the traveller
   // asked for this search — the same "on tap" discipline as the
-  // site). A failed lookup degrades to the FujinTrip link, never a
+  // site). A failed lookup degrades to the Fujin link, never a
   // guessed provider URL.
   const shown = [...result.itineraries].sort((a, b) => a.price - b.price).slice(0, 3);
   const fares = await Promise.all(
@@ -458,10 +458,10 @@ async function searchFlights(args: Json, deps: McpDeps): Promise<ToolResult> {
       `   Bags: ${f.bags ?? 'not quoted by the source — confirmed at booking'}. Cancellation terms: not provided by this source.`,
       f.bookingUrl
         ? `   Book on the provider's site${f.providerName ? ` (${f.providerName})` : ''}: ${f.bookingUrl}`
-        : `   Book via FujinTrip (provider link fetched there): ${chatLink}`,
+        : `   Book via Fujin (provider link fetched there): ${chatLink}`,
     ]),
     '',
-    'FujinTrip earns nothing on Ignav links — you book and pay on the provider\'s site. Nothing is booked or paid through this tool.',
+    'Fujin earns nothing on Ignav links — you book and pay on the provider\'s site. Nothing is booked or paid through this tool.',
   ].join('\n');
 
   return textResult(text, {
@@ -474,7 +474,7 @@ async function searchFlights(args: Json, deps: McpDeps): Promise<ToolResult> {
     returnDate: ret || null,
     travelers,
     priceKind: 'live fare, party total, approximate until confirmed at booking',
-    commission: 'FujinTrip earns nothing on Ignav links',
+    commission: 'Fujin earns nothing on Ignav links',
     fares: fares.map((f) => ({
       price: f.price,
       currency: f.currency,
@@ -500,7 +500,7 @@ function listPackages(): ToolResult {
     );
   });
   const text = [
-    `FujinTrip ready-made trips (${packages.length}) — per-traveler totals are ${PACKAGE_ESTIMATE_LABEL}s; open one in the chat for the full plan, resources and book-on-provider links. Nothing is booked or paid through this tool.`,
+    `Fujin ready-made trips (${packages.length}) — per-traveler totals are ${PACKAGE_ESTIMATE_LABEL}s; open one in the chat for the full plan, resources and book-on-provider links. Nothing is booked or paid through this tool.`,
     '',
     ...lines,
   ].join('\n');
@@ -552,7 +552,7 @@ async function handleOne(msg: unknown, deps: McpDeps): Promise<Json | null> {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
         instructions:
-          'FujinTrip planning tools: plan_trip builds a Cheapest / Best value / Premium plan and returns a link that opens it in the FujinTrip chat; search_flights returns live Ignav fares booked on the provider site (FujinTrip earns nothing on those links); list_packages lists ready-made trips. Prices are labeled live or planning estimate. Nothing is booked or paid through these tools.',
+          'Fujin planning tools: plan_trip builds a Cheapest / Best value / Premium plan and returns a link that opens it in the Fujin chat; search_flights returns live Ignav fares booked on the provider site (Fujin earns nothing on those links); list_packages lists ready-made trips. Prices are labeled live or planning estimate. Nothing is booked or paid through these tools.',
       });
     }
     case 'ping':

@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: { params: { id: string } }) {
   const post = await getPost(params.id);
   if (!post || post.moderation === 'removed') {
-    return { title: 'Post removed — FujinTrip' };
+    return { title: 'Fujin — Post removed' };
   }
   let total: number | null = null;
   try {
@@ -58,7 +58,7 @@ export default async function ReelPage({ params }: { params: { id: string } }) {
         <h1 style={{ fontSize: 28 }}>This post was removed by its traveler</h1>
         <p className="plan-muted">The traveler deleted it — it is gone everywhere, including shared links.</p>
         <p>
-          <a href="/reels">See travelers’ reels</a> · <a href="/planner">Plan a trip with FujinTrip</a>
+          <a href="/reels">See travelers’ reels</a> · <a href="/planner">Plan a trip with Fujin</a>
         </p>
       </div>
       <SiteFooter />
@@ -92,7 +92,7 @@ export default async function ReelPage({ params }: { params: { id: string } }) {
             Plan this trip with Fujin AI
           </a>
         </p>
-        <p className="plan-note">One booking, one price — flights, hotels, cars and sightseeing, all with FujinTrip. No account needed to view this post.</p>
+        <p className="plan-note">One booking, one price — flights, hotels, cars and sightseeing, all with Fujin. No account needed to view this post.</p>
       </div>
       <p style={{ marginTop: 24 }}>
         <a href="/reels">← All travelers’ reels</a>

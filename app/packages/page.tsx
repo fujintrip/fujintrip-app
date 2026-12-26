@@ -14,7 +14,7 @@ import { libraryCard, sortCards } from '../../lib/tripLibrary';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Packages and ready-made trips | FujinTrip',
+  title: 'Fujin — Packages and ready-made trips',
   description: 'Guided tour packages and day-by-day trips other travelers planned and shared, free to reuse.',
   alternates: { canonical: '/packages' },
 };

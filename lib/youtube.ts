@@ -2,7 +2,7 @@
 //
 // The one big social platform with an open, official search API.
 // (TikTok and Instagram offer no public content search; Reddit's API
-// needs a commercial agreement — so FujinTrip does not scrape them.)
+// needs a commercial agreement — so Fujin does not scrape them.)
 //
 //  - Key: YOUTUBE_API_KEY (Google Cloud, "YouTube Data API v3"). Unset
 //    → no videos, nothing breaks.

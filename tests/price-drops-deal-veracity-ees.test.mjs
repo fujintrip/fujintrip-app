@@ -31,12 +31,12 @@ test('price drops: only the three Skyscanner-named destinations, exact falls, Wr
   assert.equal(bordeaux.hotelsPct, -9);
 });
 
-test('price drops: the source label is dated and names the basis, never FujinTrip prices', () => {
+test('price drops: the source label is dated and names the basis, never Fujin prices', () => {
   const label = priceDropsSourceLabel();
   assert.ok(label.includes('Skyscanner'), 'source named');
   assert.ok(label.includes('Nov 7, 2026'), 'publication date named');
   assert.ok(label.includes('Jan 1–Jun 17, 2026'), 'basis window named');
-  assert.ok(!label.includes('FujinTrip'), 'never presented as our own data');
+  assert.ok(!label.includes('Fujin'), 'never presented as our own data');
   const line = priceDropsChatLine();
   assert.ok(line.includes('Bilbao'));
   assert.ok(line.includes('Wrocław'));

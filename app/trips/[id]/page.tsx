@@ -67,11 +67,11 @@ function mapOf(plan: { stops: { city: string; lat: number; lng: number }[] }) {
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const data = await load(params.id);
-  if (!data) return { title: 'Trip not found | FujinTrip' };
+  if (!data) return { title: 'Fujin — Trip not found' };
   // What search engines and link previews see is always the public copy.
   const { trip, path } = data;
   const plan = publicPlan(trip.plan);
-  const title = `${plan.title} — ${plan.days.length}-day itinerary | FujinTrip`;
+  const title = `Fujin — ${plan.title}: ${plan.days.length}-day itinerary`;
   const description = (plan.summary || `A ${plan.days.length}-day plan for ${plan.stops.map((x) => x.city).join(', ')}.`).slice(0, 160);
   const url = `${SITE_URL}${path}`;
   const photo = leadPhotoFor(plan.stops[0]?.city ?? plan.title, plan.stops.map((x) => x.city));
@@ -233,7 +233,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
                     <b>{formatUsd(total.totalUsd)}</b>{` for ${travelerLabel(plan)}: ${[total.liveUsd > 0 && `${formatUsd(total.liveUsd)} from live prices`, total.estimateUsd > 0 && `${formatUsd(total.estimateUsd)} estimated`, total.unpriced > 0 && `${total.unpriced} not priced`].filter(Boolean).join(', ')}.`}</p>
                 )}
                 <p className={s.muted}>{`Covered: ${covers.covered}. Not covered: ${covers.not}.`}</p>
-                <p className={s.muted}>{`Prices as planned on ${pricedOn}. “Live” means seen on the partner's site that day; prices change, so check before you book. Estimates are FujinTrip's, not quotes.`}</p>
+                <p className={s.muted}>{`Prices as planned on ${pricedOn}. “Live” means seen on the partner's site that day; prices change, so check before you book. Estimates are Fujin's, not quotes.`}</p>
               </section>
             )}
             {view.days.map((d) => (
@@ -273,7 +273,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
               </section>
             )}
             <PackageTours places={[...plan.stops.map((x) => x.city), ...plan.stops.map((x) => x.country)]} />
-            {lines.some((l) => l.link) && <p className={s.muted}>You book and pay on each partner&apos;s site. FujinTrip may earn a commission on these links. It costs you nothing extra.</p>}
+            {lines.some((l) => l.link) && <p className={s.muted}>You book and pay on each partner&apos;s site. Fujin may earn a commission on these links. It costs you nothing extra.</p>}
             {(plan.food ?? []).length > 0 && (
               <section className={s.box}>
                 <h2>Eat like a local</h2>

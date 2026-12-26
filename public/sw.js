@@ -1,4 +1,4 @@
-// FujinTrip service worker — offline plan, free (community round, design §7).
+// Fujin service worker — offline plan, free (community round, design §7).
 //
 // Offline is the feature travelers notice most: roaming costs money and
 // airports have poor signal, so a planner that needs a connection fails

@@ -45,7 +45,7 @@ export function isTpShortLink(url: string): boolean {
 export const tpLabel = (id: TpPartner) => `Search on ${TP_PARTNERS[id].name} ↗`;
 
 export const tpDisclosure = (id: TpPartner) =>
-  `You book and pay on ${TP_PARTNERS[id].name}. FujinTrip may earn a commission if you book through this link — it costs you nothing extra.`;
+  `You book and pay on ${TP_PARTNERS[id].name}. Fujin may earn a commission if you book through this link — it costs you nothing extra.`;
 
 /** The partners a category page or a chat card offers, in order. */
 export const TP_BY_CATEGORY: Record<string, TpPartner[]> = {

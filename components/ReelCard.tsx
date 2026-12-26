@@ -3,7 +3,7 @@
 // What it shows, and what it never invents:
 //  - the traveler's own photo/video, caption and "worth it?" ratings;
 //  - the "Verified trip" badge ONLY when the post is attached to a
-//    booked FujinTrip trip (device-local verification — see lib/reels);
+//    booked Fujin trip (device-local verification — see lib/reels);
 //  - its moderation state when the viewer is the poster or a reviewer;
 //  - like/save counts (soft counts — no accounts yet) and a share menu
 //    whose link lands on the post inside its trip, never a login wall;
@@ -292,7 +292,7 @@ export default function ReelCard({
           <button type="button" className="ghost" aria-pressed={saved} onClick={() => void react('save')}>
             {saved ? '✓ Saved' : 'Save'} {saves > 0 ? saves : ''}
           </button>
-          <ShareMenu url={`/reels/${post.id}`} text={`${post.routeLine} — a trip by ${post.author} (Planned with FujinTrip)`} />
+          <ShareMenu url={`/reels/${post.id}`} text={`${post.routeLine} — a trip by ${post.author} (Planned with Fujin)`} />
           <button type="button" className="ghost" aria-label="Report this post" onClick={() => setReportOpen((o) => !o)}>
             ···
           </button>

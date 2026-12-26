@@ -118,7 +118,7 @@ function PaymentForm({
         {busy ? 'Confirming…' : `Pay ${money(total, currency)}`}
       </button>
       <p className="card-note" style={{ marginTop: 8 }}>
-        You pay FujinTrip on this page. FujinTrip settles with the airline after booking — you never pay on a supplier page.
+        You pay Fujin on this page. Fujin settles with the airline after booking — you never pay on a supplier page.
       </p>
     </form>
   );
@@ -431,7 +431,7 @@ export default function CheckoutFlow({ params }: { params: CheckoutParams }) {
                   <dd>{money(breakdown.fare, breakdown.currency)}</dd>
                 </div>
                 <div>
-                  <dt>FujinTrip service fee</dt>
+                  <dt>Fujin service fee</dt>
                   <dd>{money(breakdown.serviceFee, breakdown.currency)}</dd>
                 </div>
                 {breakdown.extras.map((e, i) => (

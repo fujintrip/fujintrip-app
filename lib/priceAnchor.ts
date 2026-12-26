@@ -10,7 +10,7 @@
 //
 // Sources, in the order they are ranked for the card:
 //   Ignav / LetsFG — real, bookable fares (referral: the traveler
-//     books on the seller's site; Ignav earns FujinTrip nothing and
+//     books on the seller's site; Ignav earns Fujin nothing and
 //     LetsFG commission is unverified — disclosure is per source,
 //     lib/bookLinks.ts).
 //   Duffel — test fares in test mode. Never a market price, never

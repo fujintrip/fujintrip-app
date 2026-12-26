@@ -79,7 +79,7 @@ export function PackageCard({
           {/* Social share-out (Nov 15, 2026): the link lands on the
               packages grid; the text names the package and its
               from-price. Posting happens on the network the traveler
-              picks, never by FujinTrip. */}
+              picks, never by Fujin. */}
           <ShareMenu
             url="/#packages"
             text={shareTextFor('package', pkg.destination, `from $${price.perTraveler.toLocaleString()} per traveler · ${price.label}`)}

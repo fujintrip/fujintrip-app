@@ -12,7 +12,7 @@
 //  - Reviews are checked before publishing: no links, emails or phone
 //    numbers, and a sensible length. An admin can hide any review.
 //  - Published trips never carry names or contact details: only the
-//    display name the traveler chose, or "A FujinTrip traveler".
+//    display name the traveler chose, or "A Fujin traveler".
 import { openDays } from './dayPlan';
 import { nextStep } from './offerGuard';
 import { scrubPlan } from './privacy';
@@ -116,7 +116,7 @@ export function cleanDisplayName(v: unknown): string {
 // Public pages never name anyone (owner, Dec 20, 2026): a display name is
 // kept with the trip for its owner, never shown to others.
 export function shownAuthor(_name: string): string {
-  return 'A FujinTrip traveler';
+  return 'A Fujin traveler';
 }
 
 // The copy of a plan that goes public: the departure city is the only

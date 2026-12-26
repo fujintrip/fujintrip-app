@@ -1,6 +1,6 @@
-// Stripe merchant checkout — FujinTrip collects payment on
+// Stripe merchant checkout — Fujin collects payment on
 // fujintrip.com (merchant rule, Nov 16 2026) via Stripe PaymentIntents
-// + Elements. The traveler never leaves FujinTrip to pay.
+// + Elements. The traveler never leaves Fujin to pay.
 //
 // TEST MODE ONLY (Nov 20, 2026): there are NO live Stripe keys —
 // STRIPE_SECRET_KEY is a placeholder in DigitalOcean. A key only

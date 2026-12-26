@@ -52,7 +52,7 @@ test('landing: distinct SEO titles and descriptions, one H1 each', () => {
   for (const t of TABS) {
     const c = CATEGORY_LANDING[t];
     assert.ok(c.h1.length > 0);
-    assert.ok(c.metaTitle.includes('FujinTrip'), c.metaTitle);
+    assert.ok(c.metaTitle.includes('Fujin'), c.metaTitle);
     assert.ok(c.metaDescription.length >= 80, c.metaDescription);
     assert.equal(c.steps.length, 3);
     assert.equal(c.trust.length, 3);
@@ -133,7 +133,7 @@ test('landing: live-fare strip is flights-only, labelled live, honest when empty
   assert.ok(src.includes('letsfgEmptyMessage'));
   assert.ok(src.includes('Live fare'));
   assert.ok(src.includes('checked '));
-  assert.ok(src.includes('not on FujinTrip'));
+  assert.ok(src.includes('not on Fujin'));
 });
 
 test('landing: live-fare strip only fetches once scrolled into view', () => {

@@ -255,7 +255,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           {
             id: msgId,
             role: 'assistant',
-            content: `Here's **${plan.title}** from the FujinTrip library — a plan another traveler made, now yours to change for free.${mine.length ? `\n\nIts picks came along. Their prices are estimates from ${j?.checkedOn ?? 'when it was planned'}, not live.` : ''}\n\nTell me your dates, where you're flying from and anything you'd like different, and I'll tailor it and check live prices.`,
+            content: `Here's **${plan.title}** from the Fujin library — a plan another traveler made, now yours to change for free.${mine.length ? `\n\nIts picks came along. Their prices are estimates from ${j?.checkedOn ?? 'when it was planned'}, not live.` : ''}\n\nTell me your dates, where you're flying from and anything you'd like different, and I'll tailor it and check live prices.`,
           },
         ]);
       })
@@ -638,7 +638,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         } else if (stopped.current) {
           patchLast((m) => ({ ...m, error: 'Stopped. Your choices are kept.', errorKind: 'stopped', status: undefined }));
         } else if (!(e instanceof DOMException && e.name === 'AbortError')) {
-          patchLast((m) => ({ ...m, error: "Couldn't reach FujinTrip. Check your connection, then tap Retry.", errorKind: 'network', status: undefined }));
+          patchLast((m) => ({ ...m, error: "Couldn't reach Fujin. Check your connection, then tap Retry.", errorKind: 'network', status: undefined }));
         }
       } finally {
         clearInterval(watchdog);

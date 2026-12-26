@@ -3,8 +3,8 @@ import SiteFooter from '../../components/site/SiteFooter';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Contact — FujinTrip',
-  description: 'How to reach the FujinTrip team.',
+  title: 'Fujin — Contact',
+  description: 'How to reach the Fujin team.',
 };
 
 export default function Contact() {

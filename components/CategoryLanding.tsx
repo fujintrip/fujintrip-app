@@ -220,7 +220,7 @@ function LiveFareStrip({ dates }: { dates: { depart: string; return: string } })
       <p>
         <a href={searchHref}>See all fares for this route →</a>
       </p>
-      <p className="plan-muted">Fares from different sellers — you book on the seller’s site, not on FujinTrip.</p>
+      <p className="plan-muted">Fares from different sellers — you book on the seller’s site, not on Fujin.</p>
     </section>
   );
 }
@@ -365,7 +365,7 @@ export default function CategoryLanding({ tab }: { tab: HomeTabId }) {
           </div>
         </section>
         <section className="home-section" aria-label="Why book with Fujin">
-          <p className="eyebrow">Why FujinTrip</p>
+          <p className="eyebrow">Why Fujin</p>
           <h2>Quality first, prices affordable</h2>
           <div className="landing-trust">
             {cfg.trust.map((t) => (

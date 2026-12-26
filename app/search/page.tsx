@@ -1,6 +1,9 @@
+import type { Metadata } from 'next';
 import FujinApp from '../../components/FujinApp';
 import { homeTabIdFromQuery } from '../../lib/homeTabs';
 import { searchQueryFromParams } from '../../lib/searchPlaces';
+
+export const metadata: Metadata = { title: 'Fujin — Search travel: flights, stays, cars and more' };
 
 // The old search homepage, moved here Dec 1, 2026 — the landing is the
 // chat now, so this route is the safety net: the exact homepage code

@@ -87,7 +87,7 @@ export function classifyPlannerError(e: unknown, model: string): PlannerFailure 
     return out('timeout', 'The AI took too long to answer. Your message is kept. Tap Retry, which usually works on a second try.', true, true);
   }
   if (/connection/i.test(name) || /fetch failed|econnreset|enotfound|socket hang up|network/.test(text)) {
-    return out('network', "FujinTrip couldn't reach the AI service just now. Your message is kept. Tap Retry.", true, true);
+    return out('network', "Fujin couldn't reach the AI service just now. Your message is kept. Tap Retry.", true, true);
   }
   // The SDK's own parse failure on a tool call's JSON (streamed tool input).
   if (/unable to parse tool parameter json/.test(text)) {

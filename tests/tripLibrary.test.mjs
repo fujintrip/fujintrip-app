@@ -112,7 +112,7 @@ test('cards, ranking, search and evidence', () => {
   const a = libraryCard(stored('aaaaaaaa'), []);
   const b = libraryCard(stored('bbbbbbbb'), [review({ overall: 5 })]);
   const c = libraryCard(stored('cccccccc', { reuseCount: 9 }), []);
-  assert.equal(a.authorName, 'A FujinTrip traveler');
+  assert.equal(a.authorName, 'A Fujin traveler');
   assert.equal(b.bestValueUsd, 3200);
   assert.deepEqual(rankCards([a, c, b]).map((x) => x.id), ['bbbbbbbb', 'cccccccc', 'aaaaaaaa']);
   assert.ok(matchesQuery(plan, 'porto portugal'));

@@ -1,7 +1,7 @@
 // Share-out helpers (social/community, Nov 15 2026) — pure functions,
 // so the share menu and the tests share them. Nothing here posts
 // anything: every network link opens the network's own share dialog,
-// and the traveler posts it there. FujinTrip never posts for the
+// and the traveler posts it there. Fujin never posts for the
 // traveler, and no share button ever claims a post was published.
 //
 // Shared links must be real public URLs on fujintrip.com:
@@ -41,13 +41,13 @@ export function shareUrlFor(origin: string, kind: ShareKind, id: string): string
 export function shareTextFor(kind: ShareKind, label: string, extra?: string): string {
   switch (kind) {
     case 'reel':
-      return `${label} — a trip shared on FujinTrip`;
+      return `${label} — a trip shared on Fujin`;
     case 'plan':
-      return `${label} — planned with FujinTrip`;
+      return `${label} — planned with Fujin`;
     case 'package':
-      return `${label} — a ready-made FujinTrip package${extra ? ` · ${extra}` : ''}`;
+      return `${label} — a ready-made Fujin package${extra ? ` · ${extra}` : ''}`;
     case 'destination':
-      return `${label} — plan a trip on FujinTrip`;
+      return `${label} — plan a trip on Fujin`;
   }
 }
 

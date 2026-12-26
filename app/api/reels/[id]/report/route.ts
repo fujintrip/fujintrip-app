@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     reported: true,
     hidden,
     message: hidden
-      ? 'Thanks — this post is hidden from the feed until the FujinTrip team reviews it.'
+      ? 'Thanks — this post is hidden from the feed until the Fujin team reviews it.'
       : 'Thanks — your report is in the review queue.',
   });
 }

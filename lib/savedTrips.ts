@@ -32,7 +32,7 @@ export type SavedDetail = {
   key: string;
   kind: SavedKind;
   destination: string;
-  // Who quoted the price: 'Ignav' | 'LetsFG' | 'Duffel' | 'FujinTrip planner'.
+  // Who quoted the price: 'Ignav' | 'LetsFG' | 'Duffel' | 'Fujin planner'.
   source: string;
   priceKind: SavedPriceKind;
   // Party total in USD, and the per-traveler figure next to it.

@@ -6,7 +6,7 @@
 // so a card shows the planner's estimate or no price, never a copied one.
 //
 // Links: Omio (tracked) where Omio sells the trains, else the railway's own
-// site, labelled as the official site, earning FujinTrip nothing.
+// site, labelled as the official site, earning Fujin nothing.
 import { normPlace } from './normPlace';
 import type { TripPlan, Way } from './tripPlan';
 

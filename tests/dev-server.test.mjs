@@ -64,7 +64,7 @@ test('AI planner (Dec 11, 2026; on /planner since Dec 21): renders the planner �
   const r = await fetch(`${BASE}/planner`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
-  assert.ok(html.includes('FujinTrip'), 'the landing renders the brand');
+  assert.ok(html.includes('Fujin'), 'the landing renders the brand');
   assert.ok(html.includes('Where to next?'), 'the planner greets the traveler');
   assert.ok(html.includes('Message Fujin AI'), 'the chat composer renders');
   assert.ok(html.includes('5 days in Lisbon, food first'), 'starter prompts render');
@@ -116,7 +116,7 @@ test('chat page 200 and renders the chat panel', async () => {
   const r = await fetch(`${BASE}/chat`);
   assert.equal(r.status, 200);
   const html = await r.text();
-  assert.ok(html.includes('FujinTrip'), 'chat page renders the brand');
+  assert.ok(html.includes('Fujin'), 'chat page renders the brand');
   assert.ok(html.includes('fujin-chat'), 'chat page renders the chat panel');
 });
 
@@ -182,7 +182,7 @@ test('/search: photo hero + search widget with 7 tabs, destinations, hero trust 
   // the widget submits (direction v3: results-on-load is gone). The
   // package cards DO have their own "Save this search" (see the
   // restructure test below) — what must not render is the results UI.
-  assert.ok(!html.includes('Planning estimates from FujinTrip'), 'no results honesty header before a search');
+  assert.ok(!html.includes('Planning estimates from Fujin'), 'no results honesty header before a search');
   assert.ok(!html.includes('result-body'), 'no result cards before a search');
   assert.ok(!html.includes('Checking live fares'), 'no live-fares loading state before a search');
   // The chat shell, panel and map live on /chat only.
@@ -257,8 +257,8 @@ test('footer pages: /about, /faq and /contact are real pages, and the footer lin
   const about = await fetch(`${BASE}/about`);
   assert.equal(about.status, 200);
   const aboutHtml = await about.text();
-  assert.ok(aboutHtml.includes('About FujinTrip'), 'About page renders');
-  assert.ok(aboutHtml.includes('one-stop travel platform'), 'About says what FujinTrip is');
+  assert.ok(aboutHtml.includes('About Fujin'), 'About page renders');
+  assert.ok(aboutHtml.includes('one-stop travel platform'), 'About says what Fujin is');
   const faq = await fetch(`${BASE}/faq`);
   assert.equal(faq.status, 200);
   const faqHtml = (await faq.text()).replace(/&#x27;/g, "'");
@@ -279,7 +279,7 @@ test('tabs: ?tab=flights shows the Flights form, still no results before a searc
   const html = (await r.text()).replace(/<!-- -->/g, '');
   assert.ok(html.includes('Search flights'), 'the Flights search form renders');
   assert.ok(!html.includes('Search stays'), 'the Stays form waits for its tab');
-  assert.ok(!html.includes('Planning estimates from FujinTrip'), 'no results before a search');
+  assert.ok(!html.includes('Planning estimates from Fujin'), 'no results before a search');
   // The package cards have their own "Save this search" — what must
   // not render is the results UI (see the restructure test).
   assert.ok(!html.includes('result-body'), 'no result cards before a search');
@@ -289,7 +289,7 @@ test('search deep link: flights with dates renders the results shell — budget,
   const r = await fetch(`${BASE}/search?tab=flights&from=New%20York&to=Central%20Europe&depart=2027-01-04&return=2027-01-17&travelers=2`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
-  assert.ok(html.includes('Planning estimates from FujinTrip'), 'the results honesty header renders');
+  assert.ok(html.includes('Planning estimates from Fujin'), 'the results honesty header renders');
   assert.ok(html.includes('Plan flight budget'), 'the planner flight budget line renders');
   assert.ok(html.includes('$1,512'), 'the Central Europe flight budget is $1,512 for 2 travelers');
   assert.ok(html.includes('Checking live fares'), 'the live-fares fetch shows its loading state');
@@ -378,7 +378,7 @@ test('reels feed: only real, moderated posts with media — nothing invented (UX
   }
 });
 
-test('hidden gems carry FujinTrip framing, never a competitor trend claim (UX direction, Nov 19 2026 — P1-9)', async () => {
+test('hidden gems carry Fujin framing, never a competitor trend claim (UX direction, Nov 19 2026 — P1-9)', async () => {
   const r = await fetch(`${BASE}/search`);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes('Our fastest-growing US hidden gem'), 'St. George carries our own framing');
@@ -402,7 +402,7 @@ test('search deep link: stays with dates renders per-destination rows with Best 
   const r = await fetch(`${BASE}/search?tab=hotels&dest=Central%20Europe&depart=2027-01-04&return=2027-01-17&guests=2&rooms=1`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '');
-  assert.ok(html.includes('Planning estimates from FujinTrip'), 'the results honesty header renders');
+  assert.ok(html.includes('Planning estimates from Fujin'), 'the results honesty header renders');
   assert.ok(html.includes('from $594 per traveler'), 'Central Europe stays from $594 per traveler');
   assert.ok(html.includes('· planning estimate'), 'the tier-card prices are labeled planning estimates');
   assert.ok(html.includes('Show on map'), 'the Stays map toggle renders');
@@ -1231,7 +1231,7 @@ test('interface round S0: only the chat renders — panel, map, zonebar, Book al
   assert.ok(!html.includes('No trip yet'), 'the panel empty state is gone');
   assert.ok(!html.includes('mapcol'), 'the map zone does not render before a route exists');
   assert.ok(!html.includes('zonebar'), 'the zone switcher does not render with one zone');
-  assert.ok(!html.includes('zonebar-btn'), 'no zone button renders at S0 (the "Trip" in "FujinTrip" is the logo, not a zone button)');
+  assert.ok(!html.includes('zonebar-btn'), 'no zone button renders at S0 (the "Trip" in "Fujin" is the logo, not a zone button)');
   // The site header is gone (first-screen rebuild, Nov 13) — one bar,
   // brand once: the app bar is the only header at first paint. (The
   // privacy page keeps its own topbar; this is the homepage.)
@@ -2130,4 +2130,18 @@ test('cruises (preview audit Dec 25): month + year picker, Mediterranean May 202
   assert.ok(/Cruises · Miami · May 20\d\d · 2 travelers/.test(miami), 'a bare month means its next occurrence, with the year');
   assert.ok(miami.includes('href="https://cruisebound.sjv.io/VOGqAM"'));
   assert.ok(miami.includes('data-cruise-estimates="true"'));
+});
+
+test('brand rename (Dec 25 2026): rendered pages say Fujin, never FujinTrip', async () => {
+  for (const path of ['/', '/planner', '/search?tab=flights&from=New%20York&to=London&depart=2027-01-18&return=2027-01-25', '/trips', '/sign-in', '/about', '/privacy', '/flights']) {
+    const res = await fetch(`${BASE}${path}`);
+    assert.equal(res.status, 200, path);
+    const html = await res.text();
+    assert.ok(!html.includes('FujinTrip'), `${path} shows no FujinTrip`);
+    assert.match(html, /<title>Fujin — [^<]+<\/title>/, `${path} title follows "Fujin — …"`);
+  }
+  const home = await (await fetch(`${BASE}/`)).text();
+  assert.ok(home.includes('aria-label="Fujin home"'), 'header wordmark');
+  assert.ok(home.includes('Fujin is operated by Car Source LLC.'), 'footer operator line');
+  assert.ok(home.includes('"@type":"Organization","name":"Fujin","url":"https://fujintrip.com"'), 'structured data');
 });

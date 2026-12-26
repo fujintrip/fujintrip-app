@@ -636,17 +636,17 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
 
   // Book: the ONE book action. A booking request saved to My Trips —
   // live booking activates with Duffel live mode; for now the
-  // FujinTrip team follows up on the request. Once it is marked
+  // Fujin team follows up on the request. Once it is marked
   // booked, the plan PDF is free.
   const bookPlan = () => {
     if (!plan) return;
     const chosen = plan.options[choice];
     onSaveTrip(`${plan.destination} plan — ${chosen.name} $${chosen.total.toLocaleString()}`, 'Booking request — team follows up', plan.destination);
-    setActionMsg('Booking request saved to My Trips. Live booking activates with Duffel live mode — for now the FujinTrip team follows up on your request. Once it’s marked booked, your plan PDF is free.');
+    setActionMsg('Booking request saved to My Trips. Live booking activates with Duffel live mode — for now the Fujin team follows up on your request. Once it’s marked booked, your plan PDF is free.');
   };
 
   // Save as PDF — the $1 rule (firm, Nov 10, 2026): downloading the
-  // PDF costs $1 when the traveler has NOT booked with FujinTrip; it
+  // PDF costs $1 when the traveler has NOT booked with Fujin; it
   // is FREE when they booked with us. The server route
   // (/api/plan-download) decides; in Stripe test mode the $1 case
   // returns a PaymentIntent confirmed on this page via Elements.
@@ -984,7 +984,7 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
 
   return (
     <div>
-      {/* App bar: the app's own bar — the FujinTrip mark, the theme
+      {/* App bar: the app's own bar — the Fujin mark, the theme
           toggle, the free-account button and the My Trips switcher.
           No "Plan with AI" pill here (you are already on the chat)
           and no total or Book in the bar — the Book action lives in
@@ -992,7 +992,7 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
       <div className="appbar no-print">
         <div className="appbar-brand">
           <SafeImg className="fujin-portrait" src={FUJIN_IMG} alt="Wind God by Ogata Korin — Fujin, the Japanese wind god" label="風" />
-          <h1 className="appbar-title">FujinTrip</h1>
+          <h1 className="appbar-title">Fujin</h1>
         </div>
         <div className="appbar-actions">
           <button
@@ -1354,8 +1354,8 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
                     <p>Stays, car and activities — cancellation terms are confirmed at booking; nothing is booked until you confirm it.</p>
                     <p>
                       {tripCard.flight.out.bookingUrl
-                        ? 'You book and pay on the provider’s site (link above) — FujinTrip never takes your payment. FujinTrip earns a commission if you book through that link; it costs you nothing extra. Booking here instead saves a booking request and the FujinTrip team follows up.'
-                        : 'Booking here saves a booking request — the FujinTrip team follows up. Once it’s marked booked, your plan PDF is free.'}
+                        ? 'You book and pay on the provider’s site (link above) — Fujin never takes your payment. Fujin earns a commission if you book through that link; it costs you nothing extra. Booking here instead saves a booking request and the Fujin team follows up.'
+                        : 'Booking here saves a booking request — the Fujin team follows up. Once it’s marked booked, your plan PDF is free.'}
                     </p>
                   </div>
                   <div className="plan-actions no-print">

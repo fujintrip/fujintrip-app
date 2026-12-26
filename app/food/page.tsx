@@ -9,7 +9,7 @@ import { affiliatesFromEnv } from '../../lib/affiliateEnv';
 import { commissionDisclosure, viatorSearchUrl } from '../../lib/bookLinks';
 
 export const metadata: Metadata = {
-  title: 'Food: eat like a local on your trip | FujinTrip',
+  title: 'Fujin — Food: eat like a local on your trip',
   description: 'Local dishes, food markets and restaurants for each day of your trip, planned with Fujin AI.',
   alternates: { canonical: '/food' },
 };

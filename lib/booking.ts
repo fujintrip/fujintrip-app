@@ -37,7 +37,7 @@ export type SupplierState =
   | 'unavailable'; // gated/closed (traffic, accreditation, invite, no public API)
 
 export type BookingMode =
-  | 'onsite' // traveler books inside FujinTrip checkout
+  | 'onsite' // traveler books inside Fujin checkout
   | 'redirect' // traveler finishes on the supplier's site (labeled as leaving)
   | 'affiliate_link' // tracked link out; commission on completed booking
   | 'data_only'; // comparison data, no booking through us
@@ -283,7 +283,7 @@ export const SUPPLIERS: SupplierConnector[] = [
   },
   {
     id: 'omio', name: 'Omio B2B', categories: ['trains', 'buses'],
-    data: '3,000+ operators: trains, buses, flights, ferries. Meta Search API (display real-time results, redirect to Omio checkout) and Booking API (full control inside FujinTrip); white-label, 20+ currencies, 30 languages',
+    data: '3,000+ operators: trains, buses, flights, ferries. Meta Search API (display real-time results, redirect to Omio checkout) and Booking API (full control inside Fujin); white-label, 20+ currencies, 30 languages',
     feeModel: 'Commercial — terms not published (unverified)',
     freeToStart: false, access: 'B2B contact / sales',
     leadTime: 'Unverified (no public lead time found)', state: 'not_applied', mode: 'onsite', quickWin: false,
@@ -908,6 +908,6 @@ export function carRentalState(): { configured: boolean; label: string } {
 /** The $1 plan-PDF rule, in one place: free when booked with us, $1 when not. */
 export function planPdfPrice(bookedWithUs: boolean): { amountCents: number; label: string } {
   return bookedWithUs
-    ? { amountCents: 0, label: 'Free — you booked this trip with FujinTrip.' }
-    : { amountCents: 100, label: '$1 — free when you book this trip with FujinTrip.' };
+    ? { amountCents: 0, label: 'Free — you booked this trip with Fujin.' }
+    : { amountCents: 100, label: '$1 — free when you book this trip with Fujin.' };
 }

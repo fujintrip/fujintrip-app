@@ -150,7 +150,7 @@ test('ogForPost: the shared card is the trip, not a bare URL', () => {
   const og = ogForPost(makePost({ caption: 'Go early, before the crowds.' }), 1500);
   assert.ok(og.title.includes('Kyoto'));
   assert.ok(og.description.includes('from $1,500 total'));
-  assert.ok(og.description.includes('Planned with FujinTrip'));
+  assert.ok(og.description.includes('Planned with Fujin'));
 });
 
 test('REPORTS_TO_HIDE is 3', () => {

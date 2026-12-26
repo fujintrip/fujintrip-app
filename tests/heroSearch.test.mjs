@@ -1,5 +1,5 @@
 // Hero search matcher (TripAdvisor homepage build): suggestions come
-// only from places FujinTrip already knows — the discovery routes and
+// only from places Fujin already knows — the discovery routes and
 // the global destinations — never invented.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,7 +50,7 @@ test('heroSuggestions: capped at the limit', () => {
   assert.equal(heroSuggestions('a').length, 6, 'default cap is 6');
 });
 
-test('heroSuggestions: every suggestion is a place FujinTrip already knows', () => {
+test('heroSuggestions: every suggestion is a place Fujin already knows', () => {
   const known = new Set([
     ...discoveryDestinations().map((d) => d.destination),
     ...GLOBAL_DESTINATIONS.map((d) => d.name),

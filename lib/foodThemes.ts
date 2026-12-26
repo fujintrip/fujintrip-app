@@ -3,7 +3,7 @@
 // The per-day food line already headlines the day cards; this is
 // the Discover half — theme cards that seed the chat food-first.
 //
-// Every theme is one of FujinTrip's own packages (lib/packages.ts):
+// Every theme is one of Fujin's own packages (lib/packages.ts):
 // route, nights, photo (verified pool via the package) and the
 // per-traveler planning estimate all come from the package, never
 // invented here. No restaurant, dish price, rating or review is

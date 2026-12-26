@@ -37,7 +37,7 @@ import {
  *
  * Stripe merchant checkout landed Nov 20, 2026 (TEST MODE ONLY):
  * the traveler pays ON fujintrip.com via Stripe PaymentIntents +
- * Elements — never on a supplier page. FujinTrip collects payment
+ * Elements — never on a supplier page. Fujin collects payment
  * and settles with the provider after booking (merchant rule, Nov 16).
  *
  * Flow (per the flight-booking checkout reference):
@@ -131,7 +131,7 @@ export async function GET() {
       note: 'Flat fee per flight order, shown separately at checkout — never hidden in the fare. Bags/seats pass through at cost.',
     },
     planPdf: planPdfPrice(false),
-    planPdfRule: 'Plan PDF is FREE when the trip is booked with FujinTrip, $1 when it is not. The $1 case charges via Stripe test mode (PaymentIntent on this page) when a test key is configured; without a key it returns stripe_not_configured and nothing is charged.',
+    planPdfRule: 'Plan PDF is FREE when the trip is booked with Fujin, $1 when it is not. The $1 case charges via Stripe test mode (PaymentIntent on this page) when a test key is configured; without a key it returns stripe_not_configured and nothing is charged.',
     suppliers: {
       total: SUPPLIERS.length,
       live: byState('live'),
@@ -280,7 +280,7 @@ export async function POST(req: NextRequest) {
     const intent = await createPaymentIntent({
       amountCents: toCents(breakdown.total),
       currency: breakdown.currency,
-      description: `FujinTrip flight${origin && destination ? ` — ${origin} → ${destination}` : ''} (test mode)`,
+      description: `Fujin flight${origin && destination ? ` — ${origin} → ${destination}` : ''} (test mode)`,
       metadata: {
         kind: 'flight',
         offerId,
@@ -302,7 +302,7 @@ export async function POST(req: NextRequest) {
       kind: 'flight',
       items: [
         { label: 'Airfare', amount: breakdown.fare, currency: breakdown.currency },
-        { label: 'FujinTrip service fee', amount: breakdown.serviceFee, currency: breakdown.currency },
+        { label: 'Fujin service fee', amount: breakdown.serviceFee, currency: breakdown.currency },
         ...breakdown.extras.map((e) => ({ label: e.label, amount: e.amount, currency: breakdown.currency })),
       ],
       fare: breakdown.fare,
@@ -439,7 +439,7 @@ export async function POST(req: NextRequest) {
           testBooking: true,
           orderId: order.id,
           error: 'booking_failed',
-          message: `The test payment was confirmed but the Duffel test order failed: ${failed.label} The payment is a test payment (no real money moved) — the FujinTrip team follows up; do not retry the payment.`,
+          message: `The test payment was confirmed but the Duffel test order failed: ${failed.label} The payment is a test payment (no real money moved) — the Fujin team follows up; do not retry the payment.`,
           label: failed.label,
         },
         { status: 502 }
@@ -464,7 +464,7 @@ export async function POST(req: NextRequest) {
       serviceFee: order.serviceFee,
       total: order.total,
       totalCurrency: order.currency,
-      label: 'TEST booking created in Duffel test mode — no real ticket, no real charge. The test payment was confirmed on fujintrip.com; the fare went to Duffel and the service fee to FujinTrip. Do not present this as a real booking.',
+      label: 'TEST booking created in Duffel test mode — no real ticket, no real charge. The test payment was confirmed on fujintrip.com; the fare went to Duffel and the service fee to Fujin. Do not present this as a real booking.',
       note: 'Test booking only. A real booking needs Duffel live mode + live Stripe keys.',
     });
   }

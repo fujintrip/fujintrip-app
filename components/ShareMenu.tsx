@@ -98,7 +98,7 @@ export default function ShareMenu({
             Telegram
           </a>
           <p className="plan-note" style={{ marginTop: 8 }}>
-            You post it on the network you choose — FujinTrip never posts for you.
+            You post it on the network you choose — Fujin never posts for you.
           </p>
           {msg && <p className="plan-note">{msg}</p>}
         </div>

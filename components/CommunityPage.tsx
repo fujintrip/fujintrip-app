@@ -2,7 +2,7 @@
 // home of travelers' posts. The feed is the existing ReelsFeed
 // (same posts, same moderation, same empty state — nothing is seeded
 // here, and nothing is pulled in from Instagram, Facebook or X: only
-// content travelers post from FujinTrip itself).
+// content travelers post from Fujin itself).
 //
 // The composer opens with the traveler's own My Trips (localStorage,
 // same as the homepage) so a post can be attached to a trip they
@@ -59,7 +59,7 @@ export default function CommunityPage() {
       )}
       <div className="box" style={{ marginBottom: 16 }}>
         <p className="plan-muted" style={{ margin: 0 }}>
-          Posts here are from travelers who posted from FujinTrip — nothing is pulled in from Instagram, Facebook or X, and nothing is
+          Posts here are from travelers who posted from Fujin — nothing is pulled in from Instagram, Facebook or X, and nothing is
           invented. Moderation is a keyword filter, not an AI model — flagged posts go to a human review queue. A &ldquo;Verified
           trip&rdquo; badge means the post is attached to a booked trip in My Trips on the poster&apos;s device; server verification arrives
           with accounts. Posts live on this server for now and do not survive a redeploy.

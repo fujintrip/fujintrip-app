@@ -17,7 +17,7 @@ import {
 /**
  * Plan PDF download — the $1 rule (firm, Nov 10, 2026).
  * Downloading the full plan PDF costs $1 when the traveler has NOT booked
- * with FujinTrip; it is FREE when they booked with us.
+ * with Fujin; it is FREE when they booked with us.
  *
  * POST { destination, travelers, booked } →
  *   { decision: 'free' | 'pay_1' | 'paid', priceCents,
@@ -152,7 +152,7 @@ export async function POST(req: NextRequest) {
   const intent = await createPaymentIntent({
     amountCents: PRICE_CENTS,
     currency: 'USD',
-    description: `FujinTrip plan PDF — ${destination} (test mode)`,
+    description: `Fujin plan PDF — ${destination} (test mode)`,
     metadata: { kind: 'plan_pdf', destination, travelers: String(travelers) },
     idempotencyKey: `fujin-pdf-${destination.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${travelers}`,
   });

@@ -16,7 +16,7 @@
 // - No token, timeout, API error, or empty cache → available:false with
 //   a label that says why. Never an invented price, never a stale price
 //   shown without its check date.
-// - The FujinTrip column is untouched (planner totals; Duffel test fares
+// - The Fujin column is untouched (planner totals; Duffel test fares
 //   stay in the chat). These fares cover FLIGHTS only — hotels, cars and
 //   activities have no competitor feed yet, and the UI says so.
 // - The token never leaves the server; the response carries prices,
@@ -188,7 +188,7 @@ export async function fetchCompetitorFares(opts: {
       destIata,
       available: false,
       checkedAt: checked,
-      label: `No cached Aviasales fare was found for ${originIata} → ${destIata} on ${departDate}–${returnDate} (checked ${checked}). Nothing invented — the FujinTrip column still stands on its own.`,
+      label: `No cached Aviasales fare was found for ${originIata} → ${destIata} on ${departDate}–${returnDate} (checked ${checked}). Nothing invented — the Fujin column still stands on its own.`,
       reason: 'no-cached-fare',
     };
   } else {

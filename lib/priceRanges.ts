@@ -1,7 +1,7 @@
 // Price ranges for estimates — Rome2rio lesson #2 (Dec 9, 2026).
 //
 // Rome2rio shows estimate prices as ranges (£150–250), never a
-// fake-exact single number. FujinTrip adopts that for planning
+// fake-exact single number. Fujin adopts that for planning
 // estimates only: a stated, consistent ±15% band around the point
 // estimate, rounded to the nearest $5 ($1 under $100). The point
 // estimate itself is unchanged and stays inside the band — it is

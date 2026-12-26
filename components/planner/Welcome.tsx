@@ -22,7 +22,7 @@ const HOW = [
 const WHY = [
   ['Three prices, side by side', 'Cheapest, Best value and Premium for every step, with what the extra money buys.'],
   ['Live or estimate, always said', 'A price is marked live only when a supplier just returned it.'],
-  ['Free to plan', 'No FujinTrip fees and no subscription. Some booking links earn us a commission, at no cost to you.'],
+  ['Free to plan', 'No Fujin fees and no subscription. Some booking links earn us a commission, at no cost to you.'],
 ];
 
 export function Welcome({
@@ -101,8 +101,8 @@ export function Welcome({
             ))}
           </ol>
         </div>
-        <div role="region" aria-label="Why FujinTrip">
-          <h2>Why FujinTrip</h2>
+        <div role="region" aria-label="Why Fujin">
+          <h2>Why Fujin</h2>
           <ul className={s.whyList}>
             {WHY.map(([t, d]) => (
               <li key={t}>
@@ -113,7 +113,7 @@ export function Welcome({
           </ul>
         </div>
         <footer className={s.foot}>
-          <nav aria-label="More from FujinTrip">
+          <nav aria-label="More from Fujin">
             <Link href="/search">Explore</Link>
             {BOOK_MENU.map((m) => (
               <Link key={m.href} href={m.href}>
@@ -124,7 +124,7 @@ export function Welcome({
             <Link href="/about">About</Link>
             <Link href="/privacy">Privacy</Link>
           </nav>
-          <p>FujinTrip may earn a commission when you book through partner links. It costs you nothing extra.</p>
+          <p>Fujin may earn a commission when you book through partner links. It costs you nothing extra.</p>
           <p>
             Art: <i>Wind God (Fūjin)</i> by Ogata Kōrin, c.1700 · public domain
           </p>

@@ -195,7 +195,7 @@ export function perTravelerPrice(total: number, travelers: number): number {
 // figure always, even for one traveler (a 1-traveler card used to
 // render no line at all, and a 1-traveler Duffel card showed only
 // the fee), plus the service fee where one applies (Duffel/Stripe
-// checkout only — Ignav/LetsFG never carry a FujinTrip fee, so
+// checkout only — Ignav/LetsFG never carry a Fujin fee, so
 // their line is the per-traveler figure alone). The fee is never
 // hidden and never folded into the total.
 export function flightBreakdownParts(total: number, travelers: number, fee?: number): string[] {
@@ -585,7 +585,7 @@ export function duffelFareQualifier(mode: DuffelMode | string | undefined): stri
 // promises a booking — checkout is not built yet.
 export function duffelFareNote(mode: DuffelMode | string | undefined): string {
   return mode === 'live'
-    ? 'Live Duffel fare — fetched from Duffel, a real-time price. Booking through FujinTrip opens once checkout is ready.'
+    ? 'Live Duffel fare — fetched from Duffel, a real-time price. Booking through Fujin opens once checkout is ready.'
     : 'Duffel test fare — fetched from Duffel, not a live quote and not bookable yet. Real bookable fares need Duffel live mode.';
 }
 

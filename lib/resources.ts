@@ -87,7 +87,7 @@ export function buildResources(input: {
   destinationPhoto: string | null;
   // Public affiliate configuration (connect-sources, Dec 9, 2026).
   // Default empty = no accounts yet: every new link is plain and
-  // its disclosure says FujinTrip earns nothing.
+  // its disclosure says Fujin earns nothing.
   affiliates?: AffiliateConfig;
 }): TripResource[] {
   const { plan, tripCard, totals } = input;
@@ -132,7 +132,7 @@ export function buildResources(input: {
     subtitle:
       totals.serviceFee > 0
         ? `Fares $${totals.flightTotal.toLocaleString()} + $${totals.serviceFee.toLocaleString()} service fee, all-in`
-        : 'All-in, $0 FujinTrip service fee — you book on the provider’s site',
+        : 'All-in, $0 Fujin service fee — you book on the provider’s site',
     photo: input.destinationPhoto,
     price: totals.flightTotal + totals.serviceFee,
     chip: input.flightChip,

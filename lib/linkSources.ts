@@ -301,7 +301,7 @@ export const LINK_SOURCES: LinkSource[] = [
   {
     id: 'openmeteo', name: 'Open-Meteo', category: 'experience', status: 'live',
     role: 'Weather forecast for trip dates (16 days ahead)', env: [], keyEnv: 'OPEN_METEO_API_KEY', via: 'open-meteo.com/en/pricing (commercial plan)',
-    note: 'Free API is non-commercial only (their terms) — FujinTrip earns commission, so a paid key is needed. CC BY 4.0, attribution "Weather data by Open-Meteo.com".',
+    note: 'Free API is non-commercial only (their terms) — Fujin earns commission, so a paid key is needed. CC BY 4.0, attribution "Weather data by Open-Meteo.com".',
   },
   {
     id: 'ticketmaster', name: 'Ticketmaster Discovery', category: 'experience', status: 'live',

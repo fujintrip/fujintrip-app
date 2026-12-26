@@ -140,7 +140,7 @@ export type FixedPartner = keyof typeof FIXED_PARTNERS;
 export const EXPEDIA_CJ_TABS = ['hotels', 'cars', 'tours', 'packages'] as const;
 
 export function partnerDisclosure(name: string): string {
-  return `You book and pay on ${name}. FujinTrip may earn a commission if you book through this link — it costs you nothing extra.`;
+  return `You book and pay on ${name}. Fujin may earn a commission if you book through this link — it costs you nothing extra.`;
 }
 
 export type PartnerCard = {

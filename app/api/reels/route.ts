@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
   if (!checked.ok) return NextResponse.json({ message: checked.error }, { status: 400 });
   const destination = checked.value.destination;
   if (!CITY_INFO[destination] && !routeKeyForDestination(destination)) {
-    return NextResponse.json({ message: `“${destination}” is not a destination FujinTrip knows — pick one from your trip.` }, { status: 400 });
+    return NextResponse.json({ message: `“${destination}” is not a destination Fujin knows — pick one from your trip.` }, { status: 400 });
   }
   const moderation = moderateCaption(checked.value.caption, checked.value.author);
   const post: ReelPost = {

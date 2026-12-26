@@ -1,7 +1,7 @@
 // Route pages for SEO — Rome2rio lesson #4 (Dec 9, 2026).
 //
 // Rome2rio wins search with an indexable page per A→B pair ("Paris
-// to London — 11 ways to travel") plus a per-route FAQ. FujinTrip
+// to London — 11 ways to travel") plus a per-route FAQ. Fujin
 // adopts the shape, but only for pairs the repo actually holds data
 // for: the between-cities legs of the 17 planner routes (38 legs,
 // both directions = 76 pages). No page is generated for a pair with
@@ -226,7 +226,7 @@ function faqFor(seed: LegSeed, from: string, to: string, distanceKm: number | nu
   faq.push(
     {
       q: `How do I book ${from} to ${to} tickets?`,
-      a: `You book and pay on the provider's site — for trains, buses and ferries the links on this page go to Omio, and FujinTrip earns nothing on them. Or open Fujin AI: it builds the whole ${seed.destination} trip (${seed.routeLine}) with this leg inside one all-in total and live prices checked before you book.`,
+      a: `You book and pay on the provider's site — for trains, buses and ferries the links on this page go to Omio, and Fujin earns nothing on them. Or open Fujin AI: it builds the whole ${seed.destination} trip (${seed.routeLine}) with this leg inside one all-in total and live prices checked before you book.`,
     },
     {
       q: `What does the full ${seed.destination} trip cost?`,
@@ -276,7 +276,7 @@ function pageFor(seed: LegSeed, reverse: boolean, all: LegSeed[]): RoutePage {
     reverseSlug: routeSlug(to, from),
     related,
     faq: faqFor(seed, from, to, distanceKm),
-    title: `${from} to ${to}: ways to travel by ${modeWords} | FujinTrip`,
+    title: `Fujin — ${from} to ${to}: ways to travel by ${modeWords}`,
     description:
       `${seed.ways.length} way${seed.ways.length > 1 ? 's' : ''} to get from ${from} to ${to}` +
       (distanceKm ? ` (about ${distanceKm.toLocaleString()} km)` : '') +

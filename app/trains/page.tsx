@@ -11,7 +11,7 @@ import { commissionDisclosure, linkCarriesTracking } from '../../lib/bookLinks';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Trains: plan rail between cities | FujinTrip',
+  title: 'Fujin — Trains: plan rail between cities',
   description: 'Plan train trips between cities with Fujin AI: the real train for each leg, its journey time, and where to book it.',
   alternates: { canonical: '/trains' },
 };

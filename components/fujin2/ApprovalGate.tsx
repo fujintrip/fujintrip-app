@@ -74,7 +74,7 @@ export default function ApprovalGate({
       <p>
         {flightSource
           ? commissionDisclosure(flightSource)
-          : 'You book and pay each provider on their own site — FujinTrip never takes your payment for these links.'}
+          : 'You book and pay each provider on their own site — Fujin never takes your payment for these links.'}
       </p>
     </div>
   );

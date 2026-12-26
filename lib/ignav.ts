@@ -25,7 +25,7 @@
 // approximate — the FAQ says to phrase them "from $X" and confirm
 // at booking, so the panel does. Booking links open the airline's
 // or OTA's own site — the traveler books and pays there, never on
-// FujinTrip, and no commission is claimed.
+// Fujin, and no commission is claimed.
 import { publicReason } from './publicReason';
 import {
   cabinClassFor,

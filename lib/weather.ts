@@ -2,7 +2,7 @@
 //
 // Open-Meteo's FREE API is non-commercial only (their terms, read Dec 16,
 // 2026: "You may only use the free API services for non-commercial
-// purposes"; sites with subscriptions or ads are commercial). FujinTrip
+// purposes"; sites with subscriptions or ads are commercial). Fujin
 // earns commission, so this runs only with a commercial key:
 // OPEN_METEO_API_KEY → https://customer-api.open-meteo.com (host from
 // their pricing page) with &apikey=. No key → no weather, never faked.

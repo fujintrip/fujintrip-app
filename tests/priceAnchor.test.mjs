@@ -246,7 +246,7 @@ test('buildTripCard with an Ignav anchor: the headline fare is the live round tr
   // round-trip total, and no renderer may show "$0 back".
   assert.equal(card.flight.back.price, 0);
   assert.equal(card.flight.back.priceLabel, 'included in the round-trip total');
-  // Referral fare: no FujinTrip service fee. Prague is a single-city
+  // Referral fare: no Fujin service fee. Prague is a single-city
   // trip, so there is no between-cities slice — the flight total is
   // the round-trip fare alone.
   assert.equal(card.flight.serviceFee, 0);

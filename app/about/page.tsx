@@ -3,8 +3,8 @@ import SiteFooter from '../../components/site/SiteFooter';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'About — FujinTrip',
-  description: 'What FujinTrip is: a one-stop travel platform for flights, stays, cars, tours, cruises, buses and taxis, with an AI planner.',
+  title: 'Fujin — About',
+  description: 'What Fujin is: a one-stop travel platform for flights, stays, cars, tours, cruises, buses and taxis, with an AI planner.',
 };
 
 export default function About() {
@@ -13,9 +13,9 @@ export default function About() {
       <SiteTop />
       <main className="wrap">
         <section>
-          <h1>About FujinTrip</h1>
+          <h1>About Fujin</h1>
           <p className="sub">Named for Fujin, Japan&rsquo;s wind god — ride the wind, pay less.</p>
-          <p>FujinTrip is a one-stop travel platform: flights, stays, car rental, attractions, cruises, buses and taxis in one place, with an AI assistant that gathers them into a full day-by-day travel plan.</p>
+          <p>Fujin is a one-stop travel platform: flights, stays, car rental, attractions, cruises, buses and taxis in one place, with an AI assistant that gathers them into a full day-by-day travel plan.</p>
           <p>The idea is simple. A traveler should be able to plan a trip, book it, and follow the plan on the trip — without juggling seven websites and without hidden fees. Prices marked as planning estimates are estimates from our planner; live fares are labeled with their source and when they were checked.</p>
           <p>Our standard is quality plus affordable prices, even if that means less profit. No hidden margin on fares — the airline fare is passed through at cost, and our service fee is shown separately at checkout, so you always see fare plus fee before you pay.</p>
           <p>The artwork on the site is Ogata Korin&rsquo;s Wind God, c.1700 (public domain).</p>

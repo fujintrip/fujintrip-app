@@ -2,7 +2,7 @@
 // (modern-map build, Nov 13 2026). Vector map, no API key: the light
 // "liberty" and dark styles, switched at runtime with setStyle when
 // the theme toggles. A world map with a price bubble on every
-// destination FujinTrip can plan — the Google Flights Explore
+// destination Fujin can plan — the Google Flights Explore
 // pattern, seeded with the planner's prices. Tapping a bubble selects
 // that trip; the essentials live in the panel beside the map (and in
 // the chip list below it, for keyboard users and small screens). The

@@ -1,5 +1,5 @@
 // Discover / remix cards — Layla Phase 1 (Dec 1, 2026). "Start from a
-// trip" in the S0 canvas: FujinTrip's own ready-made packages only
+// trip" in the S0 canvas: Fujin's own ready-made packages only
 // (featuredPackages — never invented trips). A tap seeds the chat with
 // that route via onSelect, and the chat builds the plan around it.
 //

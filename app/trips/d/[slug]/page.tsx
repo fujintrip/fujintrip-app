@@ -26,9 +26,9 @@ async function load(slug: string) {
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const data = await load(params.slug);
-  if (!data) return { title: 'Destination not found | FujinTrip' };
+  if (!data) return { title: 'Fujin — Destination not found' };
   const { dest, cards } = data;
-  const title = `${dest.city} itineraries: ${cards.length} day-by-day trip plan${cards.length === 1 ? '' : 's'} | FujinTrip`;
+  const title = `Fujin — ${dest.city} itineraries: ${cards.length} day-by-day trip plan${cards.length === 1 ? '' : 's'}`;
   const description = `Free ${dest.city}${dest.country ? `, ${dest.country}` : ''} itineraries travelers planned and shared — with prices for three budgets and honest post-trip reviews. Reuse any plan free.`;
   const url = `${SITE_URL}/trips/d/${dest.slug}`;
   return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, type: 'website' } };

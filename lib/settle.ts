@@ -1,9 +1,9 @@
 // Per-person + total and settle-up (competitor learning round 2 #8).
 //
-// Two separate jobs, one rule: NO money moves here. FujinTrip records
+// Two separate jobs, one rule: NO money moves here. Fujin records
 // who paid what and simplifies who owes whom — the travelers settle up
 // between themselves, in cash or on their own apps. Nothing is charged,
-// transferred or held by FujinTrip.
+// transferred or held by Fujin.
 //
 // Amounts are worked in whole cents internally so a split never loses
 // a cent: each expense's shares add up to its amount exactly (the

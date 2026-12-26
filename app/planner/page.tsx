@@ -3,7 +3,7 @@ import Planner from '../../components/planner/Planner';
 import { allPackages } from '../../lib/packages';
 
 export const metadata: Metadata = {
-  title: 'Fujin AI trip planner | FujinTrip',
+  title: 'Fujin — AI trip planner',
   description:
     'Tell Fujin AI where you want to go. Get a day-by-day plan with a map, live flight and hotel prices, and Cheapest / Best value / Premium options, then refine it in chat.',
   alternates: { canonical: '/planner' },

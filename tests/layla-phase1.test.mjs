@@ -146,7 +146,7 @@ test('firstVideoPost: the seed pool has no video, so the welcome slot stays empt
   assert.equal(firstVideoPost([]), null);
 });
 
-// --- Item 1: Discover cards come from FujinTrip's own packages, prices match the planner. ---
+// --- Item 1: Discover cards come from Fujin's own packages, prices match the planner. ---
 
 test('discover: six featured packages, each card price is the planner Best value total — never invented', () => {
   const featured = featuredPackages();

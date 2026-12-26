@@ -69,7 +69,7 @@ test('saved detail line: source, kind, totals and checked date — nothing inven
 test('saved labels carry the price kind, so a saved test fare never reads as a deal', () => {
   assert.ok(savedLabel(validFare).includes('New York → London'));
   assert.ok(savedLabel(validFare).includes('Live fare'));
-  const estimate = { ...validFare, kind: 'trip', priceKind: 'estimate', source: 'FujinTrip planner' };
+  const estimate = { ...validFare, kind: 'trip', priceKind: 'estimate', source: 'Fujin planner' };
   assert.ok(savedLabel(estimate).includes('Planning estimate'));
   assert.ok(savedLabel(estimate).includes('per traveler'));
 });

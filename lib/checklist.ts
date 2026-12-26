@@ -5,7 +5,7 @@
  * a passport closer to expiring than I realized").
  *
  * The checklist is GENERATED from the actual trip — not a generic
- * template the traveler types into. It reads the facts FujinTrip
+ * template the traveler types into. It reads the facts Fujin
  * already holds: the passport check (lib/passport.ts), the visa panel
  * (lib/visa.ts), the typical weather (lib/tripCard.ts), the kids' ages
  * and the day titles. Every item carries its source or a "check before
@@ -161,8 +161,8 @@ export function buildChecklist(input: {
       category: 'documents',
       label: 'Check your passport expiry',
       detail: required > 0
-        ? `This trip needs your passport valid at least ${required} months beyond your return on ${fmtDue(new Date(card.endDate))} — add your expiry month/year in the Visa & entry panel and FujinTrip checks it.`
-        : `Add your passport expiry month/year in the Visa & entry panel and FujinTrip checks it against every country on this trip.`,
+        ? `This trip needs your passport valid at least ${required} months beyond your return on ${fmtDue(new Date(card.endDate))} — add your expiry month/year in the Visa & entry panel and Fujin checks it.`
+        : `Add your passport expiry month/year in the Visa & entry panel and Fujin checks it against every country on this trip.`,
     });
   }
   for (const info of input.visaInfos ?? []) {

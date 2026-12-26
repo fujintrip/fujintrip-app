@@ -1,5 +1,5 @@
 // "Where to go" discovery map (design report #15, Nov 11, 2026): the
-// destinations FujinTrip already knows, as map pins with a price bubble.
+// destinations Fujin already knows, as map pins with a price bubble.
 // A pin is a TRIP the planner can build — one of the planner's routes, or
 // a single place with a real planner base price (Bali, St. George,
 // Tacoma, Hilo). A lone city is not a trip, so it gets no pin and no

@@ -24,13 +24,13 @@ test('shareUrlFor: origin joins cleanly, with or without a trailing slash', () =
 });
 
 test('shareTextFor: the text names what is shared, never invents a price', () => {
-  assert.equal(shareTextFor('reel', 'Kyoto'), 'Kyoto — a trip shared on FujinTrip');
-  assert.equal(shareTextFor('plan', 'Central Europe trip'), 'Central Europe trip — planned with FujinTrip');
+  assert.equal(shareTextFor('reel', 'Kyoto'), 'Kyoto — a trip shared on Fujin');
+  assert.equal(shareTextFor('plan', 'Central Europe trip'), 'Central Europe trip — planned with Fujin');
   assert.equal(
     shareTextFor('package', 'Kyoto', 'from $1,950 per traveler · planning estimate'),
-    'Kyoto — a ready-made FujinTrip package · from $1,950 per traveler · planning estimate'
+    'Kyoto — a ready-made Fujin package · from $1,950 per traveler · planning estimate'
   );
-  assert.equal(shareTextFor('destination', 'Bali'), 'Bali — plan a trip on FujinTrip');
+  assert.equal(shareTextFor('destination', 'Bali'), 'Bali — plan a trip on Fujin');
 });
 
 test('shareTargets: X, Facebook, WhatsApp and Telegram links encode text and URL', () => {

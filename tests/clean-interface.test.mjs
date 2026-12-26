@@ -110,7 +110,7 @@ test('depth panels are fold-outs, closed until opened: local guide, traveler exp
   assert.match(planner, /<LocalGuide trip=\{trip\}/);
   assert.match(src('../components/planner/TripExtras.tsx'), /<details className=\{s\.guide\}/);
   assert.ok(!/title="(Traveler experience|Reviews)"[^>]*\bopen\b/.test(planner), 'depth folds have no open prop');
-  assert.match(planner, /No FujinTrip traveler has reviewed a trip like this yet/, 'honest empty state, no invented reviews');
+  assert.match(planner, /No Fujin traveler has reviewed a trip like this yet/, 'honest empty state, no invented reviews');
 });
 
 // ---- artwork ------------------------------------------------------------------

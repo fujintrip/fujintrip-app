@@ -34,8 +34,8 @@
 // invented fare. Prices are party totals (`price_total` when the API
 // gives it, else per-passenger `price` × seats). Booking happens on
 // letsfg.co via the offer's `booking_url` and the traveler's own
-// Revolut method — FujinTrip never takes payment for a LetsFG fare
-// and never presents one as bookable on FujinTrip.
+// Revolut method — Fujin never takes payment for a LetsFG fare
+// and never presents one as bookable on Fujin.
 import { publicReason } from './publicReason';
 import {
   cabinClassFor,

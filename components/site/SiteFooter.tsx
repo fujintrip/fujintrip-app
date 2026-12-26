@@ -8,10 +8,10 @@ export default function SiteFooter({ children }: { children?: ReactNode }) {
   return (
     <footer className="site-footer">
       <div className="wrap">
-        <a href="/" className="site-footer-logo" aria-label="FujinTrip home">
+        <a href="/" className="site-footer-logo" aria-label="Fujin home">
           <span className="site-footer-mark">風</span>
           <span>
-            Fujin<b>Trip</b>
+            Fujin
           </span>
         </a>
         <div className="footer-cols">
@@ -94,11 +94,11 @@ export default function SiteFooter({ children }: { children?: ReactNode }) {
         </div>
         {children}
         <p>
-          <strong>FujinTrip</strong> — Ride the wind. Pay less. Travel globally, act locally.
+          <strong>Fujin</strong> — Ride the wind. Pay less. Travel globally, act locally.
         </p>
-        <p>You book and pay on each partner&apos;s site. FujinTrip may earn a commission on partner links; it costs you nothing extra. Prices are planning estimates unless marked live.</p>
+        <p>You book and pay on each partner&apos;s site. Fujin may earn a commission on partner links; it costs you nothing extra. Prices are planning estimates unless marked live.</p>
         <p>Fujin artwork: Ogata Korin, Wind God, c.1700 (public domain). Photo credits are on each photo (Wikimedia Commons / Unsplash).</p>
-        <p className="site-footer-legal">© 2026 FujinTrip. All rights reserved. FujinTrip is not a travel agent of record: you book with each partner.</p>
+        <p className="site-footer-legal">© 2026 Fujin. All rights reserved. Fujin is operated by Car Source LLC. Fujin is not a travel agent of record: you book with each partner.</p>
       </div>
     </footer>
   );

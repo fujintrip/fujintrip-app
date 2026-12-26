@@ -70,7 +70,7 @@ export default function ReelComposer({
   onClose?: () => void;
 }) {
   const draft = useRef<Draft>(readDraft());
-  const bookedTrips = trips.filter((t) => t.status === 'Booked with FujinTrip' && t.destination);
+  const bookedTrips = trips.filter((t) => t.status === 'Booked with Fujin' && t.destination);
   const [author, setAuthor] = useState(draft.current.author ?? '');
   const [tripId, setTripId] = useState(draft.current.tripId ?? '');
   const [destination, setDestination] = useState(draft.current.destination ?? prefillDestination ?? '');
@@ -288,7 +288,7 @@ export default function ReelComposer({
           <span style={{ fontSize: 13 }}>
             {m.kind === 'video' ? '🎬' : '🖼️'} {m.alt}
             {m.durationSec ? ` · ${Math.round(m.durationSec)}s` : ''}
-            {m.storage === 'local-dev' ? ' · stored on this server for now' : ' · stored in FujinTrip media storage'}
+            {m.storage === 'local-dev' ? ' · stored on this server for now' : ' · stored in Fujin media storage'}
           </span>
           <input
             aria-label={`Alt text for ${m.alt}`}
@@ -321,12 +321,12 @@ export default function ReelComposer({
           </select>
           <p className="plan-note">
             {verified
-              ? `✓ Verified trip — this post is attached to a booked FujinTrip trip and earns the badge.`
+              ? `✓ Verified trip — this post is attached to a booked Fujin trip and earns the badge.`
               : 'Pick a booked trip to earn the “Verified trip” badge. Without one, your post still appears — just without the badge, and never on the trip-card strip.'}
           </p>
         </>
       ) : (
-        <p className="plan-note">No booked trip in My Trips yet — your post appears without the “Verified trip” badge. Book a trip with FujinTrip and the badge comes with it.</p>
+        <p className="plan-note">No booked trip in My Trips yet — your post appears without the “Verified trip” badge. Book a trip with Fujin and the badge comes with it.</p>
       )}
       <div className="row" style={{ marginTop: 8 }}>
         <select value={destination} onChange={(e) => setDestination(e.target.value)} aria-label="Destination">

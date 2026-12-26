@@ -293,7 +293,7 @@ test('PDF: the traveler’s choices with prices and Book links, the all-in total
   const photo = { jpeg: JPEG, caption: 'Lisbon', credit: 'Someone · CC BY-SA 4.0 · Wikimedia Commons', creditUrl: 'https://commons.wikimedia.org/wiki/File:L.jpg' };
   const bytes = planToPdf(trip, LIVE_CONFIG, { cover: photo, photos: { 'Belém Tower': photo } });
   const txt = Buffer.from(bytes).toString('latin1');
-  for (const s of ['(The verdict)', '($652 all-in for', 'live prices \\($612\\), the rest FujinTrip estimates \\($40\\)', '(Budget breakdown)', 'TAP nonstop', '$612', 'Cached price from LetsFG, checked Dec 18', 'Book on LetsFG', 'arranging yourself: transfer', 'Photo: Lisbon']) {
+  for (const s of ['(The verdict)', '($652 all-in for', 'live prices \\($612\\), the rest Fujin estimates \\($40\\)', '(Budget breakdown)', 'TAP nonstop', '$612', 'Cached price from LetsFG, checked Dec 18', 'Book on LetsFG', 'arranging yourself: transfer', 'Photo: Lisbon']) {
     assert.ok(txt.includes(s), s);
   }
   assert.match(txt, /\/URI \(https:\/\/letsfg\.co\/b\/1\)/, 'the chosen fare is clickable in the PDF');

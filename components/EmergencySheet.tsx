@@ -151,7 +151,7 @@ export default function EmergencySheet({
           </button>
         </div>
         <p className="plan-note">
-          Get help fast — call, or alert your contact. This opens your phone&apos;s own calling and messaging apps. FujinTrip cannot call or message for you, and it
+          Get help fast — call, or alert your contact. This opens your phone&apos;s own calling and messaging apps. Fujin cannot call or message for you, and it
           cannot alert anyone while the app is closed.
         </p>
 
@@ -284,7 +284,7 @@ export default function EmergencySheet({
             </a>
           )}
         </div>
-        <p className="plan-note">Your number, saved on this device only — FujinTrip never looks it up for you.</p>
+        <p className="plan-note">Your number, saved on this device only — Fujin never looks it up for you.</p>
 
         <p className="plan-note" style={{ marginTop: 12 }}>
           Live SOS and automatic alerts need the mobile app and a backend behind it — that is still to come. What this button does is put the right number and

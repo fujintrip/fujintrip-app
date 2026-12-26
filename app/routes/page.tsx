@@ -8,9 +8,9 @@ import type { Metadata } from 'next';
 import { SITE_URL, allRoutePages } from '../../lib/routePages';
 
 export const metadata: Metadata = {
-  title: 'Ways to travel between cities | FujinTrip',
+  title: 'Fujin — Ways to travel between cities',
   description:
-    'Train, bus, ferry and flight legs from FujinTrip’s trip plans — planning-estimate price ranges, booking guidance, and a path into Fujin AI for live prices.',
+    'Train, bus, ferry and flight legs from Fujin’s trip plans — planning-estimate price ranges, booking guidance, and a path into Fujin AI for live prices.',
   alternates: { canonical: `${SITE_URL}/routes` },
 };
 

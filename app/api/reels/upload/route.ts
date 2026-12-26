@@ -13,7 +13,7 @@ import { clientIp, rateLimitOk, saveUploadFile } from '../../../../lib/serverSto
  *
  * Limits are enforced here too, not just in the composer: photos ≤10 MB,
  * video ≤100 MB, video ≤60 s. Where the bytes land:
- *  - Spaces is configured (SPACES_KEY set) → the FujinTrip media
+ *  - Spaces is configured (SPACES_KEY set) → the Fujin media
  *    bucket, public URL returned.
  *  - Not configured → this server's data/uploads (verified path in this
  *    environment), URL /api/reels/media/<id>, and the response says so.

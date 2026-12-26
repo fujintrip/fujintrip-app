@@ -13,10 +13,10 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: { id: string } }) {
   const poll = await (await getPollStore()).get(params.id);
-  if (!poll) return { title: 'Poll not found — FujinTrip' };
+  if (!poll) return { title: 'Fujin — Poll not found' };
   return {
-    title: `${poll.question} — FujinTrip group vote`,
-    description: `Vote on this FujinTrip plan${poll.context ? ` (${poll.context})` : ''} — no account needed.`,
+    title: `Fujin — Group vote: ${poll.question}`,
+    description: `Vote on this Fujin plan${poll.context ? ` (${poll.context})` : ''} — no account needed.`,
   };
 }
 

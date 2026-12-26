@@ -152,13 +152,13 @@ export function disruptionTemplate(opts: { status?: DisruptionStatus | null; far
       lines.push(`- ${r.labels.join(' · ')}: ${f.airline} $${f.price.toLocaleString()}${f.stops === 0 ? ', nonstop' : `, ${f.stops} stop${f.stops > 1 ? 's' : ''}`}${f.bags ? `, ${f.bags.toLowerCase()}` : ''} — ${r.why}.`);
     }
   } else {
-    lines.push('Your options: no live fares are available for this route right now — save a booking request in My Trips and the FujinTrip team will look into the next available flight.');
+    lines.push('Your options: no live fares are available for this route right now — save a booking request in My Trips and the Fujin team will look into the next available flight.');
   }
   lines.push(refundLine(routeKey, origin));
   // One next action.
   lines.push(
     ranked.length
-      ? 'Next: tell me which of these works for you and I will save it in My Trips as a booking request for the FujinTrip team.'
+      ? 'Next: tell me which of these works for you and I will save it in My Trips as a booking request for the Fujin team.'
       : 'Next: check the live status in the "Check my flight" box, then tell me what it says — I will look for the next available flight from there.'
   );
   return lines.join('\n');

@@ -349,7 +349,7 @@ function FareCard({
 // search never returns booking URLs — they come from a separate
 // Ignav lookup, one billable request, fetched only when the
 // traveler asks. The links open the airline's or OTA's own site;
-// the traveler books and pays there, never on FujinTrip, and no
+// the traveler books and pays there, never on Fujin, and no
 // commission is claimed.
 function IgnavBookingLinks({
   context,
@@ -413,7 +413,7 @@ function IgnavBookingLinks({
             ))}
           </ul>
           <p className="plan-muted">
-            Opens the provider&apos;s site — you book and pay there, not on FujinTrip. Prices can change.
+            Opens the provider&apos;s site — you book and pay there, not on Fujin. Prices can change.
           </p>
         </>
       )}
@@ -427,8 +427,8 @@ function IgnavBookingLinks({
 // would double-count the trip), and the booking options for the
 // whole itinerary below.
 // Per-card disclosure (owner, Dec 24–25 2026): live fare data only.
-const IGNAV_CARD_DISCLOSURE = 'Live fare data from Ignav. FujinTrip earns nothing on this fare.';
-const LETSFG_CARD_DISCLOSURE = 'Live fare from LetsFG. FujinTrip earns nothing on this fare.';
+const IGNAV_CARD_DISCLOSURE = 'Live fare data from Ignav. Fujin earns nothing on this fare.';
+const LETSFG_CARD_DISCLOSURE = 'Live fare from LetsFG. Fujin earns nothing on this fare.';
 
 function IgnavItineraryGroup({
   itinerary,
@@ -599,8 +599,8 @@ function HackerFareCard({
 // price hidden — but the booking action is a direct link-out, not a
 // lookup: every LetsFG offer carries its own booking_url to
 // letsfg.co, where the traveler books and pays with their own
-// Revolut method. FujinTrip never takes payment for a LetsFG fare
-// and never presents one as bookable on FujinTrip.
+// Revolut method. Fujin never takes payment for a LetsFG fare
+// and never presents one as bookable on Fujin.
 function LetsfgItineraryGroup({
   itinerary,
   travelers,
@@ -664,7 +664,7 @@ function LetsfgItineraryGroup({
               </li>
             </ul>
             <p className="plan-muted">
-              Opens letsfg.co — you book and pay there with your Revolut method, not on FujinTrip. Prices can change.
+              Opens letsfg.co — you book and pay there with your Revolut method, not on Fujin. Prices can change.
             </p>
           </div>
         ) : null}
@@ -917,7 +917,7 @@ function EverywhereResults({
     <div aria-label="Cheapest trips from your origin">
       <h3>Cheapest trips from {origin}</h3>
       <p className="plan-muted">
-        No destination picked — these are the cheapest trips FujinTrip&rsquo;s planner can build from {origin}, cheapest first.
+        No destination picked — these are the cheapest trips Fujin&rsquo;s planner can build from {origin}, cheapest first.
         Every price is a planning estimate from the planner, not a live fare: the planner&rsquo;s price does not change with your
         dates, and live fares will vary by date. Pick a destination to see live fares for it.
       </p>
@@ -932,7 +932,7 @@ function EverywhereResults({
                 key: tripSavedKey(t.destination, t.perTraveler),
                 kind: 'trip',
                 destination: t.destination,
-                source: 'FujinTrip planner',
+                source: 'Fujin planner',
                 priceKind: 'estimate',
                 total: t.total,
                 perTraveler: t.perTraveler,
@@ -1006,7 +1006,7 @@ function searchSummary(q: SearchQuery): string {
 // Flights results: live Duffel test fares for the searched trip
 // (POST /api/price-check — honest live:false + reason when there is
 // Deal veracity — "Is this deal real?" (weekly competitor learning,
-// Nov 29, 2026). The honest version only: FujinTrip keeps no
+// Nov 29, 2026). The honest version only: Fujin keeps no
 // 30-day price history, so a seller's crossed-out "was" price is
 // never verified against history. What the note CAN do is a
 // same-day comparison — the cached competitor fare against the
@@ -3041,8 +3041,8 @@ function CruiseResults({
           <h4 data-cruise-estimates="true">General planning estimates (not cruise prices)</h4>
           <p className="plan-muted" data-cruise-estimate-basis="true">
             {query.dest && hasOwnPlannerFigure(query.dest)
-              ? `FujinTrip’s planner figures for a ${query.dest} trip.`
-              : `FujinTrip’s general planner figures, used for any region without its own figure${query.dest ? ` — not specific to ${query.dest}` : ''}.`}{' '}
+              ? `Fujin’s planner figures for a ${query.dest} trip.`
+              : `Fujin’s general planner figures, used for any region without its own figure${query.dest ? ` — not specific to ${query.dest}` : ''}.`}{' '}
             They are not a cruise fare, line, ship or sailing.
           </p>
           <div className="result-cards">
@@ -4030,12 +4030,12 @@ export default function SearchResults({
         </span>
         <span className="results-bar-note">
           {isEverywhere
-            ? 'Planning estimates from FujinTrip\u2019s planner — not live fares. Live fares appear once you pick a destination.'
+            ? 'Planning estimates from Fujin\u2019s planner — not live fares. Live fares appear once you pick a destination.'
             : query.tab === 'flights'
-              ? 'Planning estimates from FujinTrip\u2019s planner, plus live fares from Ignav and LetsFG.'
+              ? 'Planning estimates from Fujin\u2019s planner, plus live fares from Ignav and LetsFG.'
               : query.tab === 'cars'
                 ? 'Rental sites to compare, plus the planner\u2019s estimates where it has them — not live prices.'
-                : 'Planning estimates from FujinTrip\u2019s planner — not live prices. Live prices aren’t shown here yet.'}{' '}
+                : 'Planning estimates from Fujin\u2019s planner — not live prices. Live prices aren’t shown here yet.'}{' '}
           <a href="/faq#pricing">How pricing works →</a>
         </span>
         <button type="button" className="ghost" onClick={onEditSearch}>

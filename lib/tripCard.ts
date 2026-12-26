@@ -515,7 +515,7 @@ export function buildTripCard(opts: {
     intercity: { price: intercityTotal, live: false },
     total: flightTotal,
     plannerFlight: best.flight,
-    // A referral fare (Ignav/LetsFG) has no FujinTrip service fee —
+    // A referral fare (Ignav/LetsFG) has no Fujin service fee —
     // the traveler books and pays on the seller's site. Duffel and
     // estimate legs keep the tiered fee exactly as before.
     serviceFee: anchoredPick && anchoredPick.source !== 'duffel' ? 0 : serviceFee(flightTotal),
@@ -635,11 +635,11 @@ export function buildTripCard(opts: {
   // The all-in flight line on the flight total the card shows — in
   // fallback mode that total is the planner flight leg, so this line is
   // byte-identical to before this round. A referral fare has no
-  // FujinTrip service fee, so its line says so instead of adding one
+  // Fujin service fee, so its line says so instead of adding one
   // (allInFlightLine would charge the tiered fee on the total).
   const flightAllIn =
     anchoredPick && anchoredPick.source !== 'duffel'
-      ? `Flight $${flightTotal.toLocaleString()} + service fee $0 (no FujinTrip fee — you book and pay on the provider's site) = $${flightTotal.toLocaleString()} all-in — that is the total you pay for the flights.`
+      ? `Flight $${flightTotal.toLocaleString()} + service fee $0 (no Fujin fee — you book and pay on the provider's site) = $${flightTotal.toLocaleString()} all-in — that is the total you pay for the flights.`
       : allInFlightLine(flightTotal);
   // The live-fare line for a flight leg: airline, price, what was
   // fetched and when — and the mode label, every time. A test fare
@@ -649,7 +649,7 @@ export function buildTripCard(opts: {
   const liveFareLine = (o: { airline: string; price: number; stops: number; duration: string }, from: string, to: string, date: string) => {
     const what = `${o.airline} $${o.price.toLocaleString()}${o.stops === 0 ? ' nonstop' : `, ${o.stops} stop${o.stops > 1 ? 's' : ''}`}${o.duration ? `, ${o.duration}` : ''}`;
     return flight.mode === 'live'
-      ? `Live Duffel fare — fetched for ${from} → ${to} on ${date}: ${what}. Real-time price from Duffel. Booking through FujinTrip opens once checkout is ready.`
+      ? `Live Duffel fare — fetched for ${from} → ${to} on ${date}: ${what}. Real-time price from Duffel. Booking through Fujin opens once checkout is ready.`
       : `Duffel test fare — fetched for ${from} → ${to} on ${date}: ${what}. Not a live quote and not bookable yet — real bookable fares need Duffel live mode.`;
   };
   // The offer behind each direction's leg: the anchored pick first,
@@ -671,7 +671,7 @@ export function buildTripCard(opts: {
     // commission; LetsFG commission is unverified, so no claim.
     const disclosure =
       source === 'ignav'
-        ? "Book on the provider's site — FujinTrip earns nothing on this link."
+        ? "Book on the provider's site — Fujin earns nothing on this link."
         : "Book on the provider's site.";
     if (anchoredPick?.itineraryPriced && direction === 'back') {
       return `Return included in the round-trip total above — ${o.airline}, ${checked}. ${disclosure}`;
@@ -952,7 +952,7 @@ export function mapStopsKey(stops: Array<{ city: string }>): string {
   return stops.map((s) => s.city).join(' → ');
 }
 
-// Price comparison for the trip card: FujinTrip vs booking each leg
+// Price comparison for the trip card: Fujin vs booking each leg
 // separately (the planner's comparison, single source of truth). A third
 // column — other sites' live prices — stays empty until a live fare feed
 // is connected; the card says so honestly instead of inventing a

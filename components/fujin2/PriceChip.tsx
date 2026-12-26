@@ -11,7 +11,7 @@ export type PricedLine = {
   amount: number; // party total in USD unless labelled otherwise
   currency: 'USD';
   priceKind: PriceKind;
-  source: 'Ignav' | 'LetsFG' | 'Duffel' | 'Hotelbeds' | 'FujinTrip planner' | 'Skyscanner';
+  source: 'Ignav' | 'LetsFG' | 'Duffel' | 'Hotelbeds' | 'Fujin planner' | 'Skyscanner';
   sourceLabel: string; // e.g. 'Ignav · live fare', 'Planning estimate'
   observedAt: string | null; // ISO, or null when never observed
   checkedLabel: string; // rendered text — see checkedText()

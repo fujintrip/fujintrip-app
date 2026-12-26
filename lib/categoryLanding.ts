@@ -8,7 +8,7 @@
 //
 // Referral-first (user, Nov 25 2026 — Google Flights / Skyscanner
 // model): the pages compare and the traveler books on the seller's
-// site; FujinTrip takes an affiliate percentage. No page promises
+// site; Fujin takes an affiliate percentage. No page promises
 // on-site booking. Flights already have live referral
 // fares (Ignav + LetsFG, labelled live with source + checked time);
 // every other category has no live supplier yet beyond Hotelbeds
@@ -59,18 +59,18 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     sub: 'Search once, compare live fares from different sellers — then book on the seller’s site. The fare you see is the seller’s fare: no hidden margin, no surprise fees.',
     heroPhoto: CITY_PHOTOS['New York'],
     heroAlt: 'New York skyline from Liberty Island',
-    metaTitle: 'Flights — compare live fares from many sellers | FujinTrip',
+    metaTitle: 'Fujin — Flights: compare live fares from many sellers',
     metaDescription:
-      'Compare live flight fares from Ignav and LetsFG side by side, then book on the seller’s site. All-in prices, no hidden fees — FujinTrip, ride the wind, pay less.',
+      'Compare live flight fares from Ignav and LetsFG side by side, then book on the seller’s site. All-in prices, no hidden fees — Fujin, ride the wind, pay less.',
     introTitle: 'Live fares, side by side',
     intro:
-      'FujinTrip works like Google Flights: we show fares from different sellers in one list, each labelled with its source and when it was checked. You pick a fare and book on the seller’s own site — FujinTrip never takes your payment.',
+      'Fujin works like Google Flights: we show fares from different sellers in one list, each labelled with its source and when it was checked. You pick a fare and book on the seller’s own site — Fujin never takes your payment.',
     liveNote:
       'Live fares from Ignav and LetsFG, checked just now — each labelled with its source and checked time.',
     steps: [
       { title: 'Search', text: 'Tell us where you’re flying from, where to, and when.' },
       { title: 'Compare', text: 'Live fares from Ignav and LetsFG in one list, cheapest first — each with its source and checked time.' },
-      { title: 'Book on the seller’s site', text: 'Pick a fare and finish booking where the seller sells it. FujinTrip takes an affiliate percentage — you pay the seller’s fare.' },
+      { title: 'Book on the seller’s site', text: 'Pick a fare and finish booking where the seller sells it. Fujin takes an affiliate percentage — you pay the seller’s fare.' },
     ],
     trust: [
       { title: 'All-in prices, no hidden fees', text: 'The fare you see is the fare — taxes included, no margin added on top.' },
@@ -87,9 +87,9 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     sub: 'Hotels and stays for every trip — plan with honest estimates while live hotel prices connect. Every price is labelled as what it is.',
     heroPhoto: photo('Santorini'),
     heroAlt: 'Santorini — white villages above the caldera',
-    metaTitle: 'Stays — hotels with honest planning estimates | FujinTrip',
+    metaTitle: 'Fujin — Stays: hotels with honest planning estimates',
     metaDescription:
-      'Hotels and stays for every trip, with Best value planning estimates per traveler while live hotel prices connect. All-in prices, no hidden fees — FujinTrip.',
+      'Hotels and stays for every trip, with Best value planning estimates per traveler while live hotel prices connect. All-in prices, no hidden fees — Fujin.',
     introTitle: 'Plan the stay, honestly',
     intro:
       'Live hotel prices aren’t shown here yet — the stay for each trip shows the planner’s Best value estimate, labelled a planning estimate, never a live quote. Hotelbeds sandbox data, where shown, is labelled test data.',
@@ -115,9 +115,9 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     sub: 'A car for the open road — plan with honest estimates while live car prices connect. Every price is labelled as what it is.',
     heroPhoto: photo('St. George'),
     heroAlt: 'St. George, Utah — red-rock desert road',
-    metaTitle: 'Car rental — plan with honest estimates | FujinTrip',
+    metaTitle: 'Fujin — Car rental: plan with honest estimates',
     metaDescription:
-      'Car rental for every trip, with Best value planning estimates per traveler while live car prices connect. All-in prices, no hidden fees — FujinTrip.',
+      'Car rental for every trip, with Best value planning estimates per traveler while live car prices connect. All-in prices, no hidden fees — Fujin.',
     introTitle: 'Plan the drive, honestly',
     intro:
       'Live car prices aren’t shown here yet — the car for each trip shows the planner’s Best value estimate, labelled a planning estimate, never a live quote.',
@@ -143,9 +143,9 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     sub: 'Tours, tickets and local experiences — plan with honest estimates while live attraction prices connect. Every price is labelled as what it is.',
     heroPhoto: photo('Kyoto'),
     heroAlt: 'Kyoto — temples and bamboo groves',
-    metaTitle: 'Attractions & activities — tours with honest estimates | FujinTrip',
+    metaTitle: 'Fujin — Attractions & activities: tours with honest estimates',
     metaDescription:
-      'Tours, tickets and local experiences for every trip, with Best value planning estimates per traveler while live attraction prices connect. FujinTrip.',
+      'Tours, tickets and local experiences for every trip, with Best value planning estimates per traveler while live attraction prices connect. Fujin.',
     introTitle: 'Plan what you’ll do, honestly',
     intro:
       'Live attraction prices aren’t shown here yet — the activities for each trip show the planner’s Best value estimate, labelled a planning estimate, never a live quote. Hotelbeds sandbox activities, where shown, are labelled test data.',
@@ -171,9 +171,9 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     sub: 'Ocean and river cruises — plan with honest estimates while live cruise prices connect. Every price is labelled as what it is.',
     heroPhoto: photo('Caribbean'),
     heroAlt: 'Caribbean — turquoise water and island hopping',
-    metaTitle: 'Cruises — plan with honest estimates | FujinTrip',
+    metaTitle: 'Fujin — Cruises: plan with honest estimates',
     metaDescription:
-      'Ocean and river cruises for every trip, with full-trip planning estimates per traveler while live cruise prices connect. All-in prices, no hidden fees — FujinTrip.',
+      'Ocean and river cruises for every trip, with full-trip planning estimates per traveler while live cruise prices connect. All-in prices, no hidden fees — Fujin.',
     introTitle: 'Plan the cruise, honestly',
     intro:
       'The planner does not break out a cruise leg yet, so the rows below are the full-trip planning estimates for each route — they are not cruise prices, and they say so. Live cruise prices aren’t shown here yet.',
@@ -199,9 +199,9 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     sub: 'Bus travel between cities — plan with honest estimates while live bus prices connect. Every price is labelled as what it is.',
     heroPhoto: CITY_PHOTOS['Lisbon'],
     heroAlt: 'Lisbon — Tram 28 climbing the old town',
-    metaTitle: 'Buses — plan with honest estimates | FujinTrip',
+    metaTitle: 'Fujin — Buses: plan with honest estimates',
     metaDescription:
-      'Bus travel between cities, with full-trip planning estimates per traveler while live bus prices connect. All-in prices, no hidden fees — FujinTrip.',
+      'Bus travel between cities, with full-trip planning estimates per traveler while live bus prices connect. All-in prices, no hidden fees — Fujin.',
     introTitle: 'Plan the bus, honestly',
     intro:
       'The planner does not break out a bus leg yet, so the rows below are the full-trip planning estimates for each route — they are not bus prices, and they say so. Live bus prices aren’t shown here yet.',
@@ -227,9 +227,9 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     sub: 'Taxis and airport transfers — plan with honest estimates while live transfer prices connect. Every price is labelled as what it is.',
     heroPhoto: CITY_PHOTOS['London'],
     heroAlt: 'London — Big Ben at sunset',
-    metaTitle: 'Taxis & transfers — plan with honest estimates | FujinTrip',
+    metaTitle: 'Fujin — Taxis & transfers: plan with honest estimates',
     metaDescription:
-      'Taxis and airport transfers for every trip, with full-trip planning estimates per traveler while live transfer prices connect. FujinTrip.',
+      'Taxis and airport transfers for every trip, with full-trip planning estimates per traveler while live transfer prices connect. Fujin.',
     introTitle: 'Plan the transfer, honestly',
     intro:
       'The planner does not break out a taxi leg yet, so the rows below are the full-trip planning estimates for each route — they are not taxi prices, and they say so. Live transfer prices aren’t shown here yet.',

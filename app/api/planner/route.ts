@@ -360,7 +360,7 @@ export async function POST(req: NextRequest) {
             if (build && !nudged && !latestTrip && !currentTrip && !wrapUp && message.stop_reason === 'end_turn') {
               nudged = true;
               if (message.content.length) messages.push({ role: 'assistant', content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
-              messages.push({ role: 'user', content: '[Note from the FujinTrip page, not the traveler] The traveler asked for the whole plan at once. If the destination is known, call update_trip with the complete draft now, then settle_steps. If no destination is known, offer destination options.' } as unknown as Anthropic.Beta.BetaMessageParam);
+              messages.push({ role: 'user', content: '[Note from the Fujin page, not the traveler] The traveler asked for the whole plan at once. If the destination is known, call update_trip with the complete draft now, then settle_steps. If no destination is known, offer destination options.' } as unknown as Anthropic.Beta.BetaMessageParam);
               continue;
             }
             if (!build && !offeredThisReply && !nudged && (!chosenNow.length || stalled) && !wrapUp && message.stop_reason === 'end_turn' && process.env.PLANNER_CARDS_NUDGE !== 'off') {
@@ -370,8 +370,8 @@ export async function POST(req: NextRequest) {
                 role: 'user',
                 content:
                   stalled && open
-                    ? `[Note from the FujinTrip page, not the traveler] No choice cards were shown. The next step is ${open}${nextCity ? ` in ${nextCity}` : ''}: ${open === 'activities' ? 'now call offer_days with options for every open day' : `now call offer_options for ${open}`}${open === 'flights' || open === 'stay' || open === 'activities' ? ' (search live first; with no live results use est_usd)' : ''}. Write at most one short line of text.`
-                    : '[Note from the FujinTrip page, not the traveler] No choice cards were shown. Now call offer_options for the first step not yet decided (if the destination is known and there is no plan yet, call update_trip with a draft first; with no destination yet, offer destination options). Write at most one short line of text.',
+                    ? `[Note from the Fujin page, not the traveler] No choice cards were shown. The next step is ${open}${nextCity ? ` in ${nextCity}` : ''}: ${open === 'activities' ? 'now call offer_days with options for every open day' : `now call offer_options for ${open}`}${open === 'flights' || open === 'stay' || open === 'activities' ? ' (search live first; with no live results use est_usd)' : ''}. Write at most one short line of text.`
+                    : '[Note from the Fujin page, not the traveler] No choice cards were shown. Now call offer_options for the first step not yet decided (if the destination is known and there is no plan yet, call update_trip with a draft first; with no destination yet, offer destination options). Write at most one short line of text.',
               } as unknown as Anthropic.Beta.BetaMessageParam);
               continue;
             }

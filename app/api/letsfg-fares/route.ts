@@ -34,7 +34,7 @@ import {
  *
  * Booking: every itinerary carries its own booking_url to letsfg.co
  * — the traveler books and pays there with their own Revolut method.
- * FujinTrip never takes payment for a LetsFG fare.
+ * Fujin never takes payment for a LetsFG fare.
  */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));

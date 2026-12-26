@@ -1,6 +1,6 @@
 // Server-only file store (Next.js route handlers + server components).
 //
-// FujinTrip has no database layer yet — the Managed Postgres cluster
+// Fujin has no database layer yet — the Managed Postgres cluster
 // exists on DigitalOcean but the app has never used it (DATABASE_URL is
 // bound, unused in code). Until accounts + Postgres land (see
 // files/plan-sync-design.md and files/reels-design.md), server-persisted

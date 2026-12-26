@@ -1,5 +1,5 @@
 // Fujin MCP (Dec 9, 2026 — Dec 6 weekly learning #3): the endpoint
-// that lets a plan made in ChatGPT/Claude land in FujinTrip. Pinned
+// that lets a plan made in ChatGPT/Claude land in Fujin. Pinned
 // here: JSON-RPC protocol shape (initialize negotiation, ping,
 // tools/list, notifications, errors), plan_trip totals identical to
 // displayTotals (the site's one all-in total) with a seeding deep

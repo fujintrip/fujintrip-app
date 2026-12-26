@@ -33,7 +33,7 @@ export const STAY_QA_EMPTY =
 
 // Engine spec §6.3 — stay leg, complaints slot (today: empty).
 export const STAY_COMPLAINTS_EMPTY =
-  'No guest reviews for this stay yet — FujinTrip has no review feed for stays. (When a hotel supplier connects, recurring complaints from real reviews will appear here, with the source and date.)';
+  'No guest reviews for this stay yet — Fujin has no review feed for stays. (When a hotel supplier connects, recurring complaints from real reviews will appear here, with the source and date.)';
 
 // Engine spec §6.3 — activity leg, Q&A + complaints (today: both empty).
 export const ACTIVITY_QA_EMPTY =

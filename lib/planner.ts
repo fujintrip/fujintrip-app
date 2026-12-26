@@ -91,7 +91,7 @@ export function flightPassengerFactor(travelers: number, party?: Party): number 
 // its fare-class line: what is included and what is NOT, so a cheap fare
 // can never fool the traveler into thinking a bag is included when it
 // is not. The bag fee is the airline's own — it is confirmed at booking
-// and FujinTrip adds no markup on bags. The planner's legs are estimates,
+// and Fujin adds no markup on bags. The planner's legs are estimates,
 // so the line states the inclusions as the tier's definition, never a
 // price we have not seen; the live Duffel fares carry the real included
 // baggage from the offer (see lib/duffel.ts).
@@ -101,7 +101,7 @@ export const FARE_CLASSES: FareClass[] = [
     name: 'Basic Economy',
     includes: ['Carry-on only'],
     excludes: ['No checked bag', 'No seat choice', 'No changes'],
-    bagNote: 'Add a checked bag: the airline charges its own bag fee at booking, confirmed before you pay — FujinTrip adds no markup on bags.',
+    bagNote: 'Add a checked bag: the airline charges its own bag fee at booking, confirmed before you pay — Fujin adds no markup on bags.',
   },
   {
     name: 'Standard Economy',
@@ -130,7 +130,7 @@ export function fareClassLine(tier: number): string {
   return `${c.name}: ${inc}${exc}. ${c.bagNote}`;
 }
 
-// The all-in flight total: the flight leg + FujinTrip's service fee for
+// The all-in flight total: the flight leg + Fujin's service fee for
 // the flight order (shown separately at checkout, never hidden in the
 // fare). "This is the total you pay" — the fee line is what keeps the
 // site's no-hidden-margin promise honest.
@@ -220,7 +220,7 @@ export function buildPlan(destination: string, travelers: number, days = 3, part
   return {
     destination, travelers, options, days: planDays,
     tips: ['Book the flight + hotel together — that’s where most of the saving comes from.', 'Travel midweek when you can; weekend flights cost more for the same seat.', 'Check the hotel’s own website before booking — sometimes it’s cheaper, and we link it.'],
-    liked: ['One plan, not seven tabs', 'Clear Cheapest / Best value / Premium choices', 'One booking with FujinTrip — no bouncing between sites'],
+    liked: ['One plan, not seven tabs', 'Clear Cheapest / Best value / Premium choices', 'One booking with Fujin — no bouncing between sites'],
     notLiked: ['Live prices need a connected supplier — these are planning estimates for now'],
   };
 }
@@ -236,7 +236,7 @@ export type TripComparison = {
 
 // Price comparison from the planner — single source of truth for the
 // homepage section, the plan cards and the live AI price table.
-// "Booking each leg separately" costs about 13% more than the FujinTrip
+// "Booking each leg separately" costs about 13% more than the Fujin
 // Best value plan: each separate leg is the Best value leg / 0.87,
 // rounded, then adjusted so the legs sum exactly to the separate total.
 // No numbers are invented — everything derives from buildPlan().
@@ -278,7 +278,7 @@ export function comparisonFor(destination: string, travelers: number, party?: Pa
 // per passenger) on top of the airline fare, and must always be shown
 // separately at checkout ("Fare $300 at cost + service $35"), never
 // hidden inside the fare — that is what keeps the site's promise honest.
-// Duffel itself pays no percentage: FujinTrip pays Duffel $3 per
+// Duffel itself pays no percentage: Fujin pays Duffel $3 per
 // confirmed order + 1% Managed Content in live mode + ~2.9% card
 // processing, so a % markup alone loses money (3% on $300 = $9 fee vs
 // ~$15 costs). The checkout flow (not built yet) calls this to price the
@@ -1806,7 +1806,7 @@ export function askFujin(
     return {
       destination: known || contextDestination,
       travelers,
-      reply: `I'm really sorry — a disrupted flight is the worst start to a trip.${ident ? ` For ${ident}, check the live status in the "Check my flight" box below the chat — it shows the confirmed status, the new times, the gate and the baggage claim, so you know what's actually happening. I don't invent a flight status here.` : ` Check the live status in the "Check my flight" box below the chat — it shows the confirmed status, the new times, the gate and the baggage claim, so you know what's actually happening. I don't invent a flight status here.`} For rebooking: the live fares below, when they're listed, are the flights you can move onto with FujinTrip on this same route. If no live fare is listed, save a booking request in My Trips and the FujinTrip team will look into the next available flight.`,
+      reply: `I'm really sorry — a disrupted flight is the worst start to a trip.${ident ? ` For ${ident}, check the live status in the "Check my flight" box below the chat — it shows the confirmed status, the new times, the gate and the baggage claim, so you know what's actually happening. I don't invent a flight status here.` : ` Check the live status in the "Check my flight" box below the chat — it shows the confirmed status, the new times, the gate and the baggage claim, so you know what's actually happening. I don't invent a flight status here.`} For rebooking: the live fares below, when they're listed, are the flights you can move onto with Fujin on this same route. If no live fare is listed, save a booking request in My Trips and the Fujin team will look into the next available flight.`,
       missing,
       needsMore: false,
       kids: kidAges,
@@ -1814,7 +1814,7 @@ export function askFujin(
   }
   // DEALS — the traveler asks about a sale, a deal, Black Friday
   // or Travel Tuesday prices (competitor learning, Nov 29, 2026).
-  // Answer with the deal-veracity explainer: what FujinTrip can
+  // Answer with the deal-veracity explainer: what Fujin can
   // check (today's live fares) and cannot (30-day price history).
   // No destination is needed, and no verdict from history is ever
   // given — the reply asks for the price they saw, so it can be

@@ -6,7 +6,7 @@
 //  - No fake posts, reviews or reels ever. A post is user-posted content
 //    or it does not exist; the feed starts empty and says so.
 //  - A post carries its moderation state everywhere it is shown.
-//  - The "Verified trip" badge is earned by a booked FujinTrip trip:
+//  - The "Verified trip" badge is earned by a booked Fujin trip:
 //    the composer attaches the post to a trip from the traveler's own
 //    My Trips (marked booked). Without accounts, verification is
 //    device-local — the server cannot check the booking — and the design
@@ -26,7 +26,7 @@ export type ReelMedia = {
   kind: ReelMediaKind;
   url: string;
   // Where the bytes live — shown honestly in the composer ("stored on
-  // this server for now" vs "stored in FujinTrip media storage").
+  // this server for now" vs "stored in Fujin media storage").
   storage: 'local-dev' | 'spaces' | 'seed';
   alt: string;
   // Video only: length in seconds, checked in the browser before upload.
@@ -171,7 +171,7 @@ export function validatePostInput(input: {
       verified,
       verifiedNote: verified
         ? 'Verified trip — attached to a trip in My Trips, marked booked on this device. Server verification arrives with accounts.'
-        : 'Not a verified trip — this post is not attached to a booked FujinTrip trip.',
+        : 'Not a verified trip — this post is not attached to a booked Fujin trip.',
     },
   };
 }
@@ -278,18 +278,18 @@ export function routeAverage(posts: ReelPost[], destination: string): { count: n
 }
 
 // Open Graph preview for a shared post (design §6.2): the photo, the
-// route line, the all-in "from $X total", "Planned with FujinTrip".
+// route line, the all-in "from $X total", "Planned with Fujin".
 export function ogForPost(post: ReelPost, tripTotal: number | null): { title: string; description: string } {
   const total = tripTotal !== null ? ` · from $${tripTotal.toLocaleString()} total` : '';
   return {
     title: `${post.routeLine} — a trip by ${post.author}`,
-    description: `${post.caption.slice(0, 120)}${post.caption.length > 120 ? '…' : ''} Planned with FujinTrip${total}.`,
+    description: `${post.caption.slice(0, 120)}${post.caption.length > 120 ? '…' : ''} Planned with Fujin${total}.`,
   };
 }
 
 // The honest storage line shown in the composer when Spaces is not
 // connected: the photo is stored, it is just stored on this server for
-// now — never claimed to be in FujinTrip media storage.
+// now — never claimed to be in Fujin media storage.
 export function spacesConfiguredMessage(): string {
   return 'Your upload is saved and visible.';
 }

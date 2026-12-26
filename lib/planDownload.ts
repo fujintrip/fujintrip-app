@@ -94,7 +94,7 @@ export function planToPdf(
   opts: { pageUrl?: string; generatedAt?: Date; cover?: PdfPhoto | null; photos?: Record<string, PdfPhoto> } = {}
 ): Uint8Array {
   const when = (opts.generatedAt ?? new Date()).toISOString().slice(0, 10);
-  const doc = new PdfDoc(`Planned with FujinTrip · ${when}`);
+  const doc = new PdfDoc(`Planned with Fujin · ${when}`);
   const nights = tripNights(plan);
   const party = `${plan.adults} adult${plan.adults === 1 ? '' : 's'}${plan.children ? `, ${plan.children} child${plan.children === 1 ? '' : 'ren'}` : ''}`;
   const dates = plan.startDate ? `${plan.startDate}${plan.endDate ? ` to ${plan.endDate}` : ''}` : 'Dates to be decided';
@@ -110,7 +110,7 @@ export function planToPdf(
   if (plan.summary) doc.text(plan.summary, { gapAfter: 6 });
   doc.box([
     { text: 'Nothing is booked yet.', bold: true },
-    { text: `This is a plan. Prices are as checked on the dates shown (this PDF: ${when}); they change, so refresh each one on the partner's site before you pay. You book and pay on each partner's site; FujinTrip never takes payment.`, size: 9.5 },
+    { text: `This is a plan. Prices are as checked on the dates shown (this PDF: ${when}); they change, so refresh each one on the partner's site before you pay. You book and pay on each partner's site; Fujin never takes payment.`, size: 9.5 },
   ], [1, 0.96, 0.9]);
 
   // The same lines as the page: what the traveler picked, each with its
@@ -132,7 +132,7 @@ export function planToPdf(
     doc.heading('The verdict');
     doc.box([
       ...(tot.totalUsd > 0 ? [{ text: `${formatUsd(tot.totalUsd)} all-in for ${party} · about ${formatUsd(Math.round(tot.totalUsd / people))} per person · ${formatUsd(Math.round(tot.totalUsd / Math.max(1, plan.days.length)))} per day`, bold: true, size: 12 }] : []),
-      ...(tot.totalUsd > 0 ? [{ text: `${livePart}% of it is live prices (${formatUsd(tot.liveUsd)}), the rest FujinTrip estimates (${formatUsd(tot.estimateUsd)})${tot.unpriced - view.extras.length > 0 ? `; ${tot.unpriced - view.extras.length} item(s) have no price yet` : ''}.`, size: 9.5 }] : []),
+      ...(tot.totalUsd > 0 ? [{ text: `${livePart}% of it is live prices (${formatUsd(tot.liveUsd)}), the rest Fujin estimates (${formatUsd(tot.estimateUsd)})${tot.unpriced - view.extras.length > 0 ? `; ${tot.unpriced - view.extras.length} item(s) have no price yet` : ''}.`, size: 9.5 }] : []),
       ...(over !== null ? [{ text: over > 0 ? `Over your budget of ${formatUsd(plan.budgetUsd as number)} by ${formatUsd(over)}.` : `Within your budget of ${formatUsd(plan.budgetUsd as number)}, ${formatUsd(-over)} to spare.`, bold: true, size: 10 }] : []),
       { text: `Covered: ${covers.covered}. Not covered: ${covers.not}.`, size: 9.5 },
       ...(each ? [{ text: `${each}.`, size: 9.5 }] : []),
@@ -324,7 +324,7 @@ ${d.summary ? `<p>${esc(d.summary)}</p>` : ''}<ul>${d.activities
   const tips = plan.tips.map((t) => `<li>${esc(t)}</li>`).join('');
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(plan.title)} — FujinTrip</title>
+<title>Fujin — ${esc(plan.title)}</title>
 <style>
 body{font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1d232b;max-width:760px;margin:32px auto;padding:0 20px}
 h1{font-size:28px;margin:0 0 4px}h2{font-size:17px;margin:22px 0 6px}.meta{color:#5b6573;margin:0 0 18px}
@@ -338,6 +338,6 @@ ${stops ? `<h2>Route</h2><ul>${stops}</ul>` : ''}
 ${days}
 ${tiers ? `<h2>Price estimates (whole trip, whole party)</h2><ul>${tiers}</ul>` : ''}
 ${tips ? `<h2>Good to know</h2><ul>${tips}</ul>` : ''}
-<footer>Planned with FujinTrip on ${esc(when)}${opts.pageUrl ? ` · <a href="${esc(opts.pageUrl)}">${esc(opts.pageUrl)}</a>` : ''}. Prices are planning estimates; check opening times, prices and entry rules before you go.</footer>
+<footer>Planned with Fujin on ${esc(when)}${opts.pageUrl ? ` · <a href="${esc(opts.pageUrl)}">${esc(opts.pageUrl)}</a>` : ''}. Prices are planning estimates; check opening times, prices and entry rules before you go.</footer>
 </body></html>`;
 }

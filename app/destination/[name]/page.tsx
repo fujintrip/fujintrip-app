@@ -78,11 +78,11 @@ export default function DestinationPage() {
           <section>
             <h1>No guide for {name || 'this destination'} yet</h1>
             <p className="plan-muted">
-              FujinTrip has no destination guide for this place yet — the guides cover the destinations in our library.
+              Fujin has no destination guide for this place yet — the guides cover the destinations in our library.
               Try the search instead, or pick a destination from the homepage.
             </p>
             <p>
-              <a href={planHref}>Search {name || 'this destination'} →</a> · <a href="/">Back to FujinTrip →</a>
+              <a href={planHref}>Search {name || 'this destination'} →</a> · <a href="/">Back to Fujin →</a>
             </p>
           </section>
         ) : (

@@ -1,6 +1,6 @@
 // Device-local fare observations — Fujin AI 2.0 (Dec 1, 2026).
 //
-// FujinTrip starts recording every fare it observes so the deal check
+// Fujin starts recording every fare it observes so the deal check
 // can become a true 30-day low over time. There is NO server record:
 // no endpoint, no database, no cron. The log lives in localStorage
 // under `fujintrip-fare-observations` on this device only.

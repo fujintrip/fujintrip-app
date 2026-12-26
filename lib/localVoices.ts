@@ -9,7 +9,7 @@
  *    this server (Kyoto: Do=26, Eat=38, Drink=43).
  *  - Reddit search JSON: OFF by default (Dec 16, 2026). Commercial use
  *    of Reddit data needs Reddit's Data API commercial approval, which
- *    FujinTrip does not have yet. On only when REDDIT_TIPS_ENABLED=true
+ *    Fujin does not have yet. On only when REDDIT_TIPS_ENABLED=true
  *    (set after approval); the source label then says Reddit honestly.
  *
  * Results are cached 24h per destination and the whole fetch is capped

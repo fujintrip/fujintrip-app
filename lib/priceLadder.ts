@@ -17,7 +17,7 @@ export type LadderStep = {
   perPersonUsd: number | null;
   overCheapestUsd: number | null; // null for Cheapest itself or when unknown
   note: string;
-  pick: boolean; // Best value is FujinTrip's recommendation
+  pick: boolean; // Best value is Fujin's recommendation
   // The tier costs less than the live flight + stay prices found today —
   // it can't be right, so the page says so instead of showing it as fine.
   belowLive: boolean;

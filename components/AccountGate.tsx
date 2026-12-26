@@ -63,6 +63,23 @@ export function useMounted(): boolean {
   return mounted;
 }
 
+// Brand rename (Dec 25 2026): Clerk's prebuilt form fills in the
+// application name from the Clerk dashboard ("Sign in to {name}"). These
+// overrides make every screen that names the app say Fujin, whatever the
+// dashboard name is — no Clerk setting or key changes.
+const CLERK_BRAND_TEXT = {
+  signIn: {
+    start: { title: 'Sign in to Fujin', subtitle: 'Welcome back! Please sign in to continue' },
+    emailLink: { subtitle: 'to continue to Fujin' },
+    emailCode: { subtitle: 'to continue to Fujin' },
+  },
+  signUp: {
+    start: { title: 'Create your Fujin account', subtitle: 'Welcome! Please fill in the details to get started.' },
+    emailLink: { subtitle: 'to continue to Fujin' },
+    emailCode: { subtitle: 'to continue to Fujin' },
+  },
+};
+
 // Inside <ClerkProvider>: read the real session. useUser() must only
 // ever run under a ClerkProvider, so it lives in this branch alone.
 function ClerkAccount({ children }: { children: ReactNode }) {
@@ -111,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return <NoClerkAccount>{children}</NoClerkAccount>;
   }
   return (
-    <ClerkProvider signInUrl={CLERK_SIGN_IN_URL} signUpUrl={CLERK_SIGN_UP_URL}>
+    <ClerkProvider signInUrl={CLERK_SIGN_IN_URL} signUpUrl={CLERK_SIGN_UP_URL} localization={CLERK_BRAND_TEXT}>
       <ClerkAccount>{children}</ClerkAccount>
     </ClerkProvider>
   );

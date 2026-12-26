@@ -1,7 +1,7 @@
 // Small homepage sections (restructure, Nov 15, 2026): How it works
 // and the Local Voices teaser. Short, honest copy only — nothing
 // claimed that the site does not do today. "Book" means saving the
-// trip; booking through FujinTrip opens as live suppliers connect.
+// trip; booking through Fujin opens as live suppliers connect.
 // The teaser links to /chat with "See it in a plan" — the header
 // pill stays the site's only "Plan with AI" wording.
 'use client';
@@ -140,10 +140,10 @@ export function HowItWorksSection() {
     },
   ];
   return (
-    <section className="home-section" aria-label="How FujinTrip works">
+    <section className="home-section" aria-label="How Fujin works">
       <p className="eyebrow">How it works</p>
       <h2>Plan, book, follow</h2>
-      <p className="sub">The three jobs FujinTrip does for every trip.</p>
+      <p className="sub">The three jobs Fujin does for every trip.</p>
       <div className="steps">
         {steps.map((s, i) => (
           <div className="step" key={s.title}>
@@ -273,7 +273,7 @@ export function LocalVoicesTeaser({
 // Text-first cards on purpose: Bilbao, Wrocław and Bordeaux have
 // no verified photo in the lib/data.ts pool, and a photo URL must
 // never be invented. The fall figures are Skyscanner's ranking,
-// labelled as such on every card — never FujinTrip live prices,
+// labelled as such on every card — never Fujin live prices,
 // and never a fare the traveler can book. The action opens the
 // chat, where the RECOMMEND branch knows the same list.
 export function PriceDropsSection() {

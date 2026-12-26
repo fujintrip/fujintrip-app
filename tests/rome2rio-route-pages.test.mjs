@@ -91,7 +91,7 @@ test('FAQ answers derive from data: estimate range, distance, no invented durati
 test('estimate labeling everywhere; live fares never claimed', () => {
   for (const page of pages) {
     assert.match(page.description, /planning estimate/, page.slug);
-    assert.match(page.title, new RegExp(`^${page.from} to ${page.to}: ways to travel by `), page.slug);
+    assert.match(page.title, new RegExp(`^Fujin — ${page.from} to ${page.to}: ways to travel by `), page.slug);
     for (const way of page.ways) {
       if (way.price !== null) {
         assert.match(way.priceText, /planning estimate$/, `${page.slug} ${way.mode}`);

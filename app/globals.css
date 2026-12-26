@@ -1,4 +1,4 @@
-/* FujinTrip — Wind & wander (Nov 24, 2026): an editorial,
+/* Fujin — Wind & wander (Nov 24, 2026): an editorial,
    photo-led travel magazine. The user rejected Clean & trusted
    (Nov 22) as "silly and boring" and asked for images and an
    out-of-the-box modern travel design — full-bleed photo hero,
@@ -20,7 +20,7 @@
    cards, 999px pills, 50% circles. Resting shadows are barely
    there (0 1px 2px rgba(13,16,35,.05)); hover lifts to
    0 10px 28px. Pills (buttons, chips, tabs) stay 999px —
-   FujinTrip's own shape. The container is 1200px with 24px
+   Fujin's own shape. The container is 1200px with 24px
    gutters so wide screens breathe. */
 :root{--r-sm:10px;--r-md:16px;--r-lg:20px;--gap:24px;--sh-card:0 1px 2px rgba(13,16,35,.05);--sh-lift:0 10px 28px rgba(13,16,35,.10);--wrap-max:1200px}
 /* Dark mode (interface round §6; warm darks, Nov 24 2026 — the
@@ -318,7 +318,7 @@ html{scroll-padding-bottom:96px}
 .tripsummary-tier:disabled{cursor:default;opacity:.6}
 
 /* App bar (app shell, Nov 12): the app's own bar on top of the chat
-   shell — the FujinTrip mark (portrait + wordmark + the one-line
+   shell — the Fujin mark (portrait + wordmark + the one-line
    tagline the slim hero used to carry), the "My Trips" switcher, and
    the running trip total + Book. It wraps only when a very narrow
    screen forces it; the tagline hides below 1200px and the total's

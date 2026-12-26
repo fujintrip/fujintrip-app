@@ -1,5 +1,5 @@
 // Price alerts on live fares (roadmap, Nov 21 2026 — F5, Kayak
-// Alerts / Skyscanner DROPS model, FujinTrip's own shape).
+// Alerts / Skyscanner DROPS model, Fujin's own shape).
 //
 // What it is: the traveler sees a LIVE Ignav fare and taps "Set
 // price alert". The alert stores the fare's price as its baseline

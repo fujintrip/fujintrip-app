@@ -365,7 +365,7 @@ export function TripView({
         <Fold
           icon="★"
           title="Reviews"
-          sub={reviewed.length ? `${reviewed.reduce((n, t) => n + t.reviewCount, 0)} post-trip reviews of similar trips` : 'Post-trip reviews from FujinTrip travelers'}
+          sub={reviewed.length ? `${reviewed.reduce((n, t) => n + t.reviewCount, 0)} post-trip reviews of similar trips` : 'Post-trip reviews from Fujin travelers'}
         >
           {reviewed.length ? (
             <ul className={s.reviewTrips}>
@@ -382,7 +382,7 @@ export function TripView({
             </ul>
           ) : (
             <p className={s.muted}>
-              No FujinTrip traveler has reviewed a trip like this yet. After you travel, you can review yours — it helps the next person. Google ratings
+              No Fujin traveler has reviewed a trip like this yet. After you travel, you can review yours — it helps the next person. Google ratings
               for each place appear when you open a day.
             </p>
           )}

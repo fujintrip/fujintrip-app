@@ -159,10 +159,10 @@ export const DUFFEL_TEST_LABEL =
 export const DUFFEL_TEST_FARE_WARNING = 'Test fare — not bookable, not a real price';
 
 // The label once the live key is in (DUFFEL_API_KEY = duffel_live_…):
-// a real-time price — but booking through FujinTrip still opens only
+// a real-time price — but booking through Fujin still opens only
 // once checkout is built, so it never promises a booking today.
 export const DUFFEL_LIVE_LABEL =
-  'Live Duffel fare — a real-time price. Booking through FujinTrip opens once checkout is ready.';
+  'Live Duffel fare — a real-time price. Booking through Fujin opens once checkout is ready.';
 
 // The fare label follows the configured key (see duffelMode in
 // lib/duffel.ts), so swapping test → live needs no code change.

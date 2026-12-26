@@ -6,7 +6,7 @@
  * "I blew $4,200 on a 10-day trip to Japan last year. Planned
  * budget? $2,800.").
  *
- * FujinTrip's all-in honesty covers flights + stays + legs; the
+ * Fujin's all-in honesty covers flights + stays + legs; the
  * categories travelers actually forget (food, local transport, bags,
  * resort fees, tips, SIM, insurance, transfers) are invisible in the
  * total. These lines close the gap between the quoted total and the

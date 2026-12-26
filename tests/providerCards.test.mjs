@@ -9,7 +9,7 @@ import { expediaHomeUrl, aviasalesUrl } from '../lib/bookLinks.ts';
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const base = { tripType: 'roundtrip', travelers: 2, typedDates: true };
 const live = (cheapest, count = 3) => ({ live: true, cheapest, currency: 'USD', observedAt: '2026-12-21T15:00:00Z', count });
-const av = { available: true, total: 905, currency: 'USD', checkedAt: '2026-12-21', link: 'https://tp.media/r?marker=1&u=x', deep: true, disclosure: 'You book and pay on Aviasales. FujinTrip may earn a commission…' };
+const av = { available: true, total: 905, currency: 'USD', checkedAt: '2026-12-21', link: 'https://tp.media/r?marker=1&u=x', deep: true, disclosure: 'You book and pay on Aviasales. Fujin may earn a commission…' };
 const ex = [{ id: 'alternativeairlines', name: 'Alternative Airlines', link: 'https://www.awin1.com/cread.php?awinmid=28351&awinaffid=3193770', label: 'Search on Alternative Airlines ↗', prefilled: false, enterThere: 'Enter there: New York → Rome', disclosure: 'You book and pay on Alternative Airlines…' }];
 
 test('cards: cheapest first, unpriced last, one "Cheapest here" badge', () => {
@@ -22,8 +22,8 @@ test('cards: cheapest first, unpriced last, one "Cheapest here" badge', () => {
   assert.match(cards[2].freshness, /^Live fare, checked Dec 21, 3:00 PM UTC · total for 2 travelers$/);
   assert.equal(cards[3].action.label, 'Search on Alternative Airlines ↗');
   assert.equal(cards[3].enterThere, 'Enter there: New York → Rome');
-  assert.match(cards[2].disclosure, /FujinTrip earns nothing on this fare\./);
-  assert.match(cards[0].disclosure, /FujinTrip earns nothing on this fare\./, 'LetsFG: live fare data only');
+  assert.match(cards[2].disclosure, /Fujin earns nothing on this fare\./);
+  assert.match(cards[0].disclosure, /Fujin earns nothing on this fare\./, 'LetsFG: live fare data only');
 });
 
 test('cards: the cached round-trip price shows only on a round trip with typed dates', () => {

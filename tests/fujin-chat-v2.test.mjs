@@ -425,7 +425,7 @@ test('approval gate: the all-in lines add up exactly (flights + fee + stays + ca
   // Legs sum exactly to the option total (fixLegs invariant).
   assert.equal(chosen.flight + chosen.hotel + chosen.car + chosen.activities, chosen.total);
   const flightTotal = 1615; // anchored Ignav round trip
-  const serviceFee = 0; // referral fare — $0 FujinTrip service fee
+  const serviceFee = 0; // referral fare — $0 Fujin service fee
   // The card total swaps the planner flight leg for the anchored total.
   const cardTotal = chosen.total - chosen.flight + flightTotal;
   // Gate total: card total + service fee. Displayed lines: flights +

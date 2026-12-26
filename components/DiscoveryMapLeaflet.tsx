@@ -5,7 +5,7 @@
 // World Dark Gray Canvas (dark) / OpenStreetMap (light) — both free,
 // no API key. Do not delete this file: it is the only map very old
 // devices and style outages get.
-// A world map with a price bubble on every destination FujinTrip can
+// A world map with a price bubble on every destination Fujin can
 // plan — the Google Flights Explore pattern, seeded with the planner's
 // prices. Tapping a bubble selects that trip; the essentials live in
 // the panel beside the map (and in the chip list below it, for

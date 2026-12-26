@@ -235,7 +235,9 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
           // the trip itself stays, only the bad detail goes.
           setTrips(
             parsed.filter((t): t is Trip => Boolean(t) && typeof t === 'object' && typeof (t as Trip).id === 'string' && typeof (t as Trip).label === 'string').map((t) => {
-              const trip = t as Trip;
+              // Brand rename (Dec 25 2026): trips saved before it carry
+              // the status "Booked with FujinTrip"; keep them booked.
+              const trip = t.status === 'Booked with FujinTrip' ? { ...(t as Trip), status: 'Booked with Fujin' } : (t as Trip);
               if (trip.saved !== undefined && !isSavedDetail(trip.saved)) {
                 const { saved: _bad, ...rest } = trip;
                 void _bad;
@@ -264,9 +266,9 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   const saveFareDetail = (label: string, detail: SavedDetail) => saveTrip(label, 'Saved fare', detail.destination, detail);
   // A package saved from a card: the price is the card's own
   // packagePrice — a live fare keeps its supplier as the source, an
-  // estimate reads 'FujinTrip planner'.
+  // estimate reads 'Fujin planner'.
   const savePackageDetail = (pkg: Package, price: { perTraveler: number; label: string; source: string | null }) => {
-    const source = price.source ? price.source.split(' · checked ')[0] : 'FujinTrip planner';
+    const source = price.source ? price.source.split(' · checked ')[0] : 'Fujin planner';
     const detail: SavedDetail = {
       key: packageSavedKey(pkg.destination, price.perTraveler),
       kind: 'package',
@@ -289,7 +291,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
       key: tripSavedKey(destination, perTraveler),
       kind: 'trip',
       destination,
-      source: 'FujinTrip planner',
+      source: 'Fujin planner',
       priceKind: 'estimate',
       total,
       perTraveler,
@@ -569,9 +571,9 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
     setComposerOpen(true);
     document.getElementById('reel-composer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  // Destinations with a trip marked "Booked with FujinTrip" — those plans
+  // Destinations with a trip marked "Booked with Fujin" — those plans
   // download as PDF free; every other plan costs $1 (see /api/plan-download).
-  const bookedDestinations = trips.filter((t) => t.status === 'Booked with FujinTrip' && t.destination).map((t) => t.destination as string);
+  const bookedDestinations = trips.filter((t) => t.status === 'Booked with Fujin' && t.destination).map((t) => t.destination as string);
   // Template library (interface round S2): every destination the
   // planner knows — the 21 discovery entries (17 routes + Bali, St.
   // George, Tacoma, Hilo) plus the 5 standalone photo destinations
@@ -720,7 +722,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   // Trips shows an empty bar.
   const savedTotals = trips.filter((t) => t.saved && typeof t.saved.total === 'number');
   const plannedTotal = savedTotals.reduce((sum, t) => sum + (t.saved?.total ?? 0), 0);
-  const bookedCount = trips.filter((t) => t.status === 'Booked with FujinTrip').length;
+  const bookedCount = trips.filter((t) => t.status === 'Booked with Fujin').length;
   const bookedPct = trips.length === 0 ? 0 : Math.round((bookedCount / trips.length) * 100);
   // My Trips body (UX direction, Nov 19 2026 — P1-1): the
   // account page's content — trips, free-account box, preferences,
@@ -814,11 +816,11 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
               </>
             )}
           </div>
-          <p className="plan-muted">“Mark as booked” is set by you or the FujinTrip team when a booking request is confirmed — it is not a live booking. A booked trip’s plan PDF is free; other plans cost $1 to download.</p>
+          <p className="plan-muted">“Mark as booked” is set by you or the Fujin team when a booking request is confirmed — it is not a live booking. A booked trip’s plan PDF is free; other plans cost $1 to download.</p>
           {trips.length === 0 ? <p style={{ color: 'var(--muted)' }}>No trips saved yet — tell Fujin AI where to go and it will appear here.</p> : (
             <>
               <ul className="mytrips" style={{ listStyle: 'none', padding: 0 }}>
-                {(showAllTrips ? trips : trips.slice(0, 5)).map((t) => (<li key={t.id}><span>{t.label} · {t.status} · {t.date}{t.saved && (<><br /><span className="plan-muted">{savedDetailLine(t.saved)}</span></>)}</span><span>{t.destination && t.status !== 'Booked with FujinTrip' && (<><button className="ghost" onClick={() => setTrips((x) => x.map((y) => (y.id === t.id ? { ...y, status: 'Booked with FujinTrip' } : y)))}>Mark as booked</button>{' '}</>)}<button className="ghost" onClick={() => setTrips((x) => x.filter((y) => y.id !== t.id))}>Delete</button>{t.destination && t.status === 'Booked with FujinTrip' && (<>{' '}<button className="ghost" onClick={() => openComposer(t.destination)}>Share how it went</button></>)}</span></li>))}
+                {(showAllTrips ? trips : trips.slice(0, 5)).map((t) => (<li key={t.id}><span>{t.label} · {t.status} · {t.date}{t.saved && (<><br /><span className="plan-muted">{savedDetailLine(t.saved)}</span></>)}</span><span>{t.destination && t.status !== 'Booked with Fujin' && (<><button className="ghost" onClick={() => setTrips((x) => x.map((y) => (y.id === t.id ? { ...y, status: 'Booked with Fujin' } : y)))}>Mark as booked</button>{' '}</>)}<button className="ghost" onClick={() => setTrips((x) => x.filter((y) => y.id !== t.id))}>Delete</button>{t.destination && t.status === 'Booked with Fujin' && (<>{' '}<button className="ghost" onClick={() => openComposer(t.destination)}>Share how it went</button></>)}</span></li>))}
               </ul>
               {trips.length > 5 && (
                 <p style={{ marginTop: 8 }}>
@@ -976,7 +978,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
           no header at all, so this only appears on the landing. */}
       {variant === 'chat' && landingNav && (
         <header className="chat-landing-nav">
-          <a href="/" className="logo">Fujin<span>Trip</span></a>
+          <a href="/" className="logo">Fujin</a>
           <nav className="chat-landing-links" aria-label="Browse and search">
             {LANDING_NAV_LINKS.map((l) => (
               <a key={l.href} href={l.href}>{l.label}</a>

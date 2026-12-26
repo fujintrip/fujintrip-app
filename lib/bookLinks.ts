@@ -5,7 +5,7 @@
 // disclosure is PER SOURCE and only claims what is verified:
 //
 //  - Ignav: booking URLs earn NO commission (verified Nov 2026,
-//    lib/ignav.ts) — the old blanket "FujinTrip earns a commission"
+//    lib/ignav.ts) — the old blanket "Fujin earns a commission"
 //    label overclaimed for Ignav and is gone.
 //  - LetsFG: commission UNVERIFIED (no facts on file) — no claim
 //    either way, just where the traveler books and pays.
@@ -35,7 +35,7 @@
 // are public (they ride in the links themselves), so the server
 // hands them to the client via GET /api/sources-config; no secret
 // ever reaches the browser. Until an ID is configured the link is
-// plain and the disclosure says FujinTrip earns nothing:
+// plain and the disclosure says Fujin earns nothing:
 //
 //  - Expedia (Travel Creator, up to 4%): affiliate wrapper link
 //    verified in Creator Toolbox after signup, Dec 12, 2026:
@@ -250,15 +250,15 @@ function isLinkTemplate(value: string | undefined): boolean {
 export function commissionDisclosure(source: BookSource, config: AffiliateConfig = EMPTY_AFFILIATES): string {
   const name = BOOK_SOURCE_NAMES[source];
   if (source === 'ignav') {
-    return 'You book and pay on the provider’s site. FujinTrip earns nothing on this fare.';
+    return 'You book and pay on the provider’s site. Fujin earns nothing on this fare.';
   }
   if (source === 'letsfg') {
-    return 'You book and pay on LetsFG’s site. FujinTrip earns nothing on this fare.';
+    return 'You book and pay on LetsFG’s site. Fujin earns nothing on this fare.';
   }
   if (linkCarriesTracking(source, config)) {
-    return `You book and pay on ${name}. FujinTrip may earn a commission if you book through this link — it costs you nothing extra.`;
+    return `You book and pay on ${name}. Fujin may earn a commission if you book through this link — it costs you nothing extra.`;
   }
-  return `You book and pay on ${name} — FujinTrip earns nothing on this link.`;
+  return `You book and pay on ${name} — Fujin earns nothing on this link.`;
 }
 
 // True only where commission may be claimed in copy.

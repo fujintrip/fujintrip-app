@@ -119,7 +119,7 @@ export default function BookingSheet({
       <div className="f2-sheet-secondary">
         <p>Prefer a human to handle it?</p>
         <button type="button" className="ghost" onClick={onAskTeam}>
-          Ask the FujinTrip team to book it for me
+          Ask the Fujin team to book it for me
         </button>
         {askTeamMsg && (
           <p className="f2-opened-note" role="status">

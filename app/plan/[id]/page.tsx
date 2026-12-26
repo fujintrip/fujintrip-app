@@ -17,10 +17,10 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: { id: string } }) {
   const snapshot = await getShare(params.id);
-  if (!snapshot) return { title: 'Plan not found — FujinTrip' };
+  if (!snapshot) return { title: 'Fujin — Plan not found' };
   return {
-    title: `${snapshot.days}-day ${snapshot.destination} trip — FujinTrip`,
-    description: `A shared FujinTrip plan: ${snapshot.destination} for ${snapshot.travelers} traveler${snapshot.travelers > 1 ? 's' : ''}, ${snapshot.days} days. Open the plan, the route and the day-by-day — no account needed.`,
+    title: `Fujin — ${snapshot.days}-day ${snapshot.destination} trip`,
+    description: `A shared Fujin plan: ${snapshot.destination} for ${snapshot.travelers} traveler${snapshot.travelers > 1 ? 's' : ''}, ${snapshot.days} days. Open the plan, the route and the day-by-day — no account needed.`,
   };
 }
 

@@ -67,11 +67,11 @@ export function providerCards(input: ProviderCardInput): ProviderCard[] {
       kind: 'live',
       freshness: `Live fare${t ? `, checked ${t}` : ''} · total for ${party}`,
       action: { type: 'scroll', label: `See ${src.count} fare${src.count === 1 ? '' : 's'}` },
-      // Owner, Dec 24, 2026: live fare data only — FujinTrip earns nothing on it.
+      // Owner, Dec 24, 2026: live fare data only — Fujin earns nothing on it.
       disclosure:
         id === 'ignav'
-          ? 'You book and pay on the airline’s or agency’s site. FujinTrip earns nothing on this fare.'
-          : 'You book and pay on LetsFG’s site. FujinTrip earns nothing on this fare.',
+          ? 'You book and pay on the airline’s or agency’s site. Fujin earns nothing on this fare.'
+          : 'You book and pay on LetsFG’s site. Fujin earns nothing on this fare.',
     });
   }
   const av = input.aviasales;

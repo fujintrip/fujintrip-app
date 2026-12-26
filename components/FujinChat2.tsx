@@ -13,7 +13,7 @@
 // + Book. "Your trip resources" lists Flights / Stay / Activities /
 // Car, every card clickable to book on the provider's site. Book
 // opens a booking sheet in the column; saving a booking request is
-// the secondary "Ask the FujinTrip team" path. One all-in total
+// the secondary "Ask the Fujin team" path. One all-in total
 // everywhere (lib/displayTotals). The landing is greeting + Discover
 // only — a restored trip waits behind a compact saved-trip card.
 //
@@ -858,7 +858,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     if (!plan) return;
     const chosen = plan.options[choice];
     onSaveTrip(`${plan.destination} plan — ${chosen.name} ${totalLabel}`, 'Booking request — team follows up', plan.destination);
-    setAskTeamMsg('Booking request saved to My Trips — the FujinTrip team will follow up by email. Once it’s marked booked, your plan PDF is free.');
+    setAskTeamMsg('Booking request saved to My Trips — the Fujin team will follow up by email. Once it’s marked booked, your plan PDF is free.');
   };
 
   const onOpened = (providerName: string) => {
@@ -1585,7 +1585,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
       <div className="appbar no-print">
         <div className="appbar-brand">
           <SafeImg className="fujin-portrait" src={FUJIN_IMG} alt="Wind God by Ogata Korin — Fujin, the Japanese wind god" label="風" />
-          <h1 className="appbar-title">FujinTrip</h1>
+          <h1 className="appbar-title">Fujin</h1>
         </div>
         <div className="appbar-actions">
           <button

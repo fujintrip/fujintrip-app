@@ -5,14 +5,16 @@ import { allPackages } from '../lib/packages';
 import { listPublicTrips, reviewsForRoots } from '../lib/tripStore';
 import { libraryCard, sortCards } from '../lib/tripLibrary';
 import { planLinkRequest } from '../lib/planLink';
+import { BRAND, BRAND_URL, siteJsonLd } from '../lib/brand';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'FujinTrip: flights, stays, cars, cruises and an AI trip planner',
+  title: 'Fujin — Flights, stays, cars, cruises and an AI trip planner',
   description:
     'Search flights, stays, cars, cruises and things to do, start from a ready-made trip, or let Fujin AI plan the whole trip day by day with live prices.',
   alternates: { canonical: '/' },
+  openGraph: { siteName: BRAND, title: 'Fujin — Flights, stays, cars, cruises and an AI trip planner', url: BRAND_URL, type: 'website' },
 };
 
 // The travel home page (Dec 21, 2026): category nav with the AI Planner
@@ -34,5 +36,10 @@ export default async function HomePage({ searchParams }: { searchParams?: Record
   const reviews = await reviewsForRoots(trips.map((t) => t.id)).catch(() => new Map());
   const shared = sortCards(trips.map((t) => libraryCard(t, reviews.get(t.id) ?? [])), 'top').slice(0, 4);
   const packages = allPackages().slice(0, 8).map((p) => ({ id: p.id, title: p.destination, stops: p.stops, nights: p.nights, experiences: p.experiences, photo: p.photo, perPerson: p.best.perTraveler }));
-  return <Home packages={packages} shared={shared} />;
+  return (
+    <>
+      <Home packages={packages} shared={shared} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: siteJsonLd() }} />
+    </>
+  );
 }

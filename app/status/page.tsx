@@ -20,7 +20,7 @@ import { googlePlacesQuotaState } from '../../lib/googlePlaces';
  * DigitalOcean and the ?key= matches it.
  */
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'System status — FujinTrip', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Fujin — System status', robots: { index: false, follow: false } };
 
 type State = 'ok' | 'test' | 'missing' | 'error' | 'pending' | 'info';
 type Row = { name: string; role: string; state: State; detail: string; env: string; signup: string; priority: 'Required' | 'Revenue' | 'Recommended' | 'Optional' };

@@ -1,7 +1,7 @@
 // "Book it" for a whole plan — one list of TRACKED links (Dec 16, 2026).
 //
 // Owner rule: every plan shows Book it by default, each step of the trip
-// has a link that can earn FujinTrip a commission, every link carries its
+// has a link that can earn Fujin a commission, every link carries its
 // disclosure, and no plain / no-income link is ever labelled "book".
 // Since Dec 19, 2026 no page shows this list: every card and plan line
 // carries its own link (chosenBookLink below). The list stays as the check
@@ -304,7 +304,7 @@ export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config
       const rail = TRAIN.test(text) && !CAR.test(choice.label ?? '') ? railFor(trip, text) : null;
       if (rail?.line.url) {
         // Omio doesn't sell this line: the railway's own site, called what it is.
-        return { ...link('ground', 'rail', rail.line.url, config, { city, hint: `Enter ${rail.from} to ${rail.to} and your date there.` }), provider: `the official ${rail.line.site} site`, label: `Search on the official ${rail.line.site} site ↗`, disclosure: 'You book and pay on the railway’s official site. FujinTrip earns nothing on this link.' };
+        return { ...link('ground', 'rail', rail.line.url, config, { city, hint: `Enter ${rail.from} to ${rail.to} and your date there.` }), provider: `the official ${rail.line.site} site`, label: `Search on the official ${rail.line.site} site ↗`, disclosure: 'You book and pay on the railway’s official site. Fujin earns nothing on this link.' };
       }
       if (!rail && (CAR.test(text) || /\bcar\b/i.test(text))) return link('ground', 'discovercars', discovercarsUrl(config), config, { hint: `Enter pickup in ${city} and your dates there.` });
       if (PASS.test(text)) return link('ground', 'klook', klookSearchUrl(`${city} transport pass`, config), config, { city });

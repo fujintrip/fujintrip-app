@@ -63,10 +63,10 @@ export default function SiteTop({
     <>
       <header className={s.header}>
         <div className={s.headerRow}>
-          <Link href="/" className={s.logo} aria-label="FujinTrip home">
+          <Link href="/" className={s.logo} aria-label="Fujin home">
             <span className={s.logoMark}>風</span>
             <span>
-              Fujin<b>Trip</b>
+              Fujin
             </span>
           </Link>
           <nav className={s.nav} aria-label="Book by category">

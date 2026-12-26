@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 import ReelsFeed from '../../components/ReelsFeed';
 
 export const metadata: Metadata = {
-  title: "Travelers' reels — FujinTrip",
+  title: "Fujin — Travelers' reels",
   description: 'Short reels and feedback from travelers who took the trip — verified trips only on the trip cards, shareable to social media.',
 };
 
@@ -17,7 +17,7 @@ export default function ReelsPage() {
       <h1 style={{ fontSize: 28 }}>Travelers&apos; reels</h1>
       <p className="plan-muted">
         Photos and short reels from travelers who took the trip — not a review site, not a forum: posts from trips, attached to the trip they
-        belong to. A post with a “Verified trip” badge is attached to a booked FujinTrip trip; everything else is labeled as a traveler post.
+        belong to. A post with a “Verified trip” badge is attached to a booked Fujin trip; everything else is labeled as a traveler post.
       </p>
       <ReelsFeed />
       <p style={{ marginTop: 24 }}>

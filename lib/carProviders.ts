@@ -108,7 +108,7 @@ export function carDetailsLine(q: CarSearchDetails): string {
 }
 
 const COMMISSION = (name: string) =>
-  `You book and pay on ${name}. FujinTrip may earn a commission if you book through this link — it costs you nothing extra.`;
+  `You book and pay on ${name}. Fujin may earn a commission if you book through this link — it costs you nothing extra.`;
 
 export function carProviderCards(q: CarSearchDetails, config: AffiliateConfig = {}): CarProviderCard[] {
   const details = carDetailsLine(q);

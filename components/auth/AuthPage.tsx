@@ -20,11 +20,11 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       <main className="wrap" style={wrap}>
         <h1>{word} isn&apos;t available right now</h1>
         <p>
-          Sign-in isn&apos;t switched on for this copy of FujinTrip yet. Downloading a PDF needs an account, so that has to wait. Your trip stays
+          Sign-in isn&apos;t switched on for this copy of Fujin yet. Downloading a PDF needs an account, so that has to wait. Your trip stays
           saved on this device, and planning works as normal.
         </p>
         <p>
-          <a href="/">Back to FujinTrip</a>
+          <a href="/">Back to Fujin</a>
         </p>
       </main>
     );
@@ -36,7 +36,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       <main className="wrap" style={wrap}>
         <h1>{word} works on {domain}</h1>
         <p>
-          This is a test copy of FujinTrip, and accounts only work on {domain}. Downloading a PDF needs an account, so it isn&apos;t available
+          This is a test copy of Fujin, and accounts only work on {domain}. Downloading a PDF needs an account, so it isn&apos;t available
           here. You can plan without one, and your trip stays saved on this device. Trips made here don&apos;t move to the main site.
         </p>
         <p>

@@ -13,7 +13,7 @@
 // flight fall means fares booked in that window cost 66% less than
 // the same window a year earlier. They are never quoted as a fare
 // the traveler can book, and never shown without the Skyscanner
-// source label — they are Skyscanner's data, not FujinTrip's.
+// source label — they are Skyscanner's data, not Fujin's.
 
 export type PriceDrop = {
   city: string;
@@ -42,7 +42,7 @@ export const PRICE_DROPS: PriceDrop[] = [
 
 // The source label every price-drops surface must carry — the
 // figures are Skyscanner's ranking, dated, and a year-over-year
-// comparison, not FujinTrip's live prices.
+// comparison, not Fujin's live prices.
 export function priceDropsSourceLabel(): string {
   return `Skyscanner data, published Nov 7, 2026 — top 3 of its 10 biggest price drops. ${PRICE_DROPS_BASIS}`;
 }

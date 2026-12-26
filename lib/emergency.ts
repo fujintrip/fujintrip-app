@@ -300,12 +300,12 @@ export function buildAlertMessage(opts: {
 }): string {
   const lines = [
     'SOS — I need help.',
-    `I'm on a FujinTrip trip: ${opts.destination} (${opts.routeLine}), ${opts.datesLine}, ${opts.days} day${opts.days === 1 ? '' : 's'}, ${opts.travelers} traveler${opts.travelers === 1 ? '' : 's'}, from ${opts.origin || 'home'}.`,
+    `I'm on a Fujin trip: ${opts.destination} (${opts.routeLine}), ${opts.datesLine}, ${opts.days} day${opts.days === 1 ? '' : 's'}, ${opts.travelers} traveler${opts.travelers === 1 ? '' : 's'}, from ${opts.origin || 'home'}.`,
   ];
   if (opts.location) {
     lines.push(`My location right now: https://maps.google.com/?q=${opts.location.lat},${opts.location.lng}`);
   }
-  lines.push('Sent from FujinTrip — I tapped send, this is not automatic.');
+  lines.push('Sent from Fujin — I tapped send, this is not automatic.');
   return lines.join('\n');
 }
 

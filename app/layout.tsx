@@ -47,7 +47,9 @@ const inter = Inter({
 const THEME_SCRIPT = `(function(){var t='light';try{if(localStorage.getItem('fujintrip-theme')==='dark')t='dark';}catch(e){}document.documentElement.setAttribute('data-theme',t);})();`;
 
 export const metadata: Metadata = {
-  title: 'FujinTrip — Ride the wind. Pay less.',
+  title: 'Fujin — Ride the wind. Pay less.',
+  applicationName: 'Fujin',
+  openGraph: { siteName: 'Fujin', type: 'website' },
   description: 'One complete, customized travel plan — flights, hotels, cars and sightseeing in Cheapest / Best value / Premium. Quality plus affordable prices.',
 };
 

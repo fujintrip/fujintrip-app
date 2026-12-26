@@ -749,7 +749,7 @@ test('restructure: the new grids stack to one column at 390px', () => {
 // resting shadows, and one 24px gap token between cards (UX
 // direction round 2, Nov 21 2026 — P0-3). Visual layer only: no
 // layout, copy, or behavior changes. Brand, fonts, and the photo
-// hero are FujinTrip's own.
+// hero are Fujin's own.
 test('dribbble makeover: wide container, one radius scale, airy grids', () => {
   const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
   assert.ok(css.includes('.wrap{max-width:1200px;margin:0 auto;padding:0 24px}'), 'the container is 1200px with 24px gutters');

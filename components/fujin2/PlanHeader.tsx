@@ -4,7 +4,7 @@
 // pool only), destination h2, route line, dates, travelers, the ONE
 // all-in total from lib/displayTotals, fare label (live fares +
 // checked time, or planning estimates), suggested start. The reels
-// strip shows FujinTrip's own traveler reels only (verified,
+// strip shows Fujin's own traveler reels only (verified,
 // moderated, destination-matched via the existing ReelsStrip) —
 // never destination photos mixed in, never stock. Route average
 // shows only when >= 5 verified posts (inside ReelsStrip); below

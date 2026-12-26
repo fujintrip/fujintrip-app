@@ -11,7 +11,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   const file = await readUploadFile(params.id);
   if (!file) {
     return NextResponse.json(
-      { message: 'This media is not stored on this server — it may live in FujinTrip media storage (Spaces) or have been removed.' },
+      { message: 'This media is not stored on this server — it may live in Fujin media storage (Spaces) or have been removed.' },
       { status: 404 }
     );
   }

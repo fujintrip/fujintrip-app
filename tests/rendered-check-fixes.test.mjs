@@ -121,7 +121,7 @@ test('(f) flightBreakdownParts: every card shows its breakdown, even for one tra
   assert.equal(
     flightBreakdownParts(1615, 2).length,
     1,
-    'a live Ignav/LetsFG card carries no fee part — it never had a FujinTrip fee'
+    'a live Ignav/LetsFG card carries no fee part — it never had a Fujin fee'
   );
 });
 
