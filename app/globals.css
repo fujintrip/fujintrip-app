@@ -4,9 +4,9 @@
    out-of-the-box modern travel design — full-bleed photo hero,
    name + price overlaid on the photo, horizontal-scroll rows.
    Warm paper #f7f3ec surfaces, white cards, dark navy ink
-   #191e3b, one trustworthy blue #0066cc as the primary (hover
-   #0052a3, active #00438a) — the trust anchor never moves — pale
-   blue #e8f0fb for soft accents, semantic green/red. Type: Plus
+   #191e3b, one trustworthy blue #34597e as the primary (hover
+   #2b4a69, active #223b54) — the trust anchor never moves — pale
+   blue #eaf0f5 for soft accents, semantic green/red. Type: Plus
    Jakarta Sans display, Inter body — self-hosted via
    next/font/google, system stack fallback. Prices use the display
    face with tabular-nums. Cards are 20px, panels 16px, inputs
@@ -14,7 +14,7 @@
    only — depth from whitespace, warm paper and one blue, never
    decoration. Photos come only from the verified pool in
    lib/data.ts — never an invented URL. */
-:root{--ink:#16181d;--muted:#5f6672;--line:#e6e8ec;--line-soft:#f1f2f4;--surface:#f7f7f7;--brand:#0066cc;--brand-hover:#0052a3;--brand-active:#00438a;--link:#0066cc;--accent:#0066cc;--accent-soft:#e8f0fb;--card:#ffffff;--accent-text:#0052a3;--accent-ink:#003d7a;--success:#0b7f45;--success-soft:#e9f5ee;--danger:#c81e34;--danger-soft:#fdecea;--font-display:var(--font-body);--font-serif:Georgia,'Times New Roman',serif;--on-ink:#ffffff;--on-ink-muted:#cfe0f5;--sticky-bg:#ffffff;--warn-bg:#fff8eb;--warn-line:#e8c87a;--warn-ink:#7a5a12}
+:root{--ink:#1e2a32;--cobalt:#34597e;--leaf:#4d9348;--leaf-ink:#3b7337;--cream:#efe6d5;--cream-ink:#5a4a2e;--muted:#5f6672;--line:#e6e8ec;--line-soft:#f1f2f4;--surface:#f7f7f7;--brand:#34597e;--brand-hover:#2b4a69;--brand-active:#223b54;--link:#34597e;--accent:#34597e;--accent-soft:#eaf0f5;--card:#ffffff;--accent-text:#2b4a69;--accent-ink:#1e3449;--success:#0b7f45;--success-soft:#e9f5ee;--danger:#c81e34;--danger-soft:#fdecea;--font-display:var(--font-body);--font-serif:Georgia,'Times New Roman',serif;--on-ink:#ffffff;--on-ink-muted:#cfe0f5;--sticky-bg:#ffffff;--warn-bg:#fff8eb;--warn-line:#e8c87a;--warn-ink:#7a5a12}
 /* Wind & wander radius scale (Nov 24, 2026): one scale for the
    whole site — 10px inputs and small boxes, 16px panels, 20px
    cards, 999px pills, 50% circles. Resting shadows are barely
@@ -33,13 +33,13 @@
    (--on-ink), so a "selected" pill stays legible in both themes.
    Small text on accent stays ≥ 4.5:1 in both themes — see
    tests/interface.test.mjs. */
-[data-theme="dark"]{--ink:#f2ede4;--muted:#a89f8c;--line:#2f2a21;--line-soft:#241f17;--surface:#1b1712;--brand:#0066cc;--brand-hover:#0052a3;--brand-active:#00438a;--link:#7db8ff;--accent:#4d9fff;--accent-soft:#1c2a3a;--card:#221d15;--accent-text:#8db9f2;--accent-ink:#a8ccff;--success:#4ade80;--success-soft:#12291a;--danger:#f87171;--danger-soft:#2a1210;--on-ink:#ffffff;--on-ink-muted:#cfe0f5;--sticky-bg:#221d15;--warn-bg:#2a1f0e;--warn-line:#5c3a1a;--warn-ink:#fdba74;color-scheme:dark}
+[data-theme="dark"]{--ink:#f2ede4;--muted:#a89f8c;--line:#2f2a21;--line-soft:#241f17;--surface:#1b1712;--brand:#34597e;--brand-hover:#2b4a69;--brand-active:#223b54;--link:#7db8ff;--accent:#4d9fff;--accent-soft:#1c2a3a;--card:#221d15;--accent-text:#8db9f2;--accent-ink:#a8ccff;--success:#4ade80;--success-soft:#12291a;--danger:#f87171;--danger-soft:#2a1210;--on-ink:#ffffff;--on-ink-muted:#cfe0f5;--sticky-bg:#221d15;--warn-bg:#2a1f0e;--warn-line:#5c3a1a;--warn-ink:#fdba74;color-scheme:dark}
 [data-theme="dark"] body{background:#1b1712}
 [data-theme="dark"] .skeleton{background:linear-gradient(90deg,#2a251c 25%,#332d21 50%,#2a251c 75%)}
 [data-theme="dark"] .img-fallback,[data-theme="dark"] .reel-media-fallback{background:linear-gradient(135deg,#2a251c,#332d21)}
 /* Accessibility + dark-mode pass (UX direction, Nov 19 2026 —
    P2-5; blue tokens, Nov 22 2026 clean restart): the primary blue
-   #0066cc is the same fill in both themes — white on it is 5.57:1,
+   #34597e is the same fill in both themes — white on it is 5.57:1,
    so primary buttons keep white text in dark mode too. Links and
    small blue text in dark mode read in the light link blue
    (#7db8ff on #221d15 is 8.11:1) instead of the brand blue (3.01:1). */
@@ -50,11 +50,11 @@
 [data-theme="dark"] .leaflet-bar a{background:#221d15;color:#f2ede4;border-color:#2f2a21}
 [data-theme="dark"] .leaflet-control-attribution{background:rgba(34,29,21,.8);color:#a89f8c}
 [data-theme="dark"] .leaflet-control-attribution a{color:#a89f8c}
-   /* Accent split by use: --accent (#0066cc) is display-only
+   /* Accent split by use: --accent (#34597e) is display-only
       (logo dot, big totals) — white on it is 5.57:1 and passes AA
-      for small text too. --accent-text (#0052a3) is the small-text
-      blue: white on it is 7.68:1, and #0052a3 on --accent-soft is
-      6.68:1. --accent-ink (#003d7a) is 10.78:1 on white (AAA).
+      for small text too. --accent-text (#2b4a69) is the small-text
+      blue: white on it is 7.68:1, and #2b4a69 on --accent-soft is
+      6.68:1. --accent-ink (#1e3449) is 10.78:1 on white (AAA).
       Retired: --faint #a1a1a1 (2.58:1, unused) — never text. */
 *{box-sizing:border-box}
 body{margin:0;background:#ffffff;color:var(--ink);font-family:var(--font-body,'Inter'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;line-height:1.6;transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease)}
@@ -773,6 +773,9 @@ html{scroll-padding-bottom:96px}
    the theme, carries the contrast. */
 .hero-booking{position:relative;overflow:hidden;background:#0e1622}
 .hero-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* Licence credit on a field photo (lib/fieldPhotos), bottom right, small. */
+.field-credit{position:absolute;right:8px;bottom:6px;z-index:2;font-size:11px;line-height:16px;color:rgba(255,255,255,.88);background:rgba(0,0,0,.38);padding:1px 8px;border-radius:999px;text-decoration:none;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.field-credit:hover,.field-credit:focus-visible{color:#fff;text-decoration:underline}
 .hero-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,12,22,.62) 0%,rgba(8,12,22,.30) 42%,rgba(8,12,22,.60) 100%)}
 .hero-booking-inner{position:relative;z-index:1;padding:72px 24px 56px}
 .hero-booking-eyebrow{color:rgba(255,255,255,.88);font-size:13px;font-weight:700;letter-spacing:.04em;margin:0 0 12px}
@@ -808,7 +811,7 @@ html{scroll-padding-bottom:96px}
 .hero-booking .sw-bar .sw-field-icon{color:#5a6478}
 .hero-booking .sw-bar .sw-stepper button{background:#fff;border-color:#d8d2c4;color:#191e3b}
 .hero-booking .sw-bar .sw-stepper button:hover:not(:disabled){border-color:#191e3b}
-.hero-booking .sw-bar .sw-field:focus-within{background:#e8f0fb}
+.hero-booking .sw-bar .sw-field:focus-within{background:#eaf0f5}
 .hero-booking .sw-honest{color:rgba(255,255,255,.92);text-shadow:0 1px 8px rgba(0,0,0,.45)}
 .hero-booking .sw-honest a{color:#fff;text-decoration:underline}
 

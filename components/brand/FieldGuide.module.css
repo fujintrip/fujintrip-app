@@ -1,0 +1,27 @@
+/* The guide band: the one warm (cream) section on a page, logo palette. */
+.band { background: var(--cream, #efe6d5); color: var(--ink); margin: 48px 0 0; padding: 48px 0; }
+.inner { max-width: var(--wrap-max, 1200px); margin: 0 auto; padding: 0 24px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: start; }
+.art { position: sticky; top: 88px; }
+.scene { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; display: block; }
+.emblem { width: 200px; height: 200px; margin: 0 auto; }
+.text h2 { font-size: 28px; line-height: 34px; margin: 0 0 12px; }
+.text h3 { font-size: 18px; line-height: 24px; margin: 24px 0 8px; }
+.text p { font-size: 15px; line-height: 24px; margin: 0 0 12px; max-width: 68ch; }
+.kicker { color: var(--leaf-ink, #3b7337); font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 6px !important; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.list li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; font-size: 15px; line-height: 22px; }
+.list svg { color: var(--leaf-ink, #3b7337); margin-top: 3px; }
+.faqs { display: grid; gap: 8px; }
+.faqs details { background: #fff; border: 1px solid rgba(30, 42, 50, .12); border-radius: 12px; padding: 12px 16px; }
+.faqs summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+.faqs summary:focus-visible { outline: 2px solid var(--cobalt, #34597e); outline-offset: 2px; }
+.faqs details p { margin: 8px 0 0; }
+:global([data-theme='dark']) .band { background: #2a251c; }
+:global([data-theme='dark']) .faqs details { background: var(--card); }
+@media (max-width: 900px) {
+  .inner { grid-template-columns: 1fr; gap: 24px; }
+  .art { position: static; }
+  .scene { aspect-ratio: 3 / 4; max-height: 420px; }
+  .cols { grid-template-columns: 1fr; gap: 0; }
+}

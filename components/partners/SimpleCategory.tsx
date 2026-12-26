@@ -6,20 +6,24 @@ import SiteFooter from '../site/SiteFooter';
 import type { ReactNode } from 'react';
 import LibraryHeader from '../library/LibraryHeader';
 import s from '../library/Library.module.css';
-import { BrandScene } from '../brand/BrandArt';
-import type { SceneId } from '../../lib/brandArt';
+import { FieldPhoto } from '../brand/FieldPhoto';
+import FieldGuide from '../brand/FieldGuide';
+import type { FieldId } from '../../lib/fieldPhotos';
 
-export default function SimpleCategory({ title, intro, placeholder, example, active, children, scene }: { title: string; intro: string; placeholder: string; example: string; active?: string; children?: ReactNode; scene?: SceneId }) {
+export default function SimpleCategory({ title, intro, placeholder, example, active, children, field }: { title: string; intro: string; placeholder: string; example: string; active?: string; children?: ReactNode; field?: FieldId }) {
   return (
     <div className={s.page}>
       <LibraryHeader active={active} />
       <div className={s.wrap}>
-        {scene && (
-          <div className={s.sceneBox} data-testid="category-scene">
-            <BrandScene id={scene} priority sizes="(max-width: 1200px) 100vw, 1152px" className={s.sceneImg} />
+        {field ? (
+          <div className={s.fieldHero} data-testid="category-photo">
+            <FieldPhoto id={field} className={s.fieldImg} creditClassName="field-credit" />
+            <div className={s.fieldShade} aria-hidden="true" />
+            <h1 className={s.fieldTitle}>{title}</h1>
           </div>
+        ) : (
+          <h1 style={{ font: '800 32px/1.15 var(--font-display), system-ui', margin: '0 0 8px' }}>{title}</h1>
         )}
-        <h1 style={{ font: '800 32px/1.15 var(--font-display), system-ui', margin: '0 0 8px' }}>{title}</h1>
         <p className={s.muted} style={{ maxWidth: 680, margin: '0 0 18px' }}>
           {intro}
         </p>
@@ -32,6 +36,7 @@ export default function SimpleCategory({ title, intro, placeholder, example, act
         <p className={s.muted} style={{ fontSize: 13, margin: '8px 0 0' }}>{`For example: “${example}”. Fujin opens with this filled in; nothing is sent until you tap send.`}</p>
         {children}
       </div>
+      {field && <FieldGuide id={field} />}
       <SiteFooter />
     </div>
   );

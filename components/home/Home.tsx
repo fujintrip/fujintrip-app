@@ -25,6 +25,7 @@ import { PRICE_DROPS, priceDropsSourceLabel } from '../../lib/priceDrops';
 import { formatUsd } from '../../lib/tripPlan';
 import type { LibraryCard } from '../../lib/tripLibrary';
 import HeroPhoto from './HeroPhoto';
+import { BrandEmblem } from '../brand/BrandArt';
 import { pickHero } from '../../lib/heroImages';
 import s from './Home.module.css';
 
@@ -178,8 +179,7 @@ export default function Home({ shared }: { packages?: ReadyTrip[]; shared: Libra
           )}
 
           <section className={s.aiBand} aria-labelledby="ai-h">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/fujin-wind-god.jpg" alt="Fujin, the wind god, by Ogata Kōrin (c.1700, public domain)" loading="lazy" />
+            <BrandEmblem size={120} className={s.aiBandArt} />
             <div>
               <h2 id="ai-h">Your whole trip, planned with Fujin AI</h2>
               <p>Tell it where, when and who. Get flights, stays, getting around and every day, with live prices where we have them and a PDF to take with you.</p>

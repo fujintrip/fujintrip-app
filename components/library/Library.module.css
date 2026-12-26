@@ -1,5 +1,5 @@
 /* Trip library + trip pages (Dec 12, 2026). Site tokens from globals.css. */
-.page { min-height: 100vh; background: var(--surface); color: var(--ink); }
+.page { min-height: 100vh; background: var(--card); color: var(--ink); } /* white canvas (owner, Dec 26 2026) */
 .top { display: flex; align-items: center; gap: 20px; height: 60px; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--card); }
 .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font: 700 19px/1 var(--font-display), system-ui, sans-serif; }
 .logo b { color: var(--brand); font-weight: 800; }
@@ -131,6 +131,8 @@
 .filter { border: 1px solid var(--line); border-radius: 999px; padding: 10px 14px; font: 600 14px var(--font-body), system-ui; background: var(--card); color: var(--ink); }
 
 /* Mascot banner on plain category pages (Dec 26 2026): fixed ratio, so nothing shifts while it loads. */
-.sceneBox { border-radius: 16px; overflow: hidden; aspect-ratio: 16 / 7; margin: 0 0 20px; background: var(--surface); }
-.sceneImg { width: 100%; height: 100%; object-fit: cover; display: block; }
-@media (max-width: 640px) { .sceneBox { aspect-ratio: 4 / 3; } }
+.fieldHero { position: relative; border-radius: 16px; overflow: hidden; aspect-ratio: 16 / 6; margin: 0 0 20px; background: #0e1622; }
+.fieldImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.fieldShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, .55) 100%); }
+.fieldTitle { position: absolute; left: 24px; bottom: 20px; margin: 0; color: #fff; font: 800 40px/44px var(--font-display), system-ui; text-shadow: 0 1px 12px rgba(0, 0, 0, .35); max-width: calc(100% - 48px); }
+@media (max-width: 640px) { .fieldHero { aspect-ratio: 4 / 3; } .fieldTitle { font-size: 30px; line-height: 34px; left: 16px; bottom: 28px; } }

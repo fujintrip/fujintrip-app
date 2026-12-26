@@ -457,7 +457,7 @@ export default function CheckoutFlow({ params }: { params: CheckoutParams }) {
           )}
           {formError && <p className="notice" role="alert">{formError}</p>}
           {clientSecret && stripePromise && breakdown ? (
-            <Elements stripe={stripePromise} options={{ clientSecret, appearance: { variables: { colorPrimary: '#0066cc' } } }}>
+            <Elements stripe={stripePromise} options={{ clientSecret, appearance: { variables: { colorPrimary: '#34597e' } } }}>
               <PaymentForm
                 total={breakdown.total}
                 currency={breakdown.currency}

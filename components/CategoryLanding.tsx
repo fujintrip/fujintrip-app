@@ -46,7 +46,8 @@ import { letsfgEmptyMessage } from '../lib/letsfg';
 import { Icon } from './icons';
 import { PackageTours, PartnerStrip, partnersFor } from './partners/PartnerStrip';
 import type { TpPartner } from '../lib/partnerLinks';
-import { BrandScene } from './brand/BrandArt';
+import { FieldPhoto } from './brand/FieldPhoto';
+import FieldGuide from './brand/FieldGuide';
 
 // Travelpayouts partners per page (Dec 20, 2026): tracked links to each
 // partner's own site, labelled "Search on X".
@@ -267,7 +268,7 @@ export default function CategoryLanding({ tab }: { tab: HomeTabId }) {
           and the search bar floating as a white pill card in light
           AND dark mode. */}
       <section className="hero-booking" ref={searchRef} id="landing-search">
-        {cfg.heroScene ? <BrandScene id={cfg.heroScene} className="hero-photo" priority /> : <img className="hero-photo" src={cfg.heroPhoto} alt={cfg.heroAlt} />}
+        {cfg.field ? <FieldPhoto id={cfg.field} className="hero-photo" creditClassName="field-credit" /> : <img className="hero-photo" src={cfg.heroPhoto} alt={cfg.heroAlt} />}
         <div className="hero-scrim" aria-hidden="true" />
         <div className="wrap hero-booking-inner">
           <p className="hero-booking-eyebrow">{cfg.eyebrow}</p>
@@ -400,6 +401,7 @@ export default function CategoryLanding({ tab }: { tab: HomeTabId }) {
           </div>
         </section>
       </main>
+      {cfg.field && <FieldGuide id={cfg.field} />}
       <SiteFooter />
     </div>
   );

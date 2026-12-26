@@ -51,9 +51,10 @@ test('mapping: header, footer, sign-in, avatar, category heroes, PDF, structured
   assert.match(read('components/site/SiteFooter.tsx'), /BrandHead/);
   assert.match(read('components/auth/AuthPanel.tsx'), /<BrandEmblem size=\{88\}/);
   assert.match(read('components/planner/Planner.tsx'), /className=\{s\.avatar\} aria-hidden>\s*<BrandHead size=\{32\} \/>/);
+  // Superseded Dec 26 2026 (owner): page tops are real field photos; the mascot scenes moved to each page's guide band.
   const cat = read('lib/categoryLanding.ts');
-  for (const [tab, scene] of [['flights', 'flights'], ['cars', 'cars'], ['tours', 'paris'], ['buses', 'trains']]) assert.match(cat, new RegExp(`tab: '${tab}',\\n    heroScene: '${scene}'`));
-  for (const [page, scene] of [['trains', 'trains'], ['food', 'paris'], ['packages', 'egypt']]) assert.match(read(`app/${page}/page.tsx`), new RegExp(`scene="${scene}"`));
+  for (const [tab, field] of [['flights', 'flights'], ['hotels', 'stays'], ['cars', 'cars'], ['tours', 'activities'], ['cruises', 'cruises'], ['buses', 'buses']]) assert.match(cat, new RegExp(`tab: '${tab}',[\\s\\S]{0,80}field: '${field}'`));
+  for (const [page, field] of [['trains', 'trains'], ['food', 'food'], ['packages', 'packages']]) assert.match(read(`app/${page}/page.tsx`), new RegExp(`field="${field}"`));
   assert.match(read('app/api/trips/[id]/download/route.ts'), /emblem-480\.jpg/);
   assert.match(read('lib/brand.ts'), /\/brand\/emblem-256\.png/);
 });

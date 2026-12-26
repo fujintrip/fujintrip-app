@@ -24,20 +24,22 @@ const widget = readFileSync(new URL('../components/SearchWidget.tsx', import.met
 
 test('wind palette: warm paper surfaces, navy ink, one blue primary', () => {
   // Light theme — the palette block.
-  assert.ok(css.includes('--brand:#0066cc'), 'the primary is the trustworthy blue');
-  assert.ok(css.includes('--brand-hover:#0052a3'), 'brand hover is the darker blue');
-  assert.ok(css.includes('--brand-active:#00438a'), 'brand active is the darkest blue');
+  // Superseded Dec 26 2026 (owner: logo palette): Cobalt #34597E for CTA/links, Ink #1E2A32, Leaf #4D9348 accent, Cream #EFE6D5 warm sections.
+  assert.ok(css.includes('--brand:#34597e'), 'the primary is the logo Cobalt');
+  assert.ok(css.includes('--brand-hover:#2b4a69'), 'brand hover is the darker cobalt');
+  assert.ok(css.includes('--brand-active:#223b54'), 'brand active is the darkest cobalt');
   // Dec 26 2026 (real-AI audit fix 2: "background cream not white"): neutral ink, surface and hairlines.
-  assert.ok(css.includes('--ink:#16181d'), 'ink is the neutral near-black');
+  assert.ok(css.includes('--ink:#1e2a32'), 'ink is the logo Ink');
+  assert.ok(css.includes('--leaf:#4d9348') && css.includes('--cream:#efe6d5'), 'Leaf accent and Cream warm-section tokens');
   assert.ok(css.includes('--muted:#5f6672'), 'muted is the neutral grey');
   assert.ok(css.includes('--surface:#f7f7f7'), 'the surface is neutral grey, never warm paper');
   assert.ok(css.includes('--line:#e6e8ec'), 'hairlines are neutral');
   assert.ok(css.includes('--card:#ffffff'), 'cards are white');
-  assert.ok(css.includes('--accent:#0066cc'), 'accent is the same blue');
-  assert.ok(css.includes('--accent-soft:#e8f0fb'), 'soft accent is the pale blue');
-  assert.ok(css.includes('--accent-text:#0052a3'), 'small-text blue');
-  assert.ok(css.includes('--accent-ink:#003d7a'), 'deep blue for AAA text');
-  assert.ok(css.includes('--link:#0066cc'), 'links are the blue');
+  assert.ok(css.includes('--accent:#34597e'), 'accent is the same cobalt');
+  assert.ok(css.includes('--accent-soft:#eaf0f5'), 'soft accent is the pale cobalt');
+  assert.ok(css.includes('--accent-text:#2b4a69'), 'small-text cobalt');
+  assert.ok(css.includes('--accent-ink:#1e3449'), 'deep cobalt for AAA text');
+  assert.ok(css.includes('--link:#34597e'), 'links are cobalt');
   // Owner, Dec 25 2026: "default light is white" — the page is #ffffff;
   // Dec 26 2026: the surface token for boxes and pills is neutral #f7f7f7, no warm paper.
   assert.ok(css.includes('body{margin:0;background:#ffffff'), 'the light page is white');

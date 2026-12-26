@@ -18,7 +18,7 @@ export default function FoodPage() {
   const config = affiliatesFromEnv();
   return (
     <SimpleCategory
-      scene="paris"
+      field="food"
       active="/food"
       title="Food"
       intro="Fujin plans where to eat with the rest of your days: the dishes a city is known for, markets and restaurants near what you are seeing. Restaurant prices are estimates."

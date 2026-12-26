@@ -21,7 +21,7 @@
 
 import { CITY_PHOTOS, GLOBAL_DESTINATIONS, HIDDEN_GEMS } from './data';
 import type { HomeTabId } from './homeTabs';
-import type { SceneId } from './brandArt';
+import type { FieldId } from './fieldPhotos';
 
 export type CategoryLandingConfig = {
   tab: HomeTabId;
@@ -35,7 +35,8 @@ export type CategoryLandingConfig = {
   heroPhoto: string;
   heroAlt: string;
   /** The mascot scene for this page's hero (owner, Dec 26 2026), else the photo. */
-  heroScene?: SceneId;
+  // The page-top photo (lib/fieldPhotos) and the guide band at the bottom (lib/fieldGuides).
+  field?: FieldId;
   metaTitle: string;
   metaDescription: string;
   introTitle: string;
@@ -55,7 +56,7 @@ const photo = (name: string): string =>
 export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
   flights: {
     tab: 'flights',
-    heroScene: 'flights',
+    field: 'flights',
     route: '/flights',
     label: 'Flights',
     h1: 'Flights',
@@ -84,6 +85,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
   },
   hotels: {
     tab: 'hotels',
+    field: 'stays',
     route: '/hotels',
     label: 'Stays',
     h1: 'Stays',
@@ -112,7 +114,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
   },
   cars: {
     tab: 'cars',
-    heroScene: 'cars',
+    field: 'cars',
     route: '/cars',
     label: 'Car rental',
     h1: 'Car rental',
@@ -141,7 +143,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
   },
   tours: {
     tab: 'tours',
-    heroScene: 'paris',
+    field: 'activities',
     route: '/activities',
     label: 'Attractions',
     h1: 'Attractions & activities',
@@ -170,6 +172,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
   },
   cruises: {
     tab: 'cruises',
+    field: 'cruises',
     route: '/cruises',
     label: 'Cruises',
     h1: 'Cruises',
@@ -198,7 +201,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
   },
   buses: {
     tab: 'buses',
-    heroScene: 'trains',
+    field: 'buses',
     route: '/buses',
     label: 'Buses',
     h1: 'Buses',
