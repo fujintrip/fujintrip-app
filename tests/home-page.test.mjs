@@ -7,12 +7,12 @@ import { readFileSync } from 'node:fs';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('home: the AI Planner button and every booking category are in the header', () => {
+test('home: the header has one Travel menu with every booking section and a Plan button (Dec 25 2026)', () => {
   assert.match(src('../components/home/Home.tsx'), /<SiteTop active="\/" \/>/);
   const top = src('../components/site/SiteTop.tsx');
-  assert.match(top, /href="\/planner" className=\{s\.aiButton\}/);
-  assert.match(top, /AI Planner/);
-  assert.match(top, /BOOK_MENU\.map\(link\)/);
+  assert.match(top, /href="\/planner" className=\{s\.planBtn\}/);
+  assert.match(top, /TRAVEL_MENU\.map/);
+  assert.ok(!/BOOK_MENU\.map\(link\)/.test(top), 'no category row');
   for (const c of ['Flights', 'Hotels', 'Activities', 'Cars', 'Cruises', 'Trains', 'Food', 'Packages']) assert.match(src('../lib/siteMenu.ts'), new RegExp(`label: '${c}'`));
 });
 

@@ -49,7 +49,7 @@ test('travel home (Dec 21, 2026): / has the category nav, AI Planner button, six
   const r = await fetch(`${BASE}/`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
-  assert.ok(html.includes('data-cta="ai-planner"') && html.includes('AI Planner'), 'the AI Planner button renders');
+  assert.ok(html.includes('data-cta="ai-planner"') && html.includes('aria-label="Plan a trip with Fujin AI"'), 'the Plan button renders (Dec 25 2026: replaces the AI Planner pill)');
   for (const href of ['href="/flights"', 'href="/hotels"', 'href="/activities"', 'href="/cars"', 'href="/cruises"', 'href="/trains"', 'href="/packages"', 'href="/planner"']) assert.ok(html.includes(href), href);
   for (const tab of ['Flights', 'Stays', 'Cars', 'Packages', 'Cruises', 'Activities']) assert.ok(html.includes(`role="tab"`) && html.includes(`<span>${tab}</span></button>`), tab);
   assert.ok(html.includes('sw-bar'), 'the search form renders in the hero');
@@ -154,7 +154,7 @@ test('/search: photo hero + search widget with 7 tabs, destinations, hero trust 
   assert.ok(html.includes('href="/faq#pricing"'), 'the honesty line links the pricing explainer');
   assert.ok(html.includes('how pricing works'), 'the honesty line names the explainer');
   // Exactly ONE AI entry point on the site — the header pill.
-  assert.equal((html.match(/data-cta="ai-planner"/g) || []).length, 1, 'exactly one AI Planner button, in the site header (Dec 21, 2026)');
+  assert.equal((html.match(/data-cta="ai-planner"/g) || []).length, 1, 'exactly one AI entry, the header Plan button');
   assert.equal((html.match(/Build full plan with AI/g) || []).length, 0, 'no big AI button under the hero');
   assert.equal((html.match(/Ask Fujin AI/g) || []).length, 1, 'one quiet Ask Fujin AI text link in the hero');
   assert.ok(html.includes('hero-ai-link'), 'the AI link sits in the hero');
@@ -1818,7 +1818,8 @@ test('mobile: viewport meta is device-width and the phone category row is served
   const html = await r.text();
   assert.ok(html.includes('name="viewport"'), 'viewport meta is present');
   assert.ok(/content="width=device-width/.test(html), 'viewport is device-width');
-  assert.ok(html.includes('aria-label="Book by category, phone"'), 'the phone category row is served (Dec 21, 2026: replaces the hamburger)');
+  assert.ok(!html.includes('aria-label="Book by category'), 'no category row on any width (Dec 25 2026: the Travel menu replaces it)');
+  assert.ok(html.includes('data-testid="travel-menu-button"'), 'the Travel menu button is served');
 });
 
 test('mobile: the served stylesheet carries the phone rules', async () => {
@@ -2144,4 +2145,18 @@ test('brand rename (Dec 25 2026): rendered pages say Fujin, never FujinTrip', as
   assert.ok(home.includes('aria-label="Fujin home"'), 'header wordmark');
   assert.ok(home.includes('Fujin is operated by Car Source LLC.'), 'footer operator line');
   assert.ok(home.includes('"@type":"Organization","name":"Fujin","url":"https://fujintrip.com"'), 'structured data');
+});
+
+test('header (Dec 25 2026): Travel menu with every section, Plan → /planner, no category row', async () => {
+  for (const path of ['/', '/flights', '/planner', '/search']) {
+    const html = (await (await fetch(`${BASE}${path}`)).text()).replace(/<!-- -->/g, '');
+    assert.ok(!html.includes('aria-label="Book by category'), `${path}: no category row`);
+    assert.match(html, /data-testid="travel-menu-button"[^>]*>|aria-haspopup="menu"/, `${path}: Travel button`);
+    assert.ok(html.includes('aria-haspopup="menu"') && html.includes('aria-expanded="false"'), `${path}: Travel button aria`);
+    const items = [...html.matchAll(/<a[^>]*role="menuitem"[^>]*>/g)].map((m) => m[0].match(/href="([^"]+)"/)[1]);
+    assert.deepEqual(items, ['/flights', '/hotels', '/activities', '/cars', '/cruises', '/trains', '/food', '/packages', '/trips'], `${path}: menu items`);
+    assert.match(html, /<a[^>]*href="\/planner"[^>]*data-cta="ai-planner"|<a[^>]*data-cta="ai-planner"[^>]*href="\/planner"/, `${path}: Plan links /planner`);
+  }
+  const flights = (await (await fetch(`${BASE}/flights`)).text()).replace(/<!-- -->/g, '');
+  assert.match(flights, /<span>Travel<\/span><span class="[^"]*travelCurrent[^"]*"><span aria-hidden="true"> · <\/span><span class="sr-only">, current section: <\/span>Flights<\/span>/, 'category page shows Travel · Flights');
 });

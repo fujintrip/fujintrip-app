@@ -4,34 +4,58 @@
 .logo { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); font: 800 20px/1 var(--font-display), system-ui; letter-spacing: -0.02em; flex: 0 0 auto; }
 .logo b { color: var(--brand); font-weight: 800; }
 .logoMark { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--ink); color: var(--card); font-size: 17px; }
-.nav { display: flex; gap: 2px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.nav::-webkit-scrollbar { display: none; }
-.nav a, .navRow a { text-decoration: none; color: var(--ink); font-weight: 600; font-size: 14px; padding: 8px 11px; border-radius: 999px; white-space: nowrap; }
-.nav a:hover, .navRow a:hover { background: var(--accent-soft); color: var(--accent-ink); }
-.headerEnd { display: flex; align-items: center; gap: 14px; flex: 0 0 auto; font-size: 14px; }
+.headerEnd { display: flex; align-items: center; gap: 14px; flex: 0 0 auto; font-size: 14px; margin-left: auto; }
 .myTrips { text-decoration: none; font-weight: 600; color: var(--ink); white-space: nowrap; }
-.aiButton { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; white-space: nowrap; color: #fff; font-weight: 700; font-size: 14px; padding: 10px 18px; border-radius: 999px; background: linear-gradient(135deg, #0066cc, #6d3fd8); box-shadow: 0 4px 14px rgba(77, 63, 216, 0.28); }
-.aiButton:hover { filter: brightness(1.08); }
-.navRow { display: none; }
-
+/* Travel menu + Plan (owner, Dec 25 2026): no category row any more. */
+.primary { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
+.travelWrap { position: relative; }
+.travelBtn { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 8px 12px 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 700 14px/1 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
+.travelBtn:hover, .travelBtn[aria-expanded='true'] { border-color: var(--ink); }
+.travelBtn[data-active='true'] { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }
+.travelCurrent { font-weight: 600; }
+.chevron { transition: transform 0.15s ease; }
+.chevron[data-open='true'] { transform: rotate(180deg); }
+.travelPanel { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: min(600px, calc(100vw - 24px)); display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 10px; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 48px rgba(13, 27, 58, 0.18), 0 2px 6px rgba(13, 27, 58, 0.08); }
+.travelPanel[hidden] { display: none; }
+.travelItem { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 10px; border-radius: 12px; text-decoration: none; color: var(--ink); outline: none; }
+.travelItem:hover, .travelItem:focus-visible { background: var(--accent-soft); }
+.travelItem:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.travelItem[aria-current='page'] { background: var(--accent-soft); }
+.travelIcon { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--surface); color: var(--accent-ink); flex: 0 0 auto; }
+.travelText { display: grid; gap: 2px; min-width: 0; }
+.travelText strong { font-size: 14px; font-weight: 700; }
+.travelText small { font-size: 12.5px; color: var(--muted, #5b6478); line-height: 1.3; }
+.planBtn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; text-decoration: none; white-space: nowrap; color: #fff; font-weight: 700; font-size: 14px; padding: 8px 16px; border-radius: 999px; background: linear-gradient(135deg, #0066cc, #6d3fd8); box-shadow: 0 4px 14px rgba(77, 63, 216, 0.28); }
+.planBtn:hover { filter: brightness(1.08); }
+:global([data-theme='dark']) .travelPanel { background: var(--card); }
 .iconBtn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; flex: 0 0 auto; }
 .iconBtn:hover { border-color: var(--ink); }
-.nav a[aria-current='page'], .navRow a[aria-current='page'] { background: var(--accent-soft); color: var(--accent-ink); }
 .headerEnd :global(.account-links) a { color: var(--ink); font-weight: 600; }
-@media (max-width: 1080px) {
-  .nav { display: none; }
-  .headerRow { justify-content: space-between; }
-  .navRow { display: flex; gap: 2px; overflow-x: auto; padding: 6px 12px 8px; scrollbar-width: none; background: var(--card); border-bottom: 1px solid var(--line); }
-  .navRow::-webkit-scrollbar { display: none; }
+@media (max-width: 900px) {
+  .myTrips { display: none; }
 }
 @media (max-width: 640px) {
   .headerRow { padding: 8px 12px; gap: 8px; }
   .logo { font-size: 18px; }
-  .myTrips { display: none; }
   .headerEnd { gap: 8px; font-size: 13px; }
-  .aiButton { padding: 9px 12px; font-size: 13px; }
+  .primary { gap: 6px; }
+  .travelBtn { padding: 8px 10px 8px 12px; font-size: 13.5px; }
+  .travelCurrent { display: none; }
+  .planBtn { padding: 8px 12px; font-size: 13.5px; }
+  /* Phone: the menu is a full-width panel under the header. */
+  .travelWrap { position: static; }
+  .travelPanel { position: absolute; top: 100%; left: 0; right: 0; width: auto; border-left: 0; border-right: 0; grid-template-columns: 1fr; max-height: calc(100dvh - 72px); overflow-y: auto; border-radius: 0 0 16px 16px; }
+  .travelItem { min-height: 56px; }
 }
 @media (max-width: 400px) {
   .logoMark { display: none; }
   .iconBtn { width: 30px; height: 30px; }
+}
+@media (max-width: 400px) {
+  .headerRow { gap: 6px; padding: 8px 10px; }
+  .headerEnd { gap: 6px; }
+  .planBtn { padding: 8px 10px; }
+  .travelBtn { padding: 8px 8px 8px 10px; }
+  /* Narrow phones: Sign in stays; Sign up is one tap away inside it. */
+  .headerEnd :global(.account-links) a + a { display: none; }
 }
