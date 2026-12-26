@@ -50,6 +50,7 @@ import authStyles from '../auth/Auth.module.css';
 import { AccountButton, useAccount, useMounted } from '../AccountGate';
 import { ArrowUp, Heart, Mic, Moon, Plus, Square, Sun, X } from 'lucide-react';
 import s from './Planner.module.css';
+import { planTotal, withLeg } from '../../lib/tripLogic';
 
 const TripView = dynamic(() => import('./TripCard').then((m) => m.TripView), { loading: () => <div className={`${s.plan} ${s.planLoading} ${s.skeleton}`} /> });
 
@@ -58,6 +59,10 @@ type Msg = {
   role: 'user' | 'assistant';
   content: string;
   status?: string;
+  /** Seconds since the reply started, shown next to the stage (honest progress). */
+  elapsed?: number;
+  /** How long the first plan took to appear, from the server's own clock. */
+  firstPlanS?: number;
   error?: string;
   errorKind?: string; // busy | timeout | network | service | setup | request | reply | unknown | limit
   gate?: boolean;
@@ -527,7 +532,10 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                 patchLast((m) => ({ ...m, content: m.content + String(ev.delta ?? ''), status: undefined }));
                 break;
               case 'status':
-                patchLast((m) => ({ ...m, status: String(ev.label ?? '') }));
+                patchLast((m) => ({ ...m, status: String(ev.label ?? ''), ...(typeof ev.elapsedMs === 'number' ? { elapsed: Math.round(ev.elapsedMs / 1000) } : {}) }));
+                break;
+              case 'timing':
+                if (typeof ev.firstPlanMs === 'number') patchLast((m) => ({ ...m, firstPlanS: Math.round((ev.firstPlanMs as number) / 1000) }));
                 break;
               case 'new':
                 // The message asks for another trip: the open one, its bar and
@@ -800,8 +808,9 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
       return void send(o.label);
     }
     const city = step === 'stay' ? (offer.mode === 'change' ? offer.options.find((x) => x.city)?.city ?? null : stayCity(trip, choicesRef.current, o.city ?? null)) : o.city ?? null;
-    const item = chosenFrom(step, r, { why: opts.why, city: step === 'stay' ? trip?.stops.find((x) => city && samePlace(x.city, city))?.city ?? city : city, photo: opts.photo, terms: termsOf(r) || undefined });
-    const next = withChoice(choicesRef.current, item, offer.mode === 'change' ? offer.slot : undefined);
+    // A ground pick is for one leg: it replaces that leg's pick only (Dec 25 audit).
+    const item = withLeg(trip, chosenFrom(step, r, { why: opts.why, city: step === 'stay' ? trip?.stops.find((x) => city && samePlace(x.city, city))?.city ?? city : city, photo: opts.photo, terms: termsOf(r) || undefined }));
+    const next = withChoice(choicesRef.current, item, offer.mode === 'change' && !item.leg ? offer.slot : undefined);
     if (offer.mode) return applyHere(next, pickNote(choicesRef.current, next, item, offer.mode === 'add'), offer.resume ?? null);
     const done = { ...offer, picked: o.label };
     setOffer(done);
@@ -1013,7 +1022,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const extras = useMemo(() => tripExtras(affiliates, firstCity), [affiliates, firstCity]);
   const failed = Boolean(messages[messages.length - 1]?.error);
   // An earlier reply's total goes once the trip's own is another one.
-  const realSums = [chosenTotal(choices).totalUsd, ...(trip?.budgetUsd ? [trip.budgetUsd] : [])];
+  const realSums = [planTotal(trip, choices).totalUsd, chosenTotal(choices).totalUsd, ...(trip?.budgetUsd ? [trip.budgetUsd] : [])];
   // A pick whose reply brought no next cards never leaves the traveler stuck.
   // The days are filled on the page itself, whatever the reply brought.
   const boardDay = !trip?.days.length || busy || gated || openOffer || readyMade ? null : board !== null ? Math.min(board, trip.days.length) : toGo === 'activities' ? openDays(trip, choices)[0] ?? null : null;
@@ -1028,7 +1037,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const planReady = !busy && !openOffer && !toGo && !extrasOpen && boardDay === null;
   const planAnchor = trip && planReady ? lastAi : null;
   const action = tripAction(trip, choices, openedBooking, Boolean(save.id));
-  const spoken = choices.length ? `${planStatus(trip, choices) ?? `${stepCount(trip, choices).done} of ${stepCount(trip, choices).of} steps chosen`}. Total ${formatUsd(chosenTotal(choices).totalUsd)}.${toGo ? ` Next: ${nounOf(toGo)}.` : ''}` : '';
+  const spoken = choices.length ? `${planStatus(trip, choices) ?? `${stepCount(trip, choices).done} of ${stepCount(trip, choices).of} steps chosen`}. Total ${formatUsd(planTotal(trip, choices).totalUsd)}.${toGo ? ` Next: ${nounOf(toGo)}.` : ''}` : '';
   const lineOf = (c: ChosenItem) => (
     <ChosenLine key={slotOf(c)} item={c} trip={trip} affiliates={affiliates} busy={busy} onReopen={reopen} onAdd={MULTI_STEPS.has(c.step) && !c.own && c === [...choices].reverse().find((x) => x.step === c.step) ? () => addMore(c.step) : undefined} onBooked={() => setOpenedBooking(true)} />
   );
@@ -1148,6 +1157,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                               <i />
                               <i />
                             </span>{` ${/(Checking|Finding|Lining)/.test(m.status) ? '' : m.status}`}
+                            {typeof m.elapsed === 'number' && m.elapsed > 0 && <small className={s.stageTime} data-testid="stage-time">{` ${m.elapsed}s${m.firstPlanS !== undefined ? ` · plan drafted in ${m.firstPlanS}s, now pricing` : ''}`}</small>}
                           </div>
                         )}
                         {m.note && (

@@ -34,8 +34,11 @@ import { resolveAirportCode } from '../../../lib/airportCodes';
 import { chosenFrom, resolveOption } from '../../../lib/choices';
 import { settleFromDraft } from '../../../lib/planAssembly';
 import { fitDayOptions, openDays, thinDays, type DayOptions } from '../../../lib/dayPlan';
-import { datedNights, namedDates, namedNights, namedOrigin, sentenceGate, STEP_LINE, withoutOldTotals, type Nights } from '../../../lib/sayGuard';
+import { datedNights, namedDates, namedNights, namedOrigin, originOf, sentenceGate, STEP_LINE, withoutOldTotals, type Nights } from '../../../lib/sayGuard';
 import { groundWay, railFor, withRail } from '../../../lib/railRoutes';
+import { planStatusLine, planTotal, withLeg } from '../../../lib/tripLogic';
+import { repriceForDeparture } from '../../../lib/planAssembly';
+import { normPlace } from '../../../lib/normPlace';
 import { partyLine, termsOf } from '../../../lib/plannerUi';
 
 /**
@@ -119,10 +122,12 @@ function withAirports(trip: TripPlan): TripPlan {
   return from || to ? { ...trip, airports: { from, to } } : trip;
 }
 
-function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: string | null, before: TripPlan | null): string {
+function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: string | null, before: TripPlan | null, toldOrigin: string | null = null): string {
   const today = new Date().toISOString().slice(0, 10);
   return [
     `Today is ${today}.`,
+    // Parsed from the traveler's own words (Dec 25 audit: "from NY" was asked again).
+    ...(toldOrigin && !trip?.origin ? [`The traveler departs from ${toldOrigin} (they said so). Put it in update_trip as origin. Never ask for the departure city.`] : []),
     trip
       ? `Current trip (JSON, edit it with update_trip). Treat origin, dates, travelers, budget and pace here as already settled unless the conversation shows they were only your defaults:\n${JSON.stringify({ ...trip, chosen: undefined, airports: undefined })}`
       : 'The trip panel is empty — no plan yet.',
@@ -133,7 +138,7 @@ function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: stri
     ...(newPlace
       ? [`The traveler just named a different destination: ${newPlace}. That is a NEW trip. Call update_trip with a fresh draft for ${newPlace} (keep only what is still true: from ${before?.origin ?? 'an unknown city'}, ${before ? partyLine(before) : 'party unknown'}${before?.budgetUsd ? `, budget $${before.budgetUsd}` : ''}${before?.dietary ? `, ${before.dietary}` : ''}, unless this message says otherwise), say in one line that you started a new trip, then offer its first step.`]
       : chosen.length
-        ? [chosenNote(chosen), `Their picks add up to exactly $${chosenTotal(chosen).totalUsd}. The page shows that total; don't state one.`, ...(trip && railFor(trip) ? [`Ground options: trip_type "${groundWay(trip)}", priced for the whole party.`] : []), ...(trip && chosen.some((c) => c.step === 'stay') && openStays(trip, chosen).length ? [`Stops still without a stay: ${openStays(trip, chosen).join(', ')}.`] : []), ...(openDays(trip, chosen).length ? [`Days still without a choice: ${openDays(trip, chosen).join(', ')}.`] : [])]
+        ? [chosenNote(chosen), `Their picks add up to exactly $${planTotal(trip, chosen).totalUsd}. The page shows that total; don't state one.`, ...(trip && railFor(trip) ? [`Ground options: trip_type "${groundWay(trip)}", priced for the whole party.`] : []), ...(trip && chosen.some((c) => c.step === 'stay') && openStays(trip, chosen).length ? [`Stops still without a stay: ${openStays(trip, chosen).join(', ')}.`] : []), ...(openDays(trip, chosen).length ? [`Days still without a choice: ${openDays(trip, chosen).join(', ')}.`] : [])]
         : []),
   ].join('\n');
 }
@@ -230,7 +235,10 @@ export async function POST(req: NextRequest) {
       if (newPlace) send({ type: 'new', place: newPlace });
       const oldSums = newPlace ? [] : [chosenTotal(chosenIn).totalUsd, ...(openTrip?.budgetUsd ? [openTrip.budgetUsd] : [])];
       const messages: Anthropic.Beta.BetaMessageParam[] = history.map((m) => ({ role: m.role, content: (m.role === 'assistant' ? withoutOldTotals(m.content, oldSums) : m.content) || 'Here are your options.' }));
-      messages.push({ role: 'system', content: contextNote(currentTrip, chosenIn, newPlace, openTrip) } as unknown as Anthropic.Beta.BetaMessageParam);
+      // The departure city from the traveler's words, unless it is one of the stops ("from Lisbon to Athens").
+      const saidOrigin = [...userTexts].reverse().map(originOf).find(Boolean) ?? null;
+      const toldOrigin = saidOrigin && !(openTrip?.stops ?? []).some((x) => normPlace(x.city) === normPlace(saidOrigin.replace(/\s*\(.*?\)\s*$/, ''))) ? saidOrigin : null;
+      messages.push({ role: 'system', content: contextNote(currentTrip, chosenIn, newPlace, openTrip, toldOrigin) } as unknown as Anthropic.Beta.BetaMessageParam);
 
       let latestTrip: TripPlan | null = null;
       // The traveler's picks that apply to this reply: dropped when the
@@ -252,6 +260,8 @@ export async function POST(req: NextRequest) {
       const said = new Set<string>(); // sentences already said in this reply
       let spoke = false; // anything said to the traveler in this reply
       let shownStep = '';
+      let firstPlanMs: number | null = null;
+      let flightNote = ''; // the flight estimate before and after a new departure city
       // "Just build it": no cards; every open step gets a pick instead.
       const build = wantsBuild(lastUser);
       const found: { flights: FlightsResult | null; stays: Record<string, StaysResult>; activities: Record<string, ActivitiesResult> } = { flights: null, stays: {}, activities: {} };
@@ -285,7 +295,8 @@ export async function POST(req: NextRequest) {
             realNights,
             said,
             // The plan goes home from the city it lands in.
-            (sentence) => Boolean(wrongHome(sentence, latestTrip ?? currentTrip, told))
+            // and the status is the validator's, never the model's ("everything is chosen").
+            (sentence) => Boolean(wrongHome(sentence, latestTrip ?? currentTrip, told)) || /\b(everything|all)( is| are)? (now )?(chosen|booked|set|priced|done|sorted)\b/i.test(sentence)
           );
           const runTurn = async () => {
             say.reset();
@@ -323,7 +334,7 @@ export async function POST(req: NextRequest) {
                   get_local_tips: 'Reading traveler guides…',
                   find_travel_videos: 'Finding recent travel videos…',
                 };
-                send({ type: 'status', label: labels[name] ?? 'Working…' });
+                send({ type: 'status', label: labels[name] ?? 'Working…', elapsedMs: Date.now() - startedAt });
               }
             }
 
@@ -390,7 +401,10 @@ export async function POST(req: NextRequest) {
                 if (tu.name === 'update_trip') {
                   const before = latestTrip ?? currentTrip ?? openTrip;
                   const raw = sanitizeTrip(input, saidNights);
-                  const drafted = raw ? withAirports(carryDetails(before, raw)) : null;
+                  const carried = raw ? carryDetails(before, raw) : null;
+                  // The city they said they leave from, when the draft forgot it.
+                  const homed = carried && !carried.origin && toldOrigin && !carried.stops.some((x) => normPlace(x.city) === normPlace(toldOrigin.replace(/\s*\(.*?\)\s*$/, ''))) ? { ...carried, origin: toldOrigin } : carried;
+                  const drafted = homed ? withAirports(homed) : null;
                   // A different destination is a new trip: the earlier
                   // picks (prices, links) don't carry over.
                   if (drafted && !freshTrip && isNewDestination(before, drafted)) {
@@ -402,6 +416,12 @@ export async function POST(req: NextRequest) {
                     chosenNow = staleLiveChoices(before, drafted, chosenNow.length ? chosenNow : chosenIn);
                     // A stop that left the trip takes its stay and activities with it.
                     chosenNow = pruneChoices(drafted, before, chosenNow).kept;
+                    // A new departure city reprices the flights from the new draft, and says by how much.
+                    if (before) {
+                      const moved = repriceForDeparture(before, drafted, chosenNow);
+                      chosenNow = moved.chosen;
+                      if (moved.note) flightNote = moved.note;
+                    }
                   }
                   // The traveler's step-by-step picks (with their live
                   // prices and tracked links) ride along with every plan.
@@ -410,6 +430,10 @@ export async function POST(req: NextRequest) {
                     return { type: 'tool_result', tool_use_id: tu.id, is_error: true, content: 'Invalid plan: it needs a title and at least one stop with coordinates, or one day. Send the complete plan again.' };
                   }
                   send({ type: 'trip', trip, ...(freshTrip ? { fresh: true } : {}) });
+                  if (firstPlanMs === null) {
+                    firstPlanMs = Date.now() - startedAt;
+                    send({ type: 'timing', firstPlanMs });
+                  }
                   latestTrip = trip;
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Trip panel updated.' };
                 }
@@ -469,7 +493,7 @@ export async function POST(req: NextRequest) {
                     const open = step === 'stay' ? openStays(plan, chosenNow).length > 0 : !chosenNow.some((c) => c.step === step);
                     if (!open) continue; // the traveler decided this one
                     const r = resolveOption(option, found.flights, found.stays, found.activities);
-                    chosenNow = withChoice(chosenNow, chosenFrom(step, r, { why: 'it at Best value', terms: termsOf(r) }));
+                    chosenNow = withChoice(chosenNow, withLeg(plan, chosenFrom(step, r, { why: 'it at Best value', terms: termsOf(r) })));
                   }
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Recorded. The page now shows the finished plan with a booking link on each line.' };
                 }
@@ -530,10 +554,18 @@ export async function POST(req: NextRequest) {
           latestTrip = { ...plan, chosen: chosenNow };
           send({ type: 'picks', chosen: chosenNow });
         }
-        // The one total, said from the same picks the page adds up.
+        // The one status, from the validator the plan card uses (Dec 25 audit:
+        // the chat said "Everything is chosen" while the card said Draft).
         const sum = chosenTotal(chosenNow);
-        if (!offeredThisReply && plan && chosenNow.length && sum.totalUsd > 0 && nextStep(chosenNow, plan) === null) {
-          send({ type: 'text', delta: `${spoke ? '\n\n' : ''}Everything is chosen. Your picks come to ${formatUsd(sum.totalUsd)}${sum.unpriced ? `, with ${sum.unpriced} not priced yet` : ''}.` });
+        const final = latestTrip ?? plan;
+        if (flightNote) {
+          send({ type: 'text', delta: `${spoke ? '\n\n' : ''}${flightNote}` });
+          spoke = true;
+        }
+        if (!offeredThisReply && final && chosenNow.length && sum.totalUsd > 0 && nextStep(chosenNow, final) === null) {
+          const line = planStatusLine(final, chosenNow);
+          send({ type: 'text', delta: `${spoke ? '\n\n' : ''}${line.text}` });
+          send({ type: 'status-line', status: line.status, text: line.text });
         } else if (!spoke) send({ type: 'text', delta: offeredThisReply ? STEP_LINE[shownStep] ?? 'Which one suits you?' : latestTrip ? 'Your plan is updated.' : 'Tell me a little more and I will show you options.' });
       } catch (e) {
         if (req.signal.aborted) {
@@ -558,6 +590,8 @@ export async function POST(req: NextRequest) {
           console.error('[planner] auto-save failed', e);
         }
       }
+      console.log('[planner] timing', JSON.stringify({ firstPlanMs, totalMs: Date.now() - startedAt, model: PLANNER_MODEL }));
+      send({ type: 'timing', firstPlanMs, totalMs: Date.now() - startedAt });
       finish();
     },
   });

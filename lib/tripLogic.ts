@@ -18,7 +18,7 @@
 //    don't add up, stays priced below the sourced floor are all caught.
 import { stayFloor, roomsFor, STAY_FLOOR_SOURCE } from './stayFloors';
 import { normPlace } from './normPlace';
-import type { ChosenItem, TripPlan, TripStop } from './tripPlan';
+import { chosenTotal, type ChosenItem, type TripPlan, type TripStop } from './tripPlan';
 
 export type LatLng = { lat: number; lng: number };
 
@@ -120,8 +120,13 @@ export const RAIL_TIMES: readonly RailTime[] = [
   { a: 'Zurich', b: 'Geneva', hours: 2.7, direct: true },
   // Brightline, Orlando (MCO) – Miami: about 3.5 h.
   { a: 'Orlando', b: 'Miami', hours: 3.5, direct: true },
+  // Haramain High Speed Railway (sar.hhr.sa): Jeddah – Makkah about 35 min,
+  // Jeddah – Madinah about 1 h 55, Makkah – Madinah about 2 h 20.
+  { a: 'Jeddah', b: 'Makkah', hours: 0.6, direct: true },
+  { a: 'Jeddah', b: 'Madinah', hours: 1.9, direct: true },
+  { a: 'Makkah', b: 'Madinah', hours: 2.3, direct: true },
 ];
-const RAIL_ALIASES: Record<string, string> = { lisboa: 'lisbon', roma: 'rome', firenze: 'florence', venezia: 'venice', milano: 'milan', napoli: 'naples', sevilla: 'seville', wien: 'vienna', praha: 'prague', munchen: 'munich', athina: 'athens' };
+const RAIL_ALIASES: Record<string, string> = { lisboa: 'lisbon', roma: 'rome', firenze: 'florence', venezia: 'venice', milano: 'milan', napoli: 'naples', sevilla: 'seville', wien: 'vienna', praha: 'prague', munchen: 'munich', athina: 'athens', mecca: 'makkah', medina: 'madinah' };
 const railKey = (c: string) => {
   const n = normPlace(c);
   return RAIL_ALIASES[n] ?? n;
@@ -186,13 +191,35 @@ const addDays = (iso: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+// Places with no airport of their own, often a trip's last stop. Ending
+// there, the trip goes back by ground to the first city and flies home from
+// it (Jeddah → Makkah: the Haramain train back to Jeddah). Kept short and
+// explicit: the full airport table is server-side only.
+const NO_AIRPORT = new Set(['makkah', 'mecca', 'sintra', 'cascais', 'cinque terre', 'amalfi', 'positano', 'sorrento', 'hallstatt', 'zermatt', 'interlaken', 'versailles', 'giverny', 'toledo', 'segovia', 'ronda', 'nara', 'hakone', 'nikko', 'kamakura', 'miami beach', 'mont saint michel', 'rothenburg', 'colmar', 'bruges']);
+
+/**
+ * Does the trip end where it began? Only when the traveller asked, or when
+ * the last city has no airport and the first one is a ground hop away
+ * (≤ 300 km). Otherwise open-jaw: home from the last city.
+ */
+export function endsAtStart(trip: Pick<TripPlan, 'stops'>, opts: { returnToStart?: boolean } = {}): boolean {
+  if (typeof opts.returnToStart === 'boolean') return opts.returnToStart;
+  const beds = trip.stops.filter((s) => s.nights > 0);
+  const first = beds[0];
+  const last = beds[beds.length - 1];
+  if (!first || !last || beds.length < 2 || normPlace(first.city) === normPlace(last.city)) return false;
+  if (!NO_AIRPORT.has(railKey(last.city))) return false;
+  return !located(first) || !located(last) || km(first, last) <= 300;
+}
+
 /**
  * Every leg of the trip on its travel day. Open-jaw by default: in to the
  * first city, home from the last. `returnToStart` only when the traveller
  * asked for it (or a priced comparison proved it cheaper).
  */
-export function tripLegs(trip: Pick<TripPlan, 'origin' | 'stops' | 'startDate'>, opts: { returnToStart?: boolean } = {}): TripLeg[] {
+export function tripLegs(trip: Pick<TripPlan, 'origin' | 'stops' | 'startDate'>, given: { returnToStart?: boolean } = {}): TripLeg[] {
   const stops = trip.stops;
+  const opts = { returnToStart: endsAtStart(trip, given) };
   if (!stops.length) return [];
   const date = (day: number) => (trip.startDate && /^\d{4}-\d{2}-\d{2}$/.test(trip.startDate) ? addDays(trip.startDate, day - 1) : null);
   const legs: TripLeg[] = [];
@@ -271,21 +298,104 @@ const legText = (text: string, a: string, b: string) => {
   return ia >= 0 && ib > ia;
 };
 
-/** Does a chosen item cover this leg (a ground or flight pick naming both ends, in order)? */
-export function legPick(leg: TripLeg, chosen: ChosenItem[]): ChosenItem | null {
-  const steps = leg.kind === 'between' ? ['ground', 'flights'] : ['flights'];
-  const picks = chosen.filter((c) => steps.includes(c.step));
-  if (leg.kind === 'between') return picks.find((c) => legText(`${c.label} ${c.place ?? ''}`, leg.from, leg.to)) ?? null;
-  // One flights pick covers the outbound and the home flight (round trip or open-jaw ticket).
-  return picks.find((c) => !c.own) ?? picks[0] ?? null;
+export const legId = (from: string, to: string): string => `${normPlace(from)}>${normPlace(to)}`;
+// A ground price for several legs at once ("Lisbon to Madrid to Barcelona
+// overland", "trains between cities"): it can't be put on any one leg, so
+// it is never copied onto them (real-AI audit, Dec 25 2026: one $600 on 3 legs).
+const AGGREGATE = /\b(overland|between (the )?cities|all (the )?(legs|trains|transfers|transport)|every leg|ground transport|getting around)\b/i;
+const stopsNamed = (trip: Pick<TripPlan, 'stops'>, text: string) => [...new Set(trip.stops.filter((s) => mentions(text, s.city)).map((s) => normPlace(s.city)))];
+
+/** A ground pick that prices several legs at once. */
+export function isAggregate(trip: Pick<TripPlan, 'stops'>, c: ChosenItem): boolean {
+  if (c.step !== 'ground' || c.leg) return false;
+  const text = `${c.label} ${c.place ?? ''}`;
+  return AGGREGATE.test(text) || stopsNamed(trip, text).length >= 3;
+}
+
+/**
+ * The leg between cities one pick is for: its `leg` when set, else the one
+ * consecutive pair of stops its words name in order. A trip with a single
+ * leg takes any ground pick that names no other one. Null for an aggregate,
+ * a flight from home, or a pick about no leg (a metro pass).
+ */
+export function legOfPick(trip: Pick<TripPlan, 'origin' | 'stops' | 'startDate'>, c: ChosenItem, legs: TripLeg[] = tripLegs(trip)): TripLeg | null {
+  if (c.step !== 'ground' && c.step !== 'flights') return null;
+  const between = legs.filter((l) => l.kind === 'between');
+  if (c.leg) return between.find((l) => legId(l.from, l.to) === c.leg) ?? null;
+  if (isAggregate(trip, c)) return null;
+  const text = `${c.label} ${c.place ?? ''}`;
+  // A flight that names home (or says round trip / home from) is the international ticket, not a leg between cities.
+  if (c.step === 'flights' && ((trip.origin && mentions(text, trip.origin.replace(/\s*\(.*?\)\s*$/, ''))) || /\b(home|round.?trip|return|open.?jaw)\b/i.test(text))) return null;
+  const hit = between.find((l) => legText(text, l.from, l.to));
+  if (hit) return hit;
+  if (c.step === 'ground' && between.length === 1 && stopsNamed(trip, text).length <= 2) return between[0];
+  return null;
+}
+
+export type Dropped = { item: ChosenItem; reason: string };
+/**
+ * The picks as they count: one per leg (the latest), one international
+ * ticket, aggregates out. The plan card, the chat, the totals, the PDF and
+ * the shared page all read this, so they can never disagree.
+ */
+export function effectiveChosen(trip: Pick<TripPlan, 'origin' | 'stops' | 'startDate'>, chosen: ChosenItem[]): { chosen: ChosenItem[]; dropped: Dropped[] } {
+  const legs = tripLegs(trip);
+  const dropped: Dropped[] = [];
+  const lastFor = new Map<string, ChosenItem>();
+  let ticket: ChosenItem | null = null;
+  for (const c of chosen) {
+    if (c.step !== 'ground' && c.step !== 'flights') continue;
+    if (isAggregate(trip, c)) {
+      dropped.push({ item: c, reason: `“${c.label}” priced several legs at once${c.usd !== null ? ` (${fmtUsd(c.usd)})` : ''}. Each leg is priced on its own, so that price is not in the total.` });
+      continue;
+    }
+    const leg = legOfPick(trip, c, legs);
+    if (leg) lastFor.set(legId(leg.from, leg.to), c);
+    else if (c.step === 'flights') ticket = c;
+  }
+  const out = chosen.filter((c) => {
+    if (c.step !== 'ground' && c.step !== 'flights') return true;
+    if (dropped.some((d) => d.item === c)) return false;
+    const leg = legOfPick(trip, c, legs);
+    if (leg) {
+      const keep = lastFor.get(legId(leg.from, leg.to)) === c;
+      if (!keep) dropped.push({ item: c, reason: `“${c.label}” was replaced by a later pick for ${leg.from} → ${leg.to}.` });
+      return keep;
+    }
+    if (c.step === 'flights') {
+      if (ticket !== c) dropped.push({ item: c, reason: `“${c.label}” was replaced by a later flight pick.` });
+      return ticket === c;
+    }
+    return true; // a ground pick about no leg (a pass, a local car)
+  });
+  return { chosen: out, dropped };
+}
+
+/** The pick that covers this leg, or null. The international ticket covers the flight out and home (priced once). */
+export function legPick(leg: TripLeg, chosen: ChosenItem[], trip?: Pick<TripPlan, 'origin' | 'stops' | 'startDate'>): ChosenItem | null {
+  if (leg.kind !== 'between') {
+    const flights = chosen.filter((c) => c.step === 'flights');
+    const ticket = trip ? flights.filter((c) => !legOfPick(trip, c)) : flights;
+    return ticket.find((c) => !c.own) ?? ticket[0] ?? null;
+  }
+  if (trip) {
+    const legs = tripLegs(trip);
+    const on = (c: ChosenItem, a: string, b: string) => { const l = legOfPick(trip, c, legs); return l !== null && legId(l.from, l.to) === legId(a, b); };
+    const direct = [...chosen].reverse().find((c) => on(c, leg.from, leg.to));
+    if (direct) return direct;
+    // The way back on a round-trip ticket for the same pair (the Haramain there and back).
+    return [...chosen].reverse().find((c) => c.step === 'ground' && c.way === 'round_trip' && on(c, leg.to, leg.from)) ?? null;
+  }
+  return chosen.filter((c) => ['ground', 'flights'].includes(c.step)).find((c) => legText(`${c.label} ${c.place ?? ''}`, leg.from, leg.to)) ?? null;
 }
 
 /**
  * The sanity check before a plan is shown. Any `block` issue keeps the
  * plan a Draft with the reason; `warn` issues are shown on the plan.
  */
-export function validatePlan(trip: TripPlan, chosen: ChosenItem[], opts: { returnToStart?: boolean } = {}): PlanCheck {
+export function validatePlan(trip: TripPlan, picked: ChosenItem[], opts: { returnToStart?: boolean } = {}): PlanCheck {
   const issues: PlanIssue[] = [];
+  const { chosen, dropped } = effectiveChosen(trip, picked);
   const block = (code: string, message: string) => issues.push({ code, severity: 'block', message });
   const warn = (code: string, message: string) => issues.push({ code, severity: 'warn', message });
   if (!trip.origin) block('needs-departure', 'Needs your departure city or airport.');
@@ -301,7 +411,7 @@ export function validatePlan(trip: TripPlan, chosen: ChosenItem[], opts: { retur
   // Open-jaw default: a leg back from the last city to the first is a contradiction unless asked for.
   const first = trip.stops[0]?.city;
   const last = trip.stops[trip.stops.length - 1]?.city;
-  if (trip.stops.length > 1 && first && last && normPlace(first) !== normPlace(last) && !opts.returnToStart) {
+  if (trip.stops.length > 1 && first && last && normPlace(first) !== normPlace(last) && !endsAtStart(trip, opts)) {
     const back = chosen.find((c) => ['ground', 'flights'].includes(c.step) && legText(`${c.label} ${c.place ?? ''}`, last, first));
     if (back) block('return-contradiction', `“${back.label}” goes back from ${last} to ${first}, but the trip flies home from ${last}.`);
   }
@@ -312,13 +422,12 @@ export function validatePlan(trip: TripPlan, chosen: ChosenItem[], opts: { retur
     const key = `${leg.kind}|${normPlace(leg.from)}|${normPlace(leg.to)}`;
     if (seen.has(key)) warn('duplicate-leg', `${leg.from} → ${leg.to} appears twice.`);
     seen.add(key);
-    const pick = legPick(leg, chosen);
+    const pick = legPick(leg, chosen, trip);
     const label = leg.kind === 'flight-out' ? `Flight ${leg.from} → ${leg.to}` : leg.kind === 'flight-home' ? `Flight home ${leg.from} → ${leg.to}` : `${leg.from} → ${leg.to}`;
     if (!pick) block('unpriced-leg', `${label} (day ${leg.day}) has no priced option yet.`);
     else if (pick.usd === null && !pick.own) block('unpriced-leg', `${label} (day ${leg.day}) is chosen but has no price.`);
   }
-  const dupes = chosen.filter((c) => c.step === 'ground').map((c) => normPlace(c.label));
-  if (new Set(dupes).size < dupes.length) warn('duplicate-leg', 'The same ground leg is chosen twice.');
+  for (const d of dropped) if (isAggregate(trip, d.item)) warn('aggregate-price', d.reason);
   // Stays: an estimate below the sourced floor is flagged (live rates are what they are).
   const rooms = roomsFor(trip.adults);
   for (const c of chosen.filter((x) => x.step === 'stay' && x.priceKind === 'estimate' && x.usd)) {
@@ -349,7 +458,8 @@ function fmtUsd(n: number) {
 }
 
 /** Bookable now (live, with a link) vs estimated vs excluded (required but unpriced). */
-export function totalSplit(trip: TripPlan, chosen: ChosenItem[], opts: { returnToStart?: boolean } = {}): { bookableUsd: number; estimateUsd: number; excluded: string[]; totalUsd: number } {
+export function totalSplit(trip: TripPlan, picked: ChosenItem[], opts: { returnToStart?: boolean } = {}): { bookableUsd: number; estimateUsd: number; excluded: string[]; totalUsd: number } {
+  const chosen = effectiveChosen(trip, picked).chosen;
   let bookableUsd = 0;
   let estimateUsd = 0;
   for (const c of chosen) {
@@ -357,6 +467,83 @@ export function totalSplit(trip: TripPlan, chosen: ChosenItem[], opts: { returnT
     if (c.priceKind === 'live' && c.bookUrl) bookableUsd += c.usd;
     else estimateUsd += c.usd;
   }
-  const excluded = validatePlan(trip, chosen, opts).issues.filter((i) => i.code === 'unpriced-leg').map((i) => i.message);
+  const excluded = validatePlan(trip, picked, opts).issues.filter((i) => i.code === 'unpriced-leg').map((i) => i.message);
   return { bookableUsd, estimateUsd, excluded, totalUsd: bookableUsd + estimateUsd };
+}
+
+/**
+ * The one status line, for the chat, the plan card, the trip bar and the
+ * spoken summary (real-AI audit, Dec 25 2026: the chat said "Everything is
+ * chosen, $6,482" while the card said Draft, Bookable $0, 2 excluded).
+ */
+export function planStatusLine(trip: TripPlan, chosen: ChosenItem[]): { status: 'draft' | 'ready'; text: string; split: ReturnType<typeof totalSplit> } {
+  const check = validatePlan(trip, chosen);
+  const split = totalSplit(trip, chosen);
+  const money = [split.bookableUsd > 0 && `${fmtUsd(split.bookableUsd)} bookable now`, split.estimateUsd > 0 && `${fmtUsd(split.estimateUsd)} estimated`].filter(Boolean).join(' and ');
+  const left = split.excluded.length ? ` ${split.excluded.length} required part${split.excluded.length === 1 ? ' is' : 's are'} not priced yet and not in the total.` : '';
+  if (check.status === 'draft') {
+    return { status: 'draft', split, text: `${check.draftReason ?? 'Draft'}.${split.totalUsd > 0 ? ` So far ${fmtUsd(split.totalUsd)}${money ? ` (${money})` : ''}.` : ''}${left}` };
+  }
+  return { status: 'ready', split, text: `Every required part is priced: ${fmtUsd(split.totalUsd)}${money ? ` (${money})` : ''}.` };
+}
+
+/** What the plan's lines may never say, checked on the assembled day-by-day plan itself. */
+type LineLike = { key: string; step: string; title: string; description: string; note?: string; derived?: boolean; item: ChosenItem | null; link: { hint?: string } | null };
+type DayLike = { day: number; lines: LineLike[] };
+
+/**
+ * The plan as rendered, checked line by line: the day-by-day, the summary
+ * and the chat must tell one story. Block issues name the offending line
+ * key, and the card leaves that line out and shows the issue instead.
+ */
+export function validateAssembled(trip: TripPlan, days: DayLike[], chat = '', opts: { returnToStart?: boolean } = {}): { issues: (PlanIssue & { key?: string })[] } {
+  const issues: (PlanIssue & { key?: string })[] = [];
+  const beds = trip.stops.filter((s) => s.nights > 0);
+  const first = beds[0]?.city;
+  const last = beds[beds.length - 1]?.city;
+  const openJaw = !endsAtStart(trip, opts) && !!first && !!last && normPlace(first) !== normPlace(last);
+  const legs = tripLegs(trip, opts);
+  const all = days.flatMap((d) => d.lines.map((l) => ({ d, l })));
+  for (const { d, l } of all) {
+    const words = `${l.title} ${l.description} ${l.note ?? ''}`;
+    // Open-jaw: nothing goes back to the first city at the end, nor flies home from it.
+    if (openJaw && first && last) {
+      const back = legText(words, last, first) && /\b(back|return|home)\b/i.test(words);
+      const homeFromFirst = l.step === 'flights' && new RegExp(`\\bhome from ${normPlace(first)}\\b`).test(normPlace(words));
+      if (back || homeFromFirst) issues.push({ code: 'return-contradiction', severity: 'block', key: l.key, message: `Day ${d.day}: “${l.title}” goes back to ${first}, but the trip flies home from ${last}.` });
+    }
+    // A booking hint that names another leg than the line.
+    const hint = l.link?.hint ?? '';
+    const named = /Enter (.+?) to (.+?) and your date/.exec(hint);
+    if (named && l.step === 'ground' && !(mentions(words, named[1]) && mentions(words, named[2]))) issues.push({ code: 'wrong-leg-hint', severity: 'block', key: l.key, message: `Day ${d.day}: “${l.title}” links a search for ${named[1]} to ${named[2]}.` });
+  }
+  // One priced line per pick: a price shown twice is counted twice by the eye.
+  const seen = new Map<ChosenItem, number>();
+  for (const { l } of all) if (l.item && l.item.usd !== null && !l.derived) seen.set(l.item, (seen.get(l.item) ?? 0) + 1);
+  for (const [item, n] of seen) if (n > 1) issues.push({ code: 'price-repeated', severity: 'block', message: `“${item.label}” (${fmtUsd(item.usd as number)}) is priced on ${n} lines.` });
+  // Every leg day has its travel row.
+  for (const leg of legs.filter((x) => x.kind === 'between')) {
+    const day = days.find((d) => d.day === leg.day);
+    const row = day?.lines.some((l) => (l.step === 'ground' || l.step === 'flights') && legText(`${l.title} ${l.description}`, leg.from, leg.to));
+    if (day && !row) issues.push({ code: 'missing-travel-row', severity: 'block', message: `Day ${leg.day} has no travel row for ${leg.from} → ${leg.to}.` });
+  }
+  // The chat says what the validator says.
+  if (chat) {
+    const status = validatePlan(trip, effectiveChosen(trip, days.flatMap((d) => d.lines.flatMap((l) => (l.item ? [l.item] : [])))).chosen).status;
+    if (/\b(everything|all) (is )?(chosen|booked|set|priced|done)\b/i.test(chat) && status === 'draft') issues.push({ code: 'chat-contradiction', severity: 'block', message: 'The chat says everything is chosen, but the plan is still a draft.' });
+    if (openJaw && first && new RegExp(`\\b(fly|flying|flight) (home|back) from ${normPlace(first)}\\b`).test(normPlace(chat))) issues.push({ code: 'chat-contradiction', severity: 'block', message: `The chat says the flight home leaves from ${first}; the plan flies home from ${last}.` });
+  }
+  return { issues };
+}
+
+/** A ground pick tagged with the leg it is for, so picking another leg never replaces it. */
+export function withLeg(trip: Pick<TripPlan, 'origin' | 'stops' | 'startDate'> | null, c: ChosenItem): ChosenItem {
+  if (!trip || c.step !== 'ground' || c.leg || isAggregate(trip, c)) return c;
+  const leg = legOfPick(trip, c);
+  return leg ? { ...c, leg: legId(leg.from, leg.to) } : c;
+}
+
+/** The total every surface shows: the picks as they count (one per leg, no aggregate). */
+export function planTotal(trip: Pick<TripPlan, 'origin' | 'stops' | 'startDate'> | null, chosen: ChosenItem[] | undefined): ReturnType<typeof chosenTotal> {
+  return chosenTotal(trip ? effectiveChosen(trip, chosen ?? []).chosen : chosen);
 }

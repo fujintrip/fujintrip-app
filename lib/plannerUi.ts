@@ -8,7 +8,7 @@ import { nextStep, openStays } from './offerGuard';
 import { openDays } from './dayPlan';
 import { hasGround } from './railRoutes';
 import { chosenTotal, tripNights, type ChosenItem, type TripPlan } from './tripPlan';
-import { legPick, tripLegs, validatePlan } from './tripLogic';
+import { legPick, planTotal, tripLegs, validatePlan } from './tripLogic';
 
 export type StepKey = 'arrival' | 'flights' | 'stay' | 'activities' | 'cruise' | 'food' | 'ground' | 'extras';
 export const STEP_SHORT: Record<StepKey, string> = {
@@ -49,7 +49,7 @@ export function doneSteps(trip: TripPlan | null, chosen: ChosenItem[]): Set<stri
   if (trip && openStays(trip, chosen).length) done.delete('stay');
   if (trip?.days.length) done[openDays(trip, chosen).length ? 'delete' : 'add']('activities');
   // Ground is done only when every leg between cities has its own pick (Dec 25: no bundled "ground" price).
-  if (trip && trip.stops.length > 1 && tripLegs(trip).some((l) => l.kind === 'between' && !legPick(l, chosen))) done.delete('ground');
+  if (trip && trip.stops.length > 1 && tripLegs(trip).some((l) => l.kind === 'between' && !legPick(l, chosen, trip))) done.delete('ground');
   // Flights can't be chosen for real without a departure city.
   if (trip && !trip.origin) done.delete('flights');
   return done;
@@ -95,7 +95,7 @@ export type Glance = { label: string; value: string }[];
 export function atAGlance(t: TripPlan, chosen: ChosenItem[]): Glance {
   const { done, of } = stepCount(t, chosen);
   const nights = tripNights(t);
-  const total = chosenTotal(chosen).totalUsd;
+  const total = planTotal(t, chosen).totalUsd;
   const days = t.days.length || nights + 1;
   return [
     { label: 'Length', value: `${days} day${days === 1 ? '' : 's'} · ${nights} night${nights === 1 ? '' : 's'}` },
@@ -171,7 +171,7 @@ export function pickNote(before: ChosenItem[], after: ChosenItem[], item: Chosen
 /** Over a budget the traveler named: said with the amount. Null when it fits. */
 export function overBudget(trip: TripPlan | null, chosen: ChosenItem[]): string | null {
   if (!trip?.budgetUsd) return null;
-  const over = chosenTotal(chosen).totalUsd - trip.budgetUsd;
+  const over = planTotal(trip, chosen).totalUsd - trip.budgetUsd;
   return over > 0 ? `$${over.toLocaleString('en-US')} over your $${trip.budgetUsd.toLocaleString('en-US')} budget` : null;
 }
 

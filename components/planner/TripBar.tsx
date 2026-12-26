@@ -1,6 +1,7 @@
 'use client';
 // The trip, always in reach above the message box: route, steps done, the
 // running total and the one next action.
+import { planTotal } from '../../lib/tripLogic';
 import { useEffect, useRef, useState } from 'react';
 import { chosenTotal, formatUsd, type ChosenItem, type TripPlan } from '../../lib/tripPlan';
 import { doneSteps, STEP_SHORT, dateLine, overBudget, partyLine, planStatus, routeLine, stepCount, tripSteps, type StepKey } from '../../lib/plannerUi';
@@ -51,7 +52,7 @@ export function TripBar({
   onOpen: () => void;
   onAction: () => void;
 }) {
-  const t = chosenTotal(chosen);
+  const t = planTotal(trip, chosen);
   const total = useTick(t.totalUsd);
   const steps = tripSteps(trip, chosen, current);
   const count = stepCount(trip, chosen, current);

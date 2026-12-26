@@ -1,5 +1,6 @@
 // A trip page (Dec 12, 2026): the full plan, free to read and reuse,
 // with post-trip reviews from the travelers who took it.
+import { planTotal } from '../../../lib/tripLogic';
 import SiteFooter from '../../../components/site/SiteFooter';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -156,7 +157,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
   // The same picks, lines and tracked links as the planner and the PDF.
   const picks = plan.chosen ?? [];
   const view = assemblePlan(plan, picks, affiliatesFromEnv());
-  const total = chosenTotal(picks);
+  const total = planTotal(plan, picks);
   const covers = coverage(picks, coveredNights(plan, picks));
   const lines = [...view.days.flatMap((d) => d.lines), ...view.extras];
   const auth = authConfigured();

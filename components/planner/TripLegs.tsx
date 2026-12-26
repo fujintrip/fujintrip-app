@@ -7,7 +7,7 @@
 // leg are there; then the warnings (pace, stays below the sourced floor).
 import { Plane, TrainFront, Car, Scale, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { formatUsd, type ChosenItem, type TripPlan } from '../../lib/tripPlan';
-import { legPick, tripLegs, totalSplit, validatePlan, type TripLeg } from '../../lib/tripLogic';
+import { effectiveChosen, legPick, tripLegs, totalSplit, validatePlan, type PlanIssue, type TripLeg } from '../../lib/tripLogic';
 import s from './Planner.module.css';
 
 const MODE = {
@@ -25,8 +25,10 @@ const h = (x: number | null) => {
 };
 const day = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : null);
 
-export function PlanCheck({ trip, chosen }: { trip: TripPlan; chosen: ChosenItem[] }) {
-  const check = validatePlan(trip, chosen);
+export function PlanCheck({ trip, chosen, extra = [] }: { trip: TripPlan; chosen: ChosenItem[]; extra?: PlanIssue[] }) {
+  const base = validatePlan(trip, chosen);
+  // Lines the assembled plan got wrong are left out of it and named here.
+  const check = extra.some((i) => i.severity === 'block') ? { ...base, status: 'draft' as const, draftReason: base.draftReason ?? 'Draft — the plan check found a problem', issues: [...base.issues, ...extra] } : { ...base, issues: [...base.issues, ...extra] };
   const blocks = check.issues.filter((i) => i.severity === 'block' && i.code !== 'unpriced-leg');
   // The title is corrected where it is shown (accurateTitle), so its warning isn't repeated here.
   const warns = check.issues.filter((i) => i.severity === 'warn' && i.code !== 'title');
@@ -55,7 +57,7 @@ export function PlanCheck({ trip, chosen }: { trip: TripPlan; chosen: ChosenItem
   );
 }
 
-function LegCard({ leg, pick, onChoose }: { leg: TripLeg; pick: ChosenItem | null; onChoose: (step: string) => void }) {
+function LegCard({ leg, pick, onChoose, shared }: { leg: TripLeg; pick: ChosenItem | null; onChoose: (step: string) => void; shared?: boolean }) {
   const M = MODE[leg.mode];
   const c = leg.choice;
   const title = leg.kind === 'flight-out' ? `Fly ${leg.from} → ${leg.to}` : leg.kind === 'flight-home' ? `Fly home ${leg.from} → ${leg.to}` : `${leg.from} → ${leg.to}`;
@@ -75,7 +77,10 @@ function LegCard({ leg, pick, onChoose }: { leg: TripLeg; pick: ChosenItem | nul
         {leg.kind !== 'between' && <small>Add an airport transfer at each end.</small>}
       </div>
       <div className={s.legPrice}>
-        {pick && pick.usd !== null ? (
+        {shared && pick ? (
+          // The flight home is on the same ticket: its price is shown once, on the flight out.
+          <small data-testid="leg-shared">{pick.usd !== null ? 'In the flight price above' : 'Same ticket, not priced yet'}</small>
+        ) : pick && pick.usd !== null ? (
           <>
             <strong>{formatUsd(pick.usd)}</strong>
             <small>{pick.priceKind === 'live' ? `live · ${pick.source}` : `estimate · ${pick.source}`}</small>
@@ -97,13 +102,14 @@ function LegCard({ leg, pick, onChoose }: { leg: TripLeg; pick: ChosenItem | nul
 
 export function TripLegs({ trip, chosen, onChoose }: { trip: TripPlan; chosen: ChosenItem[]; onChoose: (step: string) => void }) {
   const legs = tripLegs(trip);
+  const counted = effectiveChosen(trip, chosen).chosen;
   if (!legs.length || (trip.stops.length < 2 && !trip.origin)) return null;
   return (
     <div className={s.block} data-testid="trip-legs">
       <h3 className={s.blockTitle}>Getting there and between cities</h3>
       <ol className={s.legList}>
         {legs.map((l) => (
-          <LegCard key={`${l.kind}-${l.from}-${l.to}`} leg={l} pick={legPick(l, chosen)} onChoose={onChoose} />
+          <LegCard key={`${l.kind}-${l.from}-${l.to}`} leg={l} pick={legPick(l, counted, trip)} shared={l.kind === 'flight-home' && legs.some((x) => x.kind === 'flight-out')} onChoose={onChoose} />
         ))}
       </ol>
       <p className={s.muted}>Train times are the fastest scheduled service, approximate: check the operator for your date.</p>

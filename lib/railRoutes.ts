@@ -9,6 +9,7 @@
 // site, labelled as the official site, earning Fujin nothing.
 import { normPlace } from './normPlace';
 import type { TripPlan, Way } from './tripPlan';
+import { endsAtStart } from './tripLogic';
 
 export type RailLine = {
   id: string;
@@ -130,14 +131,15 @@ export const railFacts = (g: RailLeg) => [...(g.line.id === 'haramain' && [g.fro
 export const isRailLook = (place: string | null | undefined): boolean => Boolean(place) && RAIL_LINES.some((l) => l.look === place);
 
 /**
- * What a ground price has to cover: there and back when the trip flies home
- * from the city it landed in (or the train is a day out), else one way.
+ * What a ground price has to cover: there and back when the train is a day
+ * out from the only base (or the route comes back), else one way.
  */
 export function groundWay(trip: Route): Way {
   const beds = trip.stops.filter((s) => s.nights > 0);
   const [first, last] = [beds[0], beds[beds.length - 1]];
   // A route that already comes back, or never leaves, is there and back too.
-  return !first || beds.length < 3 || normPlace(first.city) === normPlace(last.city) ? 'round_trip' : 'one_way';
+  // Open-jaw (Dec 25 2026): two or more cities fly home from the last one, so each ground leg is one way.
+  return !first || beds.length < 2 || normPlace(first.city) === normPlace(last.city) || endsAtStart(trip) ? 'round_trip' : 'one_way';
 }
 
 type Card = { way?: Way; estUsd?: number; label: string; detail: string; kind?: string; place?: string; city?: string; facts?: string[] };

@@ -322,7 +322,11 @@ export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config
       if (TOURISH.test(text) && !/\bdinner\b/i.test(text)) return link('food', 'viator', viatorSearchUrl(near(place || choice.label || '')), config, { city });
       return null;
     case 'ground': {
-      const rail = TRAIN.test(text) && !CAR.test(choice.label ?? '') ? railFor(trip, text) : null;
+      // The train of THIS leg only: a line that serves one end isn't the leg's
+      // (Dec 25 audit: Lisbon → Madrid said "Enter Madrid to Barcelona").
+      const named = legOfText(text, trip);
+      const anyRail = TRAIN.test(text) && !CAR.test(choice.label ?? '') ? railFor(trip, text) : null;
+      const rail = anyRail && (!named || (normPlace(anyRail.from) === normPlace(named.from) && normPlace(anyRail.to) === normPlace(named.to)) || (normPlace(anyRail.from) === normPlace(named.to) && normPlace(anyRail.to) === normPlace(named.from))) && ` ${normPlace(text)} `.includes(` ${normPlace(anyRail.from)} `) && ` ${normPlace(text)} `.includes(` ${normPlace(anyRail.to)} `) ? anyRail : (trip?.stops.length ?? 0) <= 1 || (!named && (trip?.stops.length ?? 0) === 2) ? anyRail : null;
       if (rail?.line.url) {
         // Omio doesn't sell this line: the railway's own site, called what it is.
         return { ...link('ground', 'rail', rail.line.url, config, { city, hint: `Enter ${rail.from} to ${rail.to} and your date there.` }), provider: `the official ${rail.line.site} site`, label: `Search on the official ${rail.line.site} site ↗`, disclosure: 'You book and pay on the railway’s official site. Fujin earns nothing on this link.' };
@@ -333,7 +337,6 @@ export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config
       const covered = !trip?.stops.length || trip.stops.some((x) => omioSells(x.country ?? ''));
       if (omio && covered && linkCarriesTracking('omio', config)) {
         // The leg this pick is for, never the trip's first two cities (Dec 25: the hint named the wrong route).
-        const named = legOfText(text, trip);
         const legs = rail ? `${rail.from} to ${rail.to}` : named ? `${named.from} to ${named.to}` : (trip?.stops.length ?? 0) === 2 ? trip!.stops.map((x) => x.city).join(' to ') : '';
         return link('ground', 'omio', omio, config, { hint: legs ? `Enter ${legs} and your date there.` : undefined, ...(omioPromoActive(Boolean(config.omioPromo)) ? { offer: OMIO_PROMO.text } : {}) });
       }

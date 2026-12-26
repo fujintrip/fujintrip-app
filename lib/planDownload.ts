@@ -7,6 +7,7 @@
 // download at $2.99 via Stripe. PAID_PLAN_DOWNLOAD.enabled stays false
 // until checkout is built and the owner approves; nothing in the app
 // charges or shows a price for it today.
+import { planTotal } from './tripLogic';
 import type { TripPlan } from './tripPlan';
 import { chosenTotal, formatUsd, stayNights, tripNights } from './tripPlan';
 import { coveredNights } from './offerGuard';
@@ -118,7 +119,7 @@ export function planToPdf(
   const chosen = plan.chosen ?? [];
   const view = assemblePlan(plan, chosen, affiliates);
   const grey: [number, number, number] = [0.36, 0.4, 0.45];
-  const tot = chosenTotal(chosen);
+  const tot = planTotal(plan, chosen);
   const people = Math.max(1, plan.adults + plan.children);
   const W = doc.contentWidth;
   const checked = (c: { priceKind: string; checkedAt: string | null }) => (c.priceKind === 'live' ? (c.checkedAt ? `live, ${c.checkedAt.slice(0, 10)}` : 'live') : c.priceKind === 'estimate' ? 'estimate' : '-');

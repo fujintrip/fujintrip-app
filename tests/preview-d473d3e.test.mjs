@@ -12,20 +12,23 @@ const florida = trip(['Miami', 2], ['Orlando', 2]);
 test('the chat never says the flight home leaves from a later stop', () => {
   let out = '';
   const gate = sentenceGate(() => [], (x) => (out += x), () => null, new Set(), (x) => Boolean(wrongHome(x, florida)));
-  gate.push('Miami first, then Orlando. These fly one way into Miami, with the return from Orlando. You are flying home from Orlando. Take the train back from Orlando to Miami. Which suits you?');
+  // Superseded Dec 25 2026: open-jaw by default, so it is "home from Miami" (the first city) that is wrong now.
+  gate.push('Miami first, then Orlando. These are round trips to Miami, with the return from Miami. You are flying home from Orlando. Which suits you?');
   gate.flush();
-  assert.equal(out, 'Miami first, then Orlando. Take the train back from Orlando to Miami. Which suits you?');
-  assert.equal(wrongHome('Flying home from Miami.', florida), null);
+  assert.equal(out, 'Miami first, then Orlando. You are flying home from Orlando. Which suits you?');
+  assert.ok(wrongHome('Flying home from Miami.', florida));
+  assert.equal(wrongHome('Flying home from Orlando.', florida), null);
+  // Makkah has no airport: that trip goes back to Jeddah by train and flies home from there, as before.
   const saudi = trip(['Jeddah', 4], ['Makkah', 4]);
-  for (const ok of ['The Haramain train covers the return from Makkah.', 'Your return from Makkah to Jeddah is on Day 8.', 'Once you are back from Makkah, rest.']) assert.equal(wrongHome(ok, saudi), null, ok);
-  assert.ok(wrongHome('You fly home from Makkah.', saudi));
-  assert.equal(wrongHome('Flying home from Orlando.', florida, 'open-jaw please'), null);
+  for (const ok of ['The Haramain train covers the return from Makkah.', 'Your return from Makkah to Jeddah is on Day 8.', 'Once you are back from Makkah, rest.', 'You fly home from Jeddah.']) assert.equal(wrongHome(ok, saudi), null, ok);
+  assert.equal(wrongHome('Flying home from Miami.', florida, 'a round trip to Miami please'), null);
 });
 
 test('flight cards that still do so after a retry are corrected', () => {
-  const shown = fitCards({ step: 'flights', question: 'Into Miami, home from Orlando?', options: [{ label: 'JetBlue', detail: 'Nonstop, return from Orlando', estUsd: 400, facts: ['Nonstop', 'Home from Orlando'] }] }, florida);
-  assert.equal(shown.question, 'Round trip to Miami: which flight suits you?');
-  assert.deepEqual([shown.options[0].label, shown.options[0].detail, shown.options[0].facts, shown.options[0].estUsd], ['JetBlue', 'Round trip to Miami.', ['Nonstop'], 400]);
+  // Superseded Dec 25 2026: what still flies home from the first city is corrected to open-jaw.
+  const shown = fitCards({ step: 'flights', question: 'Round trip to Miami?', options: [{ label: 'JetBlue', detail: 'Nonstop, return from Miami', estUsd: 400, facts: ['Nonstop', 'Home from Miami'] }] }, florida);
+  assert.equal(shown.question, 'Into Miami, home from Orlando: which flight suits you?');
+  assert.deepEqual([shown.options[0].label, shown.options[0].detail, shown.options[0].facts, shown.options[0].estUsd], ['JetBlue', 'Into Miami, home from Orlando.', ['Nonstop'], 400]);
 });
 
 test('a stay’s price follows its nights', () => {

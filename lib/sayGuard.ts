@@ -106,7 +106,35 @@ export function namedDates(text: string): boolean {
 
 /** Did the traveler say where they leave from ("from JFK", "from New York")? "From Feb 12" is a date. */
 export function namedOrigin(text: string): boolean {
-  return /\b(?:[Ff]rom|[Ll]eaving|[Dd]eparting)\s+(?!(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\b)[A-Z][A-Za-z]{2,}/.test(text);
+  return originOf(text) !== null;
+}
+
+// Short names people type for their home city.
+const HOME_ABBR: Record<string, string> = { NY: 'New York', NYC: 'New York', LA: 'Los Angeles', SF: 'San Francisco', DC: 'Washington', 'D.C.': 'Washington', CHI: 'Chicago', PHILLY: 'Philadelphia', VEGAS: 'Las Vegas', NOLA: 'New Orleans', ATL: 'Atlanta' };
+const NOT_A_PLACE = /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Day|Days|Week|Weeks|Next|This|The|My|Our|Here|Home|Me|Us)$/;
+/**
+ * The departure city the traveler named ("Europe from NY May 10–25",
+ * "leaving Boston", "flying out of JFK"), or null. Real-AI audit Dec 25
+ * 2026: "from NY" in the first message was missed and asked again.
+ */
+export function originOf(text: string): string | null {
+  const re = /\b(?:[Ff]rom|[Ll]eaving|[Dd]eparting(?: from)?|[Ff]lying out of|[Oo]ut of|[Bb]ased in|[Ll]ive in|[Ll]iving in)\s+((?:[A-Z][A-Za-z.'’-]*)(?:\s+(?:[A-Z][A-Za-z.'’-]*|of|de|la|el))*)(?:\s*\(([A-Z]{3})\))?/g;
+  for (const m of text.matchAll(re)) {
+    const all = m[1].replace(/[.'’-]+$/, '').split(/\s+/);
+    // "from NY May 10": the city ends where a month or a weekday begins.
+    const cut = all.findIndex((w, i) => i > 0 && NOT_A_PLACE.test(w));
+    const words = cut > 0 ? all.slice(0, cut) : all;
+    while (words.length && /^(of|de|la|el)$/.test(words[words.length - 1])) words.pop();
+    if (!words.length || NOT_A_PLACE.test(words[0])) continue;
+    // "from Lisbon to Athens" may be the route, not home: the caller drops a name that is one of the stops.
+    const name = words.join(' ');
+    const abbr = HOME_ABBR[name.toUpperCase()];
+    if (abbr) return abbr;
+    if (/^[A-Z]{3}$/.test(name)) return name; // an airport code (JFK)
+    if (name.length < 3) continue;
+    return m[2] ? `${name} (${m[2]})` : name;
+  }
+  return null;
 }
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');

@@ -910,8 +910,8 @@ test('audit round Nov 17: results-only page, Expedia tokens, one flight-card for
   // inputs 10px, buttons pill; no literal 16px radius remains.
   assert.ok(!css.includes('border-radius:16px'), 'no 16px radius remains in the stylesheet');
   assert.ok(css.includes('--brand:#0066cc'), 'the blue is the primary-action color');
-  assert.ok(css.includes('--ink:#191e3b'), 'ink is the dark navy text');
-  assert.ok(css.includes('--line:#e4ded2'), 'hairlines are warm');
+  assert.ok(css.includes('--ink:#16181d'), 'ink is the neutral near-black (Dec 26 2026: no warm or navy tints)');
+  assert.ok(css.includes('--line:#e6e8ec'), 'hairlines are neutral (Dec 26 2026)');
   // Tokens — section headings 24px, sections 48px apart.
   assert.ok(css.includes('section h2{font-size:24px'), 'section headings are 24px');
   assert.ok(css.includes('.home-section{padding:48px 0}'), 'sections sit 48px apart');

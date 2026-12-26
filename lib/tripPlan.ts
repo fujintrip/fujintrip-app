@@ -95,6 +95,7 @@ export type ChosenItem = {
   lng?: number;
   facts?: string[];
   way?: Way; // ground: what the price covers
+  leg?: string; // ground or a flight between cities: the leg it is for ("lisbon>madrid", normalised)
   // Only photos we may keep: Wikimedia Commons or the Viator product's own.
   photo?: KeptPhoto;
 };
@@ -115,8 +116,10 @@ export const isDayFree = (c: Pick<ChosenItem, 'step' | 'own' | 'day'>): boolean 
  * What one choice answers: one transfer, one set of flights, one stay per
  * stop, any number of activities, meals and extras.
  */
-export function slotOf(c: Pick<ChosenItem, 'step' | 'label' | 'city' | 'own' | 'day'>): string {
+export function slotOf(c: Pick<ChosenItem, 'step' | 'label' | 'city' | 'own' | 'day'> & { leg?: string }): string {
   if (isDayFree(c)) return `activities|free|${c.day}`;
+  // One ground pick per leg (Dec 25 2026): picking Madrid → Barcelona keeps Lisbon → Madrid.
+  if ((c.step === 'ground' || c.step === 'flights') && c.leg) return `${c.step}|leg|${c.leg}`;
   if (c.step === 'stay') return `stay|${low(c.city)}`;
   if (MULTI_STEPS.has(c.step) && !c.own) return `${c.step}|${low(c.label)}`;
   return c.step;
@@ -442,6 +445,7 @@ export function sanitizeChosen(raw: unknown): ChosenItem[] {
         ...(lat(c.lat) !== null && lng(c.lng) !== null ? { lat: lat(c.lat) as number, lng: lng(c.lng) as number } : {}),
         ...(Array.isArray(c.facts) && c.facts.some((f) => str(f, 60)) ? { facts: c.facts.map((f) => str(f, 60)).filter(Boolean).slice(0, 3) } : {}),
         ...(c.way === 'one_way' || c.way === 'round_trip' ? { way: c.way } : {}),
+        ...(/^[\p{L}\p{N} .'-]{2,60}>[\p{L}\p{N} .'-]{2,60}$/u.test(str(c.leg, 125)) ? { leg: str(c.leg, 125) } : {}),
         ...(keptPhoto(c.photo) ? { photo: keptPhoto(c.photo) } : {}),
       };
     })

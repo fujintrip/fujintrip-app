@@ -55,7 +55,8 @@ test('design trends 2026-12-02: the pinned direction bans still hold', () => {
 test('design trends 2026-12-02: the direction did not change', () => {
   // Wind & wander stays: warm paper surface, full-bleed photo hero,
   // one blue, Plus Jakarta Sans display + Inter body.
-  assert.ok(css.includes('--surface:#f7f3ec'), 'warm paper is still the surface');
+  // Dec 26 2026 (real-AI audit fix 2: "background cream not white"): neutral surface, no warm paper.
+  assert.ok(css.includes('--surface:#f7f7f7') && !css.includes('--surface:#f7f3ec'), 'neutral grey surface, warm paper gone');
   assert.ok(css.includes('.hero-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}'), 'the hero is still a full-bleed photo');
   assert.ok(css.includes('.hero-booking-inner h1{color:#fff;font-size:clamp(38px,8.5vw,72px);font-weight:800'), 'the search-hero headline is still the big sans 800');
   // Dec 25, 2026 (modern redesign): ONE family, Inter variable, self-hosted via next/font/local; no Google font fetch.

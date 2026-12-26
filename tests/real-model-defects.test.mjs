@@ -55,14 +55,16 @@ test('an origin already given is recognised, so it is not asked again', () => {
 const fl = { origin: 'New York', stops: [{ city: 'Miami Beach', nights: 2 }, { city: 'Orlando', nights: 2 }], days: [] };
 const cards = (step, question, label = 'Nonstop') => ({ step, question, options: ['a', 'b', 'c'].map((x, i) => ({ label: `${label} ${x}`, detail: 'x', estUsd: 100 + i })) });
 
+// Superseded Dec 25 2026 (owner: open-jaw by default, home from the LAST
+// city): this test used to require the flight home from the first city.
 test('flight cards go home from the city the plan flies home from', () => {
-  const bad = cards('flights', 'Which flight style fits JFK to Miami and back from Orlando?');
-  assert.match(homeProblem(bad, fl), /^Wrong way home.*Miami Beach/);
+  const bad = cards('flights', 'Which flight style fits, round trip to Miami Beach and home from Miami Beach?');
+  assert.match(homeProblem(bad, fl), /^Wrong way home: this plan is open-jaw.*home from Orlando, not Miami Beach/);
   const check = { chosen: [], lastUser: 'x', shownSteps: new Set(), pricedRetries: 0, trip: fl };
   assert.match(offerProblem(bad, check), /^Wrong way home/);
   assert.equal(offerProblem(bad, { ...check, homeRetries: 1 }), null); // sent back once, never a dead end
-  assert.equal(homeProblem(bad, fl, 'we fly home from Orlando'), null);
-  for (const q of ['Which flight fits you?', 'JFK to Miami and back?', 'Home from Miami Beach?']) assert.equal(homeProblem(cards('flights', q), fl), null, q);
+  assert.equal(homeProblem(bad, fl, 'we want a round trip to Miami Beach'), null, 'unless the traveler asked');
+  for (const q of ['Which flight fits you?', 'JFK to Miami Beach, home from Orlando?', 'Home from Orlando?']) assert.equal(homeProblem(cards('flights', q), fl), null, q);
   assert.equal(homeProblem(bad, { ...fl, stops: [fl.stops[0]] }), null);
 });
 

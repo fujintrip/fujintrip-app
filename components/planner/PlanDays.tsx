@@ -69,7 +69,7 @@ export function useTripWeather(trip: TripPlan): Forecast | null {
 
 const niceDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export type LineActions = { busy: boolean; onChange: (item: ChosenItem) => void; onRemove: (item: ChosenItem) => void; onAddIdea: (idea: Idea) => void; onBooked: () => void; onDay?: (day: number) => void };
+export type LineActions = { busy: boolean; onChange: (item: ChosenItem) => void; onRemove: (item: ChosenItem) => void; onAddIdea: (idea: Idea) => void; onBooked: () => void; onDay?: (day: number) => void; onStep?: (step: string) => void };
 
 function Line({ line, pin, on, photo, act, onPoint }: { line: PlanLine; pin: string; on: boolean; photo: KeptPhoto | null; act: LineActions; onPoint: (key: string | null, tapped: boolean) => void }) {
   const { item } = line;
@@ -106,7 +106,25 @@ function Line({ line, pin, on, photo, act, onPoint }: { line: PlanLine; pin: str
       </div>
       <div className={s.lineSide}>
         {item ? <PriceMark item={item} /> : line.estPerPerson !== null && <small>{line.estPerPerson === 0 ? 'Free' : `~${formatUsd(line.estPerPerson)} per person · Estimate`}</small>}
-        {line.link ? <BookButton link={line.link} what={line.title} className={s.lineBook} onBooked={act.onBooked} /> : line.note && <small>{line.note}</small>}
+        {line.link ? (
+          <BookButton link={line.link} what={line.title} className={s.lineBook} onBooked={act.onBooked} />
+        ) : (
+          <>
+            {line.note && <small className={line.choose ? s.warnText : undefined}>{line.note}</small>}
+            {/* A free sight or a restaurant: where it is. Never "no booking partner". */}
+            {line.mapUrl && (
+              <a className={s.linklike} href={line.mapUrl} target="_blank" rel="noopener noreferrer" data-testid="line-map">
+                Map ↗
+              </a>
+            )}
+          </>
+        )}
+        {line.choose && !line.item && act.onStep && (
+          <button type="button" className={s.chipSm} disabled={act.busy} onClick={() => act.onStep?.(line.choose as string)} data-testid="line-choose">
+            Choose
+          </button>
+        )}
+        {line.link && line.choose && !line.derived && line.note && <small className={s.warnText}>{line.note}</small>}
         {line.derived && line.link && line.note && <small>{line.note}</small>}
         {item && (
           <span className={s.lineEdits}>

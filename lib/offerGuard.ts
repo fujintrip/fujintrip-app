@@ -10,6 +10,7 @@
 //  - a new destination is a new trip: the old trip's choices don't
 //    carry over.
 // Pure functions: the route calls them, the tests pin them.
+import { endsAtStart } from './tripLogic';
 import type { OfferedOptions } from './plannerAgent';
 import { normPlace } from './normPlace';
 import { hasGround, railProblem } from './railRoutes';
@@ -41,26 +42,39 @@ export type OfferCheck = {
   homeRetries?: number; // how often it was sent back for flying home from the wrong city
 };
 
+/** The traveler asked to end where they began ("round trip to Lisbon", "back to Lisbon", "fly home from Lisbon"). */
+export function asksReturnToStart(told: string, trip: TripPlan | null | undefined): boolean {
+  const first = (trip?.stops ?? []).find((s) => s.nights > 0);
+  if (!first) return false;
+  const city = normPlace(first.city).replace(/[^\p{L}\p{N} ]/gu, '.');
+  return new RegExp(`\\b(back to|return(ing)? to|(fly|flying|flights?) (home|back) from|home from|round.?trip (to|into|from)) ${city}\\b`, 'u').test(normPlace(told)) || /\b(return to (the )?start|loop back|same airport (in and out|both ways))\b/i.test(told);
+}
+
 /**
- * The plan and the flight link go home from the city the trip landed in, so
- * flight cards that fly home from a later stop contradict them, unless the
- * traveler asked for that.
+ * Open-jaw by default (owner, Dec 25 2026; this rule used to be the other
+ * way round): a multi-city trip lands in the first city and flies home from
+ * the last. Words that fly home from (or go back to) the first city
+ * contradict the plan, unless the traveler asked for that.
+ * Returns the city the plan goes home from and the wrong one named.
  */
 export function wrongHome(words: string, trip: TripPlan | null | undefined, told = ''): { first: string; other: string } | null {
   const beds = (trip?.stops ?? []).filter((s) => s.nights > 0);
   const first = beds[0];
-  if (!first || /open.?jaw|multi.?city|\b(home|back|out|return(ing)?)\s+(from|of)\b/i.test(told)) return null;
-  const flying = /\b(fl(y|ying|ies|ights?)|one.way|nonstop)\b/i.test(words);
-  // The train or drive back to the first city is no flight home.
+  const last = beds[beds.length - 1];
+  if (!first || !last || samePlace(first.city, last.city) || asksReturnToStart(told, trip) || endsAtStart(trip as TripPlan)) return null;
+  const flying = /\b(fl(y|ying|ies|ights?)|one.way|nonstop|round.?trip)\b/i.test(words);
+  // A day trip back by train ("the Haramain train covers the return from Makkah") is no flight home.
   if (/\b(train|rail\w*|haramain|brightline|bus|coach|ferry|driv\w+|drive|transfer|taxi|car)\b/i.test(words) && !flying) return null;
   const text = normPlace(words);
-  const other = beds.find((s) => !samePlace(s.city, first.city) && new RegExp(`\\b(home|return|returning|returns${flying ? '|back' : ''})( home| flight)? (from|out of) ${normPlace(s.city).replace(/[^\p{L}\p{N} ]/gu, '.')}\\b(?! to ${normPlace(first.city).replace(/[^\p{L}\p{N} ]/gu, '.')}\\b)`, 'u').test(text));
-  return other ? { first: first.city, other: other.city } : null;
+  const city = normPlace(first.city).replace(/[^\p{L}\p{N} ]/gu, '.');
+  const wrong = new RegExp(`\\b((home|return|returning|returns|back)( home| flight)? (from|out of) ${city}|round.?trip (to|into) ${city})\\b`, 'u').test(text);
+  return wrong ? { first: last.city, other: first.city } : null;
 }
 export function homeProblem(offered: OfferedOptions, trip: TripPlan | null | undefined, told = ''): string | null {
   if (offered.step !== 'flights') return null;
   const wrong = wrongHome(['flights', offered.question, ...offered.options.flatMap((o) => [o.label, o.detail, ...(o.facts ?? [])])].join(' ; '), trip, told);
-  return wrong ? `Wrong way home: this plan lands in ${wrong.first} and flies home from ${wrong.first}, not ${wrong.other}. Call offer_options for flights again as round trips to ${wrong.first}, and tell the traveler the flight home is from ${wrong.first}.` : null;
+  const into = (trip?.stops ?? []).find((s) => s.nights > 0)?.city;
+  return wrong ? `Wrong way home: this plan is open-jaw. It lands in ${into} and flies home from ${wrong.first}, not ${wrong.other}. Call offer_options for flights again as open-jaw (multi-city) tickets: into ${into}, home from ${wrong.first}. Tell the traveler the flight home is from ${wrong.first}.` : null;
 }
 
 /** Why these cards must not be shown (sent back to the model), or null. */
@@ -141,7 +155,8 @@ export function fitCards(offered: OfferedOptions, trip: TripPlan | null, told = 
   // Sent back once already: what still flies home from the wrong city is left out.
   if (offered.step === 'flights' && homeProblem(offered, trip, told)) {
     const wrong = (x: string) => wrongHome(`flights ; ${x}`, trip, told);
-    const round = `Round trip to ${(trip as TripPlan).stops.find((s) => s.nights > 0)?.city}`;
+    const beds = (trip as TripPlan).stops.filter((s) => s.nights > 0);
+    const round = `Into ${beds[0]?.city}, home from ${beds[beds.length - 1]?.city}`;
     const fix = (x: string, instead: string) => (wrong(x) ? instead : x);
     return { ...offered, question: fix(offered.question, `${round}: which flight suits you?`), options: offered.options.map((o) => ({ ...o, label: fix(o.label, round), detail: fix(o.detail, `${round}.`), ...(o.facts ? { facts: o.facts.filter((f) => !wrong(f)) } : {}) })) };
   }

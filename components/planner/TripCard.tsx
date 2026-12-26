@@ -30,7 +30,7 @@ import type { Focus } from './PlannerMap';
 import { LocalGuide, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type SaveInfo } from './TripExtras';
 import { useTick } from './TripBar';
 import { PlanCheck, TotalSplit, TripLegs } from './TripLegs';
-import { accurateTitle, legPick, totalSplit, tripLegs } from '../../lib/tripLogic';
+import { accurateTitle, effectiveChosen, legPick, planTotal, totalSplit, tripLegs, validateAssembled } from '../../lib/tripLogic';
 import s from './Planner.module.css';
 
 const PlannerMap = dynamic(() => import('./PlannerMap'), {
@@ -122,13 +122,23 @@ export function TripView({
   const photo = useMemo(() => leadPhotoFor(trip.stops[0]?.city ?? trip.title, trip.stops.map((x) => x.city)), [trip]);
   const credit = photo ? photoCredit(photo) : null;
   // Every line is a pick with its own link; the map shows the same lines.
-  const plan = useMemo(() => assemblePlan(trip, chosen, affiliates), [trip, chosen, affiliates]);
+  // The plan as rendered is checked line by line; a line that contradicts
+  // the route (a ride back to the start on an open-jaw trip, a price shown
+  // twice, a search for another leg) is left out and named in the plan check.
+  const checked = useMemo(() => {
+    const raw = assemblePlan(trip, chosen, affiliates);
+    const { issues } = validateAssembled(trip, raw.days);
+    const bad = new Set(issues.flatMap((i) => (i.key ? [i.key] : [])));
+    return { plan: bad.size ? { ...raw, days: raw.days.map((d) => ({ ...d, lines: d.lines.filter((l) => !bad.has(l.key)) })) } : raw, issues };
+  }, [trip, chosen, affiliates]);
+  const plan = checked.plan;
   const onMap = useMemo(() => ({ ...mapTrip(trip, plan), chosen }), [trip, plan, chosen]);
   const lines = useMemo(() => plan.days.flatMap((d) => d.lines), [plan]);
   const photos = useLinePhotos(lines);
   const weather = useTripWeather(trip);
   const between = tripLegs(trip).filter((l) => l.kind === 'between');
-  const covers = coverage(chosen, coveredNights(trip, chosen), { priced: between.filter((l) => legPick(l, chosen)?.usd != null).length, of: between.length });
+  const counted = effectiveChosen(trip, chosen).chosen;
+  const covers = coverage(counted, coveredNights(trip, counted), { priced: between.filter((l) => legPick(l, counted, trip)?.usd != null).length, of: between.length });
   const excludedLegs = totalSplit(trip, chosen).excluded.length;
   const perDay = perDayLine(trip, chosen);
   const links = [...lines, ...plan.extras].flatMap((l) => (l.link ? [l.link] : []));
@@ -148,7 +158,7 @@ export function TripView({
   const community = evidence.community?.trips ?? [];
   const reviewed = community.filter((t) => t.reviewCount > 0);
   const hasExperience = community.length > 0 || evidence.tips.some((t) => t.found) || (evidence.videos?.videos.length ?? 0) > 0;
-  const sum = chosenTotal(chosen);
+  const sum = planTotal(trip, chosen);
   const total = useTick(sum.totalUsd);
   const people = partySize(trip);
   const nights = tripNights(trip);
@@ -234,7 +244,7 @@ export function TripView({
         <p className={s.permission}>A ready-made plan. Nothing in it is chosen or priced for you yet: tell me your dates and start city to make it yours.</p>
       )}
 
-      <PlanCheck trip={trip} chosen={chosen} />
+      <PlanCheck trip={trip} chosen={chosen} extra={checked.issues} />
       {sum.totalUsd > 0 && (
         <div className={s.totalBlock}>
           <div>
@@ -298,7 +308,7 @@ export function TripView({
           weather={weather}
           focusKey={focus?.key ?? null}
           onPoint={point}
-          act={{ busy, onChange: onReopen, onRemove, onAddIdea, onBooked, onDay }}
+          act={{ busy, onChange: onReopen, onRemove, onAddIdea, onBooked, onDay, onStep }}
           more={(d) => {
             const day = onMap.days.find((x) => x.day === d.day);
             return !printing && day && d.lines.length > 0 ? (

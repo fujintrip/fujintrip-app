@@ -27,10 +27,11 @@ test('wind palette: warm paper surfaces, navy ink, one blue primary', () => {
   assert.ok(css.includes('--brand:#0066cc'), 'the primary is the trustworthy blue');
   assert.ok(css.includes('--brand-hover:#0052a3'), 'brand hover is the darker blue');
   assert.ok(css.includes('--brand-active:#00438a'), 'brand active is the darkest blue');
-  assert.ok(css.includes('--ink:#191e3b'), 'ink is the dark navy text');
-  assert.ok(css.includes('--muted:#5a6478'), 'muted is the blue-grey');
-  assert.ok(css.includes('--surface:#f7f3ec'), 'the page is warm paper, not cool grey');
-  assert.ok(css.includes('--line:#e4ded2'), 'hairlines are warm');
+  // Dec 26 2026 (real-AI audit fix 2: "background cream not white"): neutral ink, surface and hairlines.
+  assert.ok(css.includes('--ink:#16181d'), 'ink is the neutral near-black');
+  assert.ok(css.includes('--muted:#5f6672'), 'muted is the neutral grey');
+  assert.ok(css.includes('--surface:#f7f7f7'), 'the surface is neutral grey, never warm paper');
+  assert.ok(css.includes('--line:#e6e8ec'), 'hairlines are neutral');
   assert.ok(css.includes('--card:#ffffff'), 'cards are white');
   assert.ok(css.includes('--accent:#0066cc'), 'accent is the same blue');
   assert.ok(css.includes('--accent-soft:#e8f0fb'), 'soft accent is the pale blue');
@@ -38,9 +39,9 @@ test('wind palette: warm paper surfaces, navy ink, one blue primary', () => {
   assert.ok(css.includes('--accent-ink:#003d7a'), 'deep blue for AAA text');
   assert.ok(css.includes('--link:#0066cc'), 'links are the blue');
   // Owner, Dec 25 2026: "default light is white" — the page is #ffffff;
-  // the warm paper stays as the surface token for boxes and pills.
+  // Dec 26 2026: the surface token for boxes and pills is neutral #f7f7f7, no warm paper.
   assert.ok(css.includes('body{margin:0;background:#ffffff'), 'the light page is white');
-  assert.ok(css.includes('--surface:#f7f3ec'), 'warm paper stays as the surface token');
+  assert.ok(css.includes('--surface:#f7f7f7'), 'neutral surface token');
   // The Dribbble palette is gone from the stylesheet.
   assert.ok(!css.includes('#4a3f4b'), 'no plum remains');
   assert.ok(!css.includes('#060609'), 'no near-black remains');

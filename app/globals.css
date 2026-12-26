@@ -14,7 +14,7 @@
    only — depth from whitespace, warm paper and one blue, never
    decoration. Photos come only from the verified pool in
    lib/data.ts — never an invented URL. */
-:root{--ink:#191e3b;--muted:#5a6478;--line:#e4ded2;--line-soft:#efe9dc;--surface:#f7f3ec;--brand:#0066cc;--brand-hover:#0052a3;--brand-active:#00438a;--link:#0066cc;--accent:#0066cc;--accent-soft:#e8f0fb;--card:#ffffff;--accent-text:#0052a3;--accent-ink:#003d7a;--success:#0b7f45;--success-soft:#e9f5ee;--danger:#c81e34;--danger-soft:#fdecea;--font-display:var(--font-body);--font-serif:Georgia,'Times New Roman',serif;--on-ink:#ffffff;--on-ink-muted:#cfe0f5;--sticky-bg:#ffffff;--warn-bg:#fff8eb;--warn-line:#e8c87a;--warn-ink:#7a5a12}
+:root{--ink:#16181d;--muted:#5f6672;--line:#e6e8ec;--line-soft:#f1f2f4;--surface:#f7f7f7;--brand:#0066cc;--brand-hover:#0052a3;--brand-active:#00438a;--link:#0066cc;--accent:#0066cc;--accent-soft:#e8f0fb;--card:#ffffff;--accent-text:#0052a3;--accent-ink:#003d7a;--success:#0b7f45;--success-soft:#e9f5ee;--danger:#c81e34;--danger-soft:#fdecea;--font-display:var(--font-body);--font-serif:Georgia,'Times New Roman',serif;--on-ink:#ffffff;--on-ink-muted:#cfe0f5;--sticky-bg:#ffffff;--warn-bg:#fff8eb;--warn-line:#e8c87a;--warn-ink:#7a5a12}
 /* Wind & wander radius scale (Nov 24, 2026): one scale for the
    whole site — 10px inputs and small boxes, 16px panels, 20px
    cards, 999px pills, 50% circles. Resting shadows are barely
