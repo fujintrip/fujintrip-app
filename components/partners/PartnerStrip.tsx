@@ -38,14 +38,15 @@ export function PackageTours({ places, all = false, title = 'Prefer a guided tou
       <p>A whole trip with a guide, run by a tour operator. One price on TourRadar covers what the tour lists.</p>
       <div className={s.grid}>
         {tours.map((t) => (
-          <a key={t.url} className={s.card} href={t.url} target="_blank" rel="sponsored noopener noreferrer" data-source="tourradar" title="You book and pay on TourRadar. Fujin may earn a commission if you book through this link — it costs you nothing extra.">
+          <a key={t.url} className={s.card} href={t.url} target="_blank" rel="sponsored noopener noreferrer" data-source="tourradar" title="You book and pay on TourRadar, with the tour operator.">
             <b>{t.title}</b>
             <span>{[t.destination, t.days ? `${t.days} days` : '', t.operator ? `by ${t.operator}` : ''].filter(Boolean).join(' · ')}</span>
             <em>See this tour on TourRadar ↗</em>
           </a>
         ))}
       </div>
-      <p className={s.note}>You book and pay on TourRadar. Fujin may earn a commission on these links. It costs you nothing extra. Price, dates and availability are on TourRadar.</p>
+      {/* TourRadar credit is unconfirmed (no cbpid in the Share links): no earning claim until verified (owner, Dec 25 2026). */}
+      <p className={s.note}>You book and pay on TourRadar, with the tour operator. Price, dates and availability are on TourRadar.</p>
     </section>
   );
 }

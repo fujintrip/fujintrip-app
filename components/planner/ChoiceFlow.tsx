@@ -281,7 +281,7 @@ export function OtherPlaces({ links, trip, step }: { links: BookItem[]; trip: Tr
         </a>
       ))}
       {tours.map((t) => (
-        <a key={t.url} href={t.url} target="_blank" rel="sponsored noopener noreferrer" data-source="tourradar" title="You book and pay on TourRadar. Fujin may earn a commission. It costs you nothing extra.">
+        <a key={t.url} href={t.url} target="_blank" rel="sponsored noopener noreferrer" data-source="tourradar" title="You book and pay on TourRadar, with the tour operator.">
           {`${t.title}${t.days ? `, ${t.days} days` : ''} on TourRadar ↗`}</a>
       ))}
     </div>

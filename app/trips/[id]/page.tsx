@@ -275,7 +275,11 @@ export default async function TripPage({ params }: { params: { id: string } }) {
               </section>
             )}
             <PackageTours places={[...plan.stops.map((x) => x.city), ...plan.stops.map((x) => x.country)]} />
-            {lines.some((l) => l.link) && <p className={s.muted}>You book and pay on each partner&apos;s site. Fujin may earn a commission on these links. It costs you nothing extra.</p>}
+            {lines.some((l) => l.link) && (
+              <p className={s.muted} data-testid="plan-disclosure">
+                {`You book and pay on each partner's site.${lines.some((l) => l.link && /may earn/.test(l.link.disclosure)) ? ' Fujin may earn a commission on some of these links. It costs you nothing extra.' : ''}`}
+              </p>
+            )}
             {(plan.food ?? []).length > 0 && (
               <section className={s.box}>
                 <h2>Eat like a local</h2>

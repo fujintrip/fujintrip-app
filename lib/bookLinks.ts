@@ -255,6 +255,9 @@ export function commissionDisclosure(source: BookSource, config: AffiliateConfig
   if (source === 'letsfg') {
     return 'You book and pay on LetsFG’s site. Fujin earns nothing on this fare.';
   }
+  // TourRadar credit is unconfirmed (no cbpid in the Share links): no
+  // earning claim until verified (owner, Dec 25 2026). The link is unchanged.
+  if (source === 'tourradar') return 'You book and pay on TourRadar, with the tour operator.';
   if (linkCarriesTracking(source, config)) {
     return `You book and pay on ${name}. Fujin may earn a commission if you book through this link — it costs you nothing extra.`;
   }
@@ -263,6 +266,7 @@ export function commissionDisclosure(source: BookSource, config: AffiliateConfig
 
 // True only where commission may be claimed in copy.
 export function earnsCommission(source: BookSource, config: AffiliateConfig = EMPTY_AFFILIATES): boolean {
+  if (source === 'tourradar') return false; // unconfirmed credit, see commissionDisclosure
   return linkCarriesTracking(source, config);
 }
 
