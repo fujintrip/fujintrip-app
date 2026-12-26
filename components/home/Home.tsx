@@ -16,7 +16,8 @@ import SiteFooter from '../site/SiteFooter';
 import AdSlot from '../AdSlot';
 import HeroSearch from './HeroSearch';
 import Rail from './Rail';
-import { PartnerStrip, PackageTours } from '../partners/PartnerStrip';
+import { PartnerStrip } from '../partners/PartnerStrip';
+import PartnerPackages from './PartnerPackages';
 import type { ReadyTrip } from '../planner/Discover';
 import { photoCredit } from '../../lib/photoCredit';
 import { CITY_PHOTOS } from '../../lib/data';
@@ -60,7 +61,7 @@ function Photo({ src, alt, ratio = 'wide' }: { src: string | null | undefined; a
   );
 }
 
-export default function Home({ packages, shared }: { packages: ReadyTrip[]; shared: LibraryCard[] }) {
+export default function Home({ shared }: { packages?: ReadyTrip[]; shared: LibraryCard[] }) {
   // A new hero photo on every load (the page is force-dynamic); the
   // no-repeat check against the tab's last photo runs in HeroPhoto.
   const hero = pickHero(null, Math.random());
@@ -102,8 +103,8 @@ export default function Home({ packages, shared }: { packages: ReadyTrip[]; shar
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={PROMO_PACKAGES_PHOTO} alt="" loading="lazy" />
               <span className={s.promoText}>
-                <b>Packages and ready-made trips</b>
-                <span>Guided tours and day-by-day plans other travelers finished. Make one yours.</span>
+                <b>Packages and saved trip plans</b>
+                <span>Partner tour packages, and day-by-day plans other travelers finished: use one instantly, no AI needed.</span>
                 <em>See packages</em>
               </span>
             </Link>
@@ -127,30 +128,8 @@ export default function Home({ packages, shared }: { packages: ReadyTrip[]; shar
 
           <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_HOME_MID ?? ''} envName="NEXT_PUBLIC_ADSENSE_SLOT_HOME_MID" />
 
-          <section className={s.section} aria-labelledby="ready-h">
-            <div className={s.sectionHead}>
-              <h2 id="ready-h">Ready plans: package deals</h2>
-              <Link href="/packages">All packages</Link>
-            </div>
-            <p className={s.lead}>Flights, stays and things to do together. Fujin re-plans any of them for your dates and your people.</p>
-            <div className={s.dealGrid}>
-              {packages.slice(0, 8).map((t) => (
-                <Link key={t.id} href={`/planner?q=${encodeURIComponent(`Make this trip mine: ${t.title}${t.stops.length > 1 ? `, ${t.stops.join(' → ')}` : ''}, ${t.nights} nights`)}`} className={s.dealCard}>
-                  <Photo src={t.photo} alt={t.title} />
-                  <span className={s.dealBody}>
-                    <b>{t.title}</b>
-                    {t.stops.length > 1 && <span className={s.muted}>{t.stops.join(' → ')}</span>}
-                    <span className={s.muted}>{`${t.nights} nights · ${t.experiences} experiences`}</span>
-                    <span className={s.priceRow}>
-                      <span className={s.price}>{`~${formatUsd(t.perPerson)}`}</span>
-                      <span className={s.muted}>per person</span>
-                    </span>
-                    <small className={s.muted}>Best value estimate, flights included, not a quote</small>
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
+          {/* Owner decision, Dec 25 2026: partner packages on home; ready-made plans live in /trips and /packages. */}
+          <PartnerPackages />
 
           <section className={s.section} aria-labelledby="deals-h">
             <div className={s.sectionHead}>
@@ -197,10 +176,6 @@ export default function Home({ packages, shared }: { packages: ReadyTrip[]; shar
               </div>
             </section>
           )}
-
-          <div className={s.strip}>
-            <PackageTours all title="Guided tour packages" />
-          </div>
 
           <section className={s.aiBand} aria-labelledby="ai-h">
             {/* eslint-disable-next-line @next/next/no-img-element */}

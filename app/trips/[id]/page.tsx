@@ -160,7 +160,8 @@ export default async function TripPage({ params }: { params: { id: string } }) {
   const covers = coverage(picks, coveredNights(plan, picks));
   const lines = [...view.days.flatMap((d) => d.lines), ...view.extras];
   const auth = authConfigured();
-  const signedIn = auth ? Boolean(await signedInUserId()) : true;
+  // Same rule as the download route: no working sign-in means no download link, only the sign-in prompt (Dec 25, 2026).
+  const signedIn = auth && Boolean(await signedInUserId());
   const downloadHref = signedIn ? `/api/trips/${trip.id}/download` : `${CLERK_SIGN_IN_URL}?redirect_url=${encodeURIComponent(`/?pdf=${trip.id}`)}`;
   // Structured data so search engines understand the page is an itinerary.
   const jsonLd = {
@@ -366,8 +367,13 @@ export default async function TripPage({ params }: { params: { id: string } }) {
               <p className={s.muted} style={{ marginBottom: 12 }}>
                 {isOwner
                   ? 'Open it in the planner to change anything with Fujin AI.'
-                  : 'Use it as it is, or remix it in chat: your dates, budget and departure city, with live prices. Opening it is instant and free.'}
+                  : 'Use it as it is, or remix it in chat: your dates, budget and departure city. Opening it is instant and free.'}
               </p>
+              {!isOwner && (
+                <p className={s.muted} style={{ marginBottom: 12 }} data-testid="no-ai-note">
+                  <b>No AI needed — saved plan.</b> Use copies this itinerary straight into your planner with no AI call. Prices come along as estimates from {pricedOn} and booking links are rebuilt from today&apos;s partner links; Fujin AI runs only if you ask for a change.
+                </p>
+              )}
               <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: 0 }}>
                 <Link className={s.cta} href={`/?reuse=${trip.id}`} data-cta="use">
                   {isOwner ? 'Open in planner' : 'Use this trip'}

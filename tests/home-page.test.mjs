@@ -42,7 +42,9 @@ test('home: no invented prices; deals sourced; partner links say Search on; esti
   assert.match(home, /priceDropsSourceLabel\(\)/);
   assert.match(home, /not today's prices/);
   assert.match(home, /<PartnerStrip /, 'partner deals use the Search on <brand> cards');
-  assert.match(home, /Best value estimate, flights included, not a quote/);
+  // Dec 25, 2026: the ready-plans shelf (planner estimates) left home for partner packages, which show no price at all.
+  assert.match(home, /<PartnerPackages \/>/);
+  assert.ok(!/ready-h|Ready plans: package deals/.test(home), 'no ready-plans shelf on home');
 });
 
 test('home: two AdSense slots from env IDs, nothing shown to travelers until set', () => {

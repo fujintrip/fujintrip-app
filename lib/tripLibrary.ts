@@ -17,6 +17,7 @@ import { openDays } from './dayPlan';
 import { nextStep } from './offerGuard';
 import { scrubPlan } from './privacy';
 import { chosenTotal, sanitizeTrip, type TripPlan } from './tripPlan';
+import { namedNights } from './sayGuard';
 
 export const VISIBILITY = ['private', 'public'] as const;
 export type Visibility = (typeof VISIBILITY)[number];
@@ -455,7 +456,11 @@ export function reusePlan(plan: TripPlan): TripPlan {
   const pub = publicPlan(plan);
   const chosen = (pub.chosen ?? [])
     .filter((c) => c.step !== 'flights')
-    .map((c) => (c.priceKind === 'live' ? { ...c, priceKind: 'estimate' as const } : c));
+    // A saved price is never a quote: live becomes a dated estimate. A saved
+    // supplier link may be dead by now: it is dropped, and the plan line is
+    // rebuilt from today's tracked link for that very thing (lib/planBookings)
+    // when the plan opens (Dec 25, 2026).
+    .map((c) => ({ ...c, bookUrl: null, ...(c.priceKind === 'live' ? { priceKind: 'estimate' as const } : {}) }));
   return { ...pub, chosen };
 }
 
@@ -482,4 +487,34 @@ export function filterCards(cards: LibraryCard[], f: CardFilter): LibraryCard[] 
     }
     return !f.budget || c.budget === f.budget;
   });
+}
+
+// ---- saved plan first (owner, Dec 25 2026: "saves Anthropic credit") -----
+/**
+ * The request a message makes, as a key: the places it names and the trip
+ * length. "Rome, 5 nights, budget" and "5 nights in Rome on a budget" give
+ * the same key.
+ */
+export function requestKey(text: string, cities: string[]): { places: string[]; nights: number | null; budget: TripPlan['budget'] | null } {
+  const t = ` ${destinationSlug(text).replace(/-/g, ' ')} `;
+  const places = cities.filter((c) => t.includes(` ${destinationSlug(c).replace(/-/g, ' ')} `)).map((c) => destinationSlug(c)).sort();
+  const budget = /\b(luxury|premium|splurge)\b/i.test(text) ? 'luxury' : /\b(budget|cheap|backpack)/i.test(text) ? 'budget' : null;
+  return { places, nights: namedNights(text), budget: budget as TripPlan['budget'] | null };
+}
+
+/**
+ * A saved public plan answers this message exactly: every city of the plan
+ * is named, the length matches (days = nights + 1), and a budget the
+ * message names is the plan's. Only then does the planner hold the AI call
+ * and offer "Use saved plan" or "Plan fresh with AI".
+ */
+export function sameRequest(card: Pick<LibraryCard, 'cities' | 'days' | 'budget'> & { countries?: string[] }, text: string): boolean {
+  if (!card.cities.length) return false;
+  // Any other place-like word ("Rome and Florence") means another trip: only suggestions then.
+  const known = [...card.cities, ...(card.countries ?? [])].map((c) => destinationSlug(c).replace(/-/g, ' ')).join(' ');
+  if (destinationWords(text).some((w) => !known.includes(w))) return false;
+  const key = requestKey(text, card.cities);
+  if (key.places.length !== new Set(card.cities.map((c) => destinationSlug(c))).size) return false;
+  if (key.nights === null || card.days !== key.nights + 1) return false;
+  return key.budget === null || key.budget === card.budget;
 }

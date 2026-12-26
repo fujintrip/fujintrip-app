@@ -53,7 +53,7 @@ test('travel home (Dec 21, 2026): / has the category nav, AI Planner button, six
   for (const href of ['href="/flights"', 'href="/hotels"', 'href="/activities"', 'href="/cars"', 'href="/cruises"', 'href="/trains"', 'href="/packages"', 'href="/planner"']) assert.ok(html.includes(href), href);
   for (const tab of ['Flights', 'Stays', 'Cars', 'Packages', 'Cruises', 'Activities']) assert.ok(html.includes(`role="tab"`) && html.includes(`<span>${tab}</span></button>`), tab);
   assert.ok(html.includes('sw-bar'), 'the search form renders in the hero');
-  assert.ok(html.includes('Explore stays in trending destinations') && html.includes('Deals worth a look') && html.includes('Ready plans'), 'sections render');
+  assert.ok(html.includes('Explore stays in trending destinations') && html.includes('Deals worth a look') && html.includes('Complete packages from our partners') && !html.includes('Ready plans: package deals'), 'sections render: partner packages, no ready-plans shelf (Dec 25)');
   for (const q of ['?reuse=AbCdEfGhIjK', '?pdf=AbCdEfGhIjK', '?q=Rome']) {
     const red = await fetch(`${BASE}/${q}`, { redirect: 'manual' });
     assert.ok([307, 308].includes(red.status) && (red.headers.get('location') ?? '').includes(`/planner${q}`), `${q} goes to the planner`);

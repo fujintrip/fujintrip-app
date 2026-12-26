@@ -1,11 +1,10 @@
-// Packages (Dec 20, 2026): ready-made trips. Guided tours from the
-// owner's curated TourRadar links, and the best-rated plans travelers
+// Packages (Dec 20, 2026; partner packages first Dec 25): complete
+// packages from partners (lib/partnerPackages), and the best-rated plans travelers
 // finished and shared in the trip library (opening one costs no AI).
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import SimpleCategory from '../../components/partners/SimpleCategory';
-import { PackageTours } from '../../components/partners/PartnerStrip';
-import { FIXED_PARTNERS, partnerDisclosure } from '../../lib/partnerCatalog';
+import PartnerPackages from '../../components/home/PartnerPackages';
 import ps from '../../components/partners/Partners.module.css';
 import { listPublicTrips, reviewsForRoots } from '../../lib/tripStore';
 import { formatUsd } from '../../lib/tripPlan';
@@ -14,8 +13,8 @@ import { libraryCard, sortCards } from '../../lib/tripLibrary';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Fujin — Packages and ready-made trips',
-  description: 'Guided tour packages and day-by-day trips other travelers planned and shared, free to reuse.',
+  title: 'Fujin — Packages and saved trip plans',
+  description: 'Complete packages from our partners, and day-by-day trips other travelers planned and shared, free to reuse with no AI needed.',
   alternates: { canonical: '/packages' },
 };
 
@@ -26,28 +25,17 @@ export default async function PackagesPage() {
   return (
     <SimpleCategory
       active="/packages"
-      title="Packages and ready-made trips"
-      intro="A guided tour with one operator, or a day-by-day plan another traveler finished. Open a plan and make it yours: your dates, your city, live prices."
+      title="Packages and saved trip plans"
+      intro="A complete package from a partner, or a day-by-day plan another traveler finished. Saved plans open instantly with no AI needed."
       placeholder="Where would you like a ready-made trip?"
       example="7 days in Japan, first time"
     >
-      <PackageTours all title="Guided tour packages" />
-      {/* Expedia CJ click link (owner, Dec 24, 2026): flight + hotel packages.
-          A fixed link: nothing prefilled, no price. */}
-      <section className={ps.strip} aria-label="Flight and hotel packages">
-        <h2>Flight + hotel packages</h2>
-        <div className={ps.grid}>
-          <a className={ps.card} href={FIXED_PARTNERS.expediacj.url} target="_blank" rel="sponsored noopener noreferrer" data-source="expediacj" data-partner-click="expediacj" title={partnerDisclosure('Expedia')}>
-            <b>Search on Expedia ↗</b>
-            <span>Build a flight + hotel package there: enter your cities and dates on Expedia.</span>
-          </a>
-        </div>
-        <p className={ps.note}>{partnerDisclosure('Expedia')} No price is shown here: you see it on Expedia.</p>
-      </section>
+      {/* Partner packages first (owner, Dec 25 2026), saved plans below. */}
+      <PartnerPackages id="packages-partner" />
       {cards.length > 0 && (
         <section className={ps.strip} aria-label="Ready-made plans">
           <h2>Ready-made plans from travelers</h2>
-          <p>Shared anonymously when finished. Opening one is instant and free.</p>
+          <p>Shared anonymously when finished. No AI needed — opening a saved plan is instant and free.</p>
           <div className={ps.grid}>
             {cards.map((c) => (
               <Link key={c.id} className={ps.card} href={c.path}>

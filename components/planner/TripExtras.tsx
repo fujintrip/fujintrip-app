@@ -133,6 +133,35 @@ export function ReadyPlans({ cards, onOpen }: { cards: LibraryCard[]; onOpen: (i
   );
 }
 
+/**
+ * A saved public plan that answers this very request (Dec 25, 2026): the
+ * AI call is held until the traveller chooses. "Use saved plan" copies the
+ * stored itinerary with no AI call; "Plan fresh with AI" sends the message.
+ */
+export function SavedFirst({ cards, onOpen, onFresh }: { cards: LibraryCard[]; onOpen: (id: string) => void; onFresh: () => void }) {
+  if (!cards.length) return null;
+  return (
+    <div className={s.readyPlans} data-testid="saved-first">
+      <b>No AI needed — saved plan</b>
+      {cards.map((c) => (
+        <button key={c.id} type="button" className={s.readyPlan} onClick={() => onOpen(c.id)} data-cta="use-saved">
+          <span>
+            <b>{c.title}</b>
+            <small>
+              {`${c.days} days · ${c.cities.slice(0, 4).join(' → ')}${c.reviewCount ? ` · ★ ${c.avgOverall} (${c.reviewCount})` : ''}${c.reuseCount ? ` · used ${c.reuseCount}×` : ''}`}
+            </small>
+          </span>
+          <span className={s.readyOpen}>Use saved plan</span>
+        </button>
+      ))}
+      <button type="button" className={s.chipSm} onClick={onFresh} data-cta="plan-fresh">
+        Plan fresh with AI
+      </button>
+      <small className={s.readyNote}>Instant and free. Prices come along as dated estimates and links are rebuilt when it opens; Fujin AI only runs if you ask for a change.</small>
+    </div>
+  );
+}
+
 // ---- sources ------------------------------------------------------------
 
 export function SourcesPanel({

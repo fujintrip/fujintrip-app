@@ -26,8 +26,8 @@ import {
 } from '../../lib/tripPlan';
 import type { ActivitiesResult, CommunityResult, FlightsResult, OfferedOptions, StaysResult, TipsResult } from '../../lib/plannerAgent';
 import type { VideosResult } from '../../lib/youtube';
-import type { LibraryCard } from '../../lib/tripLibrary';
-import { EMPTY_EVIDENCE, ReadyPlans, type Evidence, type SaveInfo } from './TripExtras';
+import { sameRequest, type LibraryCard } from '../../lib/tripLibrary';
+import { EMPTY_EVIDENCE, ReadyPlans, SavedFirst, type Evidence, type SaveInfo } from './TripExtras';
 import type { AffiliateConfig } from '../../lib/bookLinks';
 import { ChoiceCards, ChosenLine, ExtrasStep, FLOW_STEPS, SearchingCards, type Offer, type ResolvedOption } from './ChoiceFlow';
 import { Dialog } from './Dialog';
@@ -62,6 +62,8 @@ type Msg = {
   errorKind?: string; // busy | timeout | network | service | setup | request | reply | unknown | limit
   gate?: boolean;
   ready?: LibraryCard[];
+  /** Saved public plans that answer this very request: offered before any AI call (Dec 25, 2026). */
+  saved?: { cards: LibraryCard[]; text: string };
   tap?: boolean; // a card, Skip or Next: shown as the folded step, not as a bubble
   note?: { text: string; reprice: string[] }; // what a change did to the plan
 };
@@ -260,7 +262,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           {
             id: msgId,
             role: 'assistant',
-            content: `Here's **${plan.title}** from the Fujin library — a plan another traveler made, now yours to change for free.${mine.length ? `\n\nIts picks came along. Their prices are estimates from ${j?.checkedOn ?? 'when it was planned'}, not live.` : ''}\n\nTell me your dates, where you're flying from and anything you'd like different, and I'll tailor it and check live prices.`,
+            content: `**No AI needed — saved plan.** Here's **${plan.title}** from the Fujin library — a plan another traveler made, now yours to change for free.${mine.length ? `\n\nIts picks came along. Prices are estimates from ${j?.checkedOn ?? 'when it was planned'}, not live quotes, and every booking link was rebuilt from today's partner links.` : ''}\n\nTell me your dates, where you're flying from and anything you'd like different, and I'll tailor it and check live prices.`,
           },
         ]);
       })
@@ -406,7 +408,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   }, []);
 
   const send = useCallback(
-    async (textIn?: string, retryOf?: string, opts: { tap?: boolean; undoText?: string } = {}) => {
+    async (textIn?: string, retryOf?: string, opts: { tap?: boolean; undoText?: string; fresh?: boolean } = {}) => {
       const text = (textIn ?? input).trim();
       if (!text || busy) return;
       if (!retryOf) setInput('');
@@ -434,13 +436,25 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
       const aiId = uid();
       setMessages([...base, userMsg, { id: aiId, role: 'assistant', content: '', status: 'Thinking…' }]);
       // Before a plan exists, look for ready-made plans for the same place.
+      // Saved plan first (owner, Dec 25 2026): when a saved public plan
+      // answers this very request (same cities, same length, same budget),
+      // no AI call is made until the traveller chooses "Plan fresh with AI".
       if (!trip) {
-        fetch(`/api/library/suggest?text=${encodeURIComponent(text)}`)
+        const suggested = fetch(`/api/library/suggest?text=${encodeURIComponent(text)}`)
           .then((r) => (r.ok ? r.json() : null))
-          .then((j: { trips?: LibraryCard[] } | null) => {
-            if (j?.trips?.length) setMessages((list) => list.map((m) => (m.id === aiId ? { ...m, ready: j.trips } : m)));
-          })
-          .catch(() => {});
+          .then((j: { trips?: LibraryCard[] } | null) => j?.trips ?? [])
+          .catch(() => [] as LibraryCard[]);
+        if (!opts.tap && !opts.fresh && !retryOf) {
+          const cards = await Promise.race([suggested, new Promise<LibraryCard[]>((r) => setTimeout(() => r([]), 2500))]);
+          const same = cards.filter((c) => sameRequest(c, text));
+          if (same.length) {
+            setMessages([...base, userMsg, { id: aiId, role: 'assistant', content: 'A saved plan already matches this trip. No AI needed — it opens instantly, and links and prices are checked again when it opens.', saved: { cards: same, text } }]);
+            return;
+          }
+        }
+        suggested.then((trips) => {
+          if (trips.length) setMessages((list) => list.map((m) => (m.id === aiId ? { ...m, ready: trips } : m)));
+        });
       }
       setBusy(true);
       const ctrl = new AbortController();
@@ -1162,6 +1176,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                         )}
                         {m.gate && <SignUpCard />}
                         {m.ready && !trip && !openOffer && !busy && <ReadyPlans cards={m.ready} onOpen={openLibraryTrip} />}
+                        {m.saved && !trip && !busy && <SavedFirst cards={m.saved.cards} onOpen={openLibraryTrip} onFresh={() => send(m.saved?.text, m.id, { fresh: true })} />}
                       </div>
                     </div>
                   )}

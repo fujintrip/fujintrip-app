@@ -226,7 +226,8 @@ test('reuse: opening a public plan makes no AI call and brings its picks', () =>
   assert.ok(!/anthropic|runPlanner|messages\.create/i.test(route));
   const planner = src('../components/planner/Planner.tsx');
   assert.match(planner, /const mine = plan\.chosen \?\? \[\];/);
-  assert.match(planner, /Their prices are estimates from/);
+  assert.match(planner, /No AI needed — saved plan/);
+  assert.match(planner, /Prices are estimates from/);
   assert.match(planner, /share: 'auto'/);
   assert.ok(!/consent/.test(planner), 'no leftover private-by-default consent');
 });
