@@ -20,7 +20,7 @@ export function brandTitle(page: string): string {
 /** Site-wide structured data (home page): name Fujin, url fujintrip.com. */
 export function siteJsonLd(): string {
   const data = [
-    { '@context': 'https://schema.org', '@type': 'Organization', name: BRAND, url: BRAND_URL, legalName: LEGAL_ENTITY, logo: `${BRAND_URL}/images/fujin-wind-god.jpg` },
+    { '@context': 'https://schema.org', '@type': 'Organization', name: BRAND, url: BRAND_URL, legalName: LEGAL_ENTITY, logo: `${BRAND_URL}/brand/emblem-256.png` },
     { '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND, url: BRAND_URL },
   ];
   return JSON.stringify(data).replace(/</g, '\\u003c');

@@ -10,7 +10,8 @@
 .close:hover { background: #f1f4f9; }
 .head { display: grid; gap: 10px; margin-bottom: 22px; }
 .wordmark { display: inline-flex; align-items: center; gap: 8px; font: 800 18px/1 var(--font-display), system-ui; letter-spacing: -0.02em; color: #0d1b3a; }
-.mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: #0d1b3a; color: #fff; font-size: 15px; }
+.mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; }
+.emblem { margin: 0 auto 8px; }
 .title { margin: 8px 0 0; font: 800 26px/1.15 var(--font-display), system-ui; letter-spacing: -0.02em; }
 .sub { margin: 0; font-size: 15px; line-height: 1.5; color: #4a5672; }
 
@@ -94,7 +95,7 @@
 :global([data-theme='dark']) .benefits,
 :global([data-theme='dark']) .legal,
 :global([data-theme='dark']) .small { color: #c9c1b3; }
-:global([data-theme='dark']) .mark { background: #f2ede4; color: #1c1813; }
+:global([data-theme='dark']) .mark { background: transparent; }
 :global([data-theme='dark']) .input,
 :global([data-theme='dark']) .secondary { background: #26211a; color: #f2ede4; border-color: #4a4236; }
 :global([data-theme='dark']) .signInPill { background: transparent; color: #f2ede4; border-color: #f2ede4; }

@@ -17,6 +17,7 @@ import { TRAVEL_MENU, activeTravelItem, type TravelIcon } from '../../lib/siteMe
 import { useTheme } from '../../lib/theme';
 import type { HomeTabId } from '../../lib/homeTabs';
 import s from './Site.module.css';
+import { BrandHead } from '../brand/BrandArt';
 
 // On /search a category selects the hero search tab instead of leaving.
 const TAB_FOR_HREF: Record<string, HomeTabId> = { '/flights': 'flights', '/hotels': 'hotels', '/cars': 'cars', '/activities': 'tours', '/cruises': 'cruises' };
@@ -118,7 +119,7 @@ export default function SiteTop({
     <header className={s.header}>
       <div className={s.headerRow}>
         <Link href="/" className={s.logo} aria-label="Fujin home">
-          <span className={s.logoMark}>風</span>
+          <span className={s.logoMark}><BrandHead size={32} /></span>
           <span>Fujin</span>
         </Link>
         <div className={s.primary}>

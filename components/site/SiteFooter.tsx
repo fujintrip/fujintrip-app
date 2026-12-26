@@ -3,13 +3,14 @@
 import type { ReactNode } from 'react';
 import { BOOK_MENU } from '../../lib/siteMenu';
 import { popularRoutePages } from '../../lib/routePages';
+import { BrandHead } from '../brand/BrandArt';
 
 export default function SiteFooter({ children }: { children?: ReactNode }) {
   return (
     <footer className="site-footer">
       <div className="wrap">
         <a href="/" className="site-footer-logo" aria-label="Fujin home">
-          <span className="site-footer-mark">風</span>
+          <span className="site-footer-mark"><BrandHead size={30} /></span>
           <span>
             Fujin
           </span>

@@ -122,8 +122,8 @@
 .thread { display: flex; flex-direction: column; gap: 18px; padding-top: 24px; }
 .userMsg { align-self: flex-end; max-width: 82%; background: var(--ink); color: var(--surface); padding: 10px 15px; border-radius: 20px 20px 6px 20px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; animation: rise .25s ease-out both; }
 .aiRow { display: flex; gap: 12px; align-items: flex-start; animation: rise .3s ease-out both; }
-.avatar { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: #d9b25f; box-shadow: 0 0 0 2px var(--card); }
-.avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; display: block; }
+.avatar { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: var(--card); box-shadow: 0 0 0 2px var(--card); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .aiMsg { flex: 1; min-width: 0; font-size: 15.5px; line-height: 1.6; padding-top: 4px; }
 .aiMsg p { margin: 0 0 10px; }
 .aiMsg p:last-child { margin-bottom: 0; }

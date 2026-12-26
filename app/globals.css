@@ -1079,7 +1079,7 @@ button.continue-card:hover{border-color:var(--ink)}
 .site-footer{background:var(--card);border-top:1px solid var(--line);color:var(--muted)}
 .site-footer-logo{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font:800 20px/1 var(--font-display),system-ui;letter-spacing:-.02em;margin:0 0 20px}
 .site-footer-logo b{color:var(--brand);font-weight:800}
-.site-footer-mark{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--ink);color:var(--card);font-size:16px}
+.site-footer-mark{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%}
 .site-footer .footer-col h3{color:var(--ink);font-size:15px;font-weight:700;text-transform:none;letter-spacing:0}
 .site-footer .footer-col a{color:var(--muted);text-decoration:none}
 .site-footer .footer-col a:hover{color:var(--ink);text-decoration:underline}

@@ -19,6 +19,7 @@ import {
   type AuthStatus,
 } from '../../lib/authPanel';
 import s from './Auth.module.css';
+import { BrandEmblem, BrandHead } from '../brand/BrandArt';
 
 const BENEFIT_ICONS = [Heart, Download, Repeat];
 
@@ -63,8 +64,9 @@ export function AuthPanel({
 
   const head = (title: string, sub?: string) => (
     <div className={s.head}>
+      <BrandEmblem size={88} className={s.emblem} lazy={false} />
       <div className={s.wordmark} aria-hidden>
-        <span className={s.mark}>風</span> Fujin
+        <span className={s.mark}><BrandHead size={30} /></span> Fujin
       </div>
       <h2 id={titleId} className={s.title}>
         {title}

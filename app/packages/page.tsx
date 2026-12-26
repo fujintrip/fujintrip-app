@@ -24,6 +24,7 @@ export default async function PackagesPage() {
   const cards = sortCards(trips.map((t) => libraryCard(t, reviews.get(t.id) ?? [])), 'top').slice(0, 9);
   return (
     <SimpleCategory
+      scene="egypt"
       active="/packages"
       title="Packages and saved trip plans"
       intro="A complete package from a partner, or a day-by-day plan another traveler finished. Saved plans open instantly with no AI needed."

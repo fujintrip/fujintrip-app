@@ -21,6 +21,7 @@
 
 import { CITY_PHOTOS, GLOBAL_DESTINATIONS, HIDDEN_GEMS } from './data';
 import type { HomeTabId } from './homeTabs';
+import type { SceneId } from './brandArt';
 
 export type CategoryLandingConfig = {
   tab: HomeTabId;
@@ -33,6 +34,8 @@ export type CategoryLandingConfig = {
   /** Verified pool URL only — never an invented photo. */
   heroPhoto: string;
   heroAlt: string;
+  /** The mascot scene for this page's hero (owner, Dec 26 2026), else the photo. */
+  heroScene?: SceneId;
   metaTitle: string;
   metaDescription: string;
   introTitle: string;
@@ -52,6 +55,7 @@ const photo = (name: string): string =>
 export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
   flights: {
     tab: 'flights',
+    heroScene: 'flights',
     route: '/flights',
     label: 'Flights',
     h1: 'Flights',
@@ -108,6 +112,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
   },
   cars: {
     tab: 'cars',
+    heroScene: 'cars',
     route: '/cars',
     label: 'Car rental',
     h1: 'Car rental',
@@ -136,6 +141,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
   },
   tours: {
     tab: 'tours',
+    heroScene: 'paris',
     route: '/activities',
     label: 'Attractions',
     h1: 'Attractions & activities',
@@ -192,6 +198,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
   },
   buses: {
     tab: 'buses',
+    heroScene: 'trains',
     route: '/buses',
     label: 'Buses',
     h1: 'Buses',

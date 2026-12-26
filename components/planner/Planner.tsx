@@ -51,6 +51,7 @@ import { AccountButton, useAccount, useMounted } from '../AccountGate';
 import { ArrowUp, Heart, Mic, Moon, Plus, Square, Sun, X } from 'lucide-react';
 import s from './Planner.module.css';
 import { planTotal, withLeg } from '../../lib/tripLogic';
+import { BrandHead } from '../brand/BrandArt';
 
 const TripView = dynamic(() => import('./TripCard').then((m) => m.TripView), { loading: () => <div className={`${s.plan} ${s.planLoading} ${s.skeleton}`} /> });
 
@@ -1145,8 +1146,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                   ) : (
                     <div className={`${s.aiRow} ${m.content || m.status || m.error || m.gate || m.note || (m.ready && !trip) ? '' : s.aiRowBare}`} ref={last ? lastMsgRef : undefined}>
                       <span className={s.avatar} aria-hidden>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={FUJIN_ART} alt="" />
+                        <BrandHead size={32} />
                       </span>
                       <div className={s.aiMsg}>
                         {m.content && <RichText text={withoutOldTotals(m.content, realSums)} />}

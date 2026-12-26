@@ -92,7 +92,7 @@ export function costRows(chosen: { step: string; usd: number | null; priceKind: 
 export function planToPdf(
   plan: TripPlan,
   affiliates: AffiliateConfig,
-  opts: { pageUrl?: string; generatedAt?: Date; cover?: PdfPhoto | null; photos?: Record<string, PdfPhoto> } = {}
+  opts: { pageUrl?: string; generatedAt?: Date; cover?: PdfPhoto | null; photos?: Record<string, PdfPhoto>; emblem?: Uint8Array | null } = {}
 ): Uint8Array {
   const when = (opts.generatedAt ?? new Date()).toISOString().slice(0, 10);
   const doc = new PdfDoc(`Planned with Fujin · ${when}`);
@@ -104,7 +104,8 @@ export function planToPdf(
     if (p.creditUrl) doc.link(line, p.creditUrl, { size: 8 });
     else doc.text(line, { size: 8, color: [0.42, 0.46, 0.52] });
   };
-  // Cover: the hero photo, the title, the facts of the trip.
+  // Cover: the Fujin emblem (brand, Dec 26 2026), the hero photo, the title, the facts of the trip.
+  if (opts.emblem && doc.image(opts.emblem, { maxWidth: 56, maxHeight: 56 })) doc.text('Fujin', { size: 11, bold: true, gapAfter: 6 });
   if (opts.cover && doc.image(opts.cover.jpeg, { maxHeight: 250 })) credit(opts.cover);
   doc.text(plan.title, { size: 22, bold: true, gapAfter: 4 });
   doc.text(`${dates} · ${nights} night${nights === 1 ? '' : 's'} · ${party} · ${plan.pace} pace`, { size: 10.5, color: [0.36, 0.4, 0.45], gapAfter: 8 });

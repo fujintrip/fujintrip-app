@@ -3,7 +3,7 @@
 .headerRow { max-width: var(--wrap-max, 1200px); margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 18px; }
 .logo { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); font: 800 20px/1 var(--font-display), system-ui; letter-spacing: -0.02em; flex: 0 0 auto; }
 .logo b { color: var(--brand); font-weight: 800; }
-.logoMark { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--ink); color: var(--card); font-size: 17px; }
+.logoMark { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; flex: 0 0 auto; }
 .headerEnd { display: flex; align-items: center; gap: 14px; flex: 0 0 auto; font-size: 14px; margin-left: auto; }
 .myTrips { text-decoration: none; font-weight: 600; color: var(--ink); white-space: nowrap; }
 /* Travel menu + Plan (owner, Dec 25 2026): no category row any more. */
@@ -41,13 +41,15 @@
   .travelBtn { padding: 8px 10px 8px 12px; font-size: 13.5px; }
   .travelCurrent { display: none; }
   .planBtn { padding: 8px 12px; font-size: 13.5px; }
+  /* On the planner itself the Plan button is where you already are: on a phone it gives its room to New trip (it overlapped it). */
+  .planBtn[aria-current='page'] { display: none; }
   /* Phone: the menu is a full-width panel under the header. */
   .travelWrap { position: static; }
   .travelPanel { position: absolute; top: 100%; left: 0; right: 0; width: auto; border-left: 0; border-right: 0; grid-template-columns: 1fr; max-height: calc(100dvh - 72px); overflow-y: auto; border-radius: 0 0 16px 16px; }
   .travelItem { min-height: 56px; }
 }
 @media (max-width: 400px) {
-  .logoMark { display: none; }
+  .logoMark, .logoMark img { width: 28px; height: 28px; }
   .iconBtn { width: 30px; height: 30px; }
 }
 @media (max-width: 400px) {
