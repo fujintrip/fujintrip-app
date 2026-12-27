@@ -44,7 +44,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   // Licensed photos only (Wikimedia Commons, credited); skipped if slow.
   const media = await pdfPhotos(plan).catch(() => ({ cover: null, photos: {} }));
   // The emblem from the site's own files (no network); the PDF goes out without it if it can't be read.
-  const emblem = await readFile(join(process.cwd(), 'public', 'brand', 'emblem-480.jpg')).then((b) => new Uint8Array(b)).catch(() => null);
+  const emblem = await readFile(join(process.cwd(), 'public', 'brand', 'logo-480.jpg')).then((b) => new Uint8Array(b)).catch(() => null);
   const pdf = planToPdf(plan, affiliatesFromEnv(), { pageUrl: trip.visibility === 'public' ? `${SITE_URL}/trips/${trip.id}` : undefined, ...media, emblem });
   return new NextResponse(Buffer.from(pdf), {
     headers: {

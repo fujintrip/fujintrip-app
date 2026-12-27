@@ -34,8 +34,8 @@ function bubbleEl(entry: DiscoveryEntry, selected: boolean, onSelect: (entry: Di
   const el = document.createElement('div');
   el.className = 'fujin-discovery-bubble';
   const price = entry.price === null ? '—' : `$${entry.price.toLocaleString()}`;
-  el.innerHTML = `<div style="background:#111;color:#fff;border:2px solid ${
-    selected ? '#c2410c' : '#fff'
+  el.innerHTML = `<div style="background:#1e2a32;color:#fff;border:2px solid ${
+    selected ? '#4d9348' : '#fff'
   };border-radius:12px;padding:6px 10px;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4);cursor:pointer"><span style="font-weight:700;font-size:13px">${price}</span><span style="font-size:11px;opacity:.85">${entry.destination}</span></div>`;
   el.addEventListener('click', () => onSelect(entry));
   return el;

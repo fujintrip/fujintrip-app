@@ -101,7 +101,8 @@ test('plan PDF and HTML export say Fujin, never FujinTrip', () => {
 });
 
 test('domain, contact email and affiliate IDs are untouched by the rename', () => {
-  assert.match(src('app/contact/page.tsx'), /fujintrip@gmail\.com/);
+  // Superseded Dec 26, 2026 (owner: modern redesign in the logo palette, Inter only, no emoji, split planner).
+  assert.match(src('app/contact/page.tsx'), /info@fujintrip\.com/);
   assert.match(src('lib/partnerCatalog.ts'), /go\.bounce\.com\/FUJINTRIP85682564936/);
   assert.match(src('lib/bookLinks.ts'), /fujintrip/);
 });

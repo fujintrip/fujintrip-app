@@ -46,7 +46,7 @@ function FitBounds({ stops }: { stops: MapStop[] }) {
 function numberedIcon(n: number) {
   return L.divIcon({
     className: 'fujin-map-marker',
-    html: `<div style="background:#111;color:#fff;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;box-shadow:0 1px 5px rgba(0,0,0,.4)">${n}</div>`,
+    html: `<div style="background:#1e2a32;color:#fff;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;box-shadow:0 1px 5px rgba(0,0,0,.4)">${n}</div>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
   });
@@ -65,10 +65,10 @@ function numberedIcon(n: number) {
 // steps topping out at 136px, and the pill is still ~110px wide,
 // so the tap area stays large.
 const LEG_COLOR: Record<TripLeg['kind'], string> = {
-  flight: '#111',
-  transport: '#111',
-  stay: '#c2410c',
-  car: '#6b7280',
+  flight: '#1e2a32',
+  transport: '#1e2a32',
+  stay: '#34597e',
+  car: '#5f6672',
 };
 
 // anchorY is the per-leg stack offset from priceTagAnchorY (legs sharing
@@ -82,13 +82,13 @@ const LEG_COLOR: Record<TripLeg['kind'], string> = {
 // existed get animate=false and never re-animate on later renders.
 function priceTagIcon(leg: TripLeg, selected: boolean, added: boolean, anchorY: number, animate = false, delayMs = 0) {
   const color = LEG_COLOR[leg.kind];
-  const border = added ? '#1f7a4d' : selected ? '#111' : color;
+  const border = added ? '#3b7337' : selected ? '#1e2a32' : color;
   const width = selected ? 3 : 2;
   const check = added ? '✓ ' : '';
   const entrance = animate ? `animation:tag-in 200ms var(--ease) both;animation-delay:${delayMs}ms;` : '';
   return L.divIcon({
     className: 'fujin-price-tag',
-    html: `<div style="background:#fff;color:#111;border:${width}px solid ${border};border-radius:22px;padding:7px 10px;min-height:36px;display:flex;align-items:center;font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4);cursor:pointer;${entrance}">${check}${leg.icon} ${leg.priceLabel ?? `$${leg.price.toLocaleString()}`}</div>`,
+    html: `<div style="background:#fff;color:#1e2a32;border:${width}px solid ${border};border-radius:22px;padding:7px 10px;min-height:36px;display:flex;align-items:center;font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4);cursor:pointer;${entrance}">${check}${leg.icon} ${leg.priceLabel ?? `$${leg.price.toLocaleString()}`}</div>`,
     iconSize: [0, 0],
     iconAnchor: [TAG_ANCHOR_X, anchorY],
   });
@@ -162,7 +162,7 @@ export default function TripMapLeaflet({
               : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
           }
         />
-        {stops.length > 1 && <Polyline positions={positions} color={dark ? '#f5f4f0' : '#111'} weight={3} dashArray="6 6" />}
+        {stops.length > 1 && <Polyline positions={positions} color={dark ? '#f5f4f0' : '#1e2a32'} weight={3} dashArray="6 6" />}
         {stops.map((s, i) => (
           <Marker key={s.city} position={[s.lat, s.lng]} icon={numberedIcon(i + 1)} />
         ))}

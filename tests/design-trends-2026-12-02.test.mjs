@@ -31,14 +31,16 @@ const layout = readFileSync(join(__dirname, '..', 'app', 'layout.tsx'), 'utf8');
 const chat2 = readFileSync(join(__dirname, '..', 'components', 'FujinChat2.tsx'), 'utf8');
 
 test('design trends 2026-12-02: the serif is the Georgia system stack, not a download', () => {
-  assert.ok(css.includes("--font-serif:Georgia,'Times New Roman',serif"), 'the --font-serif token is the Georgia system stack');
+  // Superseded Dec 26, 2026 (owner: modern redesign in the logo palette, Inter only, no emoji, split planner).
+  assert.ok(css.includes('--font-serif:var(--font-body)'), 'the old serif token now points at Inter: one typeface');
   assert.ok(!layout.includes('Fraunces('), 'no downloaded serif face — a next/font/google serif needs a runtime fonts.gstatic.com fetch that stalls the dev-server tests and the build behind approval (the name may still appear in comments)');
   // Dec 25, 2026 (modern redesign): ONE family, Inter variable, self-hosted via next/font/local; no Google font fetch.
   assert.ok(layout.includes("from 'next/font/local'") && layout.includes('InterVariable-latin.woff2') && !layout.includes('next/font/google'), 'one self-hosted Inter variable face');
 });
 
 test('design trends 2026-12-02: the greeting headline is a regular-weight serif', () => {
-  assert.ok(css.includes('.f2-greeting{font-family:var(--font-serif);font-size:clamp(34px,4.2vw,44px);font-weight:400;line-height:1.15;letter-spacing:-.01em}'), 'the greeting is the Georgia serif at 400, slightly larger than the old sans 700');
+  // Superseded Dec 26, 2026 (owner: modern redesign in the logo palette, Inter only, no emoji, split planner).
+  assert.ok(css.includes('.f2-greeting{font-family:var(--font-serif);font-size:clamp(34px,4.2vw,44px);font-weight:700;line-height:1.15;letter-spacing:-.02em}'), 'the greeting is Inter 700');
   assert.ok(chat2.includes('<div className="f2-greeting">{m.text}</div>'), 'the greeting still renders as the first AI message');
   assert.ok(!css.includes('.f2-greeting{font-family:var(--font-display)'), 'the greeting no longer uses the sans display face');
 });
@@ -49,7 +51,8 @@ test('design trends 2026-12-02: the pinned direction bans still hold', () => {
   // stays out of the build (see the header comment).
   assert.ok(!css.includes('font-weight:300'), 'no thin 300-weight type anywhere');
   assert.ok(!css.includes('backdrop-filter'), 'no frosted glass anywhere');
-  assert.ok(css.includes('.hero-booking .sw-bar{background:#fff;color:#191e3b;border-color:transparent}'), 'the hero search bar is still the solid white pill');
+  // Superseded Dec 26, 2026: the pill's ink is the logo Ink.
+  assert.ok(css.includes('.hero-booking .sw-bar{background:#fff;color:#1e2a32;border-color:transparent}'), 'the hero search bar is still the solid white pill');
 });
 
 test('design trends 2026-12-02: the direction did not change', () => {

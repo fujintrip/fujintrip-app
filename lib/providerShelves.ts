@@ -17,6 +17,9 @@ import { TP_PARTNERS, type TpPartner } from './partnerLinks';
 import {
   getyourguideUrl,
   klookUrl,
+  aviasalesUrl,
+  cruiseboundUrl,
+  expediaHomeUrl,
   linkCarriesTracking,
   tiqetsSearchUrl,
   travelpayoutsUrl,
@@ -37,7 +40,7 @@ export type ProviderItem = {
 
 export type ProviderShelf = { id: string; title: string; intro: string; items: ProviderItem[] };
 
-export type ShelfId = 'ground' | 'transfers' | 'food' | 'activities' | 'extras' | 'luggage' | 'claims' | 'cars';
+export type ShelfId = 'ground' | 'buses' | 'transfers' | 'food' | 'activities' | 'extras' | 'luggage' | 'claims' | 'cars' | 'flightsCore' | 'hotelsCore' | 'cruisesCore';
 
 const tp = (id: TpPartner, what?: string): ProviderItem => ({ id, name: TP_PARTNERS[id].name, what: what ?? TP_PARTNERS[id].what, href: TP_PARTNERS[id].url, earns: true });
 const fixed = (id: keyof typeof FIXED_PARTNERS, what?: string, note?: string): ProviderItem => ({
@@ -61,6 +64,23 @@ export function shelfItems(id: ShelfId, config: AffiliateConfig, now: Date = new
         fixed('tripcomtrains'),
         { id: 'haramain', name: 'Haramain High Speed Railway', what: 'Makkah, Jeddah and Madinah by high-speed train (Saudi Arabia)', href: HARAMAIN_URL, earns: false, note: 'The railway’s own site. Fujin earns nothing on this link.' },
       ];
+    // Buses (owner, Dec 26 2026: "Haramain remove Buses"): Omio's bus and coach search only.
+    case 'buses':
+      return [{ ...omioItem(now), what: 'Buses and coaches across Europe and beyond, with trains to compare' }];
+    // Core sellers (owner, Dec 26 2026): the verified flight, hotel and cruise partners as cards.
+    case 'flightsCore': {
+      const out: ProviderItem[] = [];
+      if (linkCarriesTracking('aviasales', config)) out.push({ id: 'aviasales', name: 'Aviasales', what: 'Compare fares from many airlines and travel sites', href: aviasalesUrl({ origin: null, destination: null, depart: null, ret: null, adults: 1 }, config).url, earns: true });
+      out.push(fixed('tripcomflights'), fixed('alternativeairlines'), fixed('iberia'), fixed('bookingcj', 'Flights, with hotels and airport taxis'));
+      if ((config.expediaId ?? '').trim()) out.push({ id: 'expedia', name: 'Expedia', what: 'Flights, and flight + hotel packages', href: expediaHomeUrl(config), earns: true });
+      return out;
+    }
+    case 'hotelsCore': {
+      const out: ProviderItem[] = [fixed('bookingcj', 'Hotels, apartments and homes'), fixed('tripcomhotels'), fixed('expediacj', 'Hotels, and hotel + flight packages')];
+      return out;
+    }
+    case 'cruisesCore':
+      return [{ id: 'cruisebound', name: 'Cruisebound', what: 'Cruises from the major lines: compare dates, ships and cabins', href: cruiseboundUrl(config), earns: true }];
     case 'transfers': {
       const out: ProviderItem[] = [fixed('bookingcj', 'Airport taxis at a fixed price'), tp('kiwitaxi'), tp('gettransfer')];
       if (linkCarriesTracking('welcomepickups', config)) out.push({ id: 'welcomepickups', name: 'Welcome Pickups', what: 'Airport pickups with an English-speaking driver', href: travelpayoutsUrl('welcomepickups', config), earns: true });
@@ -103,6 +123,10 @@ export function shelfItems(id: ShelfId, config: AffiliateConfig, now: Date = new
 }
 
 const SHELF_TEXT: Record<ShelfId, { title: string; intro: string }> = {
+  buses: { title: 'Search buses and coaches', intro: 'Opens the company’s own search: enter your route and date there.' },
+  flightsCore: { title: 'Search flights with our partners', intro: 'Each opens the partner’s own flight search: enter your route and dates there.' },
+  hotelsCore: { title: 'Search hotels with our partners', intro: 'Each opens the partner’s own hotel search: enter your city and dates there.' },
+  cruisesCore: { title: 'Search cruises', intro: 'Opens the partner’s cruise search: pick your line, dates and port there.' },
   ground: { title: 'Search trains, buses and ferries', intro: 'Each opens the company’s own search: enter your route and date there.' },
   transfers: { title: 'Book a transfer ahead', intro: 'Airport and city transfers with a price you see before you book.' },
   food: { title: 'Food tours and cooking classes', intro: 'Each opens the company’s own site: search your city there.' },
@@ -119,12 +143,12 @@ export function providerShelf(id: ShelfId, config: AffiliateConfig, now: Date = 
 
 /** The shelves each category page shows, in order. */
 export const SHELVES_BY_PAGE: Record<string, ShelfId[]> = {
-  flights: ['claims', 'extras'],
-  hotels: ['luggage'],
+  flights: ['flightsCore', 'claims', 'extras'],
+  hotels: ['hotelsCore', 'luggage'],
   cars: ['cars'],
   tours: ['activities'],
-  cruises: ['extras'],
-  buses: ['ground'],
+  cruises: ['cruisesCore', 'extras'],
+  buses: ['buses'],
   taxis: ['transfers'],
   trains: ['ground'],
   food: ['food'],

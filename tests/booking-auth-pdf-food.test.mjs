@@ -182,7 +182,8 @@ test('PDF download: PDF content type, sign-in wherever sign-in works, button say
   assert.deepEqual(downloadAccess({ isOwner: true, authConfigured: true, signedIn: false }), { kind: 'sign_in' });
   const bar = src('../components/planner/TripExtras.tsx');
   assert.match(bar, /Download PDF \(sign in\)/);
-  assert.match(bar, /⬇ Download PDF/);
+  // Superseded Dec 26, 2026 (owner: modern redesign in the logo palette, Inter only, no emoji, split planner).
+  assert.match(bar, /'Download PDF'/);
 });
 
 // ---- food + Tripadvisor ------------------------------------------------------------

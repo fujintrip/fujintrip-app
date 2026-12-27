@@ -236,10 +236,10 @@ export default function TripLibrary({
                     {t.startDate ? ` · ${t.startDate}${t.endDate ? ` → ${t.endDate}` : ''}` : ''}
                   </small>
                 </div>
-                <span className={s.tag}>{t.visibility === 'public' ? `🌍 Public${t.reuseCount ? ` · reused ${t.reuseCount}×` : ''}` : '🔒 Private'}</span>
+                <span className={s.tag}>{t.visibility === 'public' ? `Public${t.reuseCount ? ` · reused ${t.reuseCount}×` : ''}` : 'Private'}</span>
                 {t.reviewDue && (
                   <Link className={s.due} href={`/trips/${t.id}#review`}>
-                    ✍️ How did it go?
+                    How did it go?
                   </Link>
                 )}
                 {t.reviewed && <span className={s.tag}>✓ Reviewed</span>}

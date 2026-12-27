@@ -97,11 +97,12 @@ test('defect 5: the map is tall enough for the pill stacks, and the cities are w
 test('defect 6: the hero search is a white pill card with readable options in both themes', () => {
   // The bar uses fixed light values — the photo is the same in dark
   // mode, so theme tokens (dark card, near-white ink) must not apply.
-  assert.ok(css.includes('.hero-booking .sw-bar{background:#fff;color:#191e3b;border-color:transparent}'), 'the bar is white with dark ink in both themes');
-  assert.ok(css.includes('.hero-booking .sw-trip-type button{color:#191e3b}'), 'the trip-type options are dark ink on the white pill');
-  assert.ok(css.includes('.hero-booking .sw-bar .sw-field input,.hero-booking .sw-bar .sw-field select{color:#191e3b}'), 'the bar fields are dark ink');
-  assert.ok(css.includes('.hero-booking .sw-bar .sw-field>span:first-child{color:#5a6478}'), 'the bar field labels are readable grey');
-  assert.ok(css.includes('.hero-booking .sw-bar .sw-stepper button{background:#fff;border-color:#d8d2c4;color:#191e3b}'), 'the steppers are light with dark ink');
+  // Superseded Dec 26, 2026 (owner: modern redesign in the logo palette, Inter only, no emoji, split planner).
+  assert.ok(css.includes('.hero-booking .sw-bar{background:#fff;color:#1e2a32;border-color:transparent}'), 'the bar is white with dark ink in both themes');
+  assert.ok(css.includes('.hero-booking .sw-trip-type button{color:#1e2a32}'), 'the trip-type options are dark ink on the white pill');
+  assert.ok(css.includes('.hero-booking .sw-bar .sw-field input,.hero-booking .sw-bar .sw-field select{color:#1e2a32}'), 'the bar fields are dark ink');
+  assert.ok(css.includes('.hero-booking .sw-bar .sw-field>span:first-child{color:#5f6672}'), 'the bar field labels are readable grey');
+  assert.ok(css.includes('.hero-booking .sw-bar .sw-stepper button{background:#fff;border-color:#e6e8ec;color:#1e2a32}'), 'the steppers are light with dark ink');
 });
 
 test('defect 7: the pricing note reads on the photo in both themes', () => {
@@ -138,5 +139,6 @@ test('defect 10: Morocco shows a clean Chefchaouen photo, no watermarked stock',
 test('minor: Trip of the Week actions follow the preview, and the map skeleton has padding', () => {
   assert.ok(css.includes('.feature-body .pkg-actions{margin-top:0}'), 'the feature actions no longer pin to the bottom of a 420px column');
   assert.ok(css.includes('.map-skeleton{height:100%;min-height:320px;display:flex;flex-direction:column;gap:12px;padding:16px}'), 'the map skeleton has padding so its text is not clipped at the edge');
-  assert.ok(css.includes('[data-theme="dark"] .map-fullbleed{background:#221d15}'), 'the map loading base is warm charcoal in dark mode');
+  // Superseded Dec 26, 2026 (owner: modern redesign in the logo palette, Inter only, no emoji, split planner).
+  assert.ok(css.includes('[data-theme="dark"] .map-fullbleed{background:var(--card)}'), 'the map loading base is the ink card in dark mode');
 });

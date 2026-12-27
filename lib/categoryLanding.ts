@@ -22,6 +22,7 @@
 import { CITY_PHOTOS, GLOBAL_DESTINATIONS, HIDDEN_GEMS } from './data';
 import type { HomeTabId } from './homeTabs';
 import type { FieldId } from './fieldPhotos';
+import type { GuideId } from './fieldGuides';
 
 export type CategoryLandingConfig = {
   tab: HomeTabId;
@@ -37,6 +38,8 @@ export type CategoryLandingConfig = {
   /** The mascot scene for this page's hero (owner, Dec 26 2026), else the photo. */
   // The page-top photo (lib/fieldPhotos) and the guide band at the bottom (lib/fieldGuides).
   field?: FieldId;
+  // A guide band without a page-top field photo (taxis).
+  guide?: GuideId;
   metaTitle: string;
   metaDescription: string;
   introTitle: string;
@@ -230,6 +233,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
   },
   taxis: {
     tab: 'taxis',
+    guide: 'taxis',
     route: '/taxis',
     label: 'Taxis',
     h1: 'Taxis & transfers',

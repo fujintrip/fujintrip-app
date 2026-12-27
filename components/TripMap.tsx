@@ -27,24 +27,24 @@ const ROUTE_SOURCE = 'fujin-route';
 const ROUTE_LAYER = 'fujin-route-line';
 // Solid brand-warm route line (was a dashed dark line on Leaflet).
 // The dark theme's lighter accent keeps it readable on the dark style.
-const ROUTE_COLOR_LIGHT = '#c2410c';
-const ROUTE_COLOR_DARK = '#fb923c';
+const ROUTE_COLOR_LIGHT = '#34597e';
+const ROUTE_COLOR_DARK = '#9cb8d6';
 // The style gets 8 seconds to load before the map gives up and shows
 // the Leaflet fallback — a stalled network should not leave a blank
 // box, and a failed style should not leave the traveler waiting.
 const STYLE_LOAD_TIMEOUT_MS = 8000;
 
 const LEG_COLOR: Record<TripLeg['kind'], string> = {
-  flight: '#111',
-  transport: '#111',
-  stay: '#c2410c',
-  car: '#6b7280',
+  flight: '#1e2a32',
+  transport: '#1e2a32',
+  stay: '#34597e',
+  car: '#5f6672',
 };
 
 function numberedEl(n: number): HTMLDivElement {
   const el = document.createElement('div');
   el.className = 'fujin-map-marker';
-  el.innerHTML = `<div style="background:#111;color:#fff;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;box-shadow:0 1px 5px rgba(0,0,0,.4)">${n}</div>`;
+  el.innerHTML = `<div style="background:#1e2a32;color:#fff;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;box-shadow:0 1px 5px rgba(0,0,0,.4)">${n}</div>`;
   return el;
 }
 
@@ -77,13 +77,13 @@ function priceTagEl(
   const el = document.createElement('div');
   el.className = 'fujin-price-tag';
   const color = LEG_COLOR[leg.kind];
-  const border = added ? '#1f7a4d' : selected ? '#111' : color;
+  const border = added ? '#3b7337' : selected ? '#1e2a32' : color;
   const width = selected ? 3 : 2;
   const check = added ? '✓ ' : '';
   const entrance = animate
     ? `animation:tag-in 200ms var(--ease) both;animation-delay:${delayMs}ms;`
     : '';
-  el.innerHTML = `<div style="background:#fff;color:#111;border:${width}px solid ${border};border-radius:22px;padding:7px 10px;min-height:36px;display:flex;align-items:center;font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4);cursor:pointer;${entrance}">${check}${leg.icon} ${leg.priceLabel ?? `$${leg.price.toLocaleString()}`}</div>`;
+  el.innerHTML = `<div style="background:#fff;color:#1e2a32;border:${width}px solid ${border};border-radius:22px;padding:7px 10px;min-height:36px;display:flex;align-items:center;font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4);cursor:pointer;${entrance}">${check}${leg.icon} ${leg.priceLabel ?? `$${leg.price.toLocaleString()}`}</div>`;
   el.addEventListener('click', () => onSelect(leg));
   return el;
 }

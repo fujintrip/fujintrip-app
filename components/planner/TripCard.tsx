@@ -6,7 +6,7 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Maximize2 } from 'lucide-react';
+import { Lightbulb, Maximize2, Users } from 'lucide-react';
 import { chosenTotal, formatUsd, slotOf, tripNights, type ChosenItem, type TripPlan } from '../../lib/tripPlan';
 import type { FlightsResult, StaysResult } from '../../lib/plannerAgent';
 import type { AffiliateConfig } from '../../lib/bookLinks';
@@ -212,7 +212,7 @@ export function TripView({
 
   return (
     <div ref={root} className={`${s.plan} ${s.reveal}`} role="region" aria-label="Your trip">
-      <div className={s.hero} style={photo ? { backgroundImage: `linear-gradient(180deg,rgba(20,14,10,0) 30%,rgba(20,14,10,.8)),url(${photo})` } : undefined}>
+      <div className={s.hero} style={photo ? { backgroundImage: `linear-gradient(180deg,rgba(30,42,50,0) 30%,rgba(30,42,50,.82)),url(${photo})` } : undefined}>
         {busy && <div className={s.updating}>Updating…</div>}
         <div className={s.heroText}>
           <h2>{accurateTitle(trip.title, trip.stops)}</h2>
@@ -375,7 +375,7 @@ export function TripView({
         )}
         <LocalGuide trip={trip} tips={evidence.tips} />
         {hasExperience && (
-          <Fold icon="🧳" title="Traveler experience" sub="Where this plan comes from: past trips, guides, videos">
+          <Fold icon={<Users size={18} />} title="Traveler experience" sub="Where this plan comes from: past trips, guides, videos">
             <SourcesPanel evidence={evidence} flights={flights} stays={stays} />
             <VideoStrip videos={evidence.videos} />
           </Fold>
@@ -406,7 +406,7 @@ export function TripView({
           )}
         </Fold>
         {trip.tips.length > 0 && (
-          <Fold icon="💡" title="Good to know" sub={`${trip.tips.length} practical tip${trip.tips.length === 1 ? '' : 's'}`}>
+          <Fold icon={<Lightbulb size={18} />} title="Good to know" sub={`${trip.tips.length} practical tip${trip.tips.length === 1 ? '' : 's'}`}>
             <ul className={s.tipList}>
               {trip.tips.map((t, i) => (
                 <li key={i}>{t}</li>

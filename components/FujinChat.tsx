@@ -16,6 +16,7 @@
 // one category per row; the plan is confirmed before it is built;
 // dates are never invented (month + length in the summary, suggested
 // start labelled as such in the plan).
+import { BrandHead } from './brand/BrandArt';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { CITY_PHOTOS, GLOBAL_DESTINATIONS } from '../lib/data';
@@ -95,9 +96,6 @@ export type PriceWatch = {
   history: TrendObservation[];
 };
 
-// Local copy of the Ogata Korin Wind God (public domain). Served
-// locally; credit stays in the footer.
-export const FUJIN_IMG = '/images/fujin-wind-god.jpg';
 
 // Image with a graceful fallback: a failed image never shows a broken
 // icon — it becomes a soft gray placeholder with the destination name.
@@ -991,7 +989,7 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
           the canvas, with the plan. */}
       <div className="appbar no-print">
         <div className="appbar-brand">
-          <SafeImg className="fujin-portrait" src={FUJIN_IMG} alt="Wind God by Ogata Korin — Fujin, the Japanese wind god" label="風" />
+          <span className="appbar-mark"><BrandHead size={32} /></span>
           <h1 className="appbar-title">Fujin</h1>
         </div>
         <div className="appbar-actions">
@@ -1003,7 +1001,7 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
             title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           >
-            {theme === 'dark' ? '☀ Light' : '☾ Dark'}
+            {theme === 'dark' ? 'Light' : 'Dark'}
           </button>
           <AccountButton />
           <div className="mytrips-menu">

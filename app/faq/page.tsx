@@ -33,7 +33,7 @@ export default function Faq() {
           <p>Fujin doesn&rsquo;t take bookings yet, so there is nothing to cancel here — searches are planning estimates and nothing is charged. When booking opens, each fare&rsquo;s cancellation terms will be shown before you pay.</p>
 
           <h2 style={{ marginTop: 28 }}>How do I contact you?</h2>
-          <p>Email us at <a href="mailto:fujintrip@gmail.com">fujintrip@gmail.com</a> — see our <a href="/contact">contact page</a>.</p>
+          <p>Email us at <a href="mailto:info@fujintrip.com">info@fujintrip.com</a> — see our <a href="/contact">contact page</a>.</p>
         </section>
       </main>
       <SiteFooter />

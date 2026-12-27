@@ -32,3 +32,6 @@ next-env.d.ts
 
 # local server data (reel posts, plan shares, uploads) — ephemeral, never commit
 data/
+
+# Owner image drop folder (full-size masters; the site ships resized copies only)
+public/brand/incoming/

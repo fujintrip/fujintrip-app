@@ -20,7 +20,11 @@ export type FieldGuide = {
   faqs: { q: string; a: string }[];
 };
 
-export const FIELD_GUIDES: Record<FieldId, FieldGuide> = {
+// Taxis has a guide but no field photo of its own (its page opens on a
+// city photo), so guides are keyed a little wider than photos.
+export type GuideId = FieldId | 'taxis';
+
+export const FIELD_GUIDES: Record<GuideId, FieldGuide> = {
   flights: {
     scene: 'flights',
     heading: 'How to find a good flight without the guesswork',
@@ -166,7 +170,7 @@ export const FIELD_GUIDES: Record<FieldId, FieldGuide> = {
     ],
   },
   food: {
-    scene: null,
+    scene: 'food',
     heading: 'Eating well when you travel',
     intro: [
       'Food is one of the best ways into a place. The local dish at a busy neighbourhood spot usually beats the menu with photos by the main square.',
@@ -235,6 +239,30 @@ export const FIELD_GUIDES: Record<FieldId, FieldGuide> = {
       { q: 'Can I book a cruise on Fujin?', a: 'No. Fujin links to the cruise site, where you book and pay.' },
       { q: 'What does a cruise fare include?', a: 'Usually the cabin, most meals and onboard entertainment; drinks, excursions and gratuities often cost extra. Check the cruise site.' },
       { q: 'Can Fujin plan the city before my cruise?', a: 'Yes. Ask the AI Planner for a day or two in the departure port.' },
+    ],
+  },
+  taxis: {
+    scene: null,
+    heading: 'Taxis and airport transfers without the stress',
+    intro: [
+      'The ride from the airport is the first thing you do in a new place, often tired and with bags. Knowing in advance how you will get to your stay, and roughly what it costs, takes most of the stress out of arriving.',
+      'A pre-booked transfer gives you a fixed price and a driver waiting at arrivals. A taxi from the official rank is usually fine too; it is the unofficial offers in the arrivals hall that are worth avoiding.',
+    ],
+    tips: [
+      'Compare a pre-booked transfer with the airport train or express bus; for one or two people the train is often cheaper, for a family with bags a transfer can win.',
+      'Give the transfer company your flight number so the driver can follow delays.',
+      'Check what is included: waiting time, luggage, child seats and tolls can differ.',
+      'Use the official taxi rank or a licensed app if you have not booked ahead.',
+    ],
+    helps: [
+      'Suggests how to get from the airport to your stay as part of your plan.',
+      'Links to transfer and taxi sites such as Booking.com taxis, Kiwitaxi and GetTransfer; you book and pay there.',
+      'Labels transfer prices as estimates until you see them on the booking site.',
+    ],
+    faqs: [
+      { q: 'Can I book a taxi on Fujin?', a: 'No. Fujin links to the transfer or taxi site, where you book and pay.' },
+      { q: 'Is a pre-booked transfer more expensive than a taxi?', a: 'Sometimes, but the price is fixed and agreed before you travel. Compare both, and the train, for your airport.' },
+      { q: 'Does Fujin earn money on transfer links?', a: 'Fujin may earn a commission on some partner links; it costs you nothing extra.' },
     ],
   },
 };

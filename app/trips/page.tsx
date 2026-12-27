@@ -60,9 +60,9 @@ export default async function TripsPage({ searchParams }: { searchParams: { tab?
             </>
           )}
           <div className={s.trust}>
-            <span>✍️ Reviews only from the traveler who took the trip</span>
-            <span>📊 “Went as planned” and budget scores</span>
-            <span>🆓 Reuse any trip free</span>
+            <span>Reviews only from the traveler who took the trip</span>
+            <span>“Went as planned” and budget scores</span>
+            <span>Reuse any trip free</span>
           </div>
         </div>
         {destinations.length > 0 && (

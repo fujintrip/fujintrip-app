@@ -1,0 +1,21 @@
+.box { margin: 32px 0; padding: 24px; border: 1px solid var(--line); border-radius: var(--r-lg, 20px); background: var(--card); }
+.box h2 { font-size: var(--fs-xl, 22px); }
+.lead { margin: 6px 0 14px; color: var(--muted); font-size: var(--fs-sm, 14px); }
+.form { display: flex; gap: 8px; flex-wrap: wrap; }
+.form input { flex: 1 1 220px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-sm, 10px); background: var(--card); color: var(--ink); font: inherit; }
+.form button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--cobalt, #34597e); color: #fff; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.form button:disabled { opacity: .55; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chips button { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.chips button:hover:not(:disabled) { border-color: var(--cobalt, #34597e); }
+.list { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+.main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.main small { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.rating { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ink); }
+.rating svg { color: var(--leaf, #4d9348); }
+.rating small { color: var(--muted); font-weight: 500; }
+.maps { color: var(--cobalt, #34597e); font-size: 13px; font-weight: 600; }
+.note { margin: 12px 0 0; color: var(--muted); font-size: 12.5px; }
+@media (max-width: 560px) { .item { flex-direction: column; align-items: flex-start; } .side { align-items: flex-start; } }

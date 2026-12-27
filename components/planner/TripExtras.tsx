@@ -3,7 +3,8 @@
 // "Where this plan comes from" sources panel, travel videos, and
 // Google rating chips for the day a traveler is looking at.
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { BedDouble, BookOpen, Compass, Luggage, PlayCircle, Plane } from 'lucide-react';
 import type { TripPlan } from '../../lib/tripPlan';
 import type { CommunityResult, FlightsResult, StaysResult, TipsResult } from '../../lib/plannerAgent';
 import type { VideosResult } from '../../lib/youtube';
@@ -73,7 +74,7 @@ export function SaveBar({
         {save.visibility === 'public' ? (
           <>
             <span className={s.publicTag} title="No name, contact details or home city">
-              🌍 Shared anonymously in the trip library
+              Shared anonymously in the trip library
             </span>
             <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setSharing('private')}>
               Make private
@@ -81,15 +82,15 @@ export function SaveBar({
           </>
         ) : save.ownerPrivate ? (
           <>
-            <span className={s.privateTag}>🔒 Private</span>
+            <span className={s.privateTag}>Private</span>
             <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setSharing('public')}>
-              🌍 Share anonymously when finished
+              Share anonymously when finished
             </button>
           </>
         ) : (
           <>
             <span className={s.privateTag} title="No name, contact details or home city are ever shared">
-              🔒 Private while you build · shared anonymously when finished
+              Private while you build · shared anonymously when finished
             </span>
             <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setSharing('private')}>
               Keep private
@@ -97,7 +98,7 @@ export function SaveBar({
           </>
         )}
         <button type="button" className={s.linkBtnBtn} onClick={onPdf}>
-          {account.signedIn ? '⬇ Download PDF' : '🔒 Download PDF (sign in)'}
+          {account.signedIn ? 'Download PDF' : 'Download PDF (sign in)'}
         </button>
         {showPageLink && (
           <Link className={s.saveLink} href={`/trips/${save.id}`}>
@@ -116,7 +117,7 @@ export function ReadyPlans({ cards, onOpen }: { cards: LibraryCard[]; onOpen: (i
   if (!cards.length) return null;
   return (
     <div className={s.readyPlans}>
-      <b>{`⚡ Ready now — ${cards.length} plan${cards.length === 1 ? '' : 's'} other travelers made`}</b>
+      <b>{`Ready now — ${cards.length} plan${cards.length === 1 ? '' : 's'} other travelers made`}</b>
       {cards.map((c) => (
         <button key={c.id} type="button" className={s.readyPlan} onClick={() => onOpen(c.id)}>
           <span>
@@ -179,20 +180,20 @@ export function SourcesPanel({
   const tipsFound = evidence.tips.filter((t) => t.found);
   const liveStays = Object.values(stays).filter((r) => r.stays.length);
   const videos = evidence.videos?.videos ?? [];
-  const items: { icon: string; text: string; sub?: string }[] = [];
+  const items: { icon: ReactNode; text: string; sub?: string }[] = [];
   if (trips.length) {
     const avg = reviews ? (reviewed.reduce((n, t) => n + (t.avgOverall ?? 0) * t.reviewCount, 0) / reviews).toFixed(1) : null;
     items.push({
-      icon: '🧳',
+      icon: <Luggage size={18} />,
       text: `${trips.length} trip${trips.length === 1 ? '' : 's'} past travelers took`,
       sub: reviews ? `${avg}★ from ${reviews} post-trip review${reviews === 1 ? '' : 's'}` : 'not reviewed yet',
     });
   }
   const when = (iso?: string | null) => (iso ? ` · ${checkedLabel(iso)}` : '');
-  if (tipsFound.length) items.push({ icon: '📖', text: 'Traveler guide tips', sub: `${tipsFound[0].source} · ${tipsFound.map((t) => t.city).join(', ')}${when(tipsFound[0].checkedAt)}` });
-  if (videos.length) items.push({ icon: '▶️', text: `${videos.length} recent travel videos`, sub: `YouTube${when(evidence.videos?.checkedAt)}` });
-  if (flights?.offers.length) items.push({ icon: '✈️', text: 'Flight prices', sub: `${flights.source}${when(flights.checkedAt)}` });
-  if (liveStays.length) items.push({ icon: '🛏️', text: `Hotel rates in ${liveStays.length} cit${liveStays.length === 1 ? 'y' : 'ies'}`, sub: `${liveStays[0].source}${when(liveStays[0].checkedAt)}` });
+  if (tipsFound.length) items.push({ icon: <BookOpen size={18} />, text: 'Traveler guide tips', sub: `${tipsFound[0].source} · ${tipsFound.map((t) => t.city).join(', ')}${when(tipsFound[0].checkedAt)}` });
+  if (videos.length) items.push({ icon: <PlayCircle size={18} />, text: `${videos.length} recent travel videos`, sub: `YouTube${when(evidence.videos?.checkedAt)}` });
+  if (flights?.offers.length) items.push({ icon: <Plane size={18} />, text: 'Flight prices', sub: `${flights.source}${when(flights.checkedAt)}` });
+  if (liveStays.length) items.push({ icon: <BedDouble size={18} />, text: `Hotel rates in ${liveStays.length} cit${liveStays.length === 1 ? 'y' : 'ies'}`, sub: `${liveStays[0].source}${when(liveStays[0].checkedAt)}` });
   if (!items.length) return null;
   return (
     <div className={s.sources}>
@@ -335,7 +336,7 @@ export function LocalGuide({ trip, tips }: { trip: TripPlan; tips: TipsResult[] 
     <details className={s.guide} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary>
         <span className={s.foldIcon} aria-hidden>
-          🧭
+          <Compass size={18} />
         </span>
         <span className={s.foldText}>
           <b>Local guide</b>
@@ -347,19 +348,19 @@ export function LocalGuide({ trip, tips }: { trip: TripPlan; tips: TipsResult[] 
       </summary>
       {guide.landmarks.length > 0 && (
         <>
-          <h4>🏛️ Landmarks</h4>
+          <h4>Landmarks</h4>
           <ul className={s.guideList}>{guide.landmarks.map(place)}</ul>
         </>
       )}
       {guide.food.length > 0 && (
         <>
-          <h4>🍽️ Food</h4>
+          <h4>Food</h4>
           <ul className={s.guideList}>{guide.food.map(place)}</ul>
         </>
       )}
       {guide.neighbourhoods.length > 0 && (
         <>
-          <h4>🏘️ Where to stay</h4>
+          <h4>Where to stay</h4>
           <ul className={s.guideList}>
             {guide.neighbourhoods.map((n) => (
               <li key={n.city}>
@@ -374,7 +375,7 @@ export function LocalGuide({ trip, tips }: { trip: TripPlan; tips: TipsResult[] 
       )}
       {guide.tips.length > 0 && (
         <>
-          <h4>💡 Local tips</h4>
+          <h4>Local tips</h4>
           <ul className={s.guideTips}>
             {guide.tips.map((t, i) => (
               <li key={i}>{t}</li>

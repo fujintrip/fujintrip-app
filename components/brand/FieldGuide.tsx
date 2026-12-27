@@ -2,12 +2,11 @@
 // owner's mascot illustration (or the emblem), a short guide, tips, how
 // Fujin helps, and FAQs, with FAQPage structured data from the same text.
 import { Check } from 'lucide-react';
-import { FIELD_GUIDES } from '../../lib/fieldGuides';
-import type { FieldId } from '../../lib/fieldPhotos';
+import { FIELD_GUIDES, type GuideId } from '../../lib/fieldGuides';
 import { BrandEmblem, BrandScene } from './BrandArt';
 import s from './FieldGuide.module.css';
 
-export function faqJsonLd(id: FieldId): string {
+export function faqJsonLd(id: GuideId): string {
   const g = FIELD_GUIDES[id];
   return JSON.stringify({
     '@context': 'https://schema.org',
@@ -16,7 +15,7 @@ export function faqJsonLd(id: FieldId): string {
   }).replace(/</g, '\\u003c');
 }
 
-export default function FieldGuide({ id }: { id: FieldId }) {
+export default function FieldGuide({ id }: { id: GuideId }) {
   const g = FIELD_GUIDES[id];
   return (
     <section className={s.band} aria-labelledby={`guide-${id}-h`} data-testid="field-guide" data-field={id}>

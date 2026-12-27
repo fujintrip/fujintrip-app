@@ -104,7 +104,7 @@ export function planToPdf(
     if (p.creditUrl) doc.link(line, p.creditUrl, { size: 8 });
     else doc.text(line, { size: 8, color: [0.42, 0.46, 0.52] });
   };
-  // Cover: the Fujin emblem (brand, Dec 26 2026), the hero photo, the title, the facts of the trip.
+  // Cover: the Fujin logo (owner's logo with the FUJIN text, Dec 26 2026; the emblem before), the hero photo, the title, the facts of the trip.
   if (opts.emblem && doc.image(opts.emblem, { maxWidth: 56, maxHeight: 56 })) doc.text('Fujin', { size: 11, bold: true, gapAfter: 6 });
   if (opts.cover && doc.image(opts.cover.jpeg, { maxHeight: 250 })) credit(opts.cover);
   doc.text(plan.title, { size: 22, bold: true, gapAfter: 4 });

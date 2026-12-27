@@ -55,13 +55,13 @@ test('wind palette: warm paper surfaces, navy ink, one blue primary', () => {
   assert.ok(!css.includes('--peach'), 'no peach token remains');
   assert.ok(!css.includes('--glass-bg'), 'no frosted-glass token remains');
   assert.ok(!css.includes('backdrop-filter'), 'no frosted glass anywhere');
-  // Dark theme — warm charcoals, blue primary, light link blue.
-  assert.ok(css.includes('--card:#221d15'), 'dark cards are warm charcoal');
-  assert.ok(css.includes('--surface:#1b1712'), 'dark page is the warm charcoal');
-  assert.ok(css.includes('--ink:#f2ede4'), 'dark ink is warm white');
-  assert.ok(css.includes('--muted:#a89f8c'), 'dark muted is warm grey');
-  assert.ok(css.includes('--link:#7db8ff'), 'dark links are the light blue');
-  assert.ok(css.includes('[data-theme="dark"] body{background:#1b1712}'), 'the dark page is warm charcoal');
+  // Superseded Dec 26, 2026 (owner: logo palette; dark mode moves to Ink-based darks, no warm browns).
+  assert.ok(css.includes('--card:#1e2a32'), 'dark cards are the logo Ink');
+  assert.ok(css.includes('--surface:#17212a'), 'dark page is a deeper ink');
+  assert.ok(css.includes('--ink:#eef1f4'), 'dark ink is a cool white');
+  assert.ok(css.includes('--muted:#a9b3bd'), 'dark muted is cool grey');
+  assert.ok(css.includes('--link:#9cb8d6'), 'dark links are the light cobalt');
+  assert.ok(css.includes('[data-theme="dark"] body{background:var(--canvas)}'), 'the dark page uses the canvas token');
   assert.ok(!css.includes('--card:#0f1726'), 'no navy dark card remains');
   assert.ok(!css.includes('--brand:#6b5b6d'), 'no dark plum brand remains');
 });

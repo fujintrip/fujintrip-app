@@ -3,14 +3,14 @@
 import type { ReactNode } from 'react';
 import { BOOK_MENU } from '../../lib/siteMenu';
 import { popularRoutePages } from '../../lib/routePages';
-import { BrandHead } from '../brand/BrandArt';
+import { BrandLogo } from '../brand/BrandArt';
 
 export default function SiteFooter({ children }: { children?: ReactNode }) {
   return (
     <footer className="site-footer">
       <div className="wrap">
         <a href="/" className="site-footer-logo" aria-label="Fujin home">
-          <span className="site-footer-mark"><BrandHead size={30} /></span>
+          <span className="site-footer-mark"><BrandLogo size={64} alt="" lazy /></span>
           <span>
             Fujin
           </span>
@@ -98,6 +98,9 @@ export default function SiteFooter({ children }: { children?: ReactNode }) {
           <strong>Fujin</strong> — Ride the wind. Pay less. Travel globally, act locally.
         </p>
         <p>You book and pay on each partner&apos;s site. Fujin may earn a commission on some partner links; it costs you nothing extra. Prices are planning estimates unless marked live.</p>
+        <p>
+          Contact: <a href="mailto:info@fujintrip.com">info@fujintrip.com</a>
+        </p>
         <p>Photo credits are on each photo (Wikimedia Commons / Unsplash).</p>
         <p className="site-footer-legal">© 2026 Fujin. All rights reserved. Fujin is operated by Car Source LLC. Fujin is not a travel agent of record: you book with each partner.</p>
       </div>

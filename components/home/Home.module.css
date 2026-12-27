@@ -14,18 +14,18 @@
    strongest behind the headline, so the dark headline and the white card
    read on the lightest and the darkest photo alike. */
 .heroShade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.58) 34%, rgba(255, 255, 255, 0.22) 70%, rgba(255, 255, 255, 0.45) 100%); }
-.hero h1 { color: #0d1b3a; font: 800 clamp(30px, 4.2vw, 44px)/1.1 var(--font-display), system-ui; letter-spacing: -0.03em; margin: 0 0 6px; }
-.heroLead { color: #24324f; margin: 0 0 20px; font-size: 17px; max-width: 640px; font-weight: 500; }
-.heroCaption { position: absolute; left: 12px; bottom: 6px; margin: 0; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); color: #0d1b3a; font-size: 12px; font-weight: 600; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero h1 { color: #1e2a32; font: 800 clamp(30px, 4.2vw, 44px)/1.1 var(--font-display), system-ui; letter-spacing: -0.03em; margin: 0 0 6px; }
+.heroLead { color: #1e2a32; margin: 0 0 20px; font-size: 17px; max-width: 640px; font-weight: 500; }
+.heroCaption { position: absolute; left: 12px; bottom: 6px; margin: 0; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); color: #1e2a32; font-size: 12px; font-weight: 600; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heroCredit { position: absolute; right: 12px; bottom: 6px; max-width: 50%; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.heroCredit a { color: #24324f; text-decoration: none; }
+.heroCredit a { color: #1e2a32; text-decoration: none; }
 .heroCredit a:hover { text-decoration: underline; }
-:global([data-theme='dark']) .hero { background: #1b1712; }
+:global([data-theme='dark']) .hero { background: #17212a; }
 :global([data-theme='dark']) .heroShade { background: linear-gradient(180deg, rgba(8, 20, 48, 0.70) 0%, rgba(8, 20, 48, 0.45) 45%, rgba(8, 20, 48, 0.60) 100%); }
 :global([data-theme='dark']) .hero h1 { color: #fff; }
-:global([data-theme='dark']) .heroLead { color: #eef3ff; }
-:global([data-theme='dark']) .heroCaption, :global([data-theme='dark']) .heroCredit { background: rgba(13, 16, 35, 0.75); color: #f2ede4; }
-:global([data-theme='dark']) .heroCredit a { color: #f2ede4; }
+:global([data-theme='dark']) .heroLead { color: #eef1f4; }
+:global([data-theme='dark']) .heroCaption, :global([data-theme='dark']) .heroCredit { background: rgba(13, 16, 35, 0.75); color: #eef1f4; }
+:global([data-theme='dark']) .heroCredit a { color: #eef1f4; }
 
 .searchCard { background: var(--card); border-radius: 16px; box-shadow: 0 2px 4px rgba(12, 14, 28, 0.08), 0 12px 32px rgba(12, 14, 28, 0.22); overflow: hidden; }
 .tabs { display: flex; justify-content: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
@@ -139,7 +139,7 @@
 .aiBand p { margin: 6px 0 0; max-width: 620px; color: #4a4636; }
 .aiButtonLg { display: inline-flex; align-items: center; gap: 6px; background: var(--brand); color: #fff; font-weight: 800; text-decoration: none; padding: 13px 22px; border-radius: 999px; white-space: nowrap; flex: 0 0 auto; }
 .aiButtonLg:hover { background: var(--brand-hover); }
-:global([data-theme='dark']) .aiBand { background: #17243a; color: #eef3ff; }
+:global([data-theme='dark']) .aiBand { background: #17243a; color: #eef1f4; }
 :global([data-theme='dark']) .aiBand p { color: #c4d0e6; }
 
 /* Tablet. */

@@ -286,7 +286,7 @@ export default function ReelComposer({
       {media.map((m, i) => (
         <div key={m.id} style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}>
           <span style={{ fontSize: 13 }}>
-            {m.kind === 'video' ? '🎬' : '🖼️'} {m.alt}
+            {m.kind === 'video' ? 'Video:' : 'Photo:'} {m.alt}
             {m.durationSec ? ` · ${Math.round(m.durationSec)}s` : ''}
             {m.storage === 'local-dev' ? ' · stored on this server for now' : ' · stored in Fujin media storage'}
           </span>

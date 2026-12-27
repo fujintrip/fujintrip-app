@@ -5,6 +5,7 @@
 // fetch on render (no billable calls): estimates are labeled
 // planning estimates with their ±15% band, and the traveller is
 // sent into the chat where Fujin AI re-checks live prices.
+import ModeIcon from '../../../components/ModeIcon';
 import SiteTop from '../../../components/site/SiteTop';
 import SiteFooter from '../../../components/site/SiteFooter';
 import type { Metadata } from 'next';
@@ -84,7 +85,7 @@ export default function RoutePage({ params }: { params: { slug: string } }) {
               <article className="route-way" key={way.mode}>
                 <div className="route-way-head">
                   <h2 className="route-way-label">
-                    {way.icon} {way.label}
+                    <ModeIcon mode={way.mode} /> {way.label}
                   </h2>
                   {way.badges.map((b) => (
                     <span className="route-badge" key={b}>

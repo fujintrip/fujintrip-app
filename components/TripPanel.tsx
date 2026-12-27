@@ -112,7 +112,7 @@ export default function TripPanel({
           the two. */}
       {card?.flight.live && (
         <p className="plan-note">
-          ✈️ Flights are {card.flight.anchor ? card.flight.anchor.sourceLabel : duffelFaresPlural(fareMode)} —{' '}
+          Flights are {card.flight.anchor ? card.flight.anchor.sourceLabel : duffelFaresPlural(fareMode)} —{' '}
           {card.flight.out.live
             ? `${card.flight.out.airline} ${card.flight.out.priceLabel ? `$${card.flight.out.price.toLocaleString()} ${card.flight.out.priceLabel}` : `$${card.flight.out.price.toLocaleString()} out`}`
             : `$${card.flight.out.price.toLocaleString()} out (estimate)`}{' '}

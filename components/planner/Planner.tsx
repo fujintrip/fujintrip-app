@@ -32,10 +32,9 @@ import type { AffiliateConfig } from '../../lib/bookLinks';
 import { ChoiceCards, ChosenLine, ExtrasStep, FLOW_STEPS, SearchingCards, type Offer, type ResolvedOption } from './ChoiceFlow';
 import { Dialog } from './Dialog';
 import { TripBar } from './TripBar';
-import { FUJIN_ART, ROTATING, Welcome } from './Welcome';
+import { ROTATING, Welcome } from './Welcome';
 import type { ReadyTrip } from './Discover';
 import { readSaved, toggleSaved, writeSaved, type SavedPlace } from './saved';
-import { plannerFonts } from './fonts';
 import { bestPick, changeNote, pickNote, termsOf, tripAction, waitLine, stepCount, planStatus } from '../../lib/plannerUi';
 import { chosenFrom, orderByTier, resolveOption } from '../../lib/choices';
 import { dayBoard, freeDay, isMeal, mergeDayOptions, openDays, picksOn, placePicks, slotsToFill, type DayOption, type DayOptions } from '../../lib/dayPlan';
@@ -200,6 +199,11 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   // The finished plan is on screen: after the extras, after "Just build it",
   // or because a ready-made trip was opened.
   const [planShown, setPlanShown] = useState(false);
+  // Split view (owner, Dec 26 2026): chat 38% / plan 62% on desktop; a
+  // Chat | Plan switch on phones. One plan view, never two copies.
+  const wide = useWide();
+  const [pane, setPane] = useState<'chat' | 'plan'>('chat');
+  const planPaneRef = useRef<HTMLElement>(null);
   // Fujin's cards per plan day, and the day open on the board (null: none,
   // unless days are the next step).
   const [dayOptions, setDayOptions] = useState<DayOptions>({});
@@ -1010,6 +1014,16 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   };
 
   const empty = messages.length === 0;
+  useEffect(() => {
+    if (empty) setPane('chat');
+  }, [empty]);
+  const showPlan = () => {
+    if (wide) planPaneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else {
+      setPane('plan');
+      window.scrollTo(0, 0);
+    }
+  };
   const counted = countedTurns(messages.filter((m) => m.role === 'user').map((m) => m.content), choices);
   const freeLeft = Math.max(0, FREE_MESSAGES - counted);
   const gated = !unlocked && messages.some((m) => m.gate);
@@ -1099,7 +1113,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   );
 
   return (
-    <div className={`${s.app} ${plannerFonts}`}>
+    <div className={s.app}>
       <SiteTop
         active="/planner"
         theme={theme}
@@ -1118,7 +1132,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
         )}
       </SiteTop>
 
-      <main className={`${s.column} ${empty ? s.columnWide : ''}`} aria-label="Plan a trip with Fujin AI">
+      <main className={empty ? `${s.column} ${s.columnWide}` : s.split} data-pane={pane} aria-label="Plan a trip with Fujin AI">
         {empty ? (
           <Welcome
             composer={composer}
@@ -1131,6 +1145,16 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
             onUse={(t) => send(`Make this trip mine: ${t.title}${t.stops.length > 1 ? `, ${t.stops.join(' → ')}` : ''}, ${t.nights} nights`)}
           />
         ) : (
+          <>
+          <div className={s.paneTabs} role="tablist" aria-label="Chat or plan" data-testid="planner-pane-tabs">
+            <button type="button" role="tab" aria-selected={pane === 'chat'} className={s.paneTab} onClick={() => setPane('chat')}>
+              Chat
+            </button>
+            <button type="button" role="tab" aria-selected={pane === 'plan'} className={s.paneTab} onClick={() => setPane('plan')}>
+              Plan
+            </button>
+          </div>
+          <section className={s.chatPane} aria-label="Chat with Fujin AI" data-testid="planner-chat-pane">
           <div className={s.thread}>
             {messages.map((m, i) => {
               const last = i === messages.length - 1;
@@ -1256,8 +1280,12 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                   {extrasOpen && m.id === lastAi && (
                     <ExtrasStep extras={extras} chosen={new Set(choices.filter((c) => c.step === 'extras').map((c) => c.label))} busy={busy} onToggle={toggleExtra} onDone={() => setPlanShown(true)} onBooked={() => setOpenedBooking(true)} />
                   )}
-                  {trip && m.id === planAnchor && (
-                    tripView(false)
+                  {trip && m.id === planAnchor && !wide && (
+                    <div className={s.nextRow}>
+                      <button type="button" className={s.smallBtn} onClick={showPlan} data-testid="see-plan">
+                        See your plan
+                      </button>
+                    </div>
                   )}
                 </Fragment>
               );
@@ -1286,19 +1314,10 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
               </div>
             )}
           </div>
-        )}
-      </main>
-
-      <div className={s.srOnly} aria-live="polite">
-        {spoken}
-      </div>
-
-      {empty && toast && <div className={s.toastAlone}>{toast}</div>}
-      {!empty && (
         <div className={s.dock}>
           <div className={s.dockInner}>
             {toast}
-            {trip && <TripBar trip={trip} chosen={choices} current={openOffer?.step ?? (boardDay !== null ? 'activities' : null) ?? (extrasOpen ? 'extras' : toGo)} action={action} slim={slim} onOpen={() => setSheet('trip')} onAction={onAction} />}
+            {trip && <TripBar trip={trip} chosen={choices} current={openOffer?.step ?? (boardDay !== null ? 'activities' : null) ?? (extrasOpen ? 'extras' : toGo)} action={action} slim={slim} onOpen={showPlan} onAction={onAction} />}
             {composer}
             {!unlocked && !gated && counted > 0 ? (
               <p className={s.freeLeft}>
@@ -1318,8 +1337,28 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
             )}
           </div>
         </div>
-      )}
+          </section>
+          {(wide || pane === 'plan') && (
+            <aside ref={planPaneRef} className={s.planPane} aria-label="Your plan" data-testid="planner-plan-pane">
+              {trip ? (
+                tripView(false)
+              ) : (
+                <div className={s.planEmpty}>
+                  <b>Your plan builds here</b>
+                  <p>As you choose flights, a stay and things to do, the days, the map and the prices appear on this side.</p>
+                </div>
+              )}
+            </aside>
+          )}
+          </>
+        )}
+      </main>
 
+      <div className={s.srOnly} aria-live="polite">
+        {spoken}
+      </div>
+
+      {empty && toast && <div className={s.toastAlone}>{toast}</div>}
       {(sheet === 'trip' || sheet === 'book') && trip && (
         <Dialog label="Your trip" className={s.sheet} onClose={() => setSheet(null)}>
           {tripView(sheet === 'book')}
@@ -1354,6 +1393,19 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
 type Recognizer = { lang: string; interimResults: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
 
 /** The browser's own speech input, where it has one; otherwise no button. */
+/** Desktop split from 1024px; below that the Chat | Plan switch. */
+function useWide(): boolean {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
 function useVoice(onText: (t: string) => void): { can: boolean; on: boolean; toggle: () => void } {
   const [can, setCan] = useState(false);
   const [on, setOn] = useState(false);

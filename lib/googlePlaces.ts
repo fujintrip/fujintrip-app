@@ -311,3 +311,64 @@ export async function fetchPlaceDetails(
     return { configured: true, details: null, reason: 'fetch_failed' };
   }
 }
+
+// ---- Top-rated restaurants for /food (Dec 26, 2026) ----------------------
+// One Text Search (New) call for "restaurants in {city}": name, rating,
+// review count, address and the Google Maps link. Fetched fresh for each
+// traveller request and never cached or stored (Google terms), under the
+// same monthly/daily quota guard as the rating chips. A place without a
+// real rating and count is left out, never given an invented one.
+const TOP_MASK = 'places.id,places.displayName,places.rating,places.userRatingCount,places.googleMapsUri,places.formattedAddress';
+
+export type TopRestaurant = PlaceRating & { address: string | null };
+export type TopRestaurantsResult = { configured: boolean; places: TopRestaurant[]; checkedAt: string | null; reason?: string };
+
+/** A city name as a traveller types it: letters (any script), spaces, and . ' - , only. */
+export function cleanCityQuery(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const c = raw.replace(/\s+/g, ' ').trim();
+  if (c.length < 2 || c.length > 60) return null;
+  return /^[\p{L}\p{M} .'’,-]+$/u.test(c) ? c : null;
+}
+
+export function parseTopRestaurants(payload: unknown, max = 6): TopRestaurant[] {
+  const places = rec(payload).places;
+  if (!Array.isArray(places)) return [];
+  const out: TopRestaurant[] = [];
+  for (const p of places) {
+    const one = parsePlaceRating({ places: [p] });
+    if (!one) continue;
+    const address = typeof rec(p).formattedAddress === 'string' ? (rec(p).formattedAddress as string) : null;
+    out.push({ ...one, address });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export async function fetchTopRestaurants(city: string, fetchImpl: FetchImpl = fetch): Promise<TopRestaurantsResult> {
+  if (!googlePlacesConfigured()) return { configured: false, places: [], checkedAt: null, reason: 'not_configured' };
+  const c = cleanCityQuery(city);
+  if (!c) return { configured: true, places: [], checkedAt: null, reason: 'bad_city' };
+  if (!reserveQuota()) return { configured: true, places: [], checkedAt: null, reason: 'quota' };
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetchImpl(ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': (process.env.GOOGLE_PLACES_API_KEY ?? '').trim(),
+        'X-Goog-FieldMask': TOP_MASK,
+      },
+      body: JSON.stringify({ textQuery: `restaurants in ${c}`, includedType: 'restaurant', pageSize: 10 }),
+      signal: controller.signal,
+      cache: 'no-store',
+    }).finally(() => clearTimeout(timer));
+    if (!res.ok) return { configured: true, places: [], checkedAt: null, reason: `upstream_${res.status}` };
+    const places = parseTopRestaurants(await res.json().catch(() => null));
+    places.sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount);
+    return { configured: true, places, checkedAt: new Date().toISOString(), ...(places.length ? {} : { reason: 'no_match' }) };
+  } catch {
+    return { configured: true, places: [], checkedAt: null, reason: 'fetch_failed' };
+  }
+}

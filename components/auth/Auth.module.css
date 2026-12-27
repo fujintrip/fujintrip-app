@@ -19,8 +19,8 @@
 .label { font-size: 13px; font-weight: 700; color: #24324f; }
 .input { width: 100%; min-height: 50px; padding: 12px 16px; border: 1.5px solid #d4dbe7; border-radius: 14px; font-family: inherit; font-size: 16px; font-weight: 500; line-height: 1.2; color: #0d1b3a; background: #fff; }
 .input:focus { outline: none; border-color: #34597e; box-shadow: 0 0 0 4px rgba(52, 89, 126, 0.14); }
-.input[aria-invalid='true'] { border-color: #c2410c; }
-.error { margin: 0; font-size: 13.5px; color: #b42318; }
+.input[aria-invalid='true'] { border-color: #b3261e; }
+.error { margin: 0; font-size: 13.5px; color: #b3261e; }
 .primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin-top: 4px; padding: 12px 18px; border: 0; border-radius: 14px; background: #34597e; color: #fff; font-family: inherit; font-size: 15.5px; font-weight: 700; line-height: 1; text-decoration: none; cursor: pointer; }
 .primary:hover { background: #0057ad; }
 .primary:disabled { opacity: 0.75; cursor: progress; }
@@ -44,7 +44,7 @@
 .stateBox { display: grid; justify-items: center; text-align: center; }
 .stateBox .head { justify-items: center; }
 .stateIcon { display: inline-grid; place-items: center; width: 56px; height: 56px; margin-bottom: 6px; border-radius: 999px; background: #e8f1fc; color: #34597e; }
-.stateIcon.ok { background: #e7f6ec; color: #18794e; }
+.stateIcon.ok { background: #e9f2e8; color: #3b7337; }
 .note { margin: 0 0 12px; font-size: 15px; line-height: 1.55; color: #24324f; }
 .small { margin: 0 0 6px; font-size: 13px; color: #6b7690; }
 

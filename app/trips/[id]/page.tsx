@@ -113,7 +113,7 @@ function PlanRow({ line: l }: { line: PlanLine }) {
         {l.place && (
           <>
             {' '}
-            <a href={googleMapsUrl(l.place, l.city)} target="_blank" rel="noopener noreferrer">{`📍 ${l.place}`}
+            <a href={googleMapsUrl(l.place, l.city)} target="_blank" rel="noopener noreferrer">{l.place}
             </a>
           </>
         )}
@@ -225,7 +225,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
               <span>{`${plan.pace} pace`}</span>
               <span>{plan.budget === 'mid' ? 'mid-range' : plan.budget}</span>
               <span>{stats.count ? 'shared by a traveler' : 'AI plan · not reviewed yet'}</span>
-              {trip.visibility !== 'public' && <span>🔒 Private — only you can see this</span>}
+              {trip.visibility !== 'public' && <span>Private — only you can see this</span>}
             </div>
           </div>
         </div>
@@ -303,7 +303,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
             <section className={s.box}>
               <p>
                 <a className={s.cta} href={downloadHref}>
-                  {signedIn ? '⬇ Download PDF' : '🔒 Download PDF (sign in)'}
+                  {signedIn ? 'Download PDF' : 'Download PDF (sign in)'}
                 </a>
               </p>
             </section>

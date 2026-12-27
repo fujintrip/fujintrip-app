@@ -287,7 +287,7 @@ export default function ReelCard({
         )}
         <div className="reel-actions">
           <button type="button" className="ghost" aria-pressed={liked} onClick={() => void react('like')}>
-            ♥ {likes}
+            {likes} {likes === 1 ? 'like' : 'likes'}
           </button>
           <button type="button" className="ghost" aria-pressed={saved} onClick={() => void react('save')}>
             {saved ? '✓ Saved' : 'Save'} {saves > 0 ? saves : ''}

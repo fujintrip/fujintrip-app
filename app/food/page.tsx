@@ -7,6 +7,8 @@ import SimpleCategory from '../../components/partners/SimpleCategory';
 import ProviderShelf from '../../components/partners/ProviderShelf';
 import { affiliatesFromEnv } from '../../lib/affiliateEnv';
 import { shelvesFor } from '../../lib/providerShelves';
+import { googlePlacesConfigured } from '../../lib/googlePlaces';
+import FoodRatings from '../../components/food/FoodRatings';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +29,8 @@ export default function FoodPage() {
       placeholder="Where do you want to eat well?"
       example="3 days in Lisbon for food lovers"
     >
+      {/* Live Google ratings only where the server has a Places key; hidden otherwise. */}
+      {googlePlacesConfigured() && <FoodRatings />}
       {shelvesFor('food', config).map((sh) => (
         <ProviderShelf key={sh.id} shelf={sh} />
       ))}

@@ -209,8 +209,13 @@ export function RatingLine({ rating }: { rating: CardRating | null }) {
   );
 }
 
-/** The tracked link of a card or a line: "Book on X" or "Search on X". */
+/** The tracked link of a card or a line (owner, Dec 26 2026): "Book it now"
+ *  for an exact offer, "Search deals" for a search, with the partner named
+ *  underneath ("on X · you book and pay there"). New tab. The full link
+ *  label stays in the accessible name and the tooltip. */
 export function BookButton({ link, what, className, onBooked }: { link: BookItem; what: string; className?: string; onBooked?: () => void }) {
+  const full = link.label.replace(/\s*↗$/, '');
+  const main = link.exact ? 'Book it now' : 'Search deals';
   return (
     <a
       className={className ?? s.cardBook}
@@ -219,11 +224,13 @@ export function BookButton({ link, what, className, onBooked }: { link: BookItem
       rel={link.source === 'rail' ? 'noopener noreferrer' : 'sponsored noopener noreferrer'}
       data-source={link.source}
       data-exact={link.exact ? 'yes' : 'no'}
-      title={[link.hint, link.offer, link.disclosure].filter(Boolean).join(' ')}
-      aria-label={`${link.label.replace(/\s*↗$/, '')}: ${what} (opens a new tab)`}
+      title={[full, link.hint, link.offer, link.disclosure].filter(Boolean).join(' ')}
+      aria-label={`${main} on ${link.provider}: ${what}. ${full} (opens a new tab)`}
+      data-label={full}
       onClick={onBooked}
     >
-      {link.label.replace(/ ↗$/, '\u00a0↗')}
+      <span>{main}</span>
+      <small className={s.bookPartner}>{`on ${link.provider} · you book and pay there`}</small>
     </a>
   );
 }

@@ -185,11 +185,11 @@ export default function PlannerMap({
       <ZoomControl position="bottomright" />
       <Fit points={fitPoints} focus={focus} pins={pins} />
       {trip.stops.length > 1 && (
-        <Polyline positions={trip.stops.map((x) => [x.lat, x.lng] as [number, number])} pathOptions={{ color: dark ? '#fdba74' : '#c2410c', weight: 2, dashArray: '6 7', className: s.routeDraw }} />
+        <Polyline positions={trip.stops.map((x) => [x.lat, x.lng] as [number, number])} pathOptions={{ color: dark ? '#9cb8d6' : '#34597e', weight: 2, dashArray: '6 7', className: s.routeDraw }} />
       )}
       {pins.length === 0 &&
         trip.stops.map((x, i) => (
-          <Marker key={x.city} position={[x.lat, x.lng]} icon={icon(i + 1, '#c2410c', true, false, i)}>
+          <Marker key={x.city} position={[x.lat, x.lng]} icon={icon(i + 1, '#34597e', true, false, i)}>
             <Popup>{x.city}</Popup>
           </Marker>
         ))}

@@ -1,20 +1,15 @@
-/* Fujin — Wind & wander (Nov 24, 2026): an editorial,
-   photo-led travel magazine. The user rejected Clean & trusted
-   (Nov 22) as "silly and boring" and asked for images and an
-   out-of-the-box modern travel design — full-bleed photo hero,
-   name + price overlaid on the photo, horizontal-scroll rows.
-   Warm paper #f7f3ec surfaces, white cards, dark navy ink
-   #191e3b, one trustworthy blue #34597e as the primary (hover
-   #2b4a69, active #223b54) — the trust anchor never moves — pale
-   blue #eaf0f5 for soft accents, semantic green/red. Type: Plus
-   Jakarta Sans display, Inter body — self-hosted via
-   next/font/google, system stack fallback. Prices use the display
-   face with tabular-nums. Cards are 20px, panels 16px, inputs
-   10px, buttons pill; hairline borders, navy-tinted shadows
-   only — depth from whitespace, warm paper and one blue, never
-   decoration. Photos come only from the verified pool in
-   lib/data.ts — never an invented URL. */
-:root{--ink:#1e2a32;--cobalt:#34597e;--leaf:#4d9348;--leaf-ink:#3b7337;--cream:#efe6d5;--cream-ink:#5a4a2e;--muted:#5f6672;--line:#e6e8ec;--line-soft:#f1f2f4;--surface:#f7f7f7;--brand:#34597e;--brand-hover:#2b4a69;--brand-active:#223b54;--link:#34597e;--accent:#34597e;--accent-soft:#eaf0f5;--card:#ffffff;--accent-text:#2b4a69;--accent-ink:#1e3449;--success:#0b7f45;--success-soft:#e9f5ee;--danger:#c81e34;--danger-soft:#fdecea;--font-display:var(--font-body);--font-serif:Georgia,'Times New Roman',serif;--on-ink:#ffffff;--on-ink-muted:#cfe0f5;--sticky-bg:#ffffff;--warn-bg:#fff8eb;--warn-line:#e8c87a;--warn-ink:#7a5a12}
+/* Fujin — modern redesign in the logo palette (owner, Dec 26 2026).
+   White #ffffff canvas; Ink #1e2a32 text; Cobalt #34597e for CTAs,
+   links and the active state (hover #2b4a69, pressed #223b54, soft
+   #eaf0f5); Leaf #4d9348 for accents and success (#3b7337 when it is
+   text, #e9f2e8 soft); Cream #efe6d5 only for warm sections (#5a4a2e
+   text on it). Neutrals: muted #5f6672, lines #e6e8ec / #f1f2f4. One
+   red, #b3261e, for errors and SOS only. No terracotta, peach, yellow,
+   indigo or emoji. Type: Inter only, self-hosted (app/fonts), on the
+   scale below. Page tops open on a real field photo; the mascot lives
+   only in the guide band at the bottom of a page.
+   tests/redesign-palette.test.mjs pins all of this. */
+:root{--ink:#1e2a32;--cobalt:#34597e;--cobalt-hover:#2b4a69;--cobalt-active:#223b54;--cobalt-soft:#eaf0f5;--leaf:#4d9348;--leaf-ink:#3b7337;--leaf-soft:#e9f2e8;--cream:#efe6d5;--cream-ink:#5a4a2e;--cream-line:#d9ccb2;--muted:#5f6672;--line:#e6e8ec;--line-soft:#f1f2f4;--surface:#f7f7f7;--card:#ffffff;--canvas:#ffffff;--brand:#34597e;--brand-hover:#2b4a69;--brand-active:#223b54;--link:#34597e;--accent:#34597e;--accent-soft:#eaf0f5;--accent-text:#2b4a69;--accent-ink:#1e3449;--success:#3b7337;--success-soft:#e9f2e8;--danger:#b3261e;--danger-soft:#fdecea;--font-display:var(--font-body);--font-serif:var(--font-body);--on-ink:#ffffff;--on-ink-muted:#d3deeb;--sticky-bg:#ffffff;--warn-bg:#efe6d5;--warn-line:#d9ccb2;--warn-ink:#5a4a2e;--fs-xs:12px;--fs-sm:14px;--fs-base:16px;--fs-lg:18px;--fs-xl:22px;--fs-2xl:28px;--fs-3xl:clamp(32px,4vw,44px);--lh-tight:1.15;--lh-body:1.6}
 /* Wind & wander radius scale (Nov 24, 2026): one scale for the
    whole site — 10px inputs and small boxes, 16px panels, 20px
    cards, 999px pills, 50% circles. Resting shadows are barely
@@ -33,23 +28,23 @@
    (--on-ink), so a "selected" pill stays legible in both themes.
    Small text on accent stays ≥ 4.5:1 in both themes — see
    tests/interface.test.mjs. */
-[data-theme="dark"]{--ink:#f2ede4;--muted:#a89f8c;--line:#2f2a21;--line-soft:#241f17;--surface:#1b1712;--brand:#34597e;--brand-hover:#2b4a69;--brand-active:#223b54;--link:#7db8ff;--accent:#4d9fff;--accent-soft:#1c2a3a;--card:#221d15;--accent-text:#8db9f2;--accent-ink:#a8ccff;--success:#4ade80;--success-soft:#12291a;--danger:#f87171;--danger-soft:#2a1210;--on-ink:#ffffff;--on-ink-muted:#cfe0f5;--sticky-bg:#221d15;--warn-bg:#2a1f0e;--warn-line:#5c3a1a;--warn-ink:#fdba74;color-scheme:dark}
-[data-theme="dark"] body{background:#1b1712}
-[data-theme="dark"] .skeleton{background:linear-gradient(90deg,#2a251c 25%,#332d21 50%,#2a251c 75%)}
-[data-theme="dark"] .img-fallback,[data-theme="dark"] .reel-media-fallback{background:linear-gradient(135deg,#2a251c,#332d21)}
+[data-theme="dark"]{--ink:#eef1f4;--muted:#a9b3bd;--line:#34414b;--line-soft:#2a3640;--surface:#17212a;--card:#1e2a32;--canvas:#17212a;--brand:#34597e;--brand-hover:#2b4a69;--brand-active:#223b54;--link:#9cb8d6;--accent:#9cb8d6;--accent-soft:#263a4d;--accent-text:#b5cbe2;--accent-ink:#cddcec;--success:#8cc787;--success-soft:#1f3320;--danger:#f2a49e;--danger-soft:#3a1f1d;--on-ink:#ffffff;--on-ink-muted:#d3deeb;--sticky-bg:#1e2a32;--warn-bg:#2e2a22;--warn-line:#5a4a2e;--warn-ink:#e3d6bd;color-scheme:dark}
+[data-theme="dark"] body{background:var(--canvas)}
+[data-theme="dark"] .skeleton{background:linear-gradient(90deg,#24313b 25%,#2c3a45 50%,#24313b 75%)}
+[data-theme="dark"] .img-fallback,[data-theme="dark"] .reel-media-fallback{background:linear-gradient(135deg,#24313b,#2c3a45)}
 /* Accessibility + dark-mode pass (UX direction, Nov 19 2026 —
    P2-5; blue tokens, Nov 22 2026 clean restart): the primary blue
    #34597e is the same fill in both themes — white on it is 5.57:1,
    so primary buttons keep white text in dark mode too. Links and
    small blue text in dark mode read in the light link blue
-   (#7db8ff on #221d15 is 8.11:1) instead of the brand blue (3.01:1). */
+   (#9cb8d6 on #1e2a32 is 7.4:1) instead of the brand blue (3.01:1). */
 [data-theme="dark"] button.primary,[data-theme="dark"] a.primary,[data-theme="dark"] .hero-cta a{color:#fff}
 [data-theme="dark"] .pill{color:var(--link)}
-[data-theme="dark"] .leaflet-container{background:#221d15}
-[data-theme="dark"] .map-fullbleed{background:#221d15}
-[data-theme="dark"] .leaflet-bar a{background:#221d15;color:#f2ede4;border-color:#2f2a21}
-[data-theme="dark"] .leaflet-control-attribution{background:rgba(34,29,21,.8);color:#a89f8c}
-[data-theme="dark"] .leaflet-control-attribution a{color:#a89f8c}
+[data-theme="dark"] .leaflet-container{background:var(--card)}
+[data-theme="dark"] .map-fullbleed{background:var(--card)}
+[data-theme="dark"] .leaflet-bar a{background:var(--card);color:var(--ink);border-color:var(--line)}
+[data-theme="dark"] .leaflet-control-attribution{background:rgba(30,42,50,.85);color:var(--muted)}
+[data-theme="dark"] .leaflet-control-attribution a{color:var(--muted)}
    /* Accent split by use: --accent (#34597e) is display-only
       (logo dot, big totals) — white on it is 5.57:1 and passes AA
       for small text too. --accent-text (#2b4a69) is the small-text
@@ -58,12 +53,19 @@
       Retired: --faint #a1a1a1 (2.58:1, unused) — never text. */
 *{box-sizing:border-box}
 body{margin:0;background:#ffffff;color:var(--ink);font-family:var(--font-body,'Inter'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;line-height:1.6;transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease)}
-h1,h2,h3{font-family:var(--font-display,'Plus Jakarta Sans'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:700;line-height:1.15;margin:0;letter-spacing:-.02em}
+h1,h2,h3{font-family:var(--font-display,'Inter'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:700;line-height:1.15;margin:0;letter-spacing:-.02em}
+/* Type scale (Dec 26, 2026): Inter only. 12 · 14 · 16 body · 18 · 22 · 28 · 32–44 page title. */
+h1{font-size:var(--fs-3xl)}
+h2{font-size:clamp(22px,2.4vw,var(--fs-2xl))}
+h3{font-size:var(--fs-lg)}
+/* Custom map in the logo palette (Dec 26, 2026): OpenStreetMap tiles drawn as a calm blue-grey base so the Ink, Cobalt and Leaf pins and routes carry the colour. Dark mode keeps its own dark base. */
+html body .leaflet-container,html body .leaflet-container .leaflet-control-zoom a{font-family:var(--font-body),system-ui,sans-serif}
+html:not([data-theme="dark"]) .leaflet-tile-pane{filter:grayscale(1) sepia(.2) hue-rotate(170deg) saturate(1.15) brightness(1.05) contrast(.88)}
 a{color:var(--ink)}
 .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
 header{border-bottom:1px solid var(--line);background:var(--card)}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 24px}
-.logo{font-family:var(--font-display,'Plus Jakarta Sans'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:24px;font-weight:800;color:var(--ink);letter-spacing:-.02em}
+.logo{font-family:var(--font-display,'Inter'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:24px;font-weight:800;color:var(--ink);letter-spacing:-.02em}
 .logo span{color:var(--brand)}
 .tag{font-size:13px;color:var(--muted)}
 .hero{padding:48px 0 24px;text-align:center}
@@ -94,7 +96,7 @@ header{border-bottom:1px solid var(--line);background:var(--card)}
    typed, the greeting is not a bubble — it is the headline, bare text
    in the display face, like Layla's hero line. Once the traveler
    replies it renders as a normal bubble again. */
-.msg .bubble.greeting{background:transparent;border:none;box-shadow:none;padding:0;max-width:100%;font-family:var(--font-display,'Plus Jakarta Sans'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:28px;font-weight:700;line-height:1.2;letter-spacing:-.02em}
+.msg .bubble.greeting{background:transparent;border:none;box-shadow:none;padding:0;max-width:100%;font-family:var(--font-display,'Inter'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:28px;font-weight:700;line-height:1.2;letter-spacing:-.02em}
 /* First screen (Nov 13, rebuilt Nov 24): the S0 greeting is a
    short headline at a restrained scale — two lines, display face,
    larger than body text but never a billboard. The rule lives in
@@ -195,10 +197,10 @@ button.ghost{background:var(--card);border:1px solid var(--line);color:var(--ink
 .card .body .primary{margin-top:auto;align-self:flex-start}
 .card details{font-size:13px;margin:8px 0 0}
 .card summary{cursor:pointer;font-weight:600}
-.details-heading{font-family:var(--font-display,'Plus Jakarta Sans'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:700;font-size:18px;line-height:1.15;letter-spacing:-.02em}
+.details-heading{font-family:var(--font-display,'Inter'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:700;font-size:18px;line-height:1.15;letter-spacing:-.02em}
 /* Graceful image fallback: soft gray with the destination name instead
    of a broken-image icon. */
-.img-fallback{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#e8eef5,#d3deeb);color:var(--ink);font-family:var(--font-display,'Plus Jakarta Sans'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:22px;font-weight:700;text-align:center;padding:16px}
+.img-fallback{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#e8eef5,#d3deeb);color:var(--ink);font-family:var(--font-display,'Inter'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:22px;font-weight:700;text-align:center;padding:16px}
 .card .img-fallback{aspect-ratio:4/3;height:auto;width:100%}
 .img-fallback.fujin-portrait{width:64px;height:64px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 10px rgba(13,16,35,.15);margin:0 auto 18px;font-size:26px}
 /* Loading state for images (design #9): a warm shimmer tile with the
@@ -296,7 +298,7 @@ footer{border-top:1px solid var(--line);padding:48px 0 32px;color:var(--muted);f
 html{scroll-padding-bottom:96px}
 .stickybar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--sticky-bg);border-top:1px solid var(--line);padding:10px 16px;box-shadow:0 -4px 20px rgba(13,16,35,.08)}
 .stickybar .total{font-size:14px;color:var(--muted)}
-.stickybar .total strong{font-family:var(--font-display,'Plus Jakarta Sans'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:28px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.stickybar .total strong{font-family:var(--font-display,'Inter'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:28px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 .stickybar button{min-height:48px}
 @media(min-width:901px){.stickybar{left:auto;right:24px;bottom:24px;width:auto;border:1px solid var(--line);border-radius:999px;padding:8px 8px 8px 20px;box-shadow:0 8px 28px rgba(13,16,35,.14)}}
 
@@ -327,15 +329,16 @@ html{scroll-padding-bottom:96px}
    label hides on phones, so the bar stays one line. */
 .appbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:10px 0 12px}
 .appbar-brand{display:flex;align-items:center;gap:10px;min-width:0}
+.appbar-mark{display:inline-flex;flex:0 0 auto;width:32px;height:32px}
 .appbar-brand .fujin-portrait{width:32px;height:32px;margin:0;flex:0 0 auto}
 .appbar-brand .img-fallback.fujin-portrait{width:32px;height:32px;margin:0;font-size:16px}
 .appbar-brand .img-loading.fujin-portrait{width:32px;height:32px;margin:0;font-size:16px}
-.appbar-title{font-family:var(--font-display,'Plus Jakarta Sans'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;margin:0;white-space:nowrap}
+.appbar-title{font-family:var(--font-display,'Inter'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;margin:0;white-space:nowrap}
 .appbar-tag{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .appbar-actions{display:flex;align-items:center;gap:12px;margin-left:auto}
 .appbar-trips{white-space:nowrap}
 .appbar-total{font-size:14px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-.appbar-total strong{font-family:var(--font-display,'Plus Jakarta Sans'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:28px;font-weight:700;color:var(--ink)}
+.appbar-total strong{font-family:var(--font-display,'Inter'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:28px;font-weight:700;color:var(--ink)}
 .appbar-book{min-height:44px}
 .appbar-theme{min-height:44px;white-space:nowrap}
 .mytrips-menu{position:relative}
@@ -377,7 +380,7 @@ html{scroll-padding-bottom:96px}
    320px the route was squeezed into a ~62px band and the pills
    overlapped over Germany/Denmark. The background is the loading
    base under the tiles (dark override in the dark block). */
-.map-fullbleed{position:relative;height:100%;min-height:480px;background:#e8e6e1}
+.map-fullbleed{position:relative;height:100%;min-height:480px;background:#f1f2f4}
 /* Floating itinerary rail over the map (modern-map build, Nov 13):
    a glass card, top-left, listing each stop with its nights and date
    range — the route at a glance, without opening the trip panel.
@@ -430,7 +433,7 @@ html{scroll-padding-bottom:96px}
 .trippanel-title{font-size:18px;margin:0}
 .trippanel-sub{font-size:13px;color:var(--muted);margin:4px 0 0}
 .trippanel-total{text-align:right;flex:0 0 auto}
-.trippanel-total strong{display:block;font-family:var(--font-display,'Plus Jakarta Sans'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.trippanel-total strong{display:block;font-family:var(--font-display,'Inter'),-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
 .trippanel-total span{font-size:12px;color:var(--muted)}
 .panel-tier{display:flex;gap:6px;margin-bottom:12px}
 .panel-tier-btn{flex:1;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 4px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;min-height:40px}
@@ -612,7 +615,7 @@ html{scroll-padding-bottom:96px}
    as a fill. The call links use --danger as text, which passes in
    both themes. The sheet is a centered dialog over a dim backdrop,
    same Esc / scroll-lock pattern as the full-screen map dialog. */
-.sos-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;padding:10px 16px;border-radius:var(--r-sm);border:2px solid #b3261e;background:#b3261e;color:#fff;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit}
+.sos-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;padding:10px 16px;border-radius:var(--r-sm);border:2px solid var(--danger);background:#b3261e;color:#fff;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit}
 .sos-btn-compact{width:auto;padding:8px 14px;font-size:14px}
 .sos-btn:hover{filter:brightness(1.1)}
 .sosdialog-backdrop{position:fixed;inset:0;z-index:200;background:rgba(13,16,35,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow-y:auto}
@@ -803,16 +806,16 @@ html{scroll-padding-bottom:96px}
 .hero-booking .sw-tab:hover{background:rgba(255,255,255,.12)}
 .hero-booking .sw-tab.selected{box-shadow:inset 0 -2px 0 #fff}
 .hero-booking .sw-trip-type{background:rgba(255,255,255,.94);border-color:transparent}
-.hero-booking .sw-trip-type button{color:#191e3b}
+.hero-booking .sw-trip-type button{color:#1e2a32}
 .hero-booking .sw-trip-type button:hover{background:rgba(25,30,59,.08)}
-.hero-booking .sw-bar{background:#fff;color:#191e3b;border-color:transparent}
-.hero-booking .sw-bar .sw-field{color:#191e3b;border-left-color:#e5e0d8}
-.hero-booking .sw-bar .sw-field>span:first-child{color:#5a6478}
-.hero-booking .sw-bar .sw-field input,.hero-booking .sw-bar .sw-field select{color:#191e3b}
-.hero-booking .sw-bar .sw-field input::placeholder{color:#5a6478}
-.hero-booking .sw-bar .sw-field-icon{color:#5a6478}
-.hero-booking .sw-bar .sw-stepper button{background:#fff;border-color:#d8d2c4;color:#191e3b}
-.hero-booking .sw-bar .sw-stepper button:hover:not(:disabled){border-color:#191e3b}
+.hero-booking .sw-bar{background:#fff;color:#1e2a32;border-color:transparent}
+.hero-booking .sw-bar .sw-field{color:#1e2a32;border-left-color:#e6e8ec}
+.hero-booking .sw-bar .sw-field>span:first-child{color:#5f6672}
+.hero-booking .sw-bar .sw-field input,.hero-booking .sw-bar .sw-field select{color:#1e2a32}
+.hero-booking .sw-bar .sw-field input::placeholder{color:#5f6672}
+.hero-booking .sw-bar .sw-field-icon{color:#5f6672}
+.hero-booking .sw-bar .sw-stepper button{background:#fff;border-color:#e6e8ec;color:#1e2a32}
+.hero-booking .sw-bar .sw-stepper button:hover:not(:disabled){border-color:#1e2a32}
 .hero-booking .sw-bar .sw-field:focus-within{background:#eaf0f5}
 .hero-booking .sw-honest{color:rgba(255,255,255,.92);text-shadow:0 1px 8px rgba(0,0,0,.45)}
 .hero-booking .sw-honest a{color:#fff;text-decoration:underline}
@@ -1092,7 +1095,7 @@ button.continue-card:hover{border-color:var(--ink)}
 .site-footer{background:var(--card);border-top:1px solid var(--line);color:var(--muted)}
 .site-footer-logo{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font:800 20px/1 var(--font-display),system-ui;letter-spacing:-.02em;margin:0 0 20px}
 .site-footer-logo b{color:var(--brand);font-weight:800}
-.site-footer-mark{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%}
+.site-footer-mark{display:inline-grid;place-items:center;width:64px;height:64px}
 .site-footer .footer-col h3{color:var(--ink);font-size:15px;font-weight:700;text-transform:none;letter-spacing:0}
 .site-footer .footer-col a{color:var(--muted);text-decoration:none}
 .site-footer .footer-col a:hover{color:var(--ink);text-decoration:underline}
@@ -1590,7 +1593,7 @@ button.continue-card:hover{border-color:var(--ink)}
    smaller x-height. The serif lives here only — headings, prices
    and UI stay Plus Jakarta Sans, so the brand type system does
    not change. */
-.f2-greeting{font-family:var(--font-serif);font-size:clamp(34px,4.2vw,44px);font-weight:400;line-height:1.15;letter-spacing:-.01em}
+.f2-greeting{font-family:var(--font-serif);font-size:clamp(34px,4.2vw,44px);font-weight:700;line-height:1.15;letter-spacing:-.02em}
 .f2-bubble-user{background:var(--accent-soft);border-radius:var(--r-md);padding:10px 14px;line-height:1.55;max-width:720px;width:fit-content;margin-left:auto}
 .f2-conversation .bubble.ai{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 14px;line-height:1.55;max-width:720px}
 .f2-conversation .msg{margin-bottom:12px}
@@ -1892,21 +1895,21 @@ button.continue-card:hover{border-color:var(--ink)}
    headline consistent with the landing greeting, mobile-first. */
 .route-page{max-width:860px;margin:0 auto;padding:0 24px}
 .route-eyebrow{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:28px 0 8px}
-.route-title{font-family:var(--font-serif);font-size:clamp(32px,5vw,44px);font-weight:400;line-height:1.15;letter-spacing:-.01em;margin:0 0 12px}
+.route-title{font-family:var(--font-serif);font-size:clamp(32px,5vw,44px);font-weight:700;line-height:1.15;letter-spacing:-.01em;margin:0 0 12px}
 .route-sub{color:var(--muted);margin:0 0 20px;max-width:65ch}
 .route-photo{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:var(--r-lg,20px);display:block;margin:0 0 24px}
 .route-ways{display:grid;gap:12px;margin:0 0 8px}
 .route-way{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md,16px);padding:18px 20px}
 .route-way-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
-.route-way-label{font-family:var(--font-display,'Plus Jakarta Sans'),sans-serif;font-size:19px;font-weight:700;margin:0}
+.route-way-label{font-family:var(--font-display,'Inter'),sans-serif;font-size:19px;font-weight:700;margin:0}
 .route-badge{display:inline-block;background:var(--accent-soft);color:var(--accent-text);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
-.route-way-price{margin-left:auto;font-family:var(--font-display,'Plus Jakarta Sans'),sans-serif;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.route-way-price{margin-left:auto;font-family:var(--font-display,'Inter'),sans-serif;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
 .route-way-meta{color:var(--muted);font-size:14px;margin:6px 0 0}
 .route-way-note{font-size:14px;margin:8px 0 0}
 .route-way-action{margin:12px 0 0}
 .route-disclosure{font-size:13px;color:var(--muted);margin:6px 0 0}
 .route-section{margin:36px 0}
-.route-section h2{font-family:var(--font-display,'Plus Jakarta Sans'),sans-serif;font-size:24px;font-weight:700;margin:0 0 12px}
+.route-section h2{font-family:var(--font-display,'Inter'),sans-serif;font-size:24px;font-weight:700;margin:0 0 12px}
 .route-faq{border-top:1px solid var(--line);padding:16px 0}
 .route-faq h3{font-size:17px;margin:0 0 6px}
 .route-faq p{margin:0;color:var(--ink);max-width:70ch}
@@ -1939,20 +1942,20 @@ button.continue-card:hover{border-color:var(--ink)}
 .fare-cal-day.selected{outline:2px solid var(--brand);outline-offset:1px}
 .fare-cal-num{font-size:13px;font-weight:600}
 .fare-cal-price{font-size:11px;font-weight:700;min-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.fare-cal-day.band-low{background:#dff3e6;color:#0b5e33}
-.fare-cal-day.band-typical{background:#fdf1cf;color:#6b4e00}
-.fare-cal-day.band-high{background:#fbe0e0;color:#9b1c2c}
+.fare-cal-day.band-low{background:var(--leaf-soft);color:var(--leaf-ink)}
+.fare-cal-day.band-typical{background:var(--line-soft);color:var(--ink)}
+.fare-cal-day.band-high{background:var(--cream);color:var(--cream-ink)}
 .fare-cal-day.band-none{background:var(--accent-soft)}
 .fare-cal-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:12px;color:var(--muted)}
 .fare-cal-legend span{display:inline-flex;align-items:center;gap:5px}
 .fare-cal-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--surface);border:1px solid var(--line)}
-.fare-cal-legend i.band-low{background:#dff3e6;border-color:#8fd1a8}
-.fare-cal-legend i.band-typical{background:#fdf1cf;border-color:#e7c766}
-.fare-cal-legend i.band-high{background:#fbe0e0;border-color:#eba0a8}
+.fare-cal-legend i.band-low{background:var(--leaf-soft);border-color:var(--leaf)}
+.fare-cal-legend i.band-typical{background:var(--line-soft);border-color:var(--line)}
+.fare-cal-legend i.band-high{background:var(--cream);border-color:var(--cream-line)}
 .fare-cal-note{margin:8px 0 0;font-size:12px;color:var(--muted);line-height:1.45}
-[data-theme="dark"] .fare-cal-day.band-low{background:#123d25;color:#a7f3c4}
-[data-theme="dark"] .fare-cal-day.band-typical{background:#3d3110;color:#fde68a}
-[data-theme="dark"] .fare-cal-day.band-high{background:#45161b;color:#fecaca}
+[data-theme="dark"] .fare-cal-day.band-low{background:var(--success-soft);color:var(--success)}
+[data-theme="dark"] .fare-cal-day.band-typical{background:var(--line-soft);color:var(--ink)}
+[data-theme="dark"] .fare-cal-day.band-high{background:var(--warn-bg);color:var(--warn-ink)}
 /* Past days (and return days before the departure) lose their colour,
    in both themes. */
 .fare-cal .fare-cal-day:disabled[class*="band-"]{background:transparent;color:var(--ink)}
@@ -2014,10 +2017,10 @@ input[data-date-picker="fare-calendar"]::-webkit-calendar-picker-indicator{displ
 .fare-cal-close{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;flex:0 0 auto}
 .fare-cal-route{display:block;font-size:12px;font-weight:500;color:var(--muted);overflow-wrap:anywhere}
 .fare-cal-day.no-price{background:transparent;border-color:var(--line-soft)}
-.fare-cal-day.cheapest{border:2px solid #0b7f45}
-.fare-cal-cheapest{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.02em;color:#0b5e33;line-height:1}
-[data-theme="dark"] .fare-cal-cheapest{color:#a7f3c4}
-[data-theme="dark"] .fare-cal-day.cheapest{border-color:#4ade80}
+.fare-cal-day.cheapest{border:2px solid var(--leaf)}
+.fare-cal-cheapest{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.02em;color:var(--leaf-ink);line-height:1}
+[data-theme="dark"] .fare-cal-cheapest{color:var(--success)}
+[data-theme="dark"] .fare-cal-day.cheapest{border-color:var(--success)}
 .fare-cal-legend i + i{margin-left:-3px}
 .fare-cal-legend i.no-price{background:transparent}
 @media (max-width:480px){.fare-cal-pop{padding:8px}.fare-cal-cheapest{font-size:8px}.fare-cal-day{min-height:48px}}
@@ -2036,7 +2039,7 @@ input[data-date-picker="fare-calendar"]::-webkit-calendar-picker-indicator{displ
 .book-cta:hover{background:var(--brand-hover)}
 .save-icon-btn{display:inline-flex;align-items:center;gap:4px;min-width:42px;min-height:42px;padding:0 10px;justify-content:center;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);cursor:pointer}
 .save-icon-btn:hover{border-color:var(--ink)}
-.save-icon-btn[aria-pressed='true']{color:#d1335b;border-color:transparent;background:transparent;cursor:default}
+.save-icon-btn[aria-pressed='true']{color:var(--cobalt);border-color:transparent;background:transparent;cursor:default}
 .save-icon-btn small{font-size:12px;font-weight:600}
 .price-only{display:inline-flex;align-items:center;min-height:42px;font-size:13.5px;font-weight:600;color:var(--muted)}
 .deal-links{display:grid;gap:8px;margin-top:10px;width:100%}

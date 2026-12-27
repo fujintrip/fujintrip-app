@@ -398,7 +398,7 @@ export default function CategoryLanding({ tab, shelves = [] }: { tab: HomeTabId;
           </div>
         </section>
       </main>
-      {cfg.field && <FieldGuide id={cfg.field} />}
+      {(cfg.guide ?? cfg.field) && <FieldGuide id={(cfg.guide ?? cfg.field)!} />}
       <SiteFooter />
     </div>
   );

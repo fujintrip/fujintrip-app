@@ -25,6 +25,7 @@
 // the old chat open here. No new pricing, planning or fare logic: only
 // presentation + the version stack, the fare-observation log and the
 // honest slots.
+import { BrandHead } from './brand/BrandArt';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { CITY_PHOTOS, GLOBAL_DESTINATIONS } from '../lib/data';
@@ -60,7 +61,7 @@ import {
 } from '../lib/fareObservations';
 import { displayTotals } from '../lib/displayTotals';
 import { buildResources } from '../lib/resources';
-import { SafeImg, FUJIN_IMG, type Trip } from './FujinChat';
+import { SafeImg, type Trip } from './FujinChat';
 import GenerativeMessage from './fujin2/GenerativeMessage';
 import DayStrip from './fujin2/DayStrip';
 import ComparisonTable from './fujin2/ComparisonTable';
@@ -1584,7 +1585,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
     <div>
       <div className="appbar no-print">
         <div className="appbar-brand">
-          <SafeImg className="fujin-portrait" src={FUJIN_IMG} alt="Wind God by Ogata Korin — Fujin, the Japanese wind god" label="風" />
+          <span className="appbar-mark"><BrandHead size={32} /></span>
           <h1 className="appbar-title">Fujin</h1>
         </div>
         <div className="appbar-actions">
@@ -1596,7 +1597,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
             title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           >
-            {theme === 'dark' ? '☀ Light' : '☾ Dark'}
+            {theme === 'dark' ? 'Light' : 'Dark'}
           </button>
           <AccountButton />
           <div className="mytrips-menu">

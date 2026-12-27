@@ -6,6 +6,7 @@
 // commission disclosure. Progressive reveal: one expander inside
 // the Flights resource, collapsed by default. Comparison only —
 // the plan total does not move (lib/waysToGetThere.ts).
+import ModeIcon from '../ModeIcon';
 import type { LegWays } from '../../lib/waysToGetThere';
 import { WAYS_COMPARISON_NOTE } from '../../lib/waysToGetThere';
 import { BOOK_SOURCE_NAMES } from '../../lib/bookLinks';
@@ -35,7 +36,7 @@ export default function WaysToGetThere({
               <li key={way.mode} className={`f2-way${way.inPlan ? ' f2-way-inplan' : ''}`}>
                 <div className="f2-way-head">
                   <span className="f2-way-label">
-                    {way.icon} {way.label}
+                    <ModeIcon mode={way.mode} /> {way.label}
                     {way.badges.includes('best') && <span className="f2-way-badge">Best</span>}
                     {way.badges.includes('cheapest') && <span className="f2-way-badge">Cheapest</span>}
                     {way.inPlan && <span className="f2-way-inplan-tag">In your plan</span>}

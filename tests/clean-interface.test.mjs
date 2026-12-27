@@ -85,11 +85,13 @@ test('offer_options: a real tool; parsed safely; the step cards stay with the pl
 
 // ---- layout: single column, progressive reveal, folds ----------------------
 
-test('layout: one column, no split screen, no tabs, no mobile chat/trip switch', () => {
-  for (const gone of ['tripWrap', 'mapSide', 'mobileSwitch', 'tripPane', 'role="tablist"', 'setMobileView']) {
+// Superseded Dec 26, 2026 (owner: modern redesign in the logo palette, Inter only, no emoji, split planner).
+test('layout: chat 38% / plan 62% on desktop, Chat | Plan on phones, the dock stays sticky', () => {
+  for (const gone of ['tripWrap', 'mapSide', 'mobileSwitch', 'tripPane', 'setMobileView']) {
     assert.ok(!planner.includes(gone), `no ${gone}`);
   }
-  assert.ok(!/grid-template-columns: minmax\(360px/.test(css), 'no chat|trip grid');
+  assert.match(planner, /role="tablist" aria-label="Chat or plan"/);
+  assert.match(css, /grid-template-columns: minmax\(0, 38fr\) minmax\(0, 62fr\)/);
   assert.match(css, /\.column \{[^}]*max-width: 760px/);
   assert.match(css, /\.dock \{ position: sticky; bottom: 0/);
 });
@@ -99,13 +101,16 @@ test('progressive reveal: blocks render only when their data exists, and fade in
   assert.match(planner, /\{hasMap && \(/);
   assert.match(planner, /plan\.fromPicks && plan\.open\.length > 0 && \(/);
   assert.match(planner, /\{hasExperience && \(/);
-  assert.match(planner, /trip && m\.id === planAnchor && \(/, 'plan sits under the reply that built it');
+  // Superseded Dec 26, 2026 (owner: modern redesign in the logo palette, Inter only, no emoji, split planner).
+  assert.match(planner, /trip && m\.id === planAnchor && !wide && \(/, 'on phones the reply that built the plan offers See your plan');
+  assert.match(planner, /\{trip \? \(\s*tripView\(false\)/, 'the plan pane shows the one plan view');
   assert.match(css, /@keyframes rise/);
   assert.match(css, /prefers-reduced-motion: reduce/);
 });
 
 test('depth panels are fold-outs, closed until opened: local guide, traveler experience, reviews', () => {
-  assert.match(planner, /<Fold icon="🧳" title="Traveler experience"/);
+  // Superseded Dec 26, 2026 (owner: modern redesign in the logo palette, Inter only, no emoji, split planner).
+  assert.match(planner, /<Fold icon=\{<Users size=\{18\} \/>\} title="Traveler experience"/);
   assert.match(planner, /<Fold\s+icon="★"\s+title="Reviews"/);
   assert.match(planner, /<LocalGuide trip=\{trip\}/);
   assert.match(src('../components/planner/TripExtras.tsx'), /<details className=\{s\.guide\}/);
@@ -115,10 +120,10 @@ test('depth panels are fold-outs, closed until opened: local guide, traveler exp
 
 // ---- artwork ------------------------------------------------------------------
 
-test('Fujin artwork: local public-domain Kōrin Wind God, credited on the page', () => {
-  assert.ok(statSync(new URL('../public/images/fujin-wind-god.jpg', import.meta.url)).size > 50_000);
-  assert.match(planner, /const FUJIN_ART = '\/images\/fujin-wind-god\.jpg'/);
-  assert.match(planner, /by Ogata Kōrin, c\.1700 · public domain/);
+// Superseded Dec 26, 2026 (owner: "remove planner Korin"): the planner opens on a field photo instead.
+test('planner artwork: a credited field photo, no Kōrin painting', () => {
+  assert.doesNotMatch(planner, /fujin-wind-god|Ogata K/);
+  assert.match(planner, /<FieldPhoto id="packages"/);
 });
 
 // ---- honesty kept -------------------------------------------------------------

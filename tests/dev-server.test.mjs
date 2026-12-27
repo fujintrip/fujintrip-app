@@ -267,12 +267,13 @@ test('footer pages: /about, /faq and /contact are real pages, and the footer lin
   assert.ok(faqHtml.includes('Frequently asked questions'), 'FAQ page renders');
   assert.ok(faqHtml.includes('id="cancellation"'), 'FAQ has the cancellation anchor the footer links to');
   assert.ok(faqHtml.includes('take bookings yet'), 'cancellation answer is honest — no bookings yet');
-  assert.ok(faqHtml.includes('fujintrip@gmail.com'), 'FAQ points at the real mailbox');
+  // Superseded Dec 26, 2026: the owner moved contact to info@fujintrip.com.
+  assert.ok(faqHtml.includes('info@fujintrip.com'), 'FAQ points at the real mailbox');
   const contact = await fetch(`${BASE}/contact`);
   assert.equal(contact.status, 200);
   const contactHtml = await contact.text();
   assert.ok(contactHtml.includes('Contact us'), 'Contact page renders');
-  assert.ok(contactHtml.includes('mailto:fujintrip@gmail.com'), 'Contact links the real mailbox');
+  assert.ok(contactHtml.includes('mailto:info@fujintrip.com'), 'Contact links the real mailbox');
 });
 
 test('tabs: ?tab=flights shows the Flights form, still no results before a search', async () => {
@@ -1756,11 +1757,11 @@ test('images: no img on / or /chat is display:none — the lazy + display:none d
     for (const tag of imgs) {
       assert.ok(!/display\s*:\s*none/i.test(tag), `${path}: no img is display:none — ${tag.slice(0, 120)}`);
     }
-    // The landing is minimal since the Dec 16, 2026 clean-interface
-    // round: its one image is the Kōrin Wind God (the destination
-    // grid lives on /search).
+    // Superseded Dec 26, 2026 (owner: "remove planner Korin"): the
+    // planner landing opens on a field photo, and the painting is gone.
     if (path === '/planner') {
-      assert.ok(html.includes('/images/fujin-wind-god.jpg'), 'the Wind God artwork renders on the planner landing');
+      assert.ok(html.includes('data-field-photo="packages"'), 'the field photo renders on the planner landing');
+      assert.ok(!html.includes('/images/fujin-wind-god.jpg'), 'no Kōrin painting on the planner');
     }
   }
 });

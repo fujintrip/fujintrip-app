@@ -281,7 +281,8 @@ test('P2-5: primary actions and pills meet 4.5:1 contrast in both themes', () =>
 });
 
 test('P2-5: the CSS carries the fixes — a.primary styling, dark overrides, focus rings', () => {
-  assert.ok(css.includes('--success:#0b7f45'), 'light success token is the darkened #0b7f45');
+  // Superseded Dec 26, 2026 (owner: modern redesign in the logo palette, Inter only, no emoji, split planner).
+  assert.ok(css.includes('--success:#3b7337'), 'light success token is the Leaf text shade #3b7337');
   assert.ok(css.includes('button.primary,a.primary{'), '<a className="primary"> links get the primary button styling');
   assert.ok(css.includes('[data-theme="dark"] button.primary,[data-theme="dark"] a.primary,[data-theme="dark"] .hero-cta a{color:#fff}'), 'dark-mode primary actions use white text');
   assert.ok(css.includes('[data-theme="dark"] .pill{color:var(--link)}'), 'dark-mode pills use the link blue');

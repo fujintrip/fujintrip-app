@@ -16,7 +16,8 @@ const dir = new URL('../public/brand/', import.meta.url);
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 test('every web image is AVIF or WebP (plus the PDF JPEG and PNG logo) and under 200 KB', () => {
-  const files = readdirSync(dir).filter((f) => !statSync(new URL(f, dir)).isDirectory());
+  // Dotfiles (Finder's .DS_Store) are git-ignored and never ship.
+  const files = readdirSync(dir).filter((f) => !f.startsWith('.') && !statSync(new URL(f, dir)).isDirectory());
   assert.ok(files.length >= 50, `${files.length} files`);
   for (const f of files) {
     assert.match(f, /\.(avif|webp|jpg|png)$/, f);
@@ -46,17 +47,18 @@ test('scenes: AVIF + WebP sources, phone crop, alt text, width/height set (no la
 });
 
 test('mapping: header, footer, sign-in, avatar, category heroes, PDF, structured data', () => {
-  assert.match(read('components/site/SiteTop.tsx'), /<BrandHead size=\{32\} \/>[\s\S]*<span>Fujin<\/span>/, 'mark beside the wordmark');
+  // Superseded Dec 26, 2026 (owner): the logo with the FUJIN text is the site logo (header, footer, sign-in, PDF, structured data); the clean circle stays the avatar.
+  assert.match(read('components/site/SiteTop.tsx'), /<BrandLogo size=\{44\} alt="" \/>[\s\S]*<span>Fujin<\/span>/, 'logo beside the wordmark');
   assert.doesNotMatch(read('components/site/SiteTop.tsx'), /風/);
-  assert.match(read('components/site/SiteFooter.tsx'), /BrandHead/);
-  assert.match(read('components/auth/AuthPanel.tsx'), /<BrandEmblem size=\{88\}/);
+  assert.match(read('components/site/SiteFooter.tsx'), /BrandLogo/);
+  assert.match(read('components/auth/AuthPanel.tsx'), /<BrandLogo size=\{96\}/);
   assert.match(read('components/planner/Planner.tsx'), /className=\{s\.avatar\} aria-hidden>\s*<BrandHead size=\{32\} \/>/);
   // Superseded Dec 26 2026 (owner): page tops are real field photos; the mascot scenes moved to each page's guide band.
   const cat = read('lib/categoryLanding.ts');
   for (const [tab, field] of [['flights', 'flights'], ['hotels', 'stays'], ['cars', 'cars'], ['tours', 'activities'], ['cruises', 'cruises'], ['buses', 'buses']]) assert.match(cat, new RegExp(`tab: '${tab}',[\\s\\S]{0,80}field: '${field}'`));
   for (const [page, field] of [['trains', 'trains'], ['food', 'food'], ['packages', 'packages']]) assert.match(read(`app/${page}/page.tsx`), new RegExp(`field="${field}"`));
-  assert.match(read('app/api/trips/[id]/download/route.ts'), /emblem-480\.jpg/);
-  assert.match(read('lib/brand.ts'), /\/brand\/emblem-256\.png/);
+  assert.match(read('app/api/trips/[id]/download/route.ts'), /logo-480\.jpg/);
+  assert.match(read('lib/brand.ts'), /\/brand\/logo-256\.png/);
 });
 
 test('the convertible scene is the only car art, and it is never shown below its crop line', () => {

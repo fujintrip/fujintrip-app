@@ -39,12 +39,12 @@ const OWNER = {
 };
 
 test('trains / buses: Omio (owner link, promo in window), Trip.com trains, Haramain no-commission', () => {
-  for (const page of ['trains', 'buses']) {
-    const h = pageHrefs(page);
-    assert.ok(h.includes(OWNER.omio), `${page}: Omio exact`);
-    assert.ok(h.includes(OWNER.haramain), `${page}: Haramain exact`);
-    assert.ok(h.includes('https://www.trip.com/trains/?Allianceid=11799950&SID=338868825&trip_sub1=&trip_sub3=D22637589'), `${page}: Trip.com trains with the verified affiliate params`);
-  }
+  const h = pageHrefs('trains');
+  assert.ok(h.includes(OWNER.omio), 'trains: Omio exact');
+  assert.ok(h.includes(OWNER.haramain), 'trains: Haramain exact');
+  assert.ok(h.includes('https://www.trip.com/trains/?Allianceid=11799950&SID=338868825&trip_sub1=&trip_sub3=D22637589'), 'trains: Trip.com trains with the verified affiliate params');
+  // Dec 26, 2026 (owner: "Haramain remove Buses"): Buses shows Omio's bus search only.
+  assert.deepEqual(pageHrefs('buses'), [OWNER.omio]);
   const ground = providerShelf('ground', {}, new Date('2027-01-10T12:00:00Z'));
   assert.match(ground.items.find((i) => i.id === 'omio').note, /FIRSTTRIP10/);
   assert.equal(providerShelf('ground', {}, new Date('2027-04-02T12:00:00Z')).items.find((i) => i.id === 'omio').note, undefined, 'promo hidden after Mar 31, 2027');
@@ -78,7 +78,8 @@ test('extras, luggage, claims: every approved extra, exact; SafetyWing only with
   assert.ok(!pageHrefs('flights', {}).some((x) => /airalo|safetywing/i.test(x)), 'neither untracked');
   const sw = pageHrefs('flights', { ...MARKER, slots: { SAFETYWING_AFFILIATE_LINK: 'https://safetywing.com/?referenceID=owner' } });
   assert.ok(sw.includes('https://safetywing.com/?referenceID=owner'), 'SafetyWing: the slot link as given');
-  assert.deepEqual(pageHrefs('hotels'), [OWNER.bounce, OWNER.radicalstorage]);
+  // Dec 26, 2026: core hotel sellers come first, then luggage storage.
+  assert.deepEqual(pageHrefs('hotels'), ['https://www.kqzyfj.com/click-101959577-17293139', 'https://www.trip.com/hotels/?Allianceid=11799950&SID=338868825&trip_sub1=&trip_sub3=D22637589', 'https://www.tkqlhce.com/click-101959577-12639039', OWNER.bounce, OWNER.radicalstorage]);
 });
 
 test('pending programs: no card, no claim (Rail Europe, 12Go, Mozio, HolidayTaxis)', () => {
@@ -121,4 +122,18 @@ test('pages, search results and planner are wired', async () => {
   assert.ok(food.some((l) => l.url === 'https://www.klook.com/search/result/?query=Lisbon+food+tour&aid=148236'));
   const extras = tripExtras(MARKER).map((x) => x.link.url);
   for (const id of ['saily', 'compensair', 'bikesbooking', 'airhelp', 'bounce']) assert.ok(extras.includes(OWNER[id]), `planner extra ${id}`);
+});
+
+test('core sellers: Flights, Hotels and Cruises provider cards with exact verified links', () => {
+  const f = pageHrefs('flights');
+  for (const href of [
+    'https://www.trip.com/flights/?Allianceid=11799950&SID=338868825&trip_sub1=&trip_sub3=D22637589',
+    'https://www.awin1.com/cread.php?awinmid=28351&awinaffid=3193770',
+    'https://www.anrdoezrs.net/click-101959577-15736018',
+    'https://www.kqzyfj.com/click-101959577-17293139',
+  ]) assert.ok(f.includes(href), href);
+  assert.ok(f.some((x) => /^https:\/\/tp\.media\/r\?marker=821524&/.test(x)), 'Aviasales through the existing Travelpayouts builder, marker 821524');
+  assert.ok(!pageHrefs('flights', {}).some((x) => /tp\.media/.test(x)), 'no marker → no untracked Aviasales link');
+  assert.ok(pageHrefs('cruises').includes('https://cruisebound.sjv.io/VOGqAM'), 'Cruisebound exact');
+  assert.ok(!pageHrefs('buses').includes(OWNER.haramain), 'no Haramain on Buses');
 });

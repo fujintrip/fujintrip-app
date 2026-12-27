@@ -1,5 +1,5 @@
 'use client';
-// The first screen: a face, a sentence, a box to type in, three ideas.
+// The first screen: a field photo, a sentence, a box to type in, three ideas.
 // At most ten things to tap. Everything else waits below the fold.
 import { BOOK_MENU } from '../../lib/siteMenu';
 import Link from 'next/link';
@@ -7,10 +7,11 @@ import type { ReactNode } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { Discover, type ReadyTrip } from './Discover';
 import type { SavedPlace } from './saved';
+import { FieldPhoto } from '../brand/FieldPhoto';
 import s from './Planner.module.css';
 
-// Ogata Kōrin's Wind God (public domain) — served from our own origin.
-export const FUJIN_ART = '/images/fujin-wind-god.jpg';
+// The page-top field photo (owner, Dec 26 2026: a real photo at the top,
+// no painting or mascot here; the old wind-god painting left the planner).
 const STARTERS = ['5 days in Lisbon, food first', 'A week in Florida from New York', 'Somewhere warm in February'];
 export const ROTATING = ['5 days in Lisbon in May, food first…', 'A week in Florida from New York…', 'Saudi Arabia in January…', 'Paris on a tight budget…', 'Japan with kids aged 7 and 10…'];
 
@@ -47,9 +48,8 @@ export function Welcome({
   return (
     <>
       <div className={s.welcome} data-state="S0">
-        <figure className={s.art}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={FUJIN_ART} alt="Fūjin, the Japanese wind god, carrying his bag of winds. Painting by Ogata Kōrin" width={835} height={1036} />
+        <figure className={s.art} data-testid="planner-field-photo">
+          <FieldPhoto id="packages" creditClassName={s.artCredit} />
         </figure>
         <h1 className={s.welcomeTitle}>Hi, I&apos;m Fujin. Where to next?</h1>
         <p className={s.welcomeSub}>Tell me a place, a vibe or a budget. I&apos;ll build it with you, step by step.</p>
@@ -124,9 +124,9 @@ export function Welcome({
             <Link href="/about">About</Link>
             <Link href="/privacy">Privacy</Link>
           </nav>
-          <p>Fujin may earn a commission when you book through partner links. It costs you nothing extra.</p>
+          <p>Fujin may earn a commission on some partner links; it costs you nothing extra.</p>
           <p>
-            Art: <i>Wind God (Fūjin)</i> by Ogata Kōrin, c.1700 · public domain
+            Contact: <a href="mailto:info@fujintrip.com">info@fujintrip.com</a>
           </p>
         </footer>
       </div>

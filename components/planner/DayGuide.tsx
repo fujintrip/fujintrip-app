@@ -38,7 +38,7 @@ type GuideResponse = {
   };
 };
 
-const PART_LABEL: Record<DayPartName, string> = { morning: '🌅 Morning', afternoon: '☀️ Afternoon', evening: '🌙 Evening' };
+const PART_LABEL: Record<DayPartName, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' };
 const guideCache = new Map<string, GuideResponse>();
 
 function PlaceDetailsButton({ name, city }: { name: string; city: string }) {
@@ -195,13 +195,13 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
             </small>
           </span>
         ) : guide?.weather?.state === 'ok' && day.date ? (
-          <small className={s.checked}>{`🌤️ The forecast runs to ${guide.weather.coversUntil}; this day comes into range closer to the trip.`}</small>
+          <small className={s.checked}>{`The forecast runs to ${guide.weather.coversUntil}; this day comes into range closer to the trip.`}</small>
         ) : guide?.weather && guide.weather.state === 'too_far' ? (
-          <small className={s.checked}>{`🌤️ ${guide.weather.reason}`}</small>
+          <small className={s.checked}>{guide.weather.reason}</small>
         ) : null}
         {guide?.events?.state === 'ok' && guide.events.events.length > 0 && (
           <div>
-            <b>🎫 On this date</b>
+            <b>On this date</b>
             <ul className={s.guideTips}>
               {guide.events.events.map((e) => (
                 <li key={e.url}>
@@ -226,7 +226,7 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
             <h4>{PART_LABEL[p.part]}</h4>
             {p.landmark && (
               <div className={s.dgBlock}>
-                <b>{`🏛️ ${p.landmark.place || p.landmark.title}`}</b>
+                <b>{p.landmark.place || p.landmark.title}</b>
                 {lm?.wiki && (
                   <div className={s.dgWiki}>
                     {lm.wiki.photo && (
@@ -260,7 +260,7 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
                   </div>
                 )}
                 {lm?.osm?.openingHours && (
-                  <p className={s.dgMeta}>{`🕘 ${lm.osm.openingHours} `}
+                  <p className={s.dgMeta}>{`Hours: ${lm.osm.openingHours} `}
                     <small className={s.checked}>
                       <a href={guide!.attributions.osm.url} target="_blank" rel="noopener noreferrer">
                         {guide!.attributions.osm.text}
@@ -286,7 +286,7 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
             )}
             {p.food && (
               <div className={s.dgBlock}>
-                <b>{`🍽️ ${p.food.place || p.food.title}`}</b> <RatingChip rating={ratings[foodKey]} />
+                <b>{p.food.place || p.food.title}</b> <RatingChip rating={ratings[foodKey]} />
                 <div className={s.unlockBtns}>
                   <PlaceDetailsButton name={p.food.place || p.food.title} city={day.city} />
                 </div>
@@ -324,7 +324,7 @@ export function DayGuide({ trip, day, ratings }: { trip: TripPlan; day: TripDay;
                   const routed = guide?.legs?.[allLegs.indexOf(l)] ?? null;
                   return (
                     <li key={i}>
-                      {(routed ? routed.mode === 'walk' : l.mode === 'walk') ? '🚶' : l.mode === 'unknown' ? '↔️' : '🚇'} {l.from} → {l.to}:{' '}
+                      {(routed ? routed.mode === 'walk' : l.mode === 'walk') ? 'Walk' : l.mode === 'unknown' ? 'Getting there' : 'Transit'}: {l.from} → {l.to},{' '}
                       {routed ? (
                         <>
                           {`${routedLabel(routed)} `}

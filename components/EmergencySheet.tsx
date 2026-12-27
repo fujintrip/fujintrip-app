@@ -41,7 +41,7 @@ export function SosButton({ onOpen, compact = false }: { onOpen: () => void; com
       onClick={onOpen}
       aria-label="Emergency — open the SOS sheet"
     >
-      🚨 SOS
+      SOS
     </button>
   );
 }
@@ -145,7 +145,7 @@ export default function EmergencySheet({
     <div className="sosdialog-backdrop" onClick={onClose}>
       <div className="sosdialog panel-update" role="dialog" aria-modal="true" aria-label="Emergency — get help" onClick={(e) => e.stopPropagation()}>
         <div className="sosdialog-bar">
-          <strong>🚨 Emergency</strong>
+          <strong>Emergency</strong>
           <button type="button" className="ghost" onClick={onClose} autoFocus aria-label="Close the emergency sheet" style={{ minHeight: 44 }}>
             × Close
           </button>

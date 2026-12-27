@@ -44,7 +44,8 @@ test('alt text says what the photo shows: buses are buses, food is a dish', () =
 });
 
 test('mascot scenes only where they show that field; emblem elsewhere', () => {
-  const want = { flights: 'flights', trains: 'trains', cars: 'cars', activities: 'paris', packages: 'egypt', stays: null, buses: null, food: null, cruises: null };
+  // Dec 26, 2026: the owner's café scene now heads the Food guide.
+  const want = { flights: 'flights', trains: 'trains', cars: 'cars', activities: 'paris', packages: 'egypt', stays: null, buses: null, food: 'food', cruises: null };
   for (const id of FIELDS) assert.equal(FIELD_GUIDES[id].scene, want[id], id);
   assert.match(SCENES.trains.alt, /train/);
 });
@@ -79,7 +80,8 @@ test('field photo markup: AVIF + JPEG, dimensions, credit link', () => {
 test('pages: category tops use field photos, guide bands at the bottom', () => {
   const landing = read('components/CategoryLanding.tsx');
   assert.match(landing, /<FieldPhoto id=\{cfg\.field\}/);
-  assert.match(landing, /<FieldGuide id=\{cfg\.field\} \/>\}\s*<SiteFooter/);
+  // Superseded Dec 26, 2026 (owner: modern redesign in the logo palette, Inter only, no emoji, split planner).
+  assert.match(landing, /<FieldGuide id=\{\(cfg\.guide \?\? cfg\.field\)!\} \/>\}\s*<SiteFooter/);
   assert.doesNotMatch(landing, /BrandScene/);
   const simple = read('components/partners/SimpleCategory.tsx');
   assert.match(simple, /<FieldPhoto id=\{field\}/);
@@ -89,7 +91,8 @@ test('pages: category tops use field photos, guide bands at the bottom', () => {
 test('Kōrin leftover gone from home and footer; header is the small head + wordmark', () => {
   assert.doesNotMatch(read('components/home/Home.tsx'), /fujin-wind-god|K[oō]rin/);
   assert.doesNotMatch(read('components/site/SiteFooter.tsx'), /K[oō]rin|Wind God/);
-  assert.match(read('components/site/SiteTop.tsx'), /<BrandHead size=\{32\} \/>[\s\S]*<span>Fujin<\/span>/);
+  // Dec 26, 2026: the header mark is the owner's FUJIN logo.
+  assert.match(read('components/site/SiteTop.tsx'), /<BrandLogo size=\{44\} alt="" \/>[\s\S]*<span>Fujin<\/span>/);
   assert.doesNotMatch(read('components/site/SiteTop.tsx'), /BrandScene|BrandEmblem/);
 });
 
