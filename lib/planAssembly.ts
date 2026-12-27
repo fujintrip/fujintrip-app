@@ -13,6 +13,19 @@ import { effectiveChosen, endsAtStart, legId, legOfPick, legPick, planStatusLine
 import { formatUsd } from './tripPlan';
 import { isFreeSight } from './planBookings';
 
+/**
+ * Review P2 #10 (Dec 27 2026): "~$40 Estimate" beside "Free to visit" read
+ * as a contradiction. A free sight with an estimated spend now says the
+ * entry is free and the price is spending money; a priced ticket says nothing.
+ */
+export function freeNote(c: Pick<ChosenItem, 'step' | 'label' | 'place' | 'usd' | 'priceKind'>): { note?: string } {
+  if (c.step !== 'activities') return {};
+  if (c.usd === 0) return { note: 'Free to visit' };
+  if (!isFreeSight(`${c.label} ${c.place ?? ''}`, c.usd)) return {};
+  if (c.usd === null) return { note: 'Free to visit' };
+  return c.priceKind === 'estimate' ? { note: 'Free to enter. The price is an estimate of spending there' } : {};
+}
+
 export type PlanLine = {
   key: string; // the pick's slot, or "day:index" for a draft line
   step: string;
@@ -165,7 +178,7 @@ export function assemblePlan(trip: TripPlan, picked: ChosenItem[], config: Affil
         ? {}
         : c.step === 'activities' || c.step === 'food'
           // A free sight or a restaurant: where it is, never "no booking partner".
-          ? { mapUrl: googleMapsUrl(c.place || c.label, c.city ?? ''), ...(c.step === 'activities' && (c.usd === 0 || isFreeSight(`${c.label} ${c.place ?? ''}`, c.usd)) ? { note: 'Free to visit' } : {}) }
+          ? { mapUrl: googleMapsUrl(c.place || c.label, c.city ?? ''), ...freeNote(c) }
           : { note: c.step === 'ground' ? (c.usd === null ? 'Not priced yet' : 'Buy tickets from the local operator') : c.step === 'arrival' ? 'Pay on the spot, nothing to book ahead' : c.usd === null ? 'Not priced yet' : 'No booking link for this yet', ...(c.usd === null && !c.own ? { choose: c.step } : {}) }),
     };
   };

@@ -28,7 +28,7 @@ import { applyFilter, sharedFilters, sortCards, STEP_FILTERS, usefulFilters, typ
 import { chosenBookLink, otherLinks, VRBO_CHOICE, type BookItem, type Extra } from '../../lib/planBookings';
 import { isRailLook } from '../../lib/railRoutes';
 import { centreDistance } from '../../lib/planAssembly';
-import { feesLine, priceTag, sourceLine } from '../../lib/priceLabel';
+import { feesLine, priceTag, sourceLine, tagShown } from '../../lib/priceLabel';
 import { tourRadarLinksFor } from '../../lib/tourRadarLinks';
 import { TripadvisorFoldout } from './TripadvisorFoldout';
 export type { ResolvedOption };
@@ -350,12 +350,13 @@ export function PriceMark({ item }: { item: Pick<ChosenItem, 'usd' | 'priceKind'
   if (item.own) return <span className={s.num}>$0</span>;
   const tag = priceTag(item);
   if (!tag || item.usd === null) return <small className={s.muted}>No price yet</small>;
+  const shown = tagShown(tag, item.usd);
   return (
     <span className={s.priceMark} title={sourceLine(item)}>
       <span className={s.num}>
         {`${tag === 'Estimate' && item.usd > 0 ? '~' : ''}${item.usd === 0 ? 'Free' : formatUsd(item.usd)}`}
       </span>
-      <span className={tag === 'Live' ? s.liveTag : s.estTag}>{tag}</span>
+      {shown && <span className={shown === 'Live' ? s.liveTag : s.estTag}>{shown}</span>}
     </span>
   );
 }
@@ -637,9 +638,9 @@ export function ChoiceCards({
                     <>
                       <span className={s.priceTop}>
                         <strong className={s.num}>
-                          {`${r.priceKind === 'estimate' ? '~' : ''}${formatUsd(r.usd)}`}
+                          {r.usd === 0 ? 'Free' : `${r.priceKind === 'estimate' ? '~' : ''}${formatUsd(r.usd)}`}
                         </strong>
-                        <span className={tag === 'Live' ? s.liveTag : s.estTag}>{tag}</span>
+                        {tagShown(tag, r.usd) && <span className={tag === 'Live' ? s.liveTag : s.estTag}>{tag}</span>}
                       </span>
                       <small>
                         {`${o.way ? `${WAY_LABEL[o.way]}, ` : ''}${trip ? `for ${partyLine(trip)}` : 'whole party'}${people > 1 ? ` · ${formatUsd(Math.round(r.usd / people))} each` : ''}${cheapest !== null ? ` · ${over > 0 ? `+${formatUsd(over)} vs cheapest` : 'lowest here'}` : ''}`}

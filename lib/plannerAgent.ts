@@ -12,6 +12,7 @@
 // The executors below reuse the existing supplier libraries, so keys and
 // supplier quirks stay in one place.
 import type Anthropic from '@anthropic-ai/sdk';
+import { clipWords } from './textClip';
 import { resolveAirportCode } from './airportCodes';
 import { ignavConfigured, searchIgnavFares } from './ignav';
 import { letsfgConfigured, searchLetsfgFares, type LetsfgItinerary } from './letsfg';
@@ -511,10 +512,11 @@ export const ASKS = ['origin', 'dates', 'travelers', 'child_ages'] as const;
 export type Ask = (typeof ASKS)[number];
 export type OfferedOptions = { question: string; options: OfferedOption[]; step?: OfferStep; ask?: Ask };
 
-const clip = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+// Word-boundary cut with an ellipsis; refs and codes are short enough to pass whole.
+const clip = (v: unknown, n: number, prose = false) => clipWords(v, n, prose);
 
 function parseOption(x: Record<string, unknown>): OfferedOption {
-  const opt: OfferedOption = { label: clip(x.label, 80), detail: clip(x.detail, 160) };
+  const opt: OfferedOption = { label: clip(x.label, 80), detail: clip(x.detail, 160, true) };
   if ((OPTION_KINDS as readonly string[]).includes(x.kind as string)) opt.kind = x.kind as OptionKind;
   const place = clip(x.place, 100);
   if (place) opt.place = place;
@@ -527,7 +529,7 @@ function parseOption(x: Record<string, unknown>): OfferedOption {
   if (x.tier === 'cheapest' || x.tier === 'best' || x.tier === 'premium') opt.tier = x.tier;
   // Ratings belong to Tripadvisor/Google, never to the model.
   const facts = (Array.isArray(x.facts) ? x.facts : [])
-    .map((f) => clip(f, 48))
+    .map((f) => clip(f, 48, true))
     .filter((f) => f && !/★|\b\d(\.\d)?\s*(\/\s*5|stars?|rating)\b|reviews?\b/i.test(f))
     .slice(0, 3);
   if (facts.length) opt.facts = facts;
