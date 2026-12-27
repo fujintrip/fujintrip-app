@@ -31,12 +31,11 @@ test('homeTabIdFromQuery: real tab ids pass, anything else is Flights', () => {
   assert.equal(homeTabIdFromQuery('bogus'), 'flights');
   assert.equal(homeTabIdFromQuery(['cars', 'hotels']), 'cars');
   assert.equal(HOME_TABS.length, 7, 'seven tabs');
-  // Direction v3 order + labels, Nov 15 2026: Flights first — airline
-  // booking is the first window — then Stays, Car rental, Attractions,
-  // Cruises, Buses, Taxis.
+  // One tab set with the home page (review #14, Dec 27 2026): the
+  // owner's home order and names, then Buses and Taxis.
   assert.deepEqual(
     HOME_TABS.map((t) => t.label),
-    ['Flights', 'Stays', 'Car rental', 'Attractions', 'Cruises', 'Buses', 'Taxis']
+    ['Flights', 'Stays', 'Activities', 'Cars', 'Cruises', 'Buses', 'Taxis']
   );
 });
 
