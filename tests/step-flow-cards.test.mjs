@@ -377,5 +377,6 @@ test('auth regression: blank sign-in pages stay fixed; a dev (test) Clerk key wo
   assert.equal(clerkUsableOnHost(`pk_live_${b64('clerk.fujintrip.com$')}`, 'fujintrip-preview-t3awp.ondigitalocean.app'), false);
   // Dec 25 2026: the honest "not available" state lives in the shared panel.
   assert.match(src('../components/auth/AuthPage.tsx'), /!isClerkConfigured\(pk\) \? 'off'/);
-  assert.match(src('../components/auth/AuthPanel.tsx'), /Sign-in isn’t available yet/);
+  assert.match(src('../lib/authPanel.ts'), /Sign-in isn’t available yet/);
+  assert.match(src('../components/auth/AuthPanel.tsx'), /unavailableCopy\(status\)/);
 });

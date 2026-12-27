@@ -74,7 +74,7 @@ test('auth: a production key works only on its domain; dev keys anywhere; never 
   assert.equal(clerkUsableOnHost('', 'fujintrip.com'), false);
   const page = src('../components/auth/AuthPage.tsx');
   assert.match(page, /!clerkUsableOnHost\(pk, requestHost\(\)\) \? 'wrong-host'/);
-  assert.match(src('../components/auth/AuthPanel.tsx'), /Sign-in works on \$\{status\.domain\}/);
+  assert.match(src('../lib/authPanel.ts'), /Sign-in works on \$\{status\.domain\}/);
   assert.match(src('../app/sign-in/[[...sign-in]]/page.tsx'), /<AuthPage mode="sign-in" returnTo=/);
   assert.match(src('../app/sign-up/[[...sign-up]]/page.tsx'), /<AuthPage mode="sign-up" returnTo=/);
 });

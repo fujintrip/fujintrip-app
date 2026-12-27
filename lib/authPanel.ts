@@ -43,6 +43,24 @@ export type AuthStatus =
   /** The Clerk key belongs to another domain (the preview). */
   | { kind: 'wrong-host'; domain: string };
 
+/**
+ * Why there is no sign-in here, in the same words everywhere (review
+ * #15, Dec 27 2026): the sign-in panel said "Sign-in works on
+ * fujintrip.com" while My Trips said "sign-in isn't set up yet".
+ */
+export function unavailableCopy(status: { kind: 'off' } | { kind: 'wrong-host'; domain: string }): { title: string; text: string } {
+  if (status.kind === 'off') {
+    return {
+      title: 'Sign-in isn’t available yet',
+      text: 'Accounts aren’t switched on for this copy of Fujin yet. You can keep planning: your trips stay saved on this device.',
+    };
+  }
+  return {
+    title: `Sign-in works on ${status.domain}`,
+    text: `This is a test copy of Fujin, and accounts only work on ${status.domain}. You can keep planning here; your trips stay saved on this device.`,
+  };
+}
+
 export function isEmail(v: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 }
