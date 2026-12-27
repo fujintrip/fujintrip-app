@@ -19,7 +19,8 @@ import { DIETARY_OPTIONS, parseProfile, profileSummary, type TravelerProfile } f
 import { useTheme } from '../lib/theme';
 import { mergeOfferNeeded, readMergeRecord, recordMerge, type MergeRecord } from '../lib/auth';
 import { AccountButton, useAccount } from '../components/AccountGate';
-import { useAuthUi } from './auth/AuthUi';
+import { unavailableStatus, useAuthUi } from './auth/AuthUi';
+import { unavailableCopy } from '../lib/authPanel';
 import { SaveIconButton } from './CardActions';
 import AdSlot from '../components/AdSlot';
 import PhotoCarousel from '../components/PhotoCarousel';
@@ -316,6 +317,13 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   // account id + a merge record per account), and the UI says so.
   const account = useAccount();
   const authUi = useAuthUi();
+  // Why sign-in can't work on this copy, read in the browser (the host
+  // decides it), so My Trips and the sign-in panel say the same thing.
+  const [signInUnavailable, setSignInUnavailable] = useState<{ kind: 'off' } | { kind: 'wrong-host'; domain: string }>({ kind: 'off' });
+  useEffect(() => {
+    const st = unavailableStatus();
+    if (st && (st.kind === 'off' || st.kind === 'wrong-host')) setSignInUnavailable(st);
+  }, []);
   const [mergeRecord, setMergeRecord] = useState<MergeRecord | null>(null);
   useEffect(() => {
     if (!account.userId) { setMergeRecord(null); return; }
@@ -800,8 +808,12 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
           <div className="box" style={{ marginBottom: 16 }}>
             {!account.configured ? (
               <>
-                <strong>Free account — sign-in isn&apos;t set up yet</strong>
-                <p className="plan-muted">A free account saves your trips so they follow you to other devices. Sign-in isn&apos;t available yet — until then your trips stay saved on this device only, and everything else works as normal.</p>
+                {/* The same words as the sign-in panel (review #15). */}
+                <strong>{unavailableCopy(signInUnavailable).title}</strong>
+                <p className="plan-muted">{unavailableCopy(signInUnavailable).text}</p>
+                {signInUnavailable.kind === 'wrong-host' && (
+                  <p><a className="primary" href={`https://${signInUnavailable.domain}/sign-in`}>Sign in on {signInUnavailable.domain}</a></p>
+                )}
               </>
             ) : !account.signedIn ? (
               <>

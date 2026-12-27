@@ -17,6 +17,7 @@ import {
   type AuthContext,
   type AuthMode,
   type AuthStatus,
+  unavailableCopy,
 } from '../../lib/authPanel';
 import s from './Auth.module.css';
 import { BrandLogo } from '../brand/BrandArt';
@@ -76,11 +77,9 @@ export function AuthPanel({
   if (status.kind === 'off' || status.kind === 'wrong-host') {
     body = (
       <>
-        {head(status.kind === 'off' ? 'Sign-in isn’t available yet' : `Sign-in works on ${status.domain}`)}
+        {head(unavailableCopy(status).title)}
         <p className={s.note} role="status">
-          {status.kind === 'off'
-            ? 'Accounts aren’t switched on for this copy of Fujin yet. You can keep planning: your trip stays saved on this device.'
-            : `This is a test copy of Fujin, and accounts only work on ${status.domain}. You can keep planning here; your trip stays saved on this device.`}
+          {unavailableCopy(status).text}
         </p>
         {status.kind === 'wrong-host' && (
           <a className={s.primary} href={`https://${status.domain}/${mode}`}>
