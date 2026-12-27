@@ -2,10 +2,9 @@
 //
 // Team-only surface: posts the keyword filter flagged, and posts
 // travelers reported. A human approves (feed or the trip-card strip)
-// or rejects. No accounts yet, so the auth note on the page is honest:
-// if REELS_MOD_TOKEN is set, paste it here; if it is not set, actions
-// still work and the page says so — restricting this before public
-// launch is a blocker, not a detail (see files/reels-design.md).
+// or rejects. No accounts yet: paste the team token (REELS_MOD_TOKEN)
+// to load the queue and act. On a deployed build with no token set the
+// server refuses everything (lib/reelsModAuth.ts); only local dev is open.
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -33,20 +32,23 @@ export default function ReviewQueuePage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch('/api/reels/review');
-      const j = (await r.json()) as { queue: QueueItem[]; auth?: string };
+      const r = await fetch('/api/reels/review', { headers: token ? { 'x-reels-mod-token': token } : {} });
+      const j = (await r.json()) as { queue?: QueueItem[]; auth?: string; message?: string };
       setQueue(j.queue ?? []);
       if (typeof j.auth === 'string') setAuth(j.auth);
+      if (!r.ok) setMsg(j.message ?? 'Couldn’t load the queue.');
     } catch {
       setMsg('Couldn’t load the queue.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [token]);
 
   useEffect(() => {
     void load();
-  }, [load]);
+    // Load once on open; with a token typed, Reload fetches again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const act = async (id: string, action: 'approve_feed' | 'approve_strip' | 'reject') => {
     setMsg('');
@@ -79,10 +81,13 @@ export default function ReviewQueuePage() {
         <input
           value={token}
           onChange={(e) => setToken(e.target.value)}
-          placeholder="Team token (if REELS_MOD_TOKEN is set)"
+          placeholder="Team token"
           aria-label="Team token"
           type="password"
-        />
+        />{' '}
+        <button type="button" onClick={() => void load()}>
+          Load queue
+        </button>
       </p>
       {msg && <p style={{ fontSize: 13 }}>{msg}</p>}
       {loading && <p className="plan-note">Loading the queue…</p>}

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPost, listPosts, savePost } from '../../../../lib/reelsStore';
+import { MOD_CLOSED_MESSAGE, MOD_DENIED_MESSAGE, reelsModAuth } from '../../../../lib/reelsModAuth';
 
 /**
  * GET /api/reels/review — the human moderation queue (community round,
@@ -10,17 +11,24 @@ import { getPost, listPosts, savePost } from '../../../../lib/reelsStore';
  * { id, action: 'approve_feed' | 'approve_strip' | 'reject' }.
  * 'approve_strip' is the only way a post reaches the trip-card strip.
  *
- * AUTH GAP, stated plainly: there are no accounts yet, so this route
- * has no real auth. If REELS_MOD_TOKEN is set in the environment, the
- * request must carry it as x-reels-mod-token. If it is NOT set (this
- * environment), the route still works and the response says
- * auth: 'not_configured' — restricting it before public launch is a
- * launch blocker (see files/reels-design.md). Every action is written
- * onto the post's moderationNote, so the queue keeps its own audit trail.
+ * Auth (lib/reelsModAuth.ts): both GET and POST need REELS_MOD_TOKEN,
+ * sent as x-reels-mod-token. With the token unset, a production build
+ * (preview and live) refuses with 503; only local development stays
+ * open, labelled auth: 'not_configured'. Every action is written onto
+ * the post's moderationNote, so the queue keeps its own audit trail.
  */
 const ACTIONS = ['approve_feed', 'approve_strip', 'reject'] as const;
 
-export async function GET() {
+function gate(req: NextRequest): NextResponse | null {
+  const auth = reelsModAuth(req.headers.get('x-reels-mod-token'), process.env.REELS_MOD_TOKEN, process.env.NODE_ENV);
+  if (auth === 'closed') return NextResponse.json({ message: MOD_CLOSED_MESSAGE, auth: 'not_configured' }, { status: 503 });
+  if (auth === 'denied') return NextResponse.json({ message: MOD_DENIED_MESSAGE, auth: 'token' }, { status: 401 });
+  return null;
+}
+
+export async function GET(req: NextRequest) {
+  const blocked = gate(req);
+  if (blocked) return blocked;
   const posts = await listPosts();
   const queue = posts
     .filter((p) => p.moderation === 'pending_review' || p.moderation === 'under_review')
@@ -45,13 +53,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const blocked = gate(req);
+  if (blocked) return blocked;
   const token = process.env.REELS_MOD_TOKEN;
-  if (token) {
-    const given = req.headers.get('x-reels-mod-token') ?? '';
-    if (given !== token) {
-      return NextResponse.json({ message: 'Review actions need the team token.' }, { status: 401 });
-    }
-  }
   const body = await req.json().catch(() => ({}));
   const raw = body as Record<string, unknown>;
   const id = typeof raw.id === 'string' ? raw.id : '';
