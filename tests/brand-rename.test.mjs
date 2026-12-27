@@ -112,5 +112,8 @@ test('Clerk sign-in/up screens name Fujin, not the dashboard app name', () => {
   assert.match(gate, /localization=\{CLERK_BRAND_TEXT\}/);
   assert.match(gate, /title: 'Sign in to Fujin'/);
   assert.match(gate, /title: 'Create your Fujin account'/);
-  for (const [f, t] of [['app/sign-in/[[...sign-in]]/page.tsx', 'Fujin — Sign in'], ['app/sign-up/[[...sign-up]]/page.tsx', 'Fujin — Create an account'], ['app/search/page.tsx', 'Fujin — Search travel: flights, stays, cars and more']]) assert.ok(src(f).includes(`title: '${t}'`), f);
+  for (const [f, t] of [['app/sign-in/[[...sign-in]]/page.tsx', 'Fujin — Sign in'], ['app/sign-up/[[...sign-up]]/page.tsx', 'Fujin — Create an account']]) assert.ok(src(f).includes(`title: '${t}'`), f);
+  // /search builds its title per search now (review #21, Dec 27 2026); the
+  // general title still names Fujin.
+  assert.ok(src('lib/pageTitles.ts').includes("SEARCH_TITLE = 'Fujin — Search travel: flights, stays, cars and more'"));
 });
