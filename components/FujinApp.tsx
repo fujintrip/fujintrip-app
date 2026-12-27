@@ -1029,7 +1029,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
           <div className="wrap hero-booking-inner">
             <p className="hero-booking-eyebrow">Named for Fujin, Japan’s wind god — ride the wind, pay less.</p>
             <h1>Travel globally.<br />Act locally.</h1>
-            <p className="hero-booking-sub">One trip, one price, one plan — flights, stay, car and activities included. All-in, no hidden fees.</p>
+            <p className="hero-booking-sub">Plan everything in one place: flights, stay, car and activities. Compare live prices and book with trusted partners.</p>
             <SearchWidget
               tab={widgetTab}
               onTabChange={changeTab}
@@ -1038,9 +1038,9 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
               onSubmit={handleSearchSubmit}
             />
             <p className="hero-ai-link">
-              Not sure yet? <a href="/chat">Ask Fujin AI →</a>
+              Not sure yet? <a href="/planner">Ask Fujin AI →</a>
             </p>
-            <p className="hero-trust">All-in prices · No hidden fees · Compare prices from different sources</p>
+            <p className="hero-trust">Live prices where we have them · Estimates labelled as estimates · Compare prices from different sources</p>
           </div>
         </section>
       )}

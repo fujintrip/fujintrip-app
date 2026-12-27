@@ -1924,7 +1924,7 @@ export function Chat2({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations,
               </button>
             )}
           </form>
-          <p className="f2-chat-hint">One trip, one plan — flights, stay, car and activities. All-in, no hidden fees.</p>
+          <p className="f2-chat-hint">One trip, one plan: flights, stay, car and activities. Compare live prices and book with trusted partners.</p>
         </div>
       </div>
     </div>

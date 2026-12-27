@@ -94,7 +94,7 @@ test('wind hero: full-bleed photo, real scrim, big brand headline, search floats
   assert.ok(!app.includes('hero-arrow'), 'the hero renders no photo controls');
   assert.ok(!app.includes('currentHeroPhoto'), 'no hero photo cycler state remains');
   assert.ok(!app.includes('heroPillDestinations'), 'no hero pill destinations remain');
-  assert.ok(app.includes('Not sure yet? <a href="/chat">Ask Fujin AI →</a>'), 'AI is a quiet text link, not a button');
+  assert.ok(app.includes('Not sure yet? <a href="/planner">Ask Fujin AI →</a>'), 'AI is a quiet text link, not a button');
   assert.ok(widget.includes('placeholder="Where to?"'), '"Where to?" lives on as the search field placeholder');
 });
 
