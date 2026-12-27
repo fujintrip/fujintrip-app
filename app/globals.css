@@ -678,6 +678,7 @@ html{scroll-padding-bottom:96px}
 .fare-card-line{display:block;height:0;border-top:2px dotted var(--line);margin:16px 0 12px;position:relative}
 .fare-card-plane{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--accent-text)}
 .fare-card-stops{display:block;font-size:13px;color:var(--muted)}
+.fare-card-layover-badge{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;color:var(--warn-ink);background:var(--warn-bg);border:1px solid var(--warn-line)}
 .fare-card-price{margin-left:auto;text-align:right;flex:0 0 auto}
 .fare-card-price strong{display:block;font-family:var(--font-display);font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
 .fare-card-price span{display:block;font-size:13px;color:var(--muted)}

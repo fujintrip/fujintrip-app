@@ -38,6 +38,7 @@
 // and never presents one as bookable on Fujin.
 import { publicReason } from './publicReason';
 import {
+  bestValueScore,
   cabinClassFor,
   canonicalAirlineName,
   formatMinutes,
@@ -417,6 +418,9 @@ export function sortLetsfgItineraries(list: LetsfgItinerary[], sort: RowSort): L
     );
   }
   if (sort === 'stops') return [...list].sort((a, b) => letsfgItineraryStops(a) - letsfgItineraryStops(b) || a.price - b.price);
+  // Best value weighs flying time and long or overnight layovers
+  // (review #12, Dec 27 2026); cheapest is price alone.
+  if (sort === 'best') return [...list].sort((a, b) => bestValueScore(a.price, a.legs) - bestValueScore(b.price, b.legs) || a.price - b.price);
   return [...list].sort((a, b) => a.price - b.price);
 }
 

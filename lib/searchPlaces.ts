@@ -12,7 +12,7 @@ import { addDays, CITY_INFO, suggestedStart } from './tripCard';
 import { bestTimeFor } from './bestTime';
 import { MONTH_NAMES, buildPlan } from './planner';
 import { HOME_TABS, homeTabIdFromQuery, type HomeTabId, type TabRow } from './homeTabs';
-import { cabinClassFor, canonicalAirlineName, cleanIataCode, perTravelerPrice, TIME_BUCKETS, timeBucketFor, type DuffelCabinClass, type DuffelFareOffer } from './duffel';
+import { bestValueScore, cabinClassFor, canonicalAirlineName, cleanIataCode, perTravelerPrice, TIME_BUCKETS, timeBucketFor, type DuffelCabinClass, type DuffelFareOffer } from './duffel';
 
 let placeCache: string[] | null = null;
 
@@ -1165,6 +1165,11 @@ export function sortFareOffers(offers: DuffelFareOffer[], sort: RowSort): Duffel
     );
   }
   if (sort === 'stops') return [...offers].sort((a, b) => a.stops - b.stops || a.price - b.price);
+  // Best value weighs flying time and long or overnight layovers
+  // (review #12, Dec 27 2026); cheapest is price alone.
+  if (sort === 'best') {
+    return [...offers].sort((a, b) => bestValueScore(a.price, [a]) - bestValueScore(b.price, [b]) || a.price - b.price);
+  }
   return [...offers].sort((a, b) => a.price - b.price);
 }
 

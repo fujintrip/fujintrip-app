@@ -74,7 +74,7 @@ import {
 } from '../lib/searchPlaces';
 import type { CompetitorFares } from '../lib/travelpayouts';
 import type { DuffelFareOffer } from '../lib/duffel';
-import { canonicalAirlineName, flightBreakdownParts, formatMinutes, layoversFor, perTravelerPrice, TIME_BUCKETS, timeBucketFor, CITY_IATA } from '../lib/duffel';
+import { canonicalAirlineName, flightBreakdownParts, formatMinutes, layoverBadge, layoversFor, perTravelerPrice, TIME_BUCKETS, timeBucketFor, CITY_IATA } from '../lib/duffel';
 import type { IgnavBookingLink, IgnavFaresResponse, IgnavItinerary, IgnavLegOffer } from '../lib/ignav';
 import {
   cheapestIgnavItinerary,
@@ -244,6 +244,8 @@ function FareCard({
     .filter((s) => s)
     .join(' · ');
   const singleFlight = segs.length === 1 ? segs[0].flightNumber : undefined;
+  // Long / overnight layover badge (review #12, Dec 27 2026).
+  const stopBadge = layoverBadge(offer);
   return (
     <li className="fare-card">
       <div className="fare-card-main">
@@ -271,6 +273,7 @@ function FareCard({
               {stopsLabel}
               {layoverLabel ? ` · ${layoverLabel}` : ''}
             </span>
+            {stopBadge && <span className="fare-card-layover-badge">{stopBadge}</span>}
           </div>
           <div className="fare-card-time">
             <strong>{offer.arriveTime ?? '—'}</strong>
