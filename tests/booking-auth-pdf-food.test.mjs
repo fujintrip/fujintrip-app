@@ -113,7 +113,9 @@ test('Book it: every step tracked, in trip order; no Google Flights, no untracke
   assert.deepEqual(missing, []);
   // With nothing configured: honest gaps, never plain links.
   const bare = planBookings(trip, {});
-  assert.ok(!bare.items.some((i) => ['expedia', 'booking', 'welcomepickups', 'aviasales', 'omio'].includes(i.source)));
+  assert.ok(!bare.items.some((i) => ['expedia', 'booking', 'welcomepickups', 'aviasales'].includes(i.source)));
+  // Dec 26, 2026: Omio's owner-given tracked link is built in, so it is there with no config, exact.
+  assert.ok(bare.items.every((i) => i.source !== 'omio' || i.url === 'https://omio.sjv.io/Agb55R'));
   assert.ok(bare.missing.some((m) => m.step === 'stays') && bare.missing.some((m) => m.step === 'flights'));
   // A Booking.com aid makes Booking.com a tracked stay link.
   assert.ok(planBookings(trip, { ...LIVE_CONFIG, bookingAid: '123' }).items.some((i) => i.source === 'booking' && /aid=123/.test(i.url)));

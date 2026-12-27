@@ -1,3 +1,4 @@
+import { OMIO_LINK } from './partnerCatalog';
 // Link sources — one list of every outbound source the traveller can
 // meet in a plan (Dec 15, 2026). It drives three things so they can
 // never disagree:
@@ -153,7 +154,7 @@ export const LINK_SOURCES: LinkSource[] = [
   {
     id: 'omio', name: 'Omio', category: 'ground', status: 'live',
     role: 'Trains & buses between cities', env: [], slotEnv: 'OMIO_AFFILIATE_LINK', via: 'Impact',
-    note: 'Approved (Dec 16, 2026): the tracked Impact link in OMIO_AFFILIATE_LINK is the only Omio link shown — no route parameters are added to it. Empty slot → no Omio link.',
+    note: 'Approved (Dec 16, 2026). Dec 26, 2026: the owner-given tracked link https://omio.sjv.io/Agb55R is built in (an OMIO_AFFILIATE_LINK value, if set, wins). No route parameters are added to it.',
   },
   {
     id: 'mozio', name: 'Mozio', category: 'ground', status: 'pending',
@@ -341,7 +342,10 @@ export function slotLink(id: string, env: Record<string, string | undefined>): s
   const src = linkSource(id);
   if (!src?.slotEnv) return null;
   const v = (env[src.slotEnv] ?? '').trim();
-  return /^https:\/\/[^\s]+$/i.test(v) ? v : null;
+  if (/^https:\/\/[^\s]+$/i.test(v)) return v;
+  // Omio: the owner gave the tracked Impact link on Dec 26, 2026; it is the
+  // built-in link when the slot is empty.
+  return id === 'omio' ? OMIO_LINK : null;
 }
 
 /** May the traveller see a link for this source right now? */

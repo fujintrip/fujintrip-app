@@ -5,6 +5,7 @@ import ServiceWorkerRegister from '../components/ServiceWorkerRegister';
 import { AuthProvider } from '../components/AccountGate';
 import localFont from 'next/font/local';
 import { GtmBody, GtmHead } from '../components/Gtm';
+import ActivityTracker from '../components/home/ActivityTracker';
 
 // Type system (Dec 25, 2026 — modern redesign): ONE family, Inter
 // variable, self-hosted from app/fonts (OFL, @fontsource-variable/inter
@@ -59,6 +60,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             ClerkProvider at all until the Clerk keys are set, so the
             site works exactly as before with no keys. */}
         <AuthProvider>{children}</AuthProvider>
+        {/* Partner clicks on any page → this device's Recent activity (Dec 26, 2026). */}
+        <ActivityTracker />
       </body>
     </html>
   );

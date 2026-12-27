@@ -63,9 +63,12 @@ export default function PartnerCardList({
               rel="noopener noreferrer sponsored"
               data-source={c.id}
               data-partner-click={c.id}
+              aria-label={`Search deals on ${c.name}`}
             >
-              {c.label}
+              Search deals
             </a>
+            {/* Owner wording, Dec 26 2026: "Search deals", partner named small. */}
+            <small className="car-provider-partner">{`on ${c.name} · you book and pay there`}</small>
             <p className="car-provider-disclose">{c.disclosure}</p>
           </li>
         ))}

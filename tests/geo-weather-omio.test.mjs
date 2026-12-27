@@ -15,7 +15,7 @@ import {
   routingUrl,
 } from '../lib/geoapify.ts';
 import { WEATHERAPI_ATTRIBUTION, WEATHERAPI_DISCLAIMER, clipToTrip, parseWeatherApi, tripWeather, weatherConfigured } from '../lib/weather.ts';
-import { linkAllowed, linkSource, sourceStatusRows } from '../lib/linkSources.ts';
+import { linkAllowed, linkSource, slotLink, sourceStatusRows } from '../lib/linkSources.ts';
 import { commissionDisclosure, earnsCommission } from '../lib/bookLinks.ts';
 import { routedLabel, travelEstimate } from '../lib/dayGuide.ts';
 
@@ -195,14 +195,16 @@ test('/status: Geoapify and WeatherAPI rows go live when their keys are set, key
   assert.match(on.find((r) => r.name === 'Geoapify').detail, /Powered by Geoapify/);
 });
 
-test('Omio: live only through the tracked slot link — shows in Between cities, disclosed; pending sources still hidden', () => {
+test('Omio: built-in tracked link, a slot link wins — shows in Between cities, disclosed; pending sources still hidden', () => {
   assert.equal(linkSource('omio').status, 'live');
-  assert.equal(linkAllowed('omio', {}), false, 'no slot → no Omio link');
+// Superseded Dec 26, 2026: the owner gave Omio's tracked link (https://omio.sjv.io/Agb55R); it is built in, so Omio is linked and disclosed as earning even with no slot.
+  assert.equal(linkAllowed('omio', {}), true, 'built-in link');
+  assert.equal(slotLink('omio', {}), 'https://omio.sjv.io/Agb55R');
   const slots = { OMIO_AFFILIATE_LINK: 'https://omio.sjv.io/abc' };
   assert.equal(linkAllowed('omio', slots), true);
   assert.match(commissionDisclosure('omio', { slots }), /may earn a commission/);
-  assert.equal(earnsCommission('omio', {}), false);
-  assert.match(commissionDisclosure('omio'), /earns nothing/);
+  assert.equal(earnsCommission('omio', {}), true);
+  assert.match(commissionDisclosure('omio'), /may earn a commission/);
   const ui = src('../lib/planBookings.ts') + src('../components/planner/BookAndEat.tsx');
   assert.match(ui, /const omio = slotLink\('omio', config\.slots \?\? \{\}\)/);
   assert.match(ui, /Train and bus booking isn’t available yet/);

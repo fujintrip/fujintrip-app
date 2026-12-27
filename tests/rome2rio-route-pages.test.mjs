@@ -99,7 +99,8 @@ test('estimate labeling everywhere; live fares never claimed', () => {
       }
       if (way.action) {
         assert.equal(way.action.disclosure, commissionDisclosure(way.action.source));
-        assert.match(way.action.disclosure, /earns nothing/, 'no commission overclaim');
+        // Superseded Dec 26, 2026: Omio's owner-given tracked link is built in, so its disclosure says "may earn".
+        assert.match(way.action.disclosure, way.action.source === 'omio' ? /may earn a commission/ : /earns nothing/, 'no commission overclaim');
       }
     }
     for (const tier of page.tiers) assert.match(tier.range, /^\$[\d,]+–[\d,]+$/);

@@ -373,7 +373,20 @@ export function otherLinks(step: string, city: string, trip: TripPlan | null, co
       ...tpLinks('activities', TP_BY_CATEGORY.activities, city, config)
     );
   }
-  if (step === 'arrival') out.push(...tpLinks('transfer', TP_BY_CATEGORY.transfers, city, config));
+  if (step === 'arrival') {
+    out.push(...tpLinks('transfer', TP_BY_CATEGORY.transfers, city, config));
+    // Dec 26, 2026: Welcome Pickups through the existing Travelpayouts wiring, only when the marker makes it tracked.
+    if (linkCarriesTracking('welcomepickups', config)) out.push(link('transfer', 'welcomepickups', travelpayoutsUrl('welcomepickups', config), config, { what: 'airport pickups', hint: city ? `Enter your flight and “${city}” there.` : undefined }));
+  }
+  // Dec 26, 2026: food tours on the food step, from the approved activity partners' own search builders.
+  if (step === 'food' && city) {
+    out.push(
+      link('food', 'tiqets', tiqetsSearchUrl(`${city} food tour`, config), config, { what: 'food tours', city }),
+      link('food', 'klook', klookSearchUrl(`${city} food tour`, config), config, { what: 'food tours', city }),
+      link('food', 'viator', viatorSearchUrl(`${city} food tour`), config, { what: 'food tours', city }),
+      link('food', 'getyourguide', getyourguideUrl(city, config), config, { what: 'food tours', city, hint: `Enter “${city} food tour” there.` })
+    );
+  }
   return out.filter((l) => l.source !== shown);
 }
 
@@ -409,5 +422,9 @@ export function tripExtras(config: AffiliateConfig, city?: string): Extra[] {
   tp('gocity', 'City pass', 'Many sights for one price. Worth it when you plan three or more paid sights a day.');
   if (!out.some((x) => x.label === 'Travel eSIM')) tp('yesim', 'Travel eSIM', 'Mobile data from the moment you land, without a new SIM card.');
   tp('airhelp', 'If your flight is late', 'A delay of 3 hours or more, or a cancellation, can mean compensation. Check your flight.');
+  // Dec 26, 2026 (owner: wire every approved extra): a second eSIM, a second claims service and bike hire.
+  tp('saily', 'Travel eSIM, another option', 'Compare data plans before you pick one.');
+  tp('compensair', 'Flight delay claims, another option', 'Compare the share each service keeps before you claim.');
+  tp('bikesbooking', 'Scooter or bike rental', 'Get around on two wheels where the city allows it.');
   return out;
 }

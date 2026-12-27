@@ -97,14 +97,16 @@ test('ways: Italy legs show chosen train (range) + bus + drive; no Omio link whi
     assert.ok(chosen, 'chosen way present');
     assert.equal(chosen.mode, 'train');
     assert.match(chosen.priceText, /^\$[\d,]+–[\d,]+ planning estimate$/, 'chosen price is a range');
-    assert.equal(chosen.action, null, 'Omio pending Impact approval — no link');
+    // Superseded Dec 26, 2026: Omio's owner-given tracked link is built in.
+    assert.equal(chosen.action?.url, 'https://omio.sjv.io/Agb55R', 'Omio tracked link, exact');
     const bus = leg.ways.find((w) => w.mode === 'bus');
     assert.ok(bus, 'bus counterpart shown, never hidden');
     assert.equal(bus.price, null, 'no invented bus price');
     assert.match(bus.priceText, /not quoted/);
     assert.match(bus.operator, /FlixBus/, 'operator named only from guidance data');
-    assert.equal(bus.action, null, 'no Omio link while pending');
-    assert.match(bus.priceText, /check with the bus operator/);
+    // Superseded Dec 26, 2026: Omio's owner-given tracked link is built in.
+    assert.equal(bus.action?.url, 'https://omio.sjv.io/Agb55R', 'Omio tracked link, exact');
+    assert.match(bus.priceText, /check on Omio/);
     const drive = leg.ways.find((w) => w.mode === 'drive');
     assert.ok(drive, 'drive shown when car estimate in plan');
     assert.equal(drive.price, null, 'drive adds no second price');
@@ -154,10 +156,11 @@ test('ways: single-stop and ferry routes invent no alternatives', () => {
   assert.deepEqual(buildWaysToGetThere(gCard, displayTotals(gPlan, gCard, 1)), [], 'ferry legs: no invented bus/drive across the sea');
 });
 
-test('omio disclosure: earns nothing, no commission claim, plain URL', () => {
+// Superseded Dec 26, 2026: Omio's tracked link is built in; omioUrl() stays the plain homepage helper (unused for cards).
+test('omio disclosure: tracked built-in link, earning disclosed with "may"', () => {
   assert.equal(omioUrl(), 'https://www.omio.com/');
-  assert.match(commissionDisclosure('omio'), /earns nothing/);
-  assert.equal(earnsCommission('omio'), false);
+  assert.match(commissionDisclosure('omio'), /may earn a commission/);
+  assert.equal(earnsCommission('omio'), true);
 });
 
 test('ways UI: expander, badges, in-plan tag, no backdrop-filter', () => {

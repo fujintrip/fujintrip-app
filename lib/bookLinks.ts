@@ -210,8 +210,8 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
     case 'fareharbor':
       return isLinkTemplate(config.fareHarborLink);
     case 'omio':
-      // Approved via Impact: tracked only when the Impact link is in the slot.
-      return isLinkTemplate(config.slots?.OMIO_AFFILIATE_LINK);
+      // Approved via Impact; the owner's tracked link is built in since Dec 26, 2026 (lib/partnerCatalog OMIO_LINK).
+      return true;
     // Pending programs: a link exists only once the owner pastes the tracked one.
     case 'safetywing':
       return isLinkTemplate(config.slots?.SAFETYWING_AFFILIATE_LINK);

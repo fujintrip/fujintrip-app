@@ -25,7 +25,6 @@ import HotelDeals from './HotelDeals';
 import RecentPlans, { type HomePlan } from './RecentPlans';
 import ExploreWorld from './ExploreWorld';
 import PeopleExperience, { type HomeReview } from './PeopleExperience';
-import ActivityTracker from './ActivityTracker';
 import { PRICE_DROPS, priceDropsSourceLabel } from '../../lib/priceDrops';
 import { loadHotelDeals } from '../../lib/hotelDeals';
 import { liteApiConfigured, liteApiEnv } from '../../lib/liteapi';
@@ -60,7 +59,6 @@ export default function Home({ plans, reviews, country }: { plans: HomePlan[]; r
   return (
     <div className={s.page}>
       <SiteTop active="/" />
-      <ActivityTracker />
       <main>
         {/* 1. Search engine */}
         <section className={s.hero} aria-label="Search">

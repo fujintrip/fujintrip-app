@@ -130,10 +130,11 @@ test('"Book on" only for that very offer; every other tracked link is called a s
 test('SafetyWing and Vrbo: nothing until the owner’s link is set; Bounce live with its built-in link', () => {
   const off = affiliatesFromEnv({});
   // The Travelpayouts short links (Dec 20) carry their own tracking.
-  const TP = new Set(['radicalstorage', 'gocity', 'yesim', 'airhelp']);
+  // Dec 26, 2026: saily, compensair and bikesbooking join the extras (owner: wire every approved extra).
+  const TP = new Set(['radicalstorage', 'gocity', 'yesim', 'airhelp', 'saily', 'compensair', 'bikesbooking']);
   const own = (cfg) => tripExtras(cfg).filter((x) => !TP.has(x.source));
   assert.deepEqual(own(off).map((x) => [x.source, x.link.url]), [['bounce', 'https://go.bounce.com/FUJINTRIP85682564936']]);
-  assert.deepEqual(tripExtras(off).map((x) => x.source), ['bounce', 'gocity', 'yesim', 'airhelp']);
+  assert.deepEqual(tripExtras(off).map((x) => x.source), ['bounce', 'gocity', 'yesim', 'airhelp', 'saily', 'compensair', 'bikesbooking']);
   assert.ok(!otherLinks('stay', 'Lisbon', trip(['Lisbon']), off, null).some((x) => x.source === 'vrbo'));
   assert.deepEqual(own(CFG).map((x) => x.source), ['airalo', 'bounce'], 'no lounge card without its own program');
   assert.ok(!tripExtras(CFG).some((x) => x.source === 'yesim'), 'one eSIM card');

@@ -5,7 +5,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import SimpleCategory from '../../components/partners/SimpleCategory';
 import PartnerPackages from '../../components/home/PartnerPackages';
-import ActivityTracker from '../../components/home/ActivityTracker';
+import ProviderShelf from '../../components/partners/ProviderShelf';
+import { shelvesFor } from '../../lib/providerShelves';
+import { affiliatesFromEnv } from '../../lib/affiliateEnv';
 import ps from '../../components/partners/Partners.module.css';
 import { listPublicTrips, reviewsForRoots } from '../../lib/tripStore';
 import { formatUsd } from '../../lib/tripPlan';
@@ -33,7 +35,6 @@ export default async function PackagesPage() {
       example="7 days in Japan, first time"
     >
       {/* Partner packages first (owner, Dec 25 2026), saved plans below. */}
-      <ActivityTracker />
       <PartnerPackages id="packages-partner" />
       {cards.length > 0 && (
         <section className={ps.strip} aria-label="Ready-made plans">
@@ -54,6 +55,9 @@ export default async function PackagesPage() {
           </p>
         </section>
       )}
+      {shelvesFor('packages', affiliatesFromEnv()).map((sh) => (
+        <ProviderShelf key={sh.id} shelf={sh} />
+      ))}
     </SimpleCategory>
   );
 }

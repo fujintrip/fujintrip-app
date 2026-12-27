@@ -136,6 +136,7 @@ import ProviderCards from './ProviderCards';
 import { carDetailsLine, carProviderCards } from '../lib/carProviders';
 import { fixedCard, isCityPassCity, stay22Cards, tripDetailsLine, type TravellerSearch } from '../lib/partnerCatalog';
 import PartnerCardList from './PartnerCardList';
+import { asPartnerCard, shelfItems } from '../lib/providerShelves';
 import { Icon } from './icons';
 import { PriceOnly, SaveIconButton, bookLabel } from './CardActions';
 
@@ -2927,6 +2928,10 @@ function TourResults({
                 ...(isCityPassCity(query.dest) ? [fixedCard('citypass', tripDetailsLine(travellerSearch(query.dest, query, query.travelers)))] : []),
                 fixedCard('expediacj', tripDetailsLine(travellerSearch(query.dest, query, query.travelers))),
                 { ...fixedCard('bookingcj', tripDetailsLine(travellerSearch(query.dest, query, query.travelers))), what: 'Attractions and tours' },
+                // Dec 26, 2026: the other approved activity partners (Stay22 above already covers GetYourGuide, Viator and Klook for this city).
+                ...shelfItems('activities', {})
+                  .filter((p) => ['tiqets', 'gocity', 'kkday', 'wegotrip'].includes(p.id))
+                  .map((p) => asPartnerCard(p, tripDetailsLine(travellerSearch(query.dest, query, query.travelers)))),
               ]
             : []
         }
@@ -3108,7 +3113,13 @@ function BusResults({
       <PartnerCardList
         title="Search trains, buses and ferries"
         label="Ground transport sites to compare"
-        cards={stay22Cards('buses', travellerSearch(query.to, query, query.travelers))}
+        cards={[
+          ...stay22Cards('buses', travellerSearch(query.to, query, query.travelers)),
+          // Dec 26, 2026: Omio's own tracked link (with its promo in window) and Trip.com trains.
+          ...shelfItems('ground', {})
+            .filter((p) => p.id !== 'haramain')
+            .map((p) => asPartnerCard(p, [query.from && query.to ? `${query.from} → ${query.to}` : query.to || query.from, query.depart].filter(Boolean).join(' · '))),
+        ]}
         note={`Each link opens that site’s search for ${query.to || 'your destination'}${query.depart ? ' and your dates' : ''}; set your departure city there. No prices are shown here.`}
       />
       {tiers && (
@@ -3408,6 +3419,10 @@ function TaxiResults({
             ),
             what: 'Airport taxis',
           },
+          // Dec 26, 2026: Kiwitaxi and GetTransfer (Welcome Pickups needs the server's marker: on /taxis and in the planner).
+          ...shelfItems('transfers', {})
+            .filter((p) => p.id === 'kiwitaxi' || p.id === 'gettransfer')
+            .map((p) => asPartnerCard(p, [query.from && query.dropoff ? `${query.from} → ${query.dropoff}` : query.from || query.dropoff, query.depart].filter(Boolean).join(' · '))),
         ]}
       />
       {tiers && (

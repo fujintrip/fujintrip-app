@@ -70,7 +70,9 @@ test('link sources: owner-reported statuses', () => {
 });
 
 test('link sources: pending = no link (except Booking.com plain link), fare sources never link', () => {
-  for (const id of ['civitatis', 'walksdevour', 'fareharbor', 'omio', 'mozio', 'raileurope', 'etraveli']) {
+// Superseded Dec 26, 2026: the owner gave Omio's tracked link (https://omio.sjv.io/Agb55R); it is built in, so Omio is linked and disclosed as earning even with no slot.
+  assert.equal(linkAllowed('omio', {}), true, 'omio: built-in tracked link');
+  for (const id of ['civitatis', 'walksdevour', 'fareharbor', 'mozio', 'raileurope', 'etraveli']) {
     assert.equal(linkAllowed(id, {}), false, id);
   }
   assert.equal(linkAllowed('booking', {}), true, 'plain Booking.com link, disclosed as earning nothing');
@@ -78,8 +80,9 @@ test('link sources: pending = no link (except Booking.com plain link), fare sour
   assert.equal(linkAllowed('duffel', { DUFFEL_API_KEY: 'x' }), false);
   assert.equal(linkAllowed('nope', {}), false);
   // A slot only opens with a real https link pasted after approval.
-  assert.equal(slotLink('omio', { OMIO_AFFILIATE_LINK: '12345' }), null, 'bare ID is not a link');
-  assert.equal(slotLink('omio', { OMIO_AFFILIATE_LINK: 'http://omio.com/x' }), null, 'https only');
+  // Superseded Dec 26, 2026: a bad slot value is never used; Omio falls back to the owner's built-in tracked link.
+  assert.equal(slotLink('omio', { OMIO_AFFILIATE_LINK: '12345' }), 'https://omio.sjv.io/Agb55R', 'bare ID is not a link');
+  assert.equal(slotLink('omio', { OMIO_AFFILIATE_LINK: 'http://omio.com/x' }), 'https://omio.sjv.io/Agb55R', 'https only');
   assert.equal(slotLink('omio', { OMIO_AFFILIATE_LINK: ' https://omio.pxf.io/abc ' }), 'https://omio.pxf.io/abc');
   assert.equal(linkAllowed('omio', { OMIO_AFFILIATE_LINK: 'https://omio.pxf.io/abc' }), true);
 });
@@ -103,8 +106,8 @@ test('status rows: one per link source, with the env vars each needs', () => {
   assert.equal(by('DiscoverCars').state, 'ok', 'built-in ID');
   assert.equal(by('Booking.com').state, 'pending');
   assert.equal(sourceStatusRows({ BOOKING_AFFILIATE_ID: '1' }).find((r) => r.name === 'Booking.com').state, 'test');
-  assert.equal(by('Omio').state, 'missing', 'live but no link until the tracked link is set');
-  assert.match(by('Omio').detail, /Off until OMIO_AFFILIATE_LINK/);
+// Superseded Dec 26, 2026: the owner gave Omio's tracked link (https://omio.sjv.io/Agb55R); it is built in, so Omio is linked and disclosed as earning even with no slot.
+  assert.equal(by('Omio').state, 'ok', 'built-in tracked link');
   assert.equal(sourceStatusRows({ OMIO_AFFILIATE_LINK: 'https://x.example/y' }).find((r) => r.name === 'Omio').state, 'ok');
   assert.equal(JSON.stringify(sourceStatusRows({ LETSFG_API_KEY: 'secret-key-value' })).includes('secret-key-value'), false, 'never prints a key');
 });
@@ -136,13 +139,13 @@ test('TourRadar: the owner’s curated list (Dec 20), only tourradar.com https l
 
 // ---- ground: Omio pending ---------------------------------------------
 
-test('ways: no Omio link until the Impact link is configured; then it is used as-is', () => {
+test('ways: Omio uses the built-in tracked link; a configured Impact link is used as-is', () => {
   const p = buildPlan('Italy', 2, 9);
   const card = buildTripCard({ destination: 'Italy', travelers: 2, days: 9, month: 5, origin: 'New York', tier: 1 });
   const totals = displayTotals(p, card, 1);
-  for (const leg of buildWaysToGetThere(card, totals)) {
-    for (const w of leg.ways) assert.notEqual(w.action?.source, 'omio');
-  }
+// Superseded Dec 26, 2026: the owner gave Omio's tracked link (https://omio.sjv.io/Agb55R); it is built in, so Omio is linked and disclosed as earning even with no slot.
+  const bare = buildWaysToGetThere(card, totals);
+  assert.equal(bare[0].ways.find((w) => w.inPlan).action.url, 'https://omio.sjv.io/Agb55R');
   const withSlot = buildWaysToGetThere(card, totals, { slots: { OMIO_AFFILIATE_LINK: 'https://omio.pxf.io/fj' } });
   const train = withSlot[0].ways.find((w) => w.inPlan);
   assert.equal(train.action.url, 'https://omio.pxf.io/fj');

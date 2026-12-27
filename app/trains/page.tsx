@@ -1,12 +1,13 @@
 // Trains (Dec 20, 2026). Fujin always offers the real train between two
 // cities in a plan's getting-around step, with the railway's own site.
-// Omio appears only while its tracked Impact link is configured; Rail
-// Europe is pending and shows nothing.
+// Dec 26, 2026: approved ground providers (Omio, Trip.com trains, the
+// Haramain railway) from lib/providerShelves; Rail Europe and 12Go are
+// pending and show nothing.
 import type { Metadata } from 'next';
 import SimpleCategory from '../../components/partners/SimpleCategory';
-import ps from '../../components/partners/Partners.module.css';
+import ProviderShelf from '../../components/partners/ProviderShelf';
 import { affiliatesFromEnv } from '../../lib/affiliateEnv';
-import { commissionDisclosure, linkCarriesTracking } from '../../lib/bookLinks';
+import { shelvesFor } from '../../lib/providerShelves';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,6 @@ export const metadata: Metadata = {
 
 export default function TrainsPage() {
   const config = affiliatesFromEnv();
-  const omio = linkCarriesTracking('omio', config) ? (config.slots?.OMIO_AFFILIATE_LINK ?? '').trim() : '';
   return (
     <SimpleCategory
       field="trains"
@@ -28,19 +28,9 @@ export default function TrainsPage() {
       placeholder="Where are you going by train?"
       example="Rome to Florence and Venice by train, 6 days in May"
     >
-      {omio && (
-        <section className={ps.strip} aria-label="Search trains">
-          <h2>Search trains and buses</h2>
-          <div className={ps.grid}>
-            <a className={ps.card} href={omio} target="_blank" rel="sponsored noopener noreferrer" data-source="omio" title={commissionDisclosure('omio', config)}>
-              <b>Omio</b>
-              <span>Trains, buses and ferries across Europe</span>
-              <em>Search on Omio ↗</em>
-            </a>
-          </div>
-          <p className={ps.note}>{commissionDisclosure('omio', config)}</p>
-        </section>
-      )}
+      {shelvesFor('trains', config).map((sh) => (
+        <ProviderShelf key={sh.id} shelf={sh} />
+      ))}
     </SimpleCategory>
   );
 }

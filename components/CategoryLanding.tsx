@@ -44,20 +44,17 @@ import { searchQueryToParams, type SearchQuery } from '../lib/searchPlaces';
 import { ignavEmptyMessage } from '../lib/ignav';
 import { letsfgEmptyMessage } from '../lib/letsfg';
 import { Icon } from './icons';
-import { PackageTours, PartnerStrip, partnersFor } from './partners/PartnerStrip';
-import type { TpPartner } from '../lib/partnerLinks';
+import { PackageTours } from './partners/PartnerStrip';
+import ProviderShelf from './partners/ProviderShelf';
+import type { ProviderShelf as Shelf } from '../lib/providerShelves';
 import { FieldPhoto } from './brand/FieldPhoto';
 import FieldGuide from './brand/FieldGuide';
 
 // Travelpayouts partners per page (Dec 20, 2026): tracked links to each
 // partner's own site, labelled "Search on X".
-const TAB_PARTNERS: Partial<Record<HomeTabId, { title: string; intro: string; ids: TpPartner[] }>> = {
-  flights: { title: 'If your flight is late or cancelled', intro: 'A delay of 3 hours or more, or a cancellation, can mean compensation. These services check your flight and claim it for a share.', ids: partnersFor('claims') },
-  cars: { title: 'More places to compare rental cars', intro: 'Each opens the company’s own search: enter your city and dates there.', ids: partnersFor('cars') },
-  tours: { title: 'More places for tours and tickets', intro: 'Each opens the company’s own site: enter your city there.', ids: partnersFor('activities') },
-  taxis: { title: 'Book a transfer ahead', intro: 'Airport and city transfers with a fixed price you see before you book.', ids: partnersFor('transfers') },
-  hotels: { title: 'Leaving bags for a few hours?', intro: 'Luggage storage near the sights, for the hours between check-out and your train.', ids: partnersFor('luggage') },
-};
+// Approved providers per page (Dec 26, 2026) come from the route as
+// `shelves` (lib/providerShelves: built server-side, where the
+// Travelpayouts marker and slots are read).
 
 // The cards per landing page: the homepage shows its first band of
 // destinations; the landing page shows the same band for its own
@@ -227,7 +224,7 @@ function LiveFareStrip({ dates }: { dates: { depart: string; return: string } })
   );
 }
 
-export default function CategoryLanding({ tab }: { tab: HomeTabId }) {
+export default function CategoryLanding({ tab, shelves = [] }: { tab: HomeTabId; shelves?: Shelf[] }) {
   const cfg = CATEGORY_LANDING[tab];
   const router = useRouter();
   const [theme, setTheme] = useTheme();
@@ -295,11 +292,11 @@ export default function CategoryLanding({ tab }: { tab: HomeTabId }) {
           <p className="sub">{cfg.intro}</p>
           <p className="results-note">{cfg.liveNote}</p>
         </section>
-        {TAB_PARTNERS[tab] && (
-          <div className="home-section">
-            <PartnerStrip title={TAB_PARTNERS[tab]!.title} intro={TAB_PARTNERS[tab]!.intro} ids={TAB_PARTNERS[tab]!.ids} />
+        {shelves.map((sh) => (
+          <div className="home-section" key={sh.id}>
+            <ProviderShelf shelf={sh} />
           </div>
-        )}
+        ))}
         {tab === 'tours' && (
           <div className="home-section">
             <PackageTours all title="Guided tour packages" />

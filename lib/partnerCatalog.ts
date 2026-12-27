@@ -126,6 +126,16 @@ export const FIXED_PARTNERS = {
     what: 'Hotels, flights, attractions and airport taxis',
     network: 'CJ',
   },
+  // Dec 26, 2026: Trip.com trains, generated from the owner-verified Trip.com
+  // affiliate parameters above (same Allianceid / SID / trip_sub3) on Trip.com's
+  // own trains page (checked live Dec 26: "Train Tickets … | Trip.com").
+  // To confirm against the Trip.com dashboard (flagged in the report).
+  tripcomtrains: {
+    name: 'Trip.com',
+    url: 'https://www.trip.com/trains/?Allianceid=11799950&SID=338868825&trip_sub1=&trip_sub3=D22637589',
+    what: 'Train tickets in Europe and Asia',
+    network: 'Trip.com',
+  },
   bounce: {
     name: 'Bounce',
     url: 'https://go.bounce.com/FUJINTRIP85682564936',
@@ -135,6 +145,12 @@ export const FIXED_PARTNERS = {
 } as const;
 
 export type FixedPartner = keyof typeof FIXED_PARTNERS;
+
+/** Omio's tracked Impact link, owner-given Dec 26, 2026. Used exactly as given. */
+export const OMIO_LINK = 'https://omio.sjv.io/Agb55R';
+
+/** Haramain High Speed Railway, owner-given Dec 26, 2026: the railway's own site, no commission. */
+export const HARAMAIN_URL = 'https://www.hhr.sa/en';
 
 /** Tabs where Expedia's CJ link may appear (it pays nothing on air or cruises). */
 export const EXPEDIA_CJ_TABS = ['hotels', 'cars', 'tours', 'packages'] as const;
