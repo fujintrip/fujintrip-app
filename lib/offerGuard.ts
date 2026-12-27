@@ -240,7 +240,11 @@ export function isNewDestination(current: TripPlan | null, next: TripPlan): bool
   return true;
 }
 
-const FLOW = ['arrival', 'flights', 'stay', 'activities', 'food'];
+// Flights first, then where to stay, then the airport transfer: the
+// transfer depends on the arrival airport and time and the hotel
+// (review #7, Dec 27 2026 — the old order asked about the transfer
+// before the traveler had a flight).
+const FLOW = ['flights', 'stay', 'arrival', 'activities', 'food'];
 
 /** Overnight stops that have no stay yet, in trip order. */
 export function openStays(trip: TripPlan, chosen: ChosenItem[]): string[] {

@@ -11,10 +11,12 @@ import { chosenTotal, tripNights, type ChosenItem, type TripPlan } from './tripP
 import { legPick, planTotal, tripLegs, validatePlan } from './tripLogic';
 
 export type StepKey = 'arrival' | 'flights' | 'stay' | 'activities' | 'cruise' | 'food' | 'ground' | 'extras';
+// The step dots follow the flow: Flights, Stay, Transfer, Days
+// (review #7, Dec 27 2026).
 export const STEP_SHORT: Record<StepKey, string> = {
-  arrival: 'Transfer',
   flights: 'Flights',
   stay: 'Stay',
+  arrival: 'Transfer',
   activities: 'Days',
   cruise: 'Cruise',
   food: 'Eat',

@@ -49,7 +49,7 @@ test('the days are decided one by one: several picks a day, or the traveler’s 
   x = withChoice(x, freeDay(1));
   assert.ok(!x.some((c) => c.day === 1 && !c.own), 'keeping day 1 free takes its picks out');
   assert.deepEqual(sanitizeChosen(JSON.parse(JSON.stringify(x))).filter((c) => c.own).map((c) => c.day), x.filter((c) => c.own).map((c) => c.day), 'free days survive a save');
-  assert.deepEqual(tripSteps(t, x), ['arrival', 'flights', 'stay', 'activities']);
+  assert.deepEqual(tripSteps(t, x), ['flights', 'stay', 'arrival', 'activities']);
   assert.match(chosenNote(x), /on day 5: kept free/);
 });
 

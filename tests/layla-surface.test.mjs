@@ -47,7 +47,7 @@ test('route, dates and the four facts', () => {
 });
 
 test('steps: ground only with two stops, cruise only once offered; the dots never promise a step that will not come', () => {
-  assert.deepEqual(tripSteps(trip(), []), ['arrival', 'flights', 'stay', 'activities']);
+  assert.deepEqual(tripSteps(trip(), []), ['flights', 'stay', 'arrival', 'activities']);
   const two = trip({ stops: [{ city: 'Lisbon', country: 'P', nights: 2, lat: 38, lng: -9 }, { city: 'Porto', country: 'P', nights: 2, lat: 41, lng: -8 }] });
   assert.equal(tripSteps(two, []).at(-1), 'ground');
   assert.ok(tripSteps(trip(), [], 'cruise').includes('cruise'));
