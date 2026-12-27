@@ -2,9 +2,9 @@
 // "Complete packages from our partners" (owner decision, Dec 25 2026):
 // the home shelf, also on the Packages page. Each card: photo, honest
 // labels, days, route, what's included and excluded, a real rating where
-// the partner shows one (with source and date), "Book on TourRadar" (or
-// "Search … on X" for a partner home page) as the primary exact tracked
-// link, and "Customise with Fujin AI", which fills the planner box without
+// the partner shows one (with source and date), "Book it now" (or "Search
+// deals" for a partner search) as the primary exact tracked link in a new
+// tab with the partner named small underneath (owner wording, Dec 26 2026), and "Customise with Fujin AI", which fills the planner box without
 // spending AI until the traveller sends it. No prices: see lib/partnerPackages.
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -13,6 +13,7 @@ import { DAY_BANDS, PACKAGE_REGIONS, PACKAGE_STYLES, PACKAGES_CHECKED, PARTNER_P
 import { leadPhotoFor } from '../../lib/data';
 import { photoCredit } from '../../lib/photoCredit';
 import { partnerDisclosure } from '../../lib/partnerCatalog';
+import BookCta from './BookCta';
 import s from './PartnerPackages.module.css';
 
 const PHOTO_CITY: Record<string, string[]> = {
@@ -72,9 +73,12 @@ function Card({ p }: { p: PartnerPackage }) {
         </ul>
         <p className={s.price}>{p.partner === 'TourRadar' ? 'Dates and prices on TourRadar' : `Prices on ${p.partner}`}</p>
         <div className={s.actions}>
-          <a className={s.book} href={p.href} target="_blank" rel="sponsored noopener noreferrer" data-cta="book" data-partner-href>
-            {p.cta}
-          </a>
+          <BookCta
+            href={p.href}
+            partner={p.partner}
+            bookable={p.partner === 'TourRadar'}
+            activity={JSON.stringify({ kind: 'clicked', title: p.title, sub: [p.days ? `${p.days} days` : null, p.route.slice(0, 3).join(' → ') || p.destination].filter(Boolean).join(' · '), href: p.href, partner: p.partner, bookable: p.partner === 'TourRadar', photo: photo ?? undefined, rating: p.rating ? { score: p.rating.score, reviews: p.rating.reviews, source: p.rating.source } : undefined })}
+          />
           {custom && (
             <Link className={s.custom} href={custom} data-cta="customise">
               <Sparkles size={14} strokeWidth={1.75} aria-hidden /> Customise with Fujin AI
@@ -88,7 +92,8 @@ function Card({ p }: { p: PartnerPackage }) {
   );
 }
 
-export default function PartnerPackages({ title = 'Complete packages from our partners', id = 'partner-packages' }: { title?: string; id?: string }) {
+export default function PartnerPackages({ title = 'Complete packages from our partners', id = 'partner-packages', level = 2 }: { title?: string; id?: string; level?: 2 | 3 }) {
+  const H = level === 3 ? 'h3' : 'h2';
   const [f, setF] = useState<PackageFilter>({ sort: null });
   const list = useMemo(() => filterPackages(PARTNER_PACKAGES, f), [f]);
   const chip = (key: 'region' | 'style' | 'days', value: string, label: string) => {
@@ -104,7 +109,7 @@ export default function PartnerPackages({ title = 'Complete packages from our pa
   return (
     <section className={s.section} aria-labelledby={`${id}-h`} data-testid="partner-packages">
       <div className={s.head}>
-        <h2 id={`${id}-h`}>{title}</h2>
+        <H id={`${id}-h`} className={s.title}>{title}</H>
         <label className={s.sort}>
           <span>Sort</span>
           <select value={f.sort ?? ''} onChange={(e) => setF({ ...f, sort: (e.target.value || null) as PackageFilter['sort'] })}>

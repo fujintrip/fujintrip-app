@@ -45,15 +45,17 @@ after(async () => {
   }
 });
 
-test('travel home (Dec 21, 2026): / has the category nav, AI Planner button, six search tabs, deals and ready plans; old planner links redirect', async () => {
+test('travel home (Dec 21, 2026; owner order Dec 26): / has the category nav, Plan button, eight search tabs, AI box, deals and explore; old planner links redirect', async () => {
   const r = await fetch(`${BASE}/`);
   assert.equal(r.status, 200);
   const html = (await r.text()).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
   assert.ok(html.includes('data-cta="ai-planner"') && html.includes('aria-label="Plan a trip with Fujin AI"'), 'the Plan button renders (Dec 25 2026: replaces the AI Planner pill)');
   for (const href of ['href="/flights"', 'href="/hotels"', 'href="/activities"', 'href="/cars"', 'href="/cruises"', 'href="/trains"', 'href="/packages"', 'href="/planner"']) assert.ok(html.includes(href), href);
-  for (const tab of ['Flights', 'Stays', 'Cars', 'Packages', 'Cruises', 'Activities']) assert.ok(html.includes(`role="tab"`) && html.includes(`<span>${tab}</span></button>`), tab);
+  for (const tab of ['Flights', 'Stays', 'Activities', 'Cars', 'Cruises', 'Trains', 'Food', 'Packages']) assert.ok(html.includes(`role="tab"`) && html.includes(`<span>${tab}</span></button>`), tab);
   assert.ok(html.includes('sw-bar'), 'the search form renders in the hero');
-  assert.ok(html.includes('Explore stays in trending destinations') && html.includes('Deals worth a look') && html.includes('Complete packages from our partners') && !html.includes('Ready plans: package deals'), 'sections render: partner packages, no ready-plans shelf (Dec 25)');
+  // Superseded Dec 26 2026 (owner home order): trending/"Deals worth a look" became Deals and Explore the world.
+  assert.ok(html.includes('Plan the whole trip with Fujin AI') && html.includes('id="deals-h"') && html.includes('Complete packages from our partners') && html.includes('Explore the world with Fujin') && !html.includes('Ready plans: package deals'), 'sections render: AI box, Deals with partner packages, Explore; no ready-plans shelf');
+  assert.ok(!html.includes('Recent activity') && !html.includes('Still looking for'), 'device-only sections are absent in server HTML');
   for (const q of ['?reuse=AbCdEfGhIjK', '?pdf=AbCdEfGhIjK', '?q=Rome']) {
     const red = await fetch(`${BASE}/${q}`, { redirect: 'manual' });
     assert.ok([307, 308].includes(red.status) && (red.headers.get('location') ?? '').includes(`/planner${q}`), `${q} goes to the planner`);

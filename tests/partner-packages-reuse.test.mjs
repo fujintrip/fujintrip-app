@@ -59,7 +59,11 @@ test('partner packages render: exact hrefs in the raw DOM, Book primary, Customi
   const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
   for (const p of PARTNER_PACKAGES) assert.ok(hrefs.includes(p.href), `${p.id} href exact in DOM`);
   assert.equal((html.match(/data-cta="book"/g) ?? []).length, PARTNER_PACKAGES.length);
-  assert.equal((html.match(/Book on TourRadar/g) ?? []).length, 8);
+  // Owner wording Dec 26 2026 (supersedes "Book on TourRadar" on the button): Book it now + partner small.
+  assert.equal((html.match(/>Book it now</g) ?? []).length, 8);
+  assert.equal((html.match(/on TourRadar · you book and pay there/g) ?? []).length, 8);
+  assert.equal((html.match(/>Search deals</g) ?? []).length, PARTNER_PACKAGES.length - 8);
+  assert.equal((html.match(/target="_blank"/g) ?? []).length, PARTNER_PACKAGES.length, 'every partner button opens a new tab');
   assert.match(html, /Customise with Fujin AI/);
   assert.ok(!/\$\d/.test(html), 'no price anywhere on the shelf');
   assert.match(html, /4\.8<\/b>/);
@@ -70,7 +74,7 @@ test('partner packages render: exact hrefs in the raw DOM, Book primary, Customi
 
 test('home: partner packages replace the ready-plans shelf; packages page lists partners first', () => {
   const home = src('../components/home/Home.tsx');
-  assert.match(home, /<PartnerPackages \/>/);
+  assert.match(home, /<PartnerPackages title="Complete packages from our partners" level=\{3\} \/>/);
   assert.ok(!/Ready plans: package deals|<PackageTours/.test(home));
   const pkg = src('../app/packages/page.tsx');
   assert.ok(pkg.indexOf('<PartnerPackages') < pkg.indexOf('Ready-made plans from travelers'));

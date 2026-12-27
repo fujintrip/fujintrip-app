@@ -6,7 +6,7 @@
 // planner with the request filled in (nothing is sent, no AI spent until
 // the traveler taps send) or the packages page.
 import { useState } from 'react';
-import { BedDouble, Car, Luggage, Plane, Ship, Ticket, type LucideIcon } from 'lucide-react';
+import { BedDouble, Car, Luggage, Plane, Ship, Ticket, TrainFront, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import SearchWidget from '../SearchWidget';
 import { searchHomeHref } from '../../lib/landingNav';
@@ -14,14 +14,31 @@ import { searchQueryToParams, type SearchQuery } from '../../lib/searchPlaces';
 import type { HomeTabId } from '../../lib/homeTabs';
 import s from './Home.module.css';
 
-type HeroTab = { id: string; label: string; widget: HomeTabId | null; icon: LucideIcon };
+type HeroTab = { id: string; label: string; widget: HomeTabId | null; icon: LucideIcon; page?: { href: string; title: string; text: string; cta: string } };
+// Owner order, Dec 26 2026: Flights, Stays, Activities, Cars, Cruises,
+// Trains, Food, Packages. Trains and Food have no search engine of their
+// own here: the tab says so and opens their page, where the partner links are.
 export const HERO_TABS: HeroTab[] = [
   { id: 'flights', label: 'Flights', widget: 'flights', icon: Plane },
   { id: 'stays', label: 'Stays', widget: 'hotels', icon: BedDouble },
-  { id: 'cars', label: 'Cars', widget: 'cars', icon: Car },
-  { id: 'packages', label: 'Packages', widget: null, icon: Luggage },
-  { id: 'cruises', label: 'Cruises', widget: 'cruises', icon: Ship },
   { id: 'activities', label: 'Activities', widget: 'tours', icon: Ticket },
+  { id: 'cars', label: 'Cars', widget: 'cars', icon: Car },
+  { id: 'cruises', label: 'Cruises', widget: 'cruises', icon: Ship },
+  {
+    id: 'trains',
+    label: 'Trains',
+    widget: null,
+    icon: TrainFront,
+    page: { href: '/trains', title: 'Trains', text: 'Compare rail and bus tickets on our partners’ sites, with tips for passes and seat reservations.', cta: 'Open trains' },
+  },
+  {
+    id: 'food',
+    label: 'Food',
+    widget: null,
+    icon: UtensilsCrossed,
+    page: { href: '/food', title: 'Food', text: 'Food tours, cooking classes and where locals eat, from our partners and Fujin’s city guides.', cta: 'Open food' },
+  },
+  { id: 'packages', label: 'Packages', widget: null, icon: Luggage },
 ];
 
 export default function HeroSearch() {
@@ -57,6 +74,13 @@ export default function HeroSearch() {
       <div className={s.panel} id="hero-panel" role="tabpanel" aria-labelledby={`hero-tab-${tab.id}`}>
         {tab.widget ? (
           <SearchWidget key={tab.widget} tab={tab.widget} onTabChange={() => {}} initialSearch={null} prefill={null} onSubmit={onSubmit} />
+        ) : tab.page ? (
+          <div className={s.pageTab}>
+            <p>{tab.page.text}</p>
+            <a className={s.go} href={tab.page.href}>
+              {tab.page.cta}
+            </a>
+          </div>
         ) : (
           <form
             className={s.packageForm}

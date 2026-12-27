@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import SimpleCategory from '../../components/partners/SimpleCategory';
 import PartnerPackages from '../../components/home/PartnerPackages';
+import ActivityTracker from '../../components/home/ActivityTracker';
 import ps from '../../components/partners/Partners.module.css';
 import { listPublicTrips, reviewsForRoots } from '../../lib/tripStore';
 import { formatUsd } from '../../lib/tripPlan';
@@ -32,6 +33,7 @@ export default async function PackagesPage() {
       example="7 days in Japan, first time"
     >
       {/* Partner packages first (owner, Dec 25 2026), saved plans below. */}
+      <ActivityTracker />
       <PartnerPackages id="packages-partner" />
       {cards.length > 0 && (
         <section className={ps.strip} aria-label="Ready-made plans">

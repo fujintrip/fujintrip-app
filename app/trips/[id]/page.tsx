@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import LibraryHeader from '../../../components/library/LibraryHeader';
 import ReviewForm from '../../../components/library/ReviewForm';
+import ActivityPing from '../../../components/ActivityPing';
 import s from '../../../components/library/Library.module.css';
 import { getTrip, listPublicTrips, reviewOf, reviewsForRoots } from '../../../lib/tripStore';
 import OwnerActions from '../../../components/library/OwnerActions';
@@ -189,6 +190,19 @@ export default async function TripPage({ params }: { params: { id: string } }) {
   return (
     <div className={s.page}>
       <LibraryHeader />
+      {trip.visibility === 'public' && (
+        <ActivityPing
+          item={{
+            kind: 'viewed',
+            title: plan.title,
+            sub: [`${nights} night${nights === 1 ? '' : 's'}`, plan.stops.slice(0, 3).map((x) => x.city).join(' → ')].filter(Boolean).join(' · '),
+            href: path,
+            ...(photo ? { photo } : {}),
+            ...(stats.count && stats.avgOverall ? { rating: { score: stats.avgOverall, reviews: stats.count, source: 'Fujin travellers' } } : {}),
+            ...(total.totalUsd > 0 ? { price: { amount: total.totalUsd, label: `${total.liveUsd > 0 ? "partly live, " : ""}estimate as planned, ${pricedOn}` } } : {}),
+          }}
+        />
+      )}
       {trip.visibility === 'public' && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       )}

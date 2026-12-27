@@ -1,4 +1,6 @@
 'use client';
+import { rememberSearch } from '../lib/rememberSearch';
+import { recordActivity } from '../lib/activity';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { GLOBAL_DESTINATIONS, HIDDEN_GEMS, assignPhotos, CITY_PHOTOS } from '../lib/data';
@@ -255,10 +257,15 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   // Saved trips & fares (roadmap, Nov 21 2026 — F1): a save carries
   // its structured detail, and the key dedupes — saving the same fare
   // twice adds nothing, so My Trips never shows the same fare twice.
-  const saveTrip = (label: string, status = 'Request saved', destination?: string, saved?: SavedDetail) => setTrips((t) => {
-    if (saved && t.some((x) => x.saved?.key === saved.key)) return t;
-    return [{ id: String(Date.now()), label, status, date: new Date().toLocaleDateString(), ...(destination ? { destination } : {}), ...(saved ? { saved } : {}) }, ...t];
-  });
+  const saveTrip = (label: string, status = 'Request saved', destination?: string, saved?: SavedDetail) => {
+    // Home Recent activity (Dec 26, 2026): this device only. A test fare is
+    // not a real price, so it is listed without one.
+    if (saved) recordActivity({ kind: 'saved', title: label, sub: savedDetailLine(saved), href: `/account#saved-${encodeURIComponent(saved.key)}`, ...(saved.priceKind !== 'test' ? { price: { amount: saved.total, label: `${saved.priceKind === 'live' ? 'live' : 'estimate'} · ${saved.source}, checked ${saved.checkedAt.slice(0, 10)}` } } : {}) });
+    setTrips((t) => {
+      if (saved && t.some((x) => x.saved?.key === saved.key)) return t;
+      return [{ id: String(Date.now()), label, status, date: new Date().toLocaleDateString(), ...(destination ? { destination } : {}), ...(saved ? { saved } : {}) }, ...t];
+    });
+  };
   // The keys already in My Trips — fare cards and package cards read
   // this so "Saved ✓" survives a reload, not just the click.
   const savedKeys = useMemo(() => new Set(trips.filter((t) => t.saved).map((t) => (t.saved as SavedDetail).key)), [trips]);
@@ -419,6 +426,13 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   // tab switch leaves in place; and the widget's own submit writes
   // the same query back, so that round-trip is a no-op here.
   const initialSearchKey = initialSearch ? searchQueryToParams(initialSearch) : '';
+  // A search that arrives by link (the home search card, a shared link)
+  // is remembered too, on this device only, for the home page's "Still
+  // looking for…" and Recent activity (Dec 26, 2026).
+  useEffect(() => {
+    if (initialSearch) rememberSearch(initialSearch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialSearchKey]);
   useEffect(() => {
     if (!initialSearch) return;
     if (search && searchQueryToParams(search) === initialSearchKey) return;
@@ -447,7 +461,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   const handleSearchSubmit = (q: SearchQuery) => {
     setSearch(q);
     setLastSearch(q);
-    try { localStorage.setItem('fujintrip-last-search', JSON.stringify(q)); } catch {}
+    rememberSearch(q);
     setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   };
   // Resume a search from the continue strip: the results render

@@ -16,12 +16,17 @@ test('home: the header has one Travel menu with every booking section and a Plan
   for (const c of ['Flights', 'Hotels', 'Activities', 'Cars', 'Cruises', 'Trains', 'Food', 'Packages']) assert.match(src('../lib/siteMenu.ts'), new RegExp(`label: '${c}'`));
 });
 
-test('home: six hero tabs in order; five use the tested search, Packages opens the planner filled in', async () => {
+// Superseded Dec 26 2026 (owner home order): eight tabs, Flights, Stays,
+// Activities, Cars, Cruises, Trains, Food, Packages. Trains and Food open
+// their pages (no engine on home); Packages opens the planner filled in.
+test('home: eight hero tabs in the owner order; Trains/Food open their pages, Packages opens the planner filled in', async () => {
   const { HERO_TABS } = await import('../components/home/HeroSearch.tsx').catch(() => ({ HERO_TABS: null }));
   const hero = src('../components/home/HeroSearch.tsx');
-  const labels = [...hero.matchAll(/label: '([^']+)', widget/g)].map((m) => m[1]);
-  assert.deepEqual(labels, ['Flights', 'Stays', 'Cars', 'Packages', 'Cruises', 'Activities']);
-  if (HERO_TABS) assert.equal(HERO_TABS.length, 6);
+  const labels = [...hero.matchAll(/label: '([^']+)',\s*widget/g)].map((m) => m[1]);
+  assert.deepEqual(labels, ['Flights', 'Stays', 'Activities', 'Cars', 'Cruises', 'Trains', 'Food', 'Packages']);
+  if (HERO_TABS) assert.equal(HERO_TABS.length, 8);
+  assert.match(hero, /href: '\/trains'/);
+  assert.match(hero, /href: '\/food'/);
   assert.match(hero, /searchHomeHref\(searchQueryToParams\(q\)\)/, 'searches go to the /search deep link');
   assert.match(hero, /\/planner\?q=/, 'packages open the planner with the request filled in');
   assert.match(hero, /nothing is sent until you tap send/);
@@ -36,14 +41,15 @@ test('home: old planner links (/?q, /?reuse, /?pdf) are sent to /planner with th
   assert.match(src('../app/sitemap.ts'), /'\/planner'/);
 });
 
-test('home: no invented prices; deals sourced; partner links say Search on; estimates say so', () => {
+// Superseded Dec 26 2026: the "ways to save" strip left home (not in the
+// owner's eleven sections); packages sit inside Deals as an h3 shelf.
+test('home: no invented prices; deals sourced; packages inside Deals; estimates say so', () => {
   const home = src('../components/home/Home.tsx');
   assert.ok(!/priceFrom/.test(home), 'destination cards show no static "from $" price');
   assert.match(home, /priceDropsSourceLabel\(\)/);
   assert.match(home, /not today's prices/);
-  assert.match(home, /<PartnerStrip /, 'partner deals use the Search on <brand> cards');
-  // Dec 25, 2026: the ready-plans shelf (planner estimates) left home for partner packages, which show no price at all.
-  assert.match(home, /<PartnerPackages \/>/);
+  assert.match(home, /<PartnerPackages title="Complete packages from our partners" level=\{3\} \/>/);
+  assert.ok(home.indexOf('id="deals-h"') < home.indexOf('<PartnerPackages'), 'packages are inside Deals');
   assert.ok(!/ready-h|Ready plans: package deals/.test(home), 'no ready-plans shelf on home');
 });
 
@@ -54,7 +60,10 @@ test('home: two AdSense slots from env IDs, nothing shown to travelers until set
   const ad = src('../components/AdSlot.tsx');
   assert.match(ad, /process\.env\.NODE_ENV !== 'production' \|\| process\.env\.NEXT_PUBLIC_ADSENSE_PLACEHOLDERS === 'on'/);
   assert.match(ad, /if \(!showPlaceholder\) return null;/);
-  assert.ok(home.indexOf('NEXT_PUBLIC_ADSENSE_SLOT_HOME_MID') > home.indexOf('Popular destinations'), 'no ad in the hero or search');
+  assert.ok(home.indexOf('NEXT_PUBLIC_ADSENSE_SLOT_HOME_MID') > home.indexOf('<StillLooking />'), 'first ad after sections 1–4, never in the hero or search');
+  assert.ok(home.indexOf('NEXT_PUBLIC_ADSENSE_SLOT_HOME_FOOTER') > home.indexOf('<LiveHotelDeals />') && home.indexOf('NEXT_PUBLIC_ADSENSE_SLOT_HOME_FOOTER') < home.indexOf('<RecentPlans '), 'second ad between hotel deals and plans');
+  assert.match(ad, /<span className="adslot-label">Ad<\/span>/, 'labelled Ad');
+  assert.match(src('../app/globals.css'), /\.adslot:has\(ins\[data-ad-status='unfilled'\]\)\{display:none\}/, 'an unfilled slot hides');
 });
 
 test('site chrome: every inside page uses the one header and footer; no old header markup left', () => {

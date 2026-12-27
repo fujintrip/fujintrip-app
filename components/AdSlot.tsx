@@ -66,7 +66,11 @@ export default function AdSlot({ slot, envName }: { slot: string; envName?: stri
   }
 
   return (
+    // Labelled "Ad" (owner, Dec 26 2026). AdSense marks an empty unit
+    // data-ad-status="unfilled"; globals.css then hides the whole slot,
+    // label included.
     <div className="adslot" aria-label="Advertisement">
+      <span className="adslot-label">Ad</span>
       <ins
         className="adsbygoogle"
         style={{ display: 'block' }}

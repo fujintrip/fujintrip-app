@@ -252,6 +252,8 @@ td{padding:6px 0;border-bottom:1px solid var(--line-soft)}
 td:last-child{text-align:right;font-weight:600}
 footer{border-top:1px solid var(--line);padding:48px 0 32px;color:var(--muted);font-size:13px;background:var(--surface)}
 .adslot{margin:32px 0;text-align:center}
+.adslot-label{display:block;text-align:left;font-size:11px;line-height:16px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.adslot:has(ins[data-ad-status='unfilled']){display:none}
 .adslot-placeholder{border:1.5px dashed var(--line);border-radius:var(--r-md);padding:28px 16px;color:var(--muted);font-size:13px;min-height:90px;display:flex;align-items:center;justify-content:center}
 .mytrips li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line-soft);font-size:14px}
 /* Skip link: keyboard users jump straight to the chat, past the

@@ -1,146 +1,104 @@
-// The travel home page (Dec 21, 2026; Expedia-style layout, our own photos
-// and words): white header, a photo hero with the white search card (icon
-// tabs, boxed fields, blue Search), two promo banners, trending
-// destinations, package deals, flight price drops, ways to save, guided
-// tours, the AI Planner banner, the footer.
+// The travel home page, in the owner's order (Dec 26, 2026):
+//  1 Search engine   2 AI Planner   3 Recent activity   4 Still looking for…
+//  5 Ad   6 Deals   7 Hot hotel deals   8 Ad   9 Recent AI travel plans
+//  10 Explore the world with Fujin   11 People's experience
 //
-// Honesty rules kept here: no price is shown that the site did not
-// compute or source. Destination cards show no price. Price drops are the
-// dated, sourced Skyscanner figures. Package prices are the planner's
-// estimates and say so. Partner cards say exactly "Search on <brand>". Ad
-// slots render nothing until AdSense IDs are set.
-import Link from 'next/link';
-import { Sparkles, TrendingDown } from 'lucide-react';
+// Every section renders only with real content: with nothing to show it is
+// absent, title included (3 and 4 read this device's history, 7 needs live
+// production hotel rates, 9 and 11 need public plans and published reviews,
+// 5 and 8 need AdSense IDs). Personal parts say where their data comes from
+// and can be cleared or changed. No price is shown that the site did not
+// compute or source; partner buttons keep their exact tracked links and open
+// a new tab with the partner named small. No mascot on this page's hero:
+// owner art lives in the guide bands at the bottom of the category pages.
+import { Suspense } from 'react';
+import { TrendingDown } from 'lucide-react';
 import SiteTop from '../site/SiteTop';
 import SiteFooter from '../site/SiteFooter';
 import AdSlot from '../AdSlot';
 import HeroSearch from './HeroSearch';
-import Rail from './Rail';
-import { PartnerStrip } from '../partners/PartnerStrip';
 import PartnerPackages from './PartnerPackages';
-import type { ReadyTrip } from '../planner/Discover';
-import { photoCredit } from '../../lib/photoCredit';
-import { CITY_PHOTOS } from '../../lib/data';
+import AiPlanner from './AiPlanner';
+import RecentActivity from './RecentActivity';
+import StillLooking from './StillLooking';
+import HotelDeals from './HotelDeals';
+import RecentPlans, { type HomePlan } from './RecentPlans';
+import ExploreWorld from './ExploreWorld';
+import PeopleExperience, { type HomeReview } from './PeopleExperience';
+import ActivityTracker from './ActivityTracker';
 import { PRICE_DROPS, priceDropsSourceLabel } from '../../lib/priceDrops';
-import { formatUsd } from '../../lib/tripPlan';
-import type { LibraryCard } from '../../lib/tripLibrary';
+import { loadHotelDeals } from '../../lib/hotelDeals';
+import { liteApiConfigured, liteApiEnv } from '../../lib/liteapi';
+import { affiliatesFromEnv } from '../../lib/affiliateEnv';
 import HeroPhoto from './HeroPhoto';
-import { BrandEmblem } from '../brand/BrandArt';
 import { pickHero } from '../../lib/heroImages';
 import s from './Home.module.css';
+import hs from './HomeSections.module.css';
 
-const PROMO_AI_PHOTO = 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1200&q=70';
-const PROMO_PACKAGES_PHOTO = 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=1200&q=70';
+async function LiveHotelDeals() {
+  const deals = await loadHotelDeals(affiliatesFromEnv());
+  return <HotelDeals deals={deals} />;
+}
 
-const DESTINATIONS: { city: string; country: string }[] = [
-  { city: 'Rome', country: 'Italy' },
-  { city: 'Tokyo', country: 'Japan' },
-  { city: 'Barcelona', country: 'Spain' },
-  { city: 'Istanbul', country: 'Türkiye' },
-  { city: 'Lisbon', country: 'Portugal' },
-  { city: 'Bangkok', country: 'Thailand' },
-  { city: 'New York', country: 'USA' },
-  { city: 'Marrakech', country: 'Morocco' },
-  { city: 'Prague', country: 'Czechia' },
-  { city: 'London', country: 'United Kingdom' },
-  { city: 'Vienna', country: 'Austria' },
-  { city: 'Mexico City', country: 'Mexico' },
-];
-
-function Photo({ src, alt, ratio = 'wide' }: { src: string | null | undefined; alt: string; ratio?: 'wide' | 'square' }) {
-  const credit = src ? photoCredit(src) : null;
+function HotelSkeleton() {
+  // No title while loading (owner rule): grey cards only, then the real
+  // section or nothing.
   return (
-    <div className={`${s.photo} ${ratio === 'square' ? s.photoSquare : ''}`}>
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={alt} loading="lazy" referrerPolicy="no-referrer" />
-      ) : (
-        <span className={s.initial}>{alt.charAt(0)}</span>
-      )}
-      {credit && <small className={s.credit}>{credit.label}</small>}
+    <div className={hs.skelGrid} aria-hidden="true" data-testid="hotels-skeleton">
+      <span />
+      <span />
+      <span />
     </div>
   );
 }
 
-export default function Home({ shared }: { packages?: ReadyTrip[]; shared: LibraryCard[] }) {
+export default function Home({ plans, reviews, country }: { plans: HomePlan[]; reviews: HomeReview[]; country: string | null }) {
   // A new hero photo on every load (the page is force-dynamic); the
   // no-repeat check against the tab's last photo runs in HeroPhoto.
   const hero = pickHero(null, Math.random());
+  const hotelsLive = liteApiConfigured() && liteApiEnv() === 'production';
   return (
     <div className={s.page}>
       <SiteTop active="/" />
+      <ActivityTracker />
       <main>
+        {/* 1. Search engine */}
         <section className={s.hero} aria-label="Search">
           <HeroPhoto image={hero} />
           <div className={s.heroShade} aria-hidden="true" />
           <div className={s.wrap}>
             <h1>Where to next?</h1>
-            <p className={s.heroLead}>Flights, stays, cars, cruises and things to do, or a whole trip planned by Fujin AI.</p>
+            <p className={s.heroLead}>Flights, stays, things to do, cars, cruises, trains, food and packages, or a whole trip planned by Fujin AI.</p>
             <HeroSearch />
-            <form action="/planner" method="get" className={s.aiStrip} role="search" aria-label="Plan with Fujin AI">
-              <span className={s.aiBadge}>
-                <Sparkles size={13} aria-hidden /> Fujin AI
-              </span>
-              <input name="q" type="search" required maxLength={300} placeholder="Describe your trip: “10 days in Japan in April, two adults, mid budget”" aria-label="Describe your trip to Fujin AI" />
-              <button type="submit" className={s.aiGo}>
-                Plan my trip
-              </button>
-            </form>
           </div>
         </section>
 
         <div className={s.wrap}>
-          <section className={s.promos} aria-label="Ways to plan">
-            <Link href="/planner" className={s.promo}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={PROMO_AI_PHOTO} alt="" loading="lazy" />
-              <span className={s.promoText}>
-                <b>Let Fujin AI plan the whole trip</b>
-                <span>Every day, with Cheapest, Best value and Premium options and live prices where we have them.</span>
-                <em>Open the AI Planner</em>
-              </span>
-            </Link>
-            <Link href="/packages" className={s.promo}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={PROMO_PACKAGES_PHOTO} alt="" loading="lazy" />
-              <span className={s.promoText}>
-                <b>Packages and saved trip plans</b>
-                <span>Partner tour packages, and day-by-day plans other travelers finished: use one instantly, no AI needed.</span>
-                <em>See packages</em>
-              </span>
-            </Link>
-          </section>
-
-          <section className={s.section} aria-labelledby="dest-h">
-            <div className={s.sectionHead}>
-              <h2 id="dest-h">Explore stays in trending destinations</h2>
-              <Link href="/routes">All routes</Link>
-            </div>
-            <Rail label="Trending destinations">
-              {DESTINATIONS.filter((d) => CITY_PHOTOS[d.city]).map((d) => (
-                <Link key={d.city} role="listitem" href={`/search?tab=hotels&dest=${encodeURIComponent(d.city)}`} className={s.destCard}>
-                  <Photo src={CITY_PHOTOS[d.city]} alt={`${d.city}, ${d.country}`} ratio="square" />
-                  <b>{d.city}</b>
-                  <span className={s.muted}>{d.country}</span>
-                </Link>
-              ))}
-            </Rail>
-          </section>
-
+          {/* 2. AI Planner */}
+          <AiPlanner />
+          {/* 3. Recent activity (this device) */}
+          <RecentActivity />
+          {/* 4. Still looking for… (last search on this device) */}
+          <StillLooking />
+          {/* 5. Ad */}
           <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_HOME_MID ?? ''} envName="NEXT_PUBLIC_ADSENSE_SLOT_HOME_MID" />
 
-          {/* Owner decision, Dec 25 2026: partner packages on home; ready-made plans live in /trips and /packages. */}
-          <PartnerPackages />
-
-          <section className={s.section} aria-labelledby="deals-h">
-            <div className={s.sectionHead}>
-              <h2 id="deals-h">Deals worth a look: flight price drops</h2>
+          {/* 6. Deals: partner packages, then dated, sourced flight price drops */}
+          <section className={hs.section} aria-labelledby="deals-h" data-testid="home-deals">
+            <div className={hs.head}>
+              <h2 id="deals-h">Deals</h2>
+            </div>
+            <div className={hs.dealsInner}>
+              <PartnerPackages title="Complete packages from our partners" level={3} />
+            </div>
+            <div className={hs.subHead}>
+              <h3 id="drops-h">Flight price drops</h3>
             </div>
             <div className={s.dropGrid}>
               {PRICE_DROPS.map((d) => (
-                <Link key={d.city} href={`/search?tab=flights&to=${encodeURIComponent(d.city)}`} className={s.drop}>
+                <a key={d.city} href={`/search?tab=flights&to=${encodeURIComponent(d.city)}`} className={s.drop}>
                   <span className={s.dropTag}>
-                    <TrendingDown size={14} aria-hidden /> Price drop
+                    <TrendingDown size={14} strokeWidth={1.75} aria-hidden /> Price drop
                   </span>
                   <b>{`${d.city}, ${d.country}`}</b>
                   <span>
@@ -148,48 +106,30 @@ export default function Home({ shared }: { packages?: ReadyTrip[]; shared: Libra
                     {d.hotelsPct !== null ? ` · ${d.hotelsPct}% hotels` : ''}
                   </span>
                   <em>Search flights</em>
-                </Link>
+                </a>
               ))}
             </div>
             <p className={s.note}>{`${priceDropsSourceLabel()} Year-over-year falls, not today's prices: search to see current fares.`}</p>
           </section>
 
-          <div className={s.strip}>
-            <PartnerStrip title="Ways to save on the trip" intro="City passes, transfers booked ahead and a travel eSIM usually cost less than paying on the spot." ids={['gocity', 'kiwitaxi', 'yesim', 'radicalstorage']} />
-          </div>
-
-          {shared.length > 0 && (
-            <section className={s.section} aria-labelledby="shared-h">
-              <div className={s.sectionHead}>
-                <h2 id="shared-h">Shared by travelers who took them</h2>
-                <Link href="/trips">Trip library</Link>
-              </div>
-              <div className={`${s.dropGrid} ${s.dropGrid4}`}>
-                {shared.map((c) => (
-                  <Link key={c.id} className={s.drop} href={c.path}>
-                    <b>{c.title}</b>
-                    <span>{[`${c.days} days`, c.cities.slice(0, 3).join(' · ')].join(' · ')}</span>
-                    <span>{c.reviewCount ? `★ ${c.avgOverall} (${c.reviewCount} review${c.reviewCount === 1 ? '' : 's'})` : 'Not reviewed yet'}</span>
-                    {c.bestValueUsd ? <span>{`${formatUsd(c.bestValueUsd)} as planned, estimate`}</span> : null}
-                    <em>See the plan</em>
-                  </Link>
-                ))}
-              </div>
-            </section>
+          {/* 7. Hot hotel deals (live production rates only) */}
+          {hotelsLive && (
+            <Suspense fallback={<HotelSkeleton />}>
+              <LiveHotelDeals />
+            </Suspense>
           )}
 
-          <section className={s.aiBand} aria-labelledby="ai-h">
-            <BrandEmblem size={120} className={s.aiBandArt} />
-            <div>
-              <h2 id="ai-h">Your whole trip, planned with Fujin AI</h2>
-              <p>Tell it where, when and who. Get flights, stays, getting around and every day, with live prices where we have them and a PDF to take with you.</p>
-            </div>
-            <Link href="/planner" className={s.aiButtonLg}>
-              <Sparkles size={16} aria-hidden /> Open the AI Planner
-            </Link>
-          </section>
-
+          {/* 8. Ad */}
           <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_HOME_FOOTER ?? ''} envName="NEXT_PUBLIC_ADSENSE_SLOT_HOME_FOOTER" />
+
+          {/* 9. Recent AI travel plans (public plans; none → absent) */}
+          <RecentPlans plans={plans} />
+
+          {/* 10. Explore the world with Fujin */}
+          <ExploreWorld detected={country} />
+
+          {/* 11. People's experience (published traveller reviews only) */}
+          <PeopleExperience reviews={reviews} />
         </div>
       </main>
       <SiteFooter />

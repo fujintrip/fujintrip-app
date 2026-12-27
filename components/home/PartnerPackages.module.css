@@ -1,7 +1,7 @@
 /* Partner packages shelf (Dec 25, 2026): white canvas, one accent, 8pt grid. */
 .section { margin: 48px 0; }
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.head h2 { margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.head .title { margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
 .lead { margin: 8px 0 16px; max-width: 720px; color: var(--muted); font-size: 15px; line-height: 24px; }
 .sort { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .sort select { height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card, #fff); color: var(--ink); font: inherit; font-size: 14px; }
@@ -32,11 +32,12 @@
 .incl { color: var(--ink); }
 .excl { color: var(--muted); }
 .price { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
+.actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: auto; padding-top: 8px; }
 .book { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--brand); color: #fff; font-weight: 600; font-size: 14px; text-decoration: none; }
 .book:hover { background: var(--brand-hover); }
 .custom { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: none; }
 .custom:hover { border-color: var(--ink); }
 .disclosure { font-size: 12px; line-height: 16px; color: var(--muted); }
-@media (max-width: 640px) { .head h2 { font-size: 22px; line-height: 28px; } .grid { grid-template-columns: 1fr; gap: 16px; } }
+@media (max-width: 640px) { .head .title { font-size: 22px; line-height: 28px; } .grid { grid-template-columns: 1fr; gap: 16px; } }
 @media (prefers-reduced-motion: reduce) { .card, .chip { transition: none; } }
+.head h3.title { font-size: 20px; line-height: 26px; }

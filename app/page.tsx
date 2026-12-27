@@ -1,9 +1,14 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import Home from '../components/home/Home';
-import { allPackages } from '../lib/packages';
 import { listPublicTrips, reviewsForRoots } from '../lib/tripStore';
-import { libraryCard, sortCards } from '../lib/tripLibrary';
+import { isPublicReview, libraryCard, shownAuthor, sortCards, type TripReview } from '../lib/tripLibrary';
+import { tripNights } from '../lib/tripPlan';
+import { leadPhotoFor } from '../lib/data';
+import { countryFromHeaders } from '../lib/exploreLinks';
+import type { HomePlan } from '../components/home/RecentPlans';
+import type { HomeReview } from '../components/home/PeopleExperience';
 import { planLinkRequest } from '../lib/planLink';
 import { BRAND, BRAND_URL, siteJsonLd } from '../lib/brand';
 
@@ -34,11 +39,36 @@ export default async function HomePage({ searchParams }: { searchParams?: Record
   }
   const trips = await listPublicTrips('', 12, 'top').catch(() => []);
   const reviews = await reviewsForRoots(trips.map((t) => t.id)).catch(() => new Map());
-  const shared = sortCards(trips.map((t) => libraryCard(t, reviews.get(t.id) ?? [])), 'top').slice(0, 4);
-  const packages = allPackages().slice(0, 8).map((p) => ({ id: p.id, title: p.destination, stops: p.stops, nights: p.nights, experiences: p.experiences, photo: p.photo, perPerson: p.best.perTraveler }));
+  const byId = new Map(trips.map((t) => [t.id, t]));
+  // Section 9: public plans only (scrubbed cards). Nothing is seeded when there are none.
+  const plans: HomePlan[] = sortCards(trips.map((t) => libraryCard(t, reviews.get(t.id) ?? [])), 'top')
+    .slice(0, 4)
+    .map((c) => {
+      const t = byId.get(c.id);
+      return { ...c, nights: t ? tripNights(t.plan) : Math.max(0, c.days - 1), photo: c.cities[0] ? leadPhotoFor(c.cities[0], c.cities) : null };
+    });
+  // Section 11: reviews travellers published, not hidden, with a highlight.
+  const people: HomeReview[] = trips
+    .flatMap((t) =>
+      ((reviews.get(t.id) ?? []) as TripReview[])
+        .filter((r) => isPublicReview(r) && r.highlight.trim().length >= 20)
+        .map((r) => ({
+          id: r.id,
+          overall: Math.max(1, Math.min(5, Math.round(r.overall))),
+          highlight: r.highlight.trim().slice(0, 280),
+          author: shownAuthor(r.authorName),
+          planTitle: t.plan.title,
+          planPath: libraryCard(t, []).path,
+          date: new Date(r.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+        })),
+    )
+    .slice(0, 3);
+  // Section 10: the approximate country the hosting edge adds, if any. Read per request, never stored.
+  const h = headers();
+  const country = countryFromHeaders((n) => h.get(n));
   return (
     <>
-      <Home packages={packages} shared={shared} />
+      <Home plans={plans} reviews={people} country={country} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: siteJsonLd() }} />
     </>
   );
