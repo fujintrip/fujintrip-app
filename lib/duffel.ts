@@ -182,6 +182,65 @@ export function layoversFor(offer: DuffelFareOffer): Layover[] {
   return out;
 }
 
+// Long and overnight layovers (review #12, Dec 27 2026). A layover
+// of 6 hours or more is long. A layover is overnight when the next
+// flight leaves on a later calendar day than the last one landed —
+// read from the local date in the segments' own ISO times (both are
+// at the same airport, so they share a clock). A layover with no
+// times is neither: nothing is guessed.
+export const LONG_LAYOVER_MINUTES = 6 * 60;
+
+export type LayoverFlags = { long: boolean; overnight: boolean };
+
+export function layoverFlags(offer: DuffelFareOffer): LayoverFlags {
+  const segs = offer.segments ?? [];
+  let long = false;
+  let overnight = false;
+  for (let i = 0; i + 1 < segs.length; i++) {
+    const arrive = segs[i].arriveIso;
+    const depart = segs[i + 1].departIso;
+    if (!arrive || !depart) continue;
+    const a = Date.parse(arrive);
+    const d = Date.parse(depart);
+    if (!Number.isFinite(a) || !Number.isFinite(d) || d < a) continue;
+    if (d - a >= LONG_LAYOVER_MINUTES * 60000) long = true;
+    const aDay = arrive.slice(0, 10);
+    const dDay = depart.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(aDay) && /^\d{4}-\d{2}-\d{2}$/.test(dDay) && dDay > aDay) overnight = true;
+  }
+  return { long, overnight };
+}
+
+// The card's layover badge: one badge per leg, overnight first
+// because it is the bigger catch. Null when the leg has neither.
+export function layoverBadge(offer: DuffelFareOffer): 'Overnight layover' | 'Long layover' | null {
+  const f = layoverFlags(offer);
+  if (f.overnight) return 'Overnight layover';
+  if (f.long) return 'Long layover';
+  return null;
+}
+
+// The "Best value first" score (review #12, Dec 27 2026): the trip
+// price, raised 1% per hour of total flying time, 10% for any long
+// layover and 15% for any overnight layover. Before this, best value
+// was price alone, so a $20-cheaper trip with a 14-hour overnight
+// layover ranked above a short nonstop. "Cheapest first" is still
+// price alone. A leg with no duration adds no duration penalty —
+// unknown time is never made up.
+export function bestValueScore(price: number, legs: DuffelFareOffer[]): number {
+  let hours = 0;
+  let long = false;
+  let overnight = false;
+  for (const leg of legs) {
+    if (Number.isFinite(leg.durationMinutes ?? NaN)) hours += (leg.durationMinutes as number) / 60;
+    const f = layoverFlags(leg);
+    long = long || f.long;
+    overnight = overnight || f.overnight;
+  }
+  const factor = 1 + 0.01 * hours + (long ? 0.1 : 0) + (overnight ? 0.15 : 0);
+  return price * factor;
+}
+
 // Per-traveler price from the party total Duffel quotes: rounded to
 // the nearest dollar, never a fraction. A party of 1 (or a bad count)
 // is the total itself.

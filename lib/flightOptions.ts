@@ -13,12 +13,13 @@
 // The lists arrive already filtered + sorted by the caller's sort
 // (visibleLive); the merge re-sorts the combined list by the same
 // sort so a Duffel pair, an Ignav trip and a LetsFG trip order
-// against each other: cheapest/best = trip total ascending, shortest
+// against each other: cheapest = trip total ascending, best = trip
+// total weighed by flying time and long layovers (bestValueScore), shortest
 // = total duration, earliest = outbound departure. A missing duration
 // or departure sorts last, price breaking the tie — nothing is
 // dropped for lacking a time.
 import type { DuffelFareOffer } from './duffel';
-import { canonicalAirlineName, perTravelerPrice, timeBucketFor } from './duffel';
+import { bestValueScore, canonicalAirlineName, perTravelerPrice, timeBucketFor } from './duffel';
 import type { IgnavItinerary } from './ignav';
 import { ignavItineraryStops } from './ignav';
 import type { HackerFareComparison } from './hackerFares';
@@ -77,6 +78,23 @@ export type FlightOption =
 // last on duration, never guessed.
 export function ignavItineraryDuration(it: IgnavItinerary): number {
   return it.legs.reduce((sum, l) => sum + (l.durationMinutes ?? Infinity), 0);
+}
+
+// Every flight leg a card holds, for the best-value score: a Duffel
+// pair's two legs, a one-way's one, a trip's legs, a hacker combo's
+// two one-way trips.
+export function flightOptionLegs(o: FlightOption): DuffelFareOffer[] {
+  switch (o.kind) {
+    case 'duffel-pair':
+      return [o.out, o.back];
+    case 'duffel-oneway':
+      return [o.offer];
+    case 'ignav':
+    case 'letsfg':
+      return o.itinerary.legs;
+    case 'hacker':
+      return [...o.comparison.out.legs, ...o.comparison.back.legs];
+  }
 }
 
 // A card's stop count for the "Fewest stops" sort — the same rule the
@@ -252,8 +270,14 @@ export function mergeFlightOptions(args: {
   if (args.sort === 'duration') return options.sort(byRankThen(byDuration));
   if (args.sort === 'departure') return options.sort(byRankThen(byDeparture));
   if (args.sort === 'stops') return options.sort(byRankThen((a, b) => flightOptionStops(a) - flightOptionStops(b) || byTotal(a, b)));
-  // 'cheapest' and 'best' both order live fares by trip total — the
-  // planner's best-value order applies to estimate rows, not fares.
+  // Best value (review #12, Dec 27 2026): the trip total weighed by
+  // flying time and any long or overnight layover (bestValueScore),
+  // so a slightly cheaper trip with a 14-hour overnight stop no
+  // longer ranks first. Cheapest is the trip total alone.
+  if (args.sort === 'best') {
+    const score = new Map(options.map((o) => [o, bestValueScore(o.total, flightOptionLegs(o))]));
+    return options.sort(byRankThen((a, b) => score.get(a)! - score.get(b)! || byTotal(a, b) || byDuration(a, b)));
+  }
   return options.sort(byRankThen((a, b) => byTotal(a, b) || byDuration(a, b) || byDeparture(a, b)));
 }
 
