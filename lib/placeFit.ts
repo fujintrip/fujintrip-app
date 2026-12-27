@@ -50,6 +50,25 @@ const core = (x: string) => normPlace(x).replace(/\b(restaurant|cafe|bar|grill|m
 /** Something to do around food that is not one restaurant. */
 const OUTING = /\b(tours?|class(es)?|workshop|cooking|markets?|souqs?|souks?|bazaar|picnic|food hall|vineyards?|winery|wineries)\b/i;
 
+// Meal slots take places that serve a meal (review #23, Dec 27 2026: a
+// Day 4 lunch was a liqueur bar). A drinks-only venue or a sight is not
+// lunch or dinner unless the card also names a place to eat (a museum
+// cafe, a tapas bar, a food market). "Lunch at …" alone doesn't count,
+// since the model writes that on any card in a meal slot.
+// "café" sits outside the \b group: é is not a word character, so a
+// trailing \b never matches after it.
+const EATS = /\bcaf[eé]s?(?![a-z])|\b(restaurants?|bistros?|brasserie|trattoria|osteria|taverna|tasca|tapas|petiscos|pizzeria|pizza|sushi|ramen|izakaya|noodles?|grill|steakhouse|kitchen|eatery|diner|bakery|deli|canteen|cantina|buffet|seafood|burgers?|food|market|dishes?|menu|tavern|gastropub|bar and grill|bar & grill)\b/i;
+const DRINKS_ONLY = /\b(liqueurs?|ginjinha|cocktails?|speakeasy|pub crawl|night ?club|clubbing|brewery|distillery|wine tasting|rooftop bar|bars?)\b/i;
+const SIGHT = /\b(museums?|galler(y|ies)|cathedral|church|basilica|chapel|monastery|convent|palace|castle|fortress|tower|viewpoint|miradouro|monument|gardens?|park|beach|bridge|temple|shrine|ruins)\b/i;
+
+/** True when a meal-slot card is not somewhere to eat. */
+export function notAMeal(label: string, place?: string | null, detail?: string | null): boolean {
+  const named = `${label} ${place ?? ''}`;
+  const all = `${named} ${detail ?? ''}`;
+  if (EATS.test(all)) return false;
+  return DRINKS_ONLY.test(all) || SIGHT.test(named);
+}
+
 /** The restaurant this card or line is about, or null when it names none. */
 export function restaurantName(label: string, place: string | null | undefined, city = ''): string | null {
   const p = (place ?? '').split(/,| - | – /)[0].trim();

@@ -6,7 +6,7 @@
 import type { OfferedOption } from './plannerAgent';
 import { normPlace } from './normPlace';
 import { samePlace } from './offerGuard';
-import { foodTitle, stopOf } from './placeFit';
+import { foodTitle, notAMeal, stopOf } from './placeFit';
 import { isDayFree, type ChosenItem, type DaySlot, type TripActivity, type TripDay, type TripPlan } from './tripPlan';
 
 export const DAY_SLOTS: DaySlot[] = ['morning', 'lunch', 'afternoon', 'dinner', 'evening'];
@@ -132,7 +132,7 @@ export function fitDayOptions(trip: TripPlan, raw: DayOptions, before: DayOption
       // The draft has this very place in another stop, and not here: it isn't in this city.
       const inDraft = trip.days.filter((x) => x.activities.some((a) => a.place && o.place && key(a.place) === key(o.place)));
       const away = inDraft.length > 0 && o.lat == null && inDraft.every((x) => !samePlace(x.city, d.city));
-      if (!label || away || (!meal && isFiller(trip, o.label, d.city)) || (at && !samePlace(at, d.city)) || list.filter((x) => x.slot === o.slot).length >= PER_SLOT) continue;
+      if (!label || away || (!meal && isFiller(trip, o.label, d.city)) || (meal && notAMeal(o.label, o.place, o.detail)) || (at && !samePlace(at, d.city)) || list.filter((x) => x.slot === o.slot).length >= PER_SLOT) continue;
       const fit: DayOption = { ...o, label: label.slice(0, 80), city: d.city, day: d.day, kind: meal ? 'restaurant' : o.kind && o.kind !== 'restaurant' ? o.kind : 'activity' };
       if (seen.some((x) => sameOption(x, fit))) continue;
       seen.push(fit);
