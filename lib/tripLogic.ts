@@ -457,8 +457,19 @@ function fmtUsd(n: number) {
   return `$${Math.round(n).toLocaleString('en-US')}`;
 }
 
-/** Bookable now (live, with a link) vs estimated vs excluded (required but unpriced). */
-export function totalSplit(trip: TripPlan, picked: ChosenItem[], opts: { returnToStart?: boolean } = {}): { bookableUsd: number; estimateUsd: number; excluded: string[]; totalUsd: number } {
+/** Steps every plan needs: a pick here with no price is left out of the total and named. */
+const REQUIRED_STEPS = new Set(['arrival', 'flights', 'stay', 'ground']);
+const STEP_NOUN: Record<string, string> = { arrival: 'airport transfer', flights: 'flights', stay: 'stay', ground: 'getting between cities' };
+
+/**
+ * Bookable now (live, with a link) vs estimated vs excluded (required but
+ * unpriced). Built from the picks themselves (review, Dec 27 2026: the card
+ * said "Every required part is priced" next to "1 not priced" and
+ * "Excluded: nothing" when the airport transfer had no price): a required
+ * pick with no price is excluded and named, the same as an unpriced leg.
+ * Activities and meals with no price are counted apart (paid on the spot).
+ */
+export function totalSplit(trip: TripPlan, picked: ChosenItem[], opts: { returnToStart?: boolean } = {}): { bookableUsd: number; estimateUsd: number; excluded: string[]; unpricedOptional: number; totalUsd: number } {
   const chosen = effectiveChosen(trip, picked).chosen;
   let bookableUsd = 0;
   let estimateUsd = 0;
@@ -468,7 +479,15 @@ export function totalSplit(trip: TripPlan, picked: ChosenItem[], opts: { returnT
     else estimateUsd += c.usd;
   }
   const excluded = validatePlan(trip, picked, opts).issues.filter((i) => i.code === 'unpriced-leg').map((i) => i.message);
-  return { bookableUsd, estimateUsd, excluded, totalUsd: bookableUsd + estimateUsd };
+  // Picks already named as an unpriced leg above are not named twice.
+  const onLegs = new Set(tripLegs(trip, opts).map((l) => legPick(l, chosen, trip)).filter((c): c is ChosenItem => c !== null));
+  let unpricedOptional = 0;
+  for (const c of chosen) {
+    if (c.own || c.usd !== null || onLegs.has(c)) continue;
+    if (REQUIRED_STEPS.has(c.step)) excluded.push(`“${c.label}” (${STEP_NOUN[c.step] ?? c.step}) has no price yet.`);
+    else unpricedOptional++;
+  }
+  return { bookableUsd, estimateUsd, excluded, unpricedOptional, totalUsd: bookableUsd + estimateUsd };
 }
 
 /**
@@ -483,6 +502,9 @@ export function planStatusLine(trip: TripPlan, chosen: ChosenItem[]): { status: 
   const left = split.excluded.length ? ` ${split.excluded.length} required part${split.excluded.length === 1 ? ' is' : 's are'} not priced yet and not in the total.` : '';
   if (check.status === 'draft') {
     return { status: 'draft', split, text: `${check.draftReason ?? 'Draft'}.${split.totalUsd > 0 ? ` So far ${fmtUsd(split.totalUsd)}${money ? ` (${money})` : ''}.` : ''}${left}` };
+  }
+  if (split.excluded.length) {
+    return { status: 'ready', split, text: `${split.excluded.length} required part${split.excluded.length === 1 ? ' is' : 's are'} not priced yet and not in the total.${split.totalUsd > 0 ? ` So far ${fmtUsd(split.totalUsd)}${money ? ` (${money})` : ''}.` : ''}` };
   }
   return { status: 'ready', split, text: `Every required part is priced: ${fmtUsd(split.totalUsd)}${money ? ` (${money})` : ''}.` };
 }

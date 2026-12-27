@@ -32,23 +32,34 @@ export function PlanCheck({ trip, chosen, extra = [] }: { trip: TripPlan; chosen
   const blocks = check.issues.filter((i) => i.severity === 'block' && i.code !== 'unpriced-leg');
   // The title is corrected where it is shown (accurateTitle), so its warning isn't repeated here.
   const warns = check.issues.filter((i) => i.severity === 'warn' && i.code !== 'title');
-  if (!check.draftReason && !warns.length) return null;
+  // Required picks with no price (an airport transfer, a stay): named here, never "every part is priced".
+  const unpriced = totalSplit(trip, chosen).excluded.filter((m) => !blocks.some((b) => b.message === m));
+  if (!check.draftReason && !warns.length && !unpriced.length) return null;
   return (
     <div className={s.planCheck} data-testid="plan-check" role="status">
       {check.draftReason ? (
         <p className={s.planCheckHead}>
           <AlertTriangle size={16} aria-hidden /> <b>{check.draftReason}</b>
         </p>
+      ) : unpriced.length ? (
+        <p className={s.planCheckHead}>
+          <AlertTriangle size={16} aria-hidden /> <b>{`${unpriced.length} required part${unpriced.length === 1 ? '' : 's'} not priced yet`}</b>
+        </p>
       ) : (
         <p className={s.planCheckHead}>
           <CheckCircle2 size={16} aria-hidden /> <b>Every required part is priced.</b>
         </p>
       )}
-      {(blocks.length > 0 || warns.length > 0) && (
+      {(blocks.length > 0 || warns.length > 0 || unpriced.length > 0) && (
         <ul>
           {[...blocks, ...warns].map((i, k) => (
             <li key={k} data-code={i.code}>
               {i.message}
+            </li>
+          ))}
+          {unpriced.map((m) => (
+            <li key={m} data-code="unpriced-pick">
+              {m}
             </li>
           ))}
         </ul>

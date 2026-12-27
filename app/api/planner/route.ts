@@ -32,7 +32,7 @@ import { chosenNote } from '../../../lib/plannerAgent';
 import { isTripId } from '../../../lib/tripLibrary';
 import { resolveAirportCode } from '../../../lib/airportCodes';
 import { chosenFrom, resolveOption } from '../../../lib/choices';
-import { settleFromDraft } from '../../../lib/planAssembly';
+import { settleFromDraft, settledWhy } from '../../../lib/planAssembly';
 import { fitDayOptions, openDays, thinDays, type DayOptions } from '../../../lib/dayPlan';
 import { datedNights, namedDates, namedNights, namedOrigin, originOf, sentenceGate, STEP_LINE, withoutOldTotals, type Nights } from '../../../lib/sayGuard';
 import { groundWay, railFor, withRail } from '../../../lib/railRoutes';
@@ -494,7 +494,8 @@ export async function POST(req: NextRequest) {
                     const open = step === 'stay' ? openStays(plan, chosenNow).length > 0 : !chosenNow.some((c) => c.step === step);
                     if (!open) continue; // the traveler decided this one
                     const r = resolveOption(option, found.flights, found.stays, found.activities);
-                    chosenNow = withChoice(chosenNow, withLeg(plan, chosenFrom(step, r, { why: 'it at Best value', terms: termsOf(r) })));
+                    // "At Best value" only for a pick with a price (review, Dec 27 2026: an unpriced taxi said it).
+                    chosenNow = withChoice(chosenNow, withLeg(plan, chosenFrom(step, r, { why: settledWhy(r.usd), terms: termsOf(r) })));
                   }
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Recorded. The page now shows the finished plan with a booking link on each line.' };
                 }

@@ -179,6 +179,8 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   // Groups Tripadvisor fold-out spend per plan before the trip is saved.
   const [sessionKey] = useState(() => `s-${uid()}`);
   const [input, setInput] = useState('');
+  // The home page's Plan button (/planner?q=…&go=1): sent once on arrival.
+  const [autoAsk, setAutoAsk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [affiliates, setAffiliates] = useState<AffiliateConfig>({});
@@ -282,12 +284,15 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   // Restore the last conversation and trip from this browser.
   useEffect(() => {
     setSaved(readSaved());
+    let hadChat = false;
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as Saved;
         if (saved.v === 1) {
-          setMessages((saved.messages ?? []).filter((m) => m.content || m.error || m.gate));
+          const chat = (saved.messages ?? []).filter((m) => m.content || m.error || m.gate);
+          hadChat = chat.length > 0;
+          setMessages(chat);
           // What an older version left here is brought to today's rules: the
           // plan's nights and cities are checked again, and picks that belong
           // to another trip don't come back.
@@ -332,10 +337,15 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     }
     // A category page's search ("Trains from Rome to Florence"): /?q=… fills
     // the box; nothing is sent until the traveler taps send (no AI spent).
+    // The home page's Plan button adds go=1: the traveler already tapped
+    // Plan, so it is sent once (review, Dec 27 2026). The address is
+    // cleaned first, so a refresh never sends it again, and a conversation
+    // already on this device is never added to without a tap.
     const q = (params.get('q') ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (q && !reuseId) {
       window.history.replaceState(null, '', '/planner');
       setInput(q);
+      if (params.get('go') === '1' && !hadChat) setAutoAsk(q);
     }
     // A trip that has ended and hasn't been reviewed yet.
     fetch('/api/trips')
@@ -683,6 +693,14 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
     },
     [input, busy, messages, trip, save, patchLast, flights, stays, activities, evidence, offer, tripAt, choices, history, planShown, dayOptions, board]
   );
+
+  // The home page's Plan button: its request goes out once, as if typed.
+  useEffect(() => {
+    if (!autoAsk || busy || !loaded.current) return;
+    const text = autoAsk;
+    setAutoAsk(null);
+    void send(text);
+  }, [autoAsk, busy, send]);
 
   const stop = () => {
     stopped.current = true;
