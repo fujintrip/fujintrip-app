@@ -274,6 +274,11 @@ function wayBack(trip: TripPlan, chosen: ChosenItem[], days: PlanDay[], linkFor:
   });
   const fly = chosen.find((c) => c.step === 'flights' && !c.leg);
   const home = trip.origin?.replace(/\s*\(.*?\)\s*$/, '');
+  // One ticket, one link (review #11, Dec 27 2026): a round-trip or
+  // open-jaw fare books both ways on the same page as day 1. Only a
+  // one-way fare leaves the way home to a separate search.
+  const oneWay = Boolean(fly) && /\bone[- ]way\b/i.test(`${fly!.label} ${(fly!.facts ?? []).join(' ')}`);
+  const homeLink = (city: string | null): BookItem | null => (!fly || fly.own ? null : linkFor({ step: 'flights', label: fly.label, place: null, city, bookUrl: oneWay ? null : fly.bookUrl }));
   if (endsAtStart(trip)) {
     // The last city has no airport (Makkah): back by ground to the first city, home from there.
     const g = chosen.find((c) => c.step === 'ground' && !c.own) ?? chosen.find((c) => c.step === 'ground');
@@ -284,14 +289,14 @@ function wayBack(trip: TripPlan, chosen: ChosenItem[], days: PlanDay[], linkFor:
       const paid = g.way === 'round_trip' && g.usd !== null;
       end.lines.push(g.own ? bare('ground|back', 'ground', 'Travel', title, 'You arrange this yourself. Not in your total') : bare('ground|back', 'ground', 'Travel', title, paid ? `Included in your round-trip price (${g.label})` : g.way === 'one_way' ? 'Not in your total yet: your ground price is one way' : g.usd === null ? 'Not priced yet' : `With your choice: ${g.label}. Check that the price covers the way back`, linkFor({ step: 'ground', label: train ? title : g.label, place: null, city: train ? last.city : g.city })));
     }
-    if (fly) end.lines.push(bare('flights|back', 'flights', 'Fly', home ? `Fly home to ${home}` : `Fly home from ${first.city}`, fly.own ? 'You arrange this yourself' : /\bone[- ]way\b/i.test(`${fly.label} ${(fly.facts ?? []).join(' ')}`) ? 'Not in your total yet: your fare is one way' : `From ${first.city}. Part of your flights choice. Check the return time when you book`, fly.own ? null : linkFor(fly)));
+    if (fly) end.lines.push(bare('flights|back', 'flights', 'Fly', home ? `Fly home to ${home}` : `Fly home from ${first.city}`, fly.own ? 'You arrange this yourself' : oneWay ? 'Not in your total yet: your fare is one way. Book the flight home separately' : `From ${first.city}. Part of your flights choice. Check the return time when you book`, homeLink(fly.city)));
     if (end.lines.length && end.lines.every((l) => l.derived || l.step in ORDER)) end.title = fly ? 'Head home' : end.title;
     return;
   }
   // Open-jaw (Dec 25 2026): home from the last city, never a ride back to
   // the first. The flight home is part of the ticket priced on day 1, so
   // this line carries no price of its own.
-  if (fly) end.lines.push(bare('flights|back', 'flights', 'Fly', home ? `Fly home to ${home} from ${last.city}` : `Fly home from ${last.city}`, fly.own ? 'You arrange this yourself' : /\bone[- ]way\b/i.test(`${fly.label} ${(fly.facts ?? []).join(' ')}`) ? 'Not in your total yet: your fare is one way' : fly.usd !== null ? 'Priced once, in your day 1 flights' : 'Part of your flights, not priced yet', fly.own ? null : linkFor({ step: 'flights', label: fly.label, place: null, city: last.city })));
+  if (fly) end.lines.push(bare('flights|back', 'flights', 'Fly', home ? `Fly home to ${home} from ${last.city}` : `Fly home from ${last.city}`, fly.own ? 'You arrange this yourself' : oneWay ? 'Not in your total yet: your fare is one way. Book the flight home separately' : fly.usd !== null ? 'Priced once, in your day 1 flights' : 'Part of your flights, not priced yet', homeLink(last.city)));
   if (end.lines.length && end.lines.every((l) => l.derived || l.step in ORDER)) end.title = fly ? 'Head home' : end.title;
 }
 

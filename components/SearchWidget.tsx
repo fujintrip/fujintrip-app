@@ -851,7 +851,7 @@ export default function SearchWidget({
                   // origin — planner planning estimates, labeled as
                   // such, never live fares.
                   pinned={[
-                    { name: 'Everywhere', value: 'Everywhere', kind: 'city', country: 'Cheapest trips first · planning estimates' },
+                    { name: 'Everywhere', value: 'Everywhere', kind: 'anywhere', country: 'Cheapest trips first · planning estimates' },
                   ]}
                 />
               </Field>
