@@ -61,6 +61,8 @@ type Msg = {
   status?: string;
   /** Seconds since the reply started, shown next to the stage (honest progress). */
   elapsed?: number;
+  /** When this reply was sent (client clock): the stage timer ticks from it every second. */
+  since?: number;
   /** How long the first plan took to appear, from the server's own clock. */
   firstPlanS?: number;
   error?: string;
@@ -136,6 +138,27 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const REFINERS = ['Make it cheaper', 'More relaxed', 'Add a day'];
 
 // Minimal, safe rich text for chat replies: **bold**, bullets, paragraphs.
+/**
+ * Seconds since the reply started. It ticks every second on the client, so it
+ * never stands still while the model works between server updates (review
+ * #18, Dec 27 2026); the server's own count is a floor when it is ahead.
+ */
+function StageTime({ since, elapsed, firstPlanS }: { since?: number; elapsed?: number; firstPlanS?: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (since === undefined) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [since]);
+  const secs = Math.max(since === undefined ? 0 : Math.floor((now - since) / 1000), elapsed ?? 0);
+  if (secs <= 0) return null;
+  return (
+    <small className={s.stageTime} data-testid="stage-time">
+      {` ${secs}s${firstPlanS !== undefined ? ` · plan drafted in ${firstPlanS}s, now pricing` : ''}`}
+    </small>
+  );
+}
+
 function RichText({ text }: { text: string }) {
   const blocks = text.split(/\n{2,}/);
   const inline = (line: string, key: string): ReactNode[] =>
@@ -454,7 +477,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
       stopped.current = false;
       const apiHistory = [...base.filter((m) => m.content && !m.error), userMsg].map((m) => ({ role: m.role, content: m.content }));
       const aiId = uid();
-      setMessages([...base, userMsg, { id: aiId, role: 'assistant', content: '', status: 'Thinking…' }]);
+      setMessages([...base, userMsg, { id: aiId, role: 'assistant', content: '', status: 'Thinking…', since: Date.now() }]);
       // Before a plan exists, look for ready-made plans for the same place.
       // Saved plan first (owner, Dec 25 2026): when a saved public plan
       // answers this very request (same cities, same length, same budget),
@@ -1199,7 +1222,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                               <i />
                               <i />
                             </span>{` ${/(Checking|Finding|Lining)/.test(m.status) ? '' : m.status}`}
-                            {typeof m.elapsed === 'number' && m.elapsed > 0 && <small className={s.stageTime} data-testid="stage-time">{` ${m.elapsed}s${m.firstPlanS !== undefined ? ` · plan drafted in ${m.firstPlanS}s, now pricing` : ''}`}</small>}
+                            <StageTime since={m.since} elapsed={m.elapsed} firstPlanS={m.firstPlanS} />
                           </div>
                         )}
                         {m.note && (
