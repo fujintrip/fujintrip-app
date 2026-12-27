@@ -304,6 +304,11 @@ export function draftPick(trip: TripPlan, a: TripActivity, day: number, city: st
   return { step, label: a.title, kind: step === 'food' ? 'restaurant' : 'activity', city, place: a.place || null, day, slot: slotFor(a), usd, priceKind: usd === null ? 'none' : 'estimate', source: 'Fujin AI estimate', checkedAt: null, bookUrl: null, own: false, ...(a.lat !== null && a.lng !== null ? { lat: a.lat, lng: a.lng } : {}), ...(why ? { why } : {}) };
 }
 
+/** Why Fujin picked it, said honestly: "at Best value" only when the pick has a price. */
+export function settledWhy(usd: number | null | undefined, from = ''): string {
+  return typeof usd === 'number' ? `it${from}${from ? ',' : ''} at Best value` : `it${from}; it has no price yet`;
+}
+
 /**
  * "Just build it": picks for every step the traveler left open, from the
  * draft plan itself. Prices are the plan's own Best value estimates split
@@ -314,8 +319,8 @@ export function settleFromDraft(trip: TripPlan, chosen: ChosenItem[]): ChosenIte
   const out = [...chosen];
   const has = (step: string) => out.some((c) => c.step === step);
   const best = trip.tiers.find((t) => t.name === 'Best value');
-  const base = { source: 'Fujin AI estimate', checkedAt: null, bookUrl: null, own: false, why: 'it from the draft, at Best value' };
-  const priced = (usd: number | null | undefined) => (typeof usd === 'number' ? { usd: Math.round(usd), priceKind: 'estimate' as const } : { usd: null, priceKind: 'none' as const });
+  const base = { source: 'Fujin AI estimate', checkedAt: null, bookUrl: null, own: false, why: settledWhy(0, ' from the draft') };
+  const priced = (usd: number | null | undefined) => (typeof usd === 'number' ? { usd: Math.round(usd), priceKind: 'estimate' as const } : { usd: null, priceKind: 'none' as const, why: settledWhy(null, ' from the draft') });
   const first = trip.stops[0]?.city ?? trip.days[0]?.city ?? '';
   if (!has('arrival') && first) out.push({ step: 'arrival', label: `Private transfer in ${first}`, kind: 'transfer', city: first, place: null, ...base, ...priced(null) });
   if (!has('flights') && first) out.push({ step: 'flights', label: ticketLabel(trip), kind: 'flight', city: first, place: null, ...base, ...priced(best?.flightsUsd) });
@@ -334,11 +339,11 @@ export function settleFromDraft(trip: TripPlan, chosen: ChosenItem[]): ChosenIte
     if (!d) continue;
     const add = (c: ChosenItem) => !seen.has(c.label.toLowerCase()) && (seen.add(c.label.toLowerCase()), out.push(c), true);
     let ate = false;
-    for (const a of d.activities) if (bookable(a) && draftOption(trip, a, n, d.city)) ate = (add(draftPick(trip, a, n, d.city, base.why)) && isFood(a)) || ate;
+    for (const a of d.activities) if (bookable(a) && draftOption(trip, a, n, d.city)) ate = (add(draftPick(trip, a, n, d.city, settledWhy(a.estCostUsd, ' from the draft'))) && isFood(a)) || ate;
     if (ate) continue;
     const board = dayBoard(trip, n, {}, out);
     const r = [...board.dinner, ...board.lunch].find((o) => !o.estUsd);
-    if (r) add({ step: 'food', label: r.label, kind: 'restaurant', city: d.city, place: r.place ?? null, day: n, slot: r.slot, ...(r.facts?.length ? { facts: r.facts } : {}), ...base, why: 'it from the plan\u2019s food list', ...priced(null) });
+    if (r) add({ step: 'food', label: r.label, kind: 'restaurant', city: d.city, place: r.place ?? null, day: n, slot: r.slot, ...(r.facts?.length ? { facts: r.facts } : {}), ...base, ...priced(null), why: 'it from the plan\u2019s food list' });
   }
   if (!trip.days.length) for (const step of ['activities', 'food']) if (!has(step)) out.push({ step, label: 'Skipped', usd: null, priceKind: 'none', source: null, checkedAt: null, bookUrl: null, city: null, place: null, own: true });
   // One line per leg between cities, each unpriced until a real price is

@@ -139,7 +139,8 @@ export function TripView({
   const between = tripLegs(trip).filter((l) => l.kind === 'between');
   const counted = effectiveChosen(trip, chosen).chosen;
   const covers = coverage(counted, coveredNights(trip, counted), { priced: between.filter((l) => legPick(l, counted, trip)?.usd != null).length, of: between.length });
-  const excludedLegs = totalSplit(trip, chosen).excluded.length;
+  const split = totalSplit(trip, chosen);
+  const excludedLegs = split.excluded.length;
   const perDay = perDayLine(trip, chosen);
   const links = [...lines, ...plan.extras].flatMap((l) => (l.link ? [l.link] : []));
   // Ratings are looked up only for a day whose guide the traveler opens
@@ -254,7 +255,7 @@ export function TripView({
             </small>
           </div>
           <small>
-            {[sum.liveUsd > 0 && `${formatUsd(sum.liveUsd)} live`, sum.estimateUsd > 0 && `${formatUsd(sum.estimateUsd)} estimated`, sum.unpriced > 0 && `${sum.unpriced} not priced`].filter(Boolean).join(' · ')}
+            {[sum.liveUsd > 0 && `${formatUsd(sum.liveUsd)} live`, sum.estimateUsd > 0 && `${formatUsd(sum.estimateUsd)} estimated`, excludedLegs > 0 && `${excludedLegs} not priced`, split.unpricedOptional > 0 && `${split.unpricedOptional} with no price (pay there)`].filter(Boolean).join(' · ')}
             <br />
             {overBudget(trip, chosen) ?? (excludedLegs ? `Not in this total: ${excludedLegs} required part${excludedLegs === 1 ? '' : 's'} not priced yet (see below).` : plan.extras.length ? 'Extras are not included.' : 'Nothing hidden: this is the sum of the lines below.')}
           </small>

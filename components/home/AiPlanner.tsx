@@ -1,8 +1,8 @@
 'use client';
 // Home section 2 (owner order, Dec 26 2026): the Fujin AI entry. A prompt
 // box, example asks that fill it (nothing is sent, no AI spent until the
-// traveller taps Plan), and the Plan button, which opens the planner with
-// the request. No mascot here: owner art lives in the bottom guide bands.
+// traveller taps Plan), and the Plan button, which opens the planner and
+// sends the request once (go=1). No mascot here: owner art lives in the bottom guide bands.
 import { useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import s from './HomeSections.module.css';
@@ -44,6 +44,8 @@ export default function AiPlanner() {
           placeholder="Describe your trip: “10 days in Japan in April, two adults, mid budget”"
           aria-label="Describe your trip to Fujin AI"
         />
+        {/* Tapping Plan is the send: the planner sends it once (go=1). The examples only fill the box. */}
+        <input type="hidden" name="go" value="1" />
         <button type="submit" className={s.plan}>
           <Sparkles size={16} strokeWidth={1.75} aria-hidden /> Plan
         </button>
