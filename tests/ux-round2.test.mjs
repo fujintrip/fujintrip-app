@@ -41,9 +41,9 @@ test('round 2 P0-1: the hero is a photo, one headline, one line, AI as a quiet t
   assert.ok(fujinAppSrc.includes('<h1>Travel globally.<br />Act locally.</h1>'), 'the headline is the brand line');
   assert.ok(!fujinAppSrc.includes('backgroundImage: `url('), 'no hero background image — the photo is an <img>');
   assert.ok(fujinAppSrc.includes('Named for Fujin, Japan’s wind god — ride the wind, pay less.'), 'the eyebrow names the wind god');
-  assert.ok(fujinAppSrc.includes('One trip, one price, one plan — flights, stay, car and activities included. All-in, no hidden fees.'), 'one line, one price, one plan');
-  assert.ok(fujinAppSrc.includes('Not sure yet? <a href="/chat">Ask Fujin AI →</a>'), 'AI is a quiet text link, not a button');
-  assert.ok(fujinAppSrc.includes('All-in prices · No hidden fees · Compare prices from different sources'), 'the trust line lives inside the hero');
+  assert.ok(fujinAppSrc.includes('Plan everything in one place: flights, stay, car and activities. Compare live prices and book with trusted partners.'), 'one plan, honest about where you book (review, Dec 27 2026)');
+  assert.ok(fujinAppSrc.includes('Not sure yet? <a href="/planner">Ask Fujin AI →</a>'), 'AI is a quiet text link, not a button');
+  assert.ok(fujinAppSrc.includes('Live prices where we have them · Estimates labelled as estimates · Compare prices from different sources'), 'the trust line lives inside the hero');
   assert.ok(!fujinAppSrc.includes('trustStrip('), 'no standalone trust strip remains');
 });
 

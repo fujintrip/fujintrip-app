@@ -140,7 +140,7 @@ test('/search: photo hero + search widget with 7 tabs, destinations, hero trust 
   assert.ok(html.includes('hero-scrim'), 'the hero carries the scrim');
   assert.ok(!html.includes('background-image:url('), 'no hero background image — the photo is an <img>');
   assert.ok(html.includes('Named for Fujin'), 'the hero eyebrow renders');
-  assert.ok(html.includes('One trip, one price, one plan'), 'the hero sub renders');
+  assert.ok(html.includes('Plan everything in one place'), 'the hero sub renders');
   // The search widget: 7 category tabs switch the SEARCH FORM.
   assert.equal((html.match(/role="tab"/g) || []).length, 7, '7 widget tabs');
   for (const label of ['Stays', 'Flights', 'Car rental', 'Attractions', 'Cruises', 'Buses', 'Taxis']) {
@@ -165,7 +165,7 @@ test('/search: photo hero + search widget with 7 tabs, destinations, hero trust 
   // Trust line (UX direction round 2, Nov 21 2026 — P0-4): one
   // line inside the hero, not a standalone strip — three honest
   // claims, no invented numbers.
-  assert.ok(html.includes('All-in prices · No hidden fees · Compare prices from different sources'), 'the hero trust line renders');
+  assert.ok(html.includes('Live prices where we have them · Estimates labelled as estimates · Compare prices from different sources'), 'the hero trust line renders');
   assert.ok(!html.includes('trust-strip'), 'no standalone trust strip');
   // Browse sections below the hero — six bands (P1-1): the category
   // tiles and the weekend band are cut; the hidden gems live inside
@@ -212,9 +212,9 @@ test('/search hero is a photo: the photo, headline + sub + widget render (Wind &
   assert.ok(html.includes('Travel globally.'), 'hero headline renders');
   assert.ok(html.includes('Act locally.'), 'hero headline second line renders');
   assert.ok(html.includes('Where to?'), 'the search field asks Where to?');
-  assert.ok(html.includes('One trip, one price, one plan'), 'hero sub renders');
+  assert.ok(html.includes('Plan everything in one place'), 'hero sub renders');
   assert.ok(html.includes('Not sure yet?'), 'the quiet AI text link renders');
-  assert.ok(html.includes('All-in prices · No hidden fees'), 'the hero trust line renders');
+  assert.ok(html.includes('Live prices where we have them · Estimates labelled'), 'the hero trust line renders');
   assert.ok(!html.includes('hero-rotator'), 'no rotator in the hero');
   assert.ok(!html.includes('hero-slide'), 'no rotator slides');
   assert.ok(!html.includes('hero-dots'), 'no dot indicators');
@@ -248,7 +248,7 @@ test('search widget is server-rendered: the homepage SSR text carries the widget
   assert.ok(html.includes('aria-label="Search flights"'), 'the search button renders server-side with its label');
   assert.ok(html.includes('Round-trip'), 'the trip-type control renders server-side');
   // And the widget comes before the hero trust line, not after it.
-  assert.ok(html.indexOf('sw-bar') < html.indexOf('All-in prices · No hidden fees'), 'the widget precedes the hero trust line');
+  assert.ok(html.indexOf('sw-bar') < html.indexOf('Live prices where we have them · Estimates labelled'), 'the widget precedes the hero trust line');
 });
 
 test('footer pages: /about, /faq and /contact are real pages, and the footer links to them (defect, Nov 15 2026)', async () => {
@@ -1862,7 +1862,7 @@ test('/search restructure: six bands in order — hero, trip of the week, ready-
   // band and the homepage My Trips section are all gone.
   const order = [
     'Where to?',
-    'All-in prices · No hidden fees',
+    'Live prices where we have them · Estimates labelled',
     'Trip of the week',
     'Ready-made packages',
     'Popular destinations',

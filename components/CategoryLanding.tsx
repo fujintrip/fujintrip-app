@@ -279,9 +279,9 @@ export default function CategoryLanding({ tab, shelves = [] }: { tab: HomeTabId;
             onSubmit={handleSubmit}
           />
           <p className="hero-ai-link">
-            Not sure yet? <a href="/chat">Ask Fujin AI →</a>
+            Not sure yet? <a href="/planner">Ask Fujin AI →</a>
           </p>
-          <p className="hero-trust">All-in prices · No hidden fees · Compare prices from different sources</p>
+          <p className="hero-trust">Live prices where we have them · Estimates labelled as estimates · Compare prices from different sources</p>
         </div>
       </section>
       <main className="wrap">

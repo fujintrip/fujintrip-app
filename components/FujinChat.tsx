@@ -1102,7 +1102,7 @@ export function Chat({ onParsed, onSaveTrip, onWatchPrices, bookedDestinations, 
               </button>
             )}
           </form>
-          <p className="chat-hint">One trip, one plan — flights, stay, car and activities. All-in, no hidden fees.</p>
+          <p className="chat-hint">One trip, one plan: flights, stay, car and activities. Compare live prices and book with trusted partners.</p>
         </section>
 
         {/* Canvas — the trip lives here, not under the chat. */}

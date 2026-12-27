@@ -69,7 +69,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     heroAlt: 'New York skyline from Liberty Island',
     metaTitle: 'Fujin — Flights: compare live fares from many sellers',
     metaDescription:
-      'Compare live flight fares from Ignav and LetsFG side by side, then book on the seller’s site. All-in prices, no hidden fees — Fujin, ride the wind, pay less.',
+      'Compare live flight fares from Ignav and LetsFG side by side, then book on the seller’s site. Live fares labelled with their source — Fujin, ride the wind, pay less.',
     introTitle: 'Live fares, side by side',
     intro:
       'Fujin works like Google Flights: we show fares from different sellers in one list, each labelled with its source and when it was checked. You pick a fare and book on the seller’s own site — Fujin never takes your payment.',
@@ -81,7 +81,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       { title: 'Book on the seller’s site', text: 'Pick a fare and finish booking where the seller sells it. Fujin takes an affiliate percentage — you pay the seller’s fare.' },
     ],
     trust: [
-      { title: 'All-in prices, no hidden fees', text: 'The fare you see is the fare — taxes included, no margin added on top.' },
+      { title: 'Honest prices', text: 'Live fares are labelled live, with their source. You book on the seller’s site, which shows the final price with taxes and fees.' },
       { title: 'Fares from many sellers', text: 'Ignav and LetsFG live, plus a cached competitor fare — never mixed, never averaged.' },
       { title: 'One plan, three ways', text: 'Ask Fujin AI and the flight becomes one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
@@ -98,7 +98,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     heroAlt: 'Santorini — white villages above the caldera',
     metaTitle: 'Fujin — Stays: hotels with honest planning estimates',
     metaDescription:
-      'Hotels and stays for every trip, with Best value planning estimates per traveler while live hotel prices connect. All-in prices, no hidden fees — Fujin.',
+      'Hotels and stays for every trip, with Best value planning estimates per traveler while live hotel prices connect. Live prices where we have them, estimates labelled as estimates — Fujin.',
     introTitle: 'Plan the stay, honestly',
     intro:
       'Live hotel prices aren’t shown here yet — the stay for each trip shows the planner’s Best value estimate, labelled a planning estimate, never a live quote. Hotelbeds sandbox data, where shown, is labelled test data.',
@@ -110,7 +110,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       { title: 'Plan it with AI', text: 'Ask Fujin AI and the stay becomes part of one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
     trust: [
-      { title: 'All-in prices, no hidden fees', text: 'The estimate you see is the whole stay budget — no hidden margin, no surprise fees.' },
+      { title: 'Honest prices', text: 'Estimates are labelled estimates until a live price connects. You book on the partner’s site, which shows the final price.' },
       { title: 'Labelled, never dressed up', text: 'Planning estimates say so. Test data says so. A live price will say live.' },
       { title: 'One plan, three ways', text: 'Ask Fujin AI and the stay becomes one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
@@ -127,7 +127,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     heroAlt: 'St. George, Utah — red-rock desert road',
     metaTitle: 'Fujin — Car rental: plan with honest estimates',
     metaDescription:
-      'Car rental for every trip, with Best value planning estimates per traveler while live car prices connect. All-in prices, no hidden fees — Fujin.',
+      'Car rental for every trip, with Best value planning estimates per traveler while live car prices connect. Live prices where we have them, estimates labelled as estimates — Fujin.',
     introTitle: 'Plan the drive, honestly',
     intro:
       'Live car prices aren’t shown here yet — the car for each trip shows the planner’s Best value estimate, labelled a planning estimate, never a live quote.',
@@ -139,7 +139,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       { title: 'Plan it with AI', text: 'Ask Fujin AI and the car becomes part of one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
     trust: [
-      { title: 'All-in prices, no hidden fees', text: 'The estimate you see is the whole car budget — no hidden margin, no surprise fees.' },
+      { title: 'Honest prices', text: 'Estimates are labelled estimates until a live price connects. You book on the partner’s site, which shows the final price.' },
       { title: 'Labelled, never dressed up', text: 'Planning estimates say so. A live price will say live.' },
       { title: 'One plan, three ways', text: 'Ask Fujin AI and the drive becomes one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
@@ -168,7 +168,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       { title: 'Plan it with AI', text: 'Ask Fujin AI and the activities become part of one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
     trust: [
-      { title: 'All-in prices, no hidden fees', text: 'The estimate you see is the whole activities budget — no hidden margin, no surprise fees.' },
+      { title: 'Honest prices', text: 'Estimates are labelled estimates until a live price connects. You book on the partner’s site, which shows the final price.' },
       { title: 'Labelled, never dressed up', text: 'Planning estimates say so. Test data says so. A live price will say live.' },
       { title: 'One plan, three ways', text: 'Ask Fujin AI and the day’s activities become one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
@@ -185,7 +185,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     heroAlt: 'Caribbean — turquoise water and island hopping',
     metaTitle: 'Fujin — Cruises: plan with honest estimates',
     metaDescription:
-      'Ocean and river cruises for every trip, with full-trip planning estimates per traveler while live cruise prices connect. All-in prices, no hidden fees — Fujin.',
+      'Ocean and river cruises for every trip, with full-trip planning estimates per traveler while live cruise prices connect. Live prices where we have them, estimates labelled as estimates — Fujin.',
     introTitle: 'Plan the cruise, honestly',
     intro:
       'The planner does not break out a cruise leg yet, so the rows below are the full-trip planning estimates for each route — they are not cruise prices, and they say so. Live cruise prices aren’t shown here yet.',
@@ -197,7 +197,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       { title: 'Plan it with AI', text: 'Ask Fujin AI and the cruise becomes part of one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
     trust: [
-      { title: 'All-in prices, no hidden fees', text: 'The estimate you see is the whole trip budget — no hidden margin, no surprise fees.' },
+      { title: 'Honest prices', text: 'Estimates are labelled estimates until a live price connects. You book on the partner’s site, which shows the final price.' },
       { title: 'Labelled, never dressed up', text: 'Full-trip estimates say so. A live price will say live.' },
       { title: 'One plan, three ways', text: 'Ask Fujin AI and the sailing becomes one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
@@ -214,7 +214,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     heroAlt: 'Lisbon — Tram 28 climbing the old town',
     metaTitle: 'Fujin — Buses: plan with honest estimates',
     metaDescription:
-      'Bus travel between cities, with full-trip planning estimates per traveler while live bus prices connect. All-in prices, no hidden fees — Fujin.',
+      'Bus travel between cities, with full-trip planning estimates per traveler while live bus prices connect. Live prices where we have them, estimates labelled as estimates — Fujin.',
     introTitle: 'Plan the bus, honestly',
     intro:
       'The planner does not break out a bus leg yet, so the rows below are the full-trip planning estimates for each route — they are not bus prices, and they say so. Live bus prices aren’t shown here yet.',
@@ -226,7 +226,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       { title: 'Plan it with AI', text: 'Ask Fujin AI and the bus becomes part of one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
     trust: [
-      { title: 'All-in prices, no hidden fees', text: 'The estimate you see is the whole trip budget — no hidden margin, no surprise fees.' },
+      { title: 'Honest prices', text: 'Estimates are labelled estimates until a live price connects. You book on the partner’s site, which shows the final price.' },
       { title: 'Labelled, never dressed up', text: 'Full-trip estimates say so. A live price will say live.' },
       { title: 'One plan, three ways', text: 'Ask Fujin AI and the overland leg becomes one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
@@ -255,7 +255,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
       { title: 'Plan it with AI', text: 'Ask Fujin AI and the transfer becomes part of one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
     trust: [
-      { title: 'All-in prices, no hidden fees', text: 'The estimate you see is the whole trip budget — no hidden margin, no surprise fees.' },
+      { title: 'Honest prices', text: 'Estimates are labelled estimates until a live price connects. You book on the partner’s site, which shows the final price.' },
       { title: 'Labelled, never dressed up', text: 'Full-trip estimates say so. A live price will say live.' },
       { title: 'One plan, three ways', text: 'Ask Fujin AI and the transfer becomes one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
