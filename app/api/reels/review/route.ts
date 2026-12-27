@@ -13,7 +13,8 @@ import { MOD_CLOSED_MESSAGE, MOD_DENIED_MESSAGE, reelsModAuth } from '../../../.
  *
  * Auth (lib/reelsModAuth.ts): both GET and POST need REELS_MOD_TOKEN,
  * sent as x-reels-mod-token. With the token unset, a production build
- * (preview and live) refuses with 503; only local development stays
+ * (preview and live) refuses with 403 (DigitalOcean swaps a 503 body for
+ * its own outage page, Dec 27 2026); only local development stays
  * open, labelled auth: 'not_configured'. Every action is written onto
  * the post's moderationNote, so the queue keeps its own audit trail.
  */
@@ -21,7 +22,7 @@ const ACTIONS = ['approve_feed', 'approve_strip', 'reject'] as const;
 
 function gate(req: NextRequest): NextResponse | null {
   const auth = reelsModAuth(req.headers.get('x-reels-mod-token'), process.env.REELS_MOD_TOKEN, process.env.NODE_ENV);
-  if (auth === 'closed') return NextResponse.json({ message: MOD_CLOSED_MESSAGE, auth: 'not_configured' }, { status: 503 });
+  if (auth === 'closed') return NextResponse.json({ message: MOD_CLOSED_MESSAGE, auth: 'not_configured' }, { status: 403 });
   if (auth === 'denied') return NextResponse.json({ message: MOD_DENIED_MESSAGE, auth: 'token' }, { status: 401 });
   return null;
 }
