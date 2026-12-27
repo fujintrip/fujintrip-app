@@ -28,7 +28,12 @@
 :global([data-theme='dark']) .heroCredit a { color: #eef1f4; }
 
 .searchCard { background: var(--card); border-radius: 16px; box-shadow: 0 2px 4px rgba(12, 14, 28, 0.08), 0 12px 32px rgba(12, 14, 28, 0.22); overflow: hidden; }
-.tabs { display: flex; justify-content: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tabs { display: flex; justify-content: flex-start; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+/* Centered when the tabs fit, scrollable from the first tab when they
+   don't (review #24, Dec 27 2026): justify-content: center cut off the
+   first tab and hid the last ones on narrow screens. */
+.tab:first-child { margin-left: auto; }
+.tab:last-child { margin-right: auto; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab { transition: none; appearance: none; background: none; border: 0; border-bottom: 3px solid transparent; display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 84px; padding: 14px 14px 10px; font: 600 14px/1 var(--font-body), system-ui; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .tab[aria-selected='true'] { color: var(--accent-text); border-bottom-color: var(--brand); }
@@ -159,8 +164,10 @@
   .hero { padding: 24px 0 40px; }
   .heroCaption { max-width: 40%; font-size: 11px; }
   .heroCredit { max-width: 56%; font-size: 9.5px; }
-  .tabs { justify-content: flex-start; padding: 0 4px; }
-  .tab { min-width: 70px; padding: 12px 8px 8px; font-size: 13px; }
+  /* Phone: two rows of four, so every tab shows with no scrolling
+     (review #24, Dec 27 2026). */
+  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 0 4px; overflow-x: visible; }
+  .tab, .tab:first-child, .tab:last-child { min-width: 0; margin: 0; padding: 10px 4px 8px; font-size: 13px; }
   .panel { padding: 12px; }
   .panel :global(.sw-bar .sw-field) { flex: 1 1 100%; }
   .panel :global(.sw-bar button.primary.sw-search) { width: 100%; }

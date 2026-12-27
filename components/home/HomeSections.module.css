@@ -1,7 +1,10 @@
 /* Home sections (owner order, Dec 26 2026). White canvas, logo palette:
    Ink text, Cobalt buttons and links, Leaf accent, Cream for the AI box.
    Type: H2 28/34, H3 20/26, card title 16/22, body 15/24, meta 13/18. */
-.section { margin: 48px 0 0; }
+/* padding: 0 overrides the global section{padding:48px 0}, which doubled the
+   space between home sections (review #20, Dec 27 2026). */
+.section { margin: 48px 0 0; padding: 0; }
+.section:last-child { padding-bottom: 48px; }
 .head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
 .head h2 { margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
 .subHead { margin: 32px 0 16px; }
@@ -122,4 +125,4 @@
   .card, .book, .plan { transition: none; }
   .skelGrid span, .skelRow span { animation: none; }
 }
-.dealsInner > section { margin: 16px 0 0; }
+.dealsInner > section { margin: 16px 0 0; padding: 0; }
