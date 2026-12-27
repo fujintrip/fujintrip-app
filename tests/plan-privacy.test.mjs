@@ -83,3 +83,12 @@ test('planForViewer: owner sees all, others see masked or nothing', () => {
   const pub = planForViewer({ ...trip, visibility: 'public' }, null);
   assert.ok(!('origin' in pub.plan));
 });
+
+test('maskText keeps dotted opening hours and price ranges, still masks phones', () => {
+  assert.equal(maskText('Open 09.00 - 17.30 daily'), 'Open 09.00 - 17.30 daily');
+  assert.equal(maskText('Price 120.00 - 180.00 EUR'), 'Price 120.00 - 180.00 EUR');
+  assert.equal(maskText('Rooms 89,50–120,00 a night'), 'Rooms 89,50–120,00 a night');
+  for (const phone of ['555-0199 12', 'call 212.555.0199', '+351 21 123 4567', '(917) 555-0142']) {
+    assert.ok(maskText(phone).includes('[phone removed]'), phone);
+  }
+});

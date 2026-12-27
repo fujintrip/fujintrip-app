@@ -66,6 +66,9 @@ const SENSITIVE_KEY =
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 // Phone-like runs: digits with spaces, dots, dashes or brackets; masked when they hold 7+ digits
 const PHONE = /\+?\(?\d[\d\s().-]{5,}\d/g;
+// Not a phone: a range of decimal numbers, such as opening hours "09.00 - 17.30"
+// or a price "120.00 - 180.00". Every part needs two decimals, so "555-0199" is still a phone.
+const DECIMAL_RANGE = /^\d{1,6}[.,]\d{2}(\s*[-–]\s*\d{1,6}[.,]\d{2})+$/;
 // Booking refs / PNRs / passport-like tokens: 6-10 chars, upper letters + digits, at least one digit
 const REF_CODE = /\b(?=[A-Z0-9]{6,10}\b)(?=[A-Z0-9]*\d)[A-Z0-9]{6,10}\b/g;
 // Labelled codes: "booking ref ABC123", "confirmation #12345", "PNR: X1Y2Z3", "passport 123..."
@@ -106,7 +109,7 @@ export function maskText(input: string, extraNames: string[] = [], homePlaces: s
   s = s.replace(SLASH_DATE, '[date]');
   s = s.replace(WORD_DATE_A, '[date]');
   s = s.replace(WORD_DATE_B, '[date]');
-  s = s.replace(PHONE, (m) => (m.replace(/\D/g, '').length >= 7 ? '[phone removed]' : m));
+  s = s.replace(PHONE, (m) => (m.replace(/\D/g, '').length >= 7 && !DECIMAL_RANGE.test(m.trim()) ? '[phone removed]' : m));
   s = s.replace(STREET, '[address removed]');
   s = s.replace(UNIT, '[address removed]');
   s = s.replace(PERSONAL, (_m, my, rel) => `${my} ${rel}`);
