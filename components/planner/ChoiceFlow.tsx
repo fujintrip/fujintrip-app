@@ -110,6 +110,8 @@ export function useCardMedia(options: OfferedOption[]): { cards: Record<string, 
 }
 
 const PHOTO_WAIT_MS = 8000;
+/** Card kinds that are a named place, where the fallback shows the name's first letter behind the icon. */
+export const INITIAL_KINDS = new Set(['stay', 'activity', 'restaurant', 'place']);
 
 export function Photo({ photo, loading, kind, name, airline }: { photo: CardPhoto | null; loading: boolean; kind: string; name: string; airline?: string }) {
   // Never an empty box: a skeleton until the picture is really there, and
@@ -139,7 +141,7 @@ export function Photo({ photo, loading, kind, name, airline }: { photo: CardPhot
     return (
       <figure ref={box} className={`${s.cardMedia} ${state === 'waiting' ? s.skeleton : ''}`} data-photo={state}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={img} src={photo.url} alt={name} loading="lazy" referrerPolicy="no-referrer" style={state === 'waiting' ? { opacity: 0 } : undefined} onLoad={() => setState('shown')} onError={() => setState('failed')} />
+        <img ref={img} src={photo.url} alt="" loading="lazy" referrerPolicy="no-referrer" style={state === 'waiting' ? { opacity: 0 } : undefined} onLoad={() => setState('shown')} onError={() => setState('failed')} />
         <figcaption hidden={state === 'waiting'}>
           {photo.area ? `Area photo: ${photo.area} · ` : ''}
           {photo.creditUrl ? (
@@ -158,7 +160,10 @@ export function Photo({ photo, loading, kind, name, airline }: { photo: CardPhot
   if (loading) return <div className={`${s.cardMedia} ${s.skeleton}`} aria-hidden />;
   return (
     <div className={`${s.cardMedia} ${s.cardFallback}`} data-kind={kind} aria-hidden>
-      <span className={s.fallbackInitial}>{name.trim().charAt(0).toUpperCase()}</span>
+      {/* The faint letter is for named places only (review #8, Dec 27
+          2026): on a transfer, ground, cruise or flight card it read as
+          a stray glyph — those show the icon alone. */}
+      {INITIAL_KINDS.has(kind) && <span className={s.fallbackInitial}>{name.trim().charAt(0).toUpperCase()}</span>}
       <span className={s.fallbackIcon}>{airline ? <AirlineLogo name={airline} size={40} /> : <KindIcon kind={kind} size={26} />}</span>
     </div>
   );
