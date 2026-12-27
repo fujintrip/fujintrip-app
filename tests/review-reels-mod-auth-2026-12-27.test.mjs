@@ -33,3 +33,10 @@ test('the route gates GET and POST through reelsModAuth, and the page sends the 
   const page = readFileSync(new URL('../app/reels/review/page.tsx', import.meta.url), 'utf8');
   assert.ok(page.includes("fetch('/api/reels/review', { headers: token ? { 'x-reels-mod-token': token } : {} })"));
 });
+
+test('a closed queue answers 403 with JSON, not 503 (DigitalOcean replaces a 503 body with its outage page)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../app/api/reels/review/route.ts', import.meta.url), 'utf8');
+  assert.ok(src.includes("auth: 'not_configured' }, { status: 403 })"));
+  assert.ok(!/status: 503/.test(src));
+});

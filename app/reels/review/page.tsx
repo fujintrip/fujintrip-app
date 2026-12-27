@@ -33,7 +33,7 @@ export default function ReviewQueuePage() {
     setLoading(true);
     try {
       const r = await fetch('/api/reels/review', { headers: token ? { 'x-reels-mod-token': token } : {} });
-      const j = (await r.json()) as { queue?: QueueItem[]; auth?: string; message?: string };
+      const j = (await r.json().catch(() => ({}))) as { queue?: QueueItem[]; auth?: string; message?: string };
       setQueue(j.queue ?? []);
       if (typeof j.auth === 'string') setAuth(j.auth);
       if (!r.ok) setMsg(j.message ?? 'Couldn’t load the queue.');
@@ -58,7 +58,7 @@ export default function ReviewQueuePage() {
         headers: { 'Content-Type': 'application/json', ...(token ? { 'x-reels-mod-token': token } : {}) },
         body: JSON.stringify({ id, action }),
       });
-      const j = (await r.json()) as { message?: string };
+      const j = (await r.json().catch(() => ({}))) as { message?: string };
       if (!r.ok) {
         setMsg(j.message ?? 'That action failed.');
         return;
