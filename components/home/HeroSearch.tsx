@@ -11,19 +11,23 @@ import { useRouter } from 'next/navigation';
 import SearchWidget from '../SearchWidget';
 import { searchHomeHref } from '../../lib/landingNav';
 import { searchQueryToParams, type SearchQuery } from '../../lib/searchPlaces';
-import type { HomeTabId } from '../../lib/homeTabs';
+import { HOME_TABS, type HomeTabId } from '../../lib/homeTabs';
 import s from './Home.module.css';
 
 type HeroTab = { id: string; label: string; widget: HomeTabId | null; icon: LucideIcon; page?: { href: string; title: string; text: string; cta: string } };
 // Owner order, Dec 26 2026: Flights, Stays, Activities, Cars, Cruises,
 // Trains, Food, Packages. Trains and Food have no search engine of their
 // own here: the tab says so and opens their page, where the partner links are.
+// The search tabs take their names from HOME_TABS, the one tab set
+// /search uses too (review #14, Dec 27 2026), so the two pages can't
+// drift apart again.
+const searchLabel = (id: HomeTabId) => HOME_TABS.find((t) => t.id === id)!.label;
 export const HERO_TABS: HeroTab[] = [
-  { id: 'flights', label: 'Flights', widget: 'flights', icon: Plane },
-  { id: 'stays', label: 'Stays', widget: 'hotels', icon: BedDouble },
-  { id: 'activities', label: 'Activities', widget: 'tours', icon: Ticket },
-  { id: 'cars', label: 'Cars', widget: 'cars', icon: Car },
-  { id: 'cruises', label: 'Cruises', widget: 'cruises', icon: Ship },
+  { id: 'flights', label: searchLabel('flights'), widget: 'flights', icon: Plane },
+  { id: 'stays', label: searchLabel('hotels'), widget: 'hotels', icon: BedDouble },
+  { id: 'activities', label: searchLabel('tours'), widget: 'tours', icon: Ticket },
+  { id: 'cars', label: searchLabel('cars'), widget: 'cars', icon: Car },
+  { id: 'cruises', label: searchLabel('cruises'), widget: 'cruises', icon: Ship },
   {
     id: 'trains',
     label: 'Trains',

@@ -22,7 +22,9 @@ test('home: the header has one Travel menu with every booking section and a Plan
 test('home: eight hero tabs in the owner order; Trains/Food open their pages, Packages opens the planner filled in', async () => {
   const { HERO_TABS } = await import('../components/home/HeroSearch.tsx').catch(() => ({ HERO_TABS: null }));
   const hero = src('../components/home/HeroSearch.tsx');
-  const labels = [...hero.matchAll(/label: '([^']+)',\s*widget/g)].map((m) => m[1]);
+  // Search-tab names come from HOME_TABS (review #14, Dec 27 2026).
+  const { HOME_TABS } = await import('../lib/homeTabs.ts');
+  const labels = [...hero.matchAll(/label: (?:'([^']+)'|searchLabel\('(\w+)'\)),\s*widget/g)].map((m) => m[1] ?? HOME_TABS.find((t) => t.id === m[2]).label);
   assert.deepEqual(labels, ['Flights', 'Stays', 'Activities', 'Cars', 'Cruises', 'Trains', 'Food', 'Packages']);
   if (HERO_TABS) assert.equal(HERO_TABS.length, 8);
   assert.match(hero, /href: '\/trains'/);

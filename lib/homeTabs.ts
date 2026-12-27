@@ -35,11 +35,17 @@ export type HomeTabId = 'tours' | 'flights' | 'hotels' | 'cars' | 'cruises' | 'b
 // The icon is a Lucide key (components/icons.tsx), never an emoji —
 // the header nav, the widget tabs and the category tiles all render
 // the same key, so the three can never disagree about a category.
+// One tab set for the home page and /search (review #14, Dec 27
+// 2026): the same names in the owner's home order (Dec 26) —
+// Flights, Stays, Activities, Cars, Cruises. The home hero takes its
+// search-tab labels from here (components/home/HeroSearch.tsx), and
+// adds Trains, Food and Packages, which open their own pages; /search
+// keeps Buses and Taxis, which have their own search forms.
 export const HOME_TABS: { id: HomeTabId; label: string; icon: IconName; tab: Tab }[] = [
   { id: 'flights', label: 'Flights', icon: 'plane', tab: 'Flights' },
   { id: 'hotels', label: 'Stays', icon: 'bed', tab: 'Hotels' },
-  { id: 'cars', label: 'Car rental', icon: 'car', tab: 'Car rental' },
-  { id: 'tours', label: 'Attractions', icon: 'ticket', tab: 'Sightseeing' },
+  { id: 'tours', label: 'Activities', icon: 'ticket', tab: 'Sightseeing' },
+  { id: 'cars', label: 'Cars', icon: 'car', tab: 'Car rental' },
   { id: 'cruises', label: 'Cruises', icon: 'ship', tab: 'Cruises' },
   { id: 'buses', label: 'Buses', icon: 'bus', tab: 'Buses' },
   { id: 'taxis', label: 'Taxis', icon: 'taxi', tab: 'Taxis & transfers' },
