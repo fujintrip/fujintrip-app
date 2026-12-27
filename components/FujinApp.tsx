@@ -1068,8 +1068,22 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
           onResumeSearch={resumeSearch}
         />
       )}
-      {variant === 'home' && search && (
-        <div className="wrap">
+      {variant === 'home' && (
+      <main className="wrap">
+        {/* UX direction, Nov 19 2026 — P1-1, section plan rebuilt
+            Nov 21 (round 2, P0-4): Hero → Trip of the week →
+            Ready-made trips → Destinations (hidden gems as a
+            labelled row) → Plan, Book, Follow → Community only when
+            non-empty → footer. A search turns this into a
+            results-only page — the browse sections hide while
+            results are showing, so a flight search is not buried
+            under the whole homepage. "Clear search" in the results
+            bar brings the browse sections back. My Trips lives on
+            /account now, not on the homepage. */}
+        {/* Search results sit inside <main> (review #22, Dec 27 2026):
+            the page's main landmark holds the results, so screen
+            readers and search engines find them where they expect. */}
+        {search && (
           <SearchResults
             // A new search remounts the results: no state (fares, filters,
             // partner fetches) from the previous search survives it.
@@ -1084,20 +1098,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
             onEditSearch={editSearch}
             onClearSearch={() => setSearch(null)}
           />
-        </div>
-      )}
-      {variant === 'home' && (
-      <main className="wrap">
-        {/* UX direction, Nov 19 2026 — P1-1, section plan rebuilt
-            Nov 21 (round 2, P0-4): Hero → Trip of the week →
-            Ready-made trips → Destinations (hidden gems as a
-            labelled row) → Plan, Book, Follow → Community only when
-            non-empty → footer. A search turns this into a
-            results-only page — the browse sections hide while
-            results are showing, so a flight search is not buried
-            under the whole homepage. "Clear search" in the results
-            bar brings the browse sections back. My Trips lives on
-            /account now, not on the homepage. */}
+        )}
         {!search && (
         <>
         <TripOfTheWeekFeature photo={homepagePhotos.get(`pkg:${weekTrip.id}`)?.[0] ?? null} savedKeys={savedKeys} onSavePackage={savePackageDetail} liveFares={packageFares} />
