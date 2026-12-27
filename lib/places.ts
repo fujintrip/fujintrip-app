@@ -35,7 +35,9 @@ import { CITY_IATA } from './duffel';
 import { discoveryDestinations } from './discovery';
 import { knownPlaceNames } from './searchPlaces';
 
-export type PlaceKind = 'city' | 'airport' | 'region';
+// 'anywhere' is the pinned "Everywhere" choice (review #17, Dec 27 2026):
+// it is not a city, so it never says City.
+export type PlaceKind = 'city' | 'airport' | 'region' | 'anywhere';
 
 export type PlaceSuggestion = {
   // Display name in the listbox.
@@ -110,6 +112,7 @@ export function __clearPlaceSuggestionCache(): void {
 // case-insensitive and trailing-space tolerant.
 export function suggestionKindLabel(s: PlaceSuggestion): string {
   if (s.kind === 'airport' && /airport$/i.test(s.name.trim())) return '';
+  if (s.kind === 'anywhere') return 'Any destination';
   return s.kind === 'airport' ? 'Airport' : s.kind === 'region' ? 'Region' : 'City';
 }
 
@@ -203,6 +206,38 @@ function withTimeout(ms: number): { signal: AbortSignal; done: () => void } {
   const c = new AbortController();
   const t = setTimeout(() => c.abort(), ms);
   return { signal: c.signal, done: () => clearTimeout(t) };
+}
+
+// Accents and case don't count: "São" matches "sao".
+function fold(v: string): string {
+  return v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+/**
+ * Does this suggestion really match what was typed? (review #17, Dec 27
+ * 2026: "Rome" also listed Gomel, New Delhi, Osaka and Araxa.) A match is
+ * a word of the name, or of the city an airport serves, that starts with
+ * the query, or the IATA code itself.
+ */
+export function matchesQuery(p: PlaceSuggestion, query: string): boolean {
+  const q = fold(query.trim());
+  if (!q) return false;
+  if (p.iata && p.iata.toLowerCase() === q) return true;
+  const atWordStart = new RegExp(`(^|[\\s,()/'-])${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+  return [p.name, p.value].some((v) => atWordStart.test(fold(v)));
+}
+
+/**
+ * Keep the real matches, best first. Fuzzy hits are dropped when at least
+ * one real match exists; when none does (an alias such as "Bombay" for
+ * Mumbai), the source's own list stands, since it knows the alias.
+ */
+export function keepRealMatches(places: PlaceSuggestion[], query: string): PlaceSuggestion[] {
+  const real = places.filter((p) => matchesQuery(p, query));
+  if (!real.length) return places;
+  const q = fold(query.trim());
+  const rank = (p: PlaceSuggestion) => (fold(p.name).startsWith(q) || fold(p.value).startsWith(q) ? 0 : 1);
+  return real.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i).map((x) => x.p);
 }
 
 function dedupe(places: PlaceSuggestion[]): PlaceSuggestion[] {
@@ -304,7 +339,7 @@ async function fetchTravelpayouts(
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) return [];
-    return fromTravelpayouts(await res.json());
+    return keepRealMatches(fromTravelpayouts(await res.json()), query);
   } catch {
     return [];
   } finally {
@@ -325,6 +360,8 @@ async function fetchNominatim(query: string, fetchImpl: typeof fetch): Promise<P
       headers: { Accept: 'application/json', 'User-Agent': NOMINATIM_USER_AGENT },
     });
     if (!res.ok) return [];
+    // Nominatim matches local and alternate names ("Praha" for "prag"), so its
+    // list stands as it is; the noise came from the type-ahead source above.
     return fromNominatim(await res.json());
   } catch {
     return [];
