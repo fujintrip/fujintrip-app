@@ -91,7 +91,10 @@ test('kids’ ages, diet and budget ride along when a later plan leaves them out
   assert.equal(overBudget(first, [c('flights', 'A', 4120)]), '$120 over your $4,000 budget');
   assert.equal(overBudget(first, [c('flights', 'A', 4000)]), null);
   const open = publicPlan({ ...first, airports: { from: 'JFK', to: 'ULH' } });
-  assert.deepEqual([open.origin, open.dietary, open.budgetUsd, open.airports], [null, undefined, undefined, { from: null, to: 'ULH' }], 'a shared trip tells nobody where you start, what you eat or spend');
+  // Superseded Dec 27, 2026 (private by default + maskPlanForPublic): the public copy
+  // leaves the departure city out entirely (was null) and keeps only the arrival airport.
+  assert.deepEqual([open.origin ?? null, open.dietary, open.budgetUsd, open.airports], [null, undefined, undefined, { to: 'ULH' }], 'a shared trip tells nobody where you start, what you eat or spend');
+  assert.ok(!('origin' in open) && !('startDate' in open) && !('endDate' in open), 'no departure city or exact dates in a shared trip');
 });
 
 // ---- links -----------------------------------------------------------------------------

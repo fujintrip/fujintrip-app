@@ -29,7 +29,7 @@ import { IP_ALLOWANCE_MULTIPLIER, freeMessageLimit, plannerGate } from '../../..
 import { authConfigured as clerkReady, currentOwner, signedInUserId } from '../../../lib/owner';
 import { saveShared } from '../../../lib/tripStore';
 import { chosenNote } from '../../../lib/plannerAgent';
-import { isTripId, shareRequestOf } from '../../../lib/tripLibrary';
+import { isTripId } from '../../../lib/tripLibrary';
 import { resolveAirportCode } from '../../../lib/airportCodes';
 import { chosenFrom, resolveOption } from '../../../lib/choices';
 import { settleFromDraft } from '../../../lib/planAssembly';
@@ -57,7 +57,7 @@ import { partyLine, termsOf } from '../../../lib/plannerUi';
  *   { type: 'community', result }      earlier travelers' published trips
  *   { type: 'tips', result }           Wikivoyage tips found (or not) for a city
  *   { type: 'videos', result }         YouTube travel videos
- *   { type: 'saved', id, visibility, ownerPrivate } the plan was auto-saved (public once finished, unless private)
+ *   { type: 'saved', id, visibility, ownerPrivate } the plan was auto-saved (private by default; only the owner's switch makes it public)
  *   { type: 'gate', free }            free replies used up: sign up to continue
  *   { type: 'error', message, category, retry, detail, model }
  *                                    an honest reason category; the page
@@ -150,14 +150,15 @@ export async function POST(req: NextRequest) {
   // The traveler's step-by-step picks: sent on their own (they can come
   // before the first draft plan exists), else carried on the trip.
   const chosenIn = Array.isArray(body.choices) ? ownPicks(openTrip, sanitizeChosen(body.choices)) : openTrip?.chosen ?? [];
-  // Auto-save target: the conversation's saved trip, its visibility and
-  // the library trip it was reused from. Private while it is being built,
-  // shared anonymously once finished unless the traveler said private
-  // (hybrid publishing, Dec 20, 2026); the server decides (saveShared).
+  // Auto-save target: the conversation's saved trip and the library trip
+  // it was reused from. Private by default (Dec 27, 2026): an auto-save
+  // never asks for 'public' — a new trip is saved private and an existing
+  // one keeps its visibility. Only the owner's switch (PATCH /api/trips/:id)
+  // shares a plan.
   const saveIn = (body.save && typeof body.save === 'object' ? body.save : {}) as Record<string, unknown>;
   const save = {
     id: isTripId(saveIn.id) ? saveIn.id : null,
-    share: shareRequestOf(saveIn.share),
+    share: saveIn.share === 'private' ? ('private' as const) : ('auto' as const),
     forkedFrom: isTripId(saveIn.forkedFrom) ? saveIn.forkedFrom : null,
   };
   // Resolve (and if needed create) the owner cookie before streaming

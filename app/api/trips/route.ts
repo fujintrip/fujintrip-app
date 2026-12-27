@@ -10,7 +10,9 @@ import { isReviewDue, isTripId, planFromBody, shareRequestOf } from '../../../li
  * GET  → { trips: [{ id, title, startDate, endDate, visibility, reuseCount, reviewDue, reviewed, updatedAt }] }
  * POST { id?, plan, share: 'auto'|'private'|'public', forkedFrom? }
  *      → { trip: { id, visibility, ownerPrivate } }  (id given and owned → updated)
- *      Public only once the plan is finished and its traveler did not say private.
+ *      Private by default (Dec 27, 2026): 'auto' saves a new trip private and keeps an
+ *      existing trip's visibility; only an explicit 'public' from the owner shares a
+ *      finished plan (decideSharing → decideVisibility).
  * 401 { signup: true } when sign-in is set up and the traveler is signed out.
  */
 export const dynamic = 'force-dynamic';
@@ -51,8 +53,8 @@ export async function POST(req: NextRequest) {
   const { ownerId, needsSignIn } = await currentOwner({ create: true, allowAnon: true });
   if (!ownerId) return NextResponse.json({ error: 'Sign up free to save trips.', signup: needsSignIn }, { status: 401 });
   try {
-    // Hybrid sharing: the server decides, from the traveler's word and
-    // whether the plan is finished. No name is ever stored with it.
+    // Private by default: the server decides (decideSharing). No name is
+    // ever stored with it.
     const trip = await saveShared({
       id: isTripId(body.id) ? body.id : null,
       ownerId,

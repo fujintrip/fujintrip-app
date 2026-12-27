@@ -4,7 +4,7 @@ import { filterCards, libraryCard, parseCardFilter, parseLibrarySort, sortCards 
 
 /**
  * GET /api/library?q=lisbon&sort=top|popular|new&days=short|week|two|long&budget=budget|mid|luxury — the public trip
- * library: plans shared anonymously. sort=top (default) ranks by the
+ * library: plans their owners chose to share (masked copies). sort=top (default) ranks by the
  * stored rating from post-trip reviews, then reuse; popular = most
  * reused; new = newest. Free to browse and reuse, no account needed.
  */

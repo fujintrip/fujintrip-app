@@ -173,8 +173,11 @@ export type TripPlan = {
   tips: string[];
   food: CityFood[];
   chosen?: ChosenItem[];
-  /** The traveler chose to keep this plan private (Dec 20, 2026: finished plans are shared anonymously unless they say no). */
+  /** The traveler chose to keep this plan private. Plans are private by default (Dec 27, 2026); kept for older saved plans. */
   ownerPrivate?: boolean;
+  /** Public copies only (lib/planPrivacy.ts): "May 2027" and the trip length, in place of exact dates. */
+  travelMonth?: string;
+  lengthDays?: number;
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;

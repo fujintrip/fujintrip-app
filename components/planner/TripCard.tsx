@@ -418,7 +418,7 @@ export function TripView({
 
       {!busy && (
         <div className={s.planEnd}>
-          <SaveBar trip={trip} save={save} onSaved={setSave} onPdf={onPdf} showPageLink={unlocked} />
+          <SaveBar trip={trip} chosen={chosen} save={save} onSaved={setSave} onPdf={onPdf} showPageLink={unlocked} />
           {save.id && save.visibility === 'public' && <ShareMenu url={`/trips/${save.id}`} title={trip.title} text={`${trip.title}: ${routeLine({ ...trip, origin: null })}`} label="Share this trip" buttonClassName={s.linkBtnBtn} />}
         </div>
       )}

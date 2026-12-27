@@ -1,5 +1,5 @@
 // Home section 9 (owner spec, Dec 26 2026): "Recent AI travel plans",
-// finished plans travellers made public. Use, Remix and Download open the
+// finished plans their travellers chose to share (masked copies). Use, Remix and Download open the
 // stored plan: no AI call (Remix only opens chat with it; AI runs when the
 // traveller sends). Download goes through the same sign-in gate as the plan
 // page. The estimate is the plan's own figure, dated. With no public plans
@@ -25,7 +25,7 @@ export default function RecentPlans({ plans }: { plans: HomePlan[] }) {
           Trip library
         </Link>
       </div>
-      <p className={s.privacy} data-testid="no-ai-note">Plans travellers made with Fujin AI and shared. Opening, using or downloading one is instant and uses no AI.</p>
+      <p className={s.privacy} data-testid="no-ai-note">Plans travellers made with Fujin AI and chose to share, with personal details hidden. Opening, using or downloading one is instant and uses no AI.</p>
       <div className={s.grid}>
         {plans.map((c) => (
           <article key={c.id} className={s.card} data-testid="home-plan">

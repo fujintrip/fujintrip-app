@@ -16,7 +16,7 @@ import { authConfigured, currentOwner, signedInUserId } from '../../../lib/owner
 import { affiliatesFromEnv } from '../../../lib/affiliateEnv';
 import { EatLikeALocal } from '../../../components/planner/BookAndEat';
 import { CLERK_SIGN_IN_URL } from '../../../lib/auth';
-import { destinationSlug, idFromSlug, isIndexable, isPublicReview, isReviewDue, libraryCard, planComplete, publicPlan, reviewStats, shownAuthor, tripPath } from '../../../lib/tripLibrary';
+import { destinationSlug, idFromSlug, isIndexable, isPublicReview, isReviewDue, libraryCard, planComplete, publicPlan, reviewStats, shownAuthor, viewTrip, tripPath } from '../../../lib/tripLibrary';
 import { SITE_URL } from '../../../lib/routePages';
 import { formatUsd, googleMapsUrl, travelerLabel, tripNights } from '../../../lib/tripPlan';
 import { leadPhotoFor } from '../../../lib/data';
@@ -35,12 +35,15 @@ async function load(segment: string) {
   const { ownerId } = await currentOwner({ create: false });
   const trip = await getTrip(id).catch(() => null);
   if (!trip) return null;
-  const isOwner = Boolean(ownerId && trip.ownerId === ownerId);
-  if (!isOwner && (trip.visibility !== 'public' || trip.hidden)) return null;
+  // Owner: the whole plan. Anyone else: the masked copy of a public plan;
+  // a private or hidden trip is a 404 (viewTrip → planForViewer).
+  const view = viewTrip(trip, ownerId);
+  if (!view) return null;
+  const isOwner = view.isOwner;
   const root = trip.forkedFrom ?? trip.id;
   const reviews = (await reviewsForRoots([root])).get(root) ?? [];
   const mine = isOwner && ownerId ? await reviewOf(trip.id, ownerId) : null;
-  const plan = isOwner ? trip.plan : publicPlan(trip.plan);
+  const plan = view.plan;
   // The one address of this trip; the words come from cities and days only.
   const path = tripPath(trip.id, publicPlan(trip.plan));
   return { trip, isOwner, reviews, mine, plan, path };
@@ -220,6 +223,7 @@ export default async function TripPage({ params }: { params: { id: string } }) {
           <div>
             <h1>{plan.title}</h1>
             <div className={s.facts}>
+              {!isOwner && plan.travelMonth && <span>{plan.travelMonth}</span>}
               <span>{`${plan.days.length} days · ${nights} nights`}</span>
               <span>{travelerLabel(plan)}</span>
               <span>{`${plan.pace} pace`}</span>

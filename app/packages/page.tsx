@@ -1,6 +1,6 @@
 // Packages (Dec 20, 2026; partner packages first Dec 25): complete
-// packages from partners (lib/partnerPackages), and the best-rated plans travelers
-// finished and shared in the trip library (opening one costs no AI).
+// packages from partners (lib/partnerPackages), and the best-rated plans
+// travellers shared in the trip library (opening one costs no AI).
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import SimpleCategory from '../../components/partners/SimpleCategory';
@@ -39,7 +39,7 @@ export default async function PackagesPage() {
       {cards.length > 0 && (
         <section className={ps.strip} aria-label="Ready-made plans">
           <h2>Ready-made plans from travelers</h2>
-          <p>Shared anonymously when finished. No AI needed — opening a saved plan is instant and free.</p>
+          <p>Shared by the travellers who made them, with personal details hidden. No AI needed — opening a saved plan is instant and free.</p>
           <div className={ps.grid}>
             {cards.map((c) => (
               <Link key={c.id} className={ps.card} href={c.path}>

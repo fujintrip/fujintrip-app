@@ -15,7 +15,8 @@
 //    display name the traveler chose, or "A Fujin traveler".
 import { openDays } from './dayPlan';
 import { nextStep } from './offerGuard';
-import { scrubPlan } from './privacy';
+import { prescrubPlan, scrubPlan } from './privacy';
+import { decideVisibility, planForViewer } from './planPrivacy';
 import { chosenTotal, sanitizeTrip, type TripPlan } from './tripPlan';
 import { namedNights } from './sayGuard';
 
@@ -34,6 +35,8 @@ export type StoredTrip = {
   forkedFrom: string | null;
   reuseCount: number;
   hidden: boolean; // admin moderation
+  // 'owner' once the owner pressed the switch; 'auto' for the system default (Dec 27, 2026).
+  visibilitySetBy?: 'auto' | 'owner';
   createdAt: string;
   updatedAt: string;
   // Stored rating (Postgres): average "overall" of published reviews of
@@ -117,14 +120,39 @@ export function cleanDisplayName(v: unknown): string {
 // Public pages never name anyone (owner, Dec 20, 2026): a display name is
 // kept with the trip for its owner, never shown to others.
 export function shownAuthor(_name: string): string {
-  return 'A Fujin traveler';
+  return 'A Fujin traveller';
 }
 
-// The copy of a plan that goes public: the departure city is the only
-// personal detail in a plan, so it is dropped. Everything else is the
-// itinerary itself.
+// The copy of a plan anyone but its owner sees (lib/privacy.ts → scrubPlan,
+// which runs maskPlanForPublic): no home city, exact dates, names,
+// contacts, booking references or notes.
 export function publicPlan(plan: TripPlan): TripPlan {
   return scrubPlan(plan);
+}
+
+/**
+ * Every read of a stored trip (private by default, Dec 27, 2026): the
+ * owner gets the whole plan; anyone else gets the masked public copy, or
+ * null when the trip is private or hidden (callers answer 404). Built on
+ * planForViewer (lib/planPrivacy.ts); the plan handed to it for others is
+ * the Fujin first pass, so the result is exactly scrubPlan's.
+ */
+export function viewTrip(
+  trip: StoredTrip,
+  viewerOwnerId: string | null | undefined
+): { plan: TripPlan; authorName: string; isOwner: boolean } | null {
+  const isOwner = Boolean(viewerOwnerId) && viewerOwnerId === trip.ownerId;
+  const v = planForViewer(
+    {
+      plan: isOwner ? trip.plan : prescrubPlan(trip.plan),
+      owner_id: trip.ownerId,
+      visibility: !isOwner && trip.hidden ? 'private' : trip.visibility,
+      author_name: trip.authorName || null,
+    },
+    viewerOwnerId
+  );
+  if (!v) return null;
+  return v.isOwner ? { plan: trip.plan, authorName: shownAuthor(trip.authorName), isOwner: true } : { plan: v.plan, authorName: v.authorName, isOwner: false };
 }
 
 // ---- reviews ----------------------------------------------------------
@@ -198,8 +226,11 @@ export function reviewStats(reviews: TripReview[]): ReviewStats {
 // ---- library cards ----------------------------------------------------
 
 export function libraryCard(trip: StoredTrip, reviews: TripReview[]): LibraryCard {
-  // Cards are public: the scrubbed copy only (lib/privacy.ts).
-  const p = publicPlan(trip.plan);
+  // Cards are public: the masked copy only. Lists come from public-only
+  // queries (visibility = 'public' AND NOT hidden), so viewTrip is never
+  // null here; the fallback is the same masked copy, never the stored plan.
+  const view = viewTrip(trip, null);
+  const p = view?.plan ?? publicPlan(trip.plan);
   const stats = reviewStats(reviews);
   const cities = Array.from(new Set([...p.stops.map((s) => s.city), ...p.days.map((d) => d.city)].filter(Boolean)));
   const countries = Array.from(new Set(p.stops.map((s) => s.country).filter(Boolean)));
@@ -216,7 +247,7 @@ export function libraryCard(trip: StoredTrip, reviews: TripReview[]): LibraryCar
     travelers: `${p.adults + p.children}`,
     // What was chosen is the plan's price; the draft's estimate only until then.
     bestValueUsd: chosenTotal(p.chosen).totalUsd || (p.tiers.find((t) => t.name === 'Best value')?.totalUsd ?? null),
-    authorName: shownAuthor(trip.authorName),
+    authorName: view?.authorName ?? shownAuthor(trip.authorName),
     reuseCount: trip.reuseCount,
     reviewCount: stats.count,
     avgOverall: stats.avgOverall,
@@ -397,22 +428,29 @@ export function planComplete(plan: TripPlan): boolean {
 }
 
 /**
- * The stored plan and its visibility. 'auto' keeps the traveler's earlier
- * word (a plan they made private stays private, from any device).
+ * The stored plan and its visibility (private by default, owner Dec 27,
+ * 2026; replaces the Dec 20 hybrid rule). The visibility comes from
+ * decideVisibility (lib/planPrivacy.ts):
+ *  - 'auto' (every auto-save) passes no request: a new trip is private and
+ *    an existing trip keeps its stored visibility;
+ *  - only the owner's explicit 'public' makes a plan public, and only when
+ *    it is finished and not a copy of someone else's plan;
+ *  - 'private' always wins.
+ * setBy is 'owner' after an explicit request, else what was stored.
+ * ownerPrivate is kept on the plan for older pages that still read it.
  */
 export function decideSharing(
   req: ShareRequest,
   plan: TripPlan,
-  before: { plan: TripPlan; visibility: Visibility } | null,
+  before: { plan: TripPlan; visibility: Visibility; visibilitySetBy?: 'auto' | 'owner' } | null,
   forked = false
-): { plan: TripPlan; visibility: Visibility } {
+): { plan: TripPlan; visibility: Visibility; setBy: 'auto' | 'owner' } {
+  const requested = req === 'auto' ? undefined : req;
+  const { visibility } = decideVisibility({ requested, current: before?.visibility, isFork: forked, finished: planComplete(plan) });
   const ownerPrivate = req === 'private' ? true : req === 'public' ? false : Boolean(before?.plan.ownerPrivate);
   const { ownerPrivate: _was, ...rest } = plan;
   const next: TripPlan = ownerPrivate ? { ...rest, ownerPrivate: true } : rest;
-  // A copy of someone else's library plan is not listed a second time on
-  // its own; its traveler can still share it (and once shared it stays so).
-  const wants = req === 'public' || !forked || before?.visibility === 'public';
-  return { plan: next, visibility: !ownerPrivate && wants && planComplete(plan) ? 'public' : 'private' };
+  return { plan: next, visibility, setBy: requested ? 'owner' : before?.visibilitySetBy ?? 'auto' };
 }
 
 // ---- stable public addresses -----------------------------------------

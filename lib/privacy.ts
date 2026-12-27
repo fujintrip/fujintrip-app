@@ -1,11 +1,13 @@
-// What a public plan may say (owner, Dec 20, 2026: hybrid publishing).
-// A finished plan goes to the public trip library without anything that
+// What a public plan may say. Plans are PRIVATE unless their owner shares
+// them (owner, Dec 27, 2026; replaces the Dec 20 hybrid publishing). A
+// shared plan goes to the public trip library without anything that
 // points at its traveler: no names, contact details, home city or
 // address, account ids, booking or payment references, passport or visa
 // numbers, health or diet notes, children's names. The stored plan keeps
 // everything for its owner; every public copy passes through here, on
 // the server, before it is shown, listed, indexed, reused or printed.
 import type { ChosenItem, TripActivity, TripDay, TripPlan } from './tripPlan';
+import { maskPlanForPublic } from './planPrivacy';
 
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 // 7+ digits, with the usual separators: phone, card, passport and account numbers.
@@ -106,13 +108,15 @@ function scrubChoice(c: ChosenItem, ctx: ScrubContext): ChosenItem {
   return out;
 }
 
-/**
- * The public copy of a plan. Dropped: home city and airport, diet, named
- * budget. Scrubbed: every text the traveler or the model wrote.
- */
 const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export function scrubPlan(plan: TripPlan): TripPlan {
+/**
+ * First pass of the public copy: the Fujin-specific rules. Home city and
+ * airport (in every form, homeOf) become "home"; sentences about health,
+ * diet or how to reach the traveller go; flight links (their airports and
+ * dates) go. scrubPlan then runs the general masking over the result.
+ */
+export function prescrubPlan(plan: TripPlan): TripPlan {
   const ctx: ScrubContext = { home: homeOf(plan) };
   const { dietary: _diet, budgetUsd: _budget, airports, ownerPrivate: _private, ...rest } = plan;
   return {
@@ -132,6 +136,19 @@ export function scrubPlan(plan: TripPlan): TripPlan {
     })),
     ...(plan.chosen ? { chosen: plan.chosen.map((c) => scrubChoice(c, ctx)) } : {}),
   };
+}
+
+/**
+ * The public copy of a plan (private-by-default build, Dec 27, 2026): ONE
+ * masking path. Every public read (trip page, API, library cards, home,
+ * PDF, reuse, sitemap, the planner's community evidence) comes here,
+ * directly or through planForViewer. The Fujin rules run first
+ * (prescrubPlan), then maskPlanForPublic (lib/planPrivacy.ts) removes
+ * exact dates (kept as travelMonth + lengthDays), child ages, notes,
+ * contact details and references. Export name kept for existing callers.
+ */
+export function scrubPlan(plan: TripPlan): TripPlan {
+  return maskPlanForPublic(prescrubPlan(plan)).plan;
 }
 
 /** Anything personal left in a public plan, for tests and a last check before publishing. */

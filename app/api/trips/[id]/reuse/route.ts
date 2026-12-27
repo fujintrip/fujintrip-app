@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { bumpReuse, getTrip } from '../../../../../lib/tripStore';
 import { clientIp, rateLimitOk } from '../../../../../lib/serverStore';
 import { currentOwner } from '../../../../../lib/owner';
-import { idFromSlug, reusePlan } from '../../../../../lib/tripLibrary';
+import { idFromSlug, reusePlan, viewTrip } from '../../../../../lib/tripLibrary';
 
 /**
  * POST /api/trips/:id/reuse — open a trip in the planner.
@@ -21,13 +21,15 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   // Owner first: right after sign-in this moves the browser's trips to the account.
   const { ownerId } = await currentOwner({ create: false });
   const trip = await getTrip(id);
-  if (!trip) return NextResponse.json({ error: 'not found' }, { status: 404 });
-  if (ownerId && trip.ownerId === ownerId) {
+  // Owner: the whole plan. Anyone else: a private or hidden trip is 404,
+  // a public one starts from the masked copy (viewTrip → planForViewer).
+  const view = trip ? viewTrip(trip, ownerId) : null;
+  if (!trip || !view) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  if (view.isOwner) {
     return NextResponse.json({ plan: trip.plan, rootId: trip.forkedFrom, ownId: trip.id, visibility: trip.visibility, ownerPrivate: trip.plan.ownerPrivate === true });
   }
-  if (trip.visibility !== 'public' || trip.hidden) return NextResponse.json({ error: 'not found' }, { status: 404 });
   const root = trip.forkedFrom ?? trip.id;
   if (rateLimitOk(`reuse:${root}:${clientIp(req)}`, 1, 24 * 60 * 60 * 1000)) await bumpReuse(root);
-  // No AI call: the stored plan and its picks, scrubbed (lib/privacy.ts).
+  // No AI call: the masked public plan and its picks (reusePlan runs the same scrubPlan path).
   return NextResponse.json({ plan: reusePlan(trip.plan), rootId: root, checkedOn: trip.updatedAt.slice(0, 10) });
 }

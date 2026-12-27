@@ -67,7 +67,7 @@ export function Welcome({
         <a className={s.readyJump} href="#ready-trips">
           Or start from a ready trip <ArrowDown size={15} aria-hidden />
         </a>
-        <p className={s.fineprint}>Free to plan. Private while you build; a finished plan is shared anonymously unless you keep it private.</p>
+        <p className={s.fineprint}>Free to plan. Your plans are private unless you choose to share them.</p>
       </div>
 
       <div className={s.below}>

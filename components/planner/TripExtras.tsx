@@ -5,10 +5,11 @@
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BedDouble, BookOpen, Compass, Luggage, PlayCircle, Plane } from 'lucide-react';
-import type { TripPlan } from '../../lib/tripPlan';
+import type { ChosenItem, TripPlan } from '../../lib/tripPlan';
 import type { CommunityResult, FlightsResult, StaysResult, TipsResult } from '../../lib/plannerAgent';
 import type { VideosResult } from '../../lib/youtube';
-import type { LibraryCard } from '../../lib/tripLibrary';
+import { planComplete, type LibraryCard } from '../../lib/tripLibrary';
+import VisibilityToggle from '../library/VisibilityToggle';
 import { buildLocalGuide, guideIsEmpty, type GuidePlace } from '../../lib/localGuide';
 import { checkedLabel } from '../../lib/checkedLabel';
 import s from './Planner.module.css';
@@ -23,80 +24,36 @@ export const EMPTY_EVIDENCE: Evidence = { community: null, tips: [], videos: nul
 
 export type SaveInfo = { id: string | null; visibility: 'private' | 'public'; forkedFrom: string | null; ownerPrivate?: boolean };
 
-// ---- hybrid sharing (owner, Dec 20, 2026) -------------------------------
-// Every plan is saved. It stays private while it is being built; once
-// every step and day is decided it is shared anonymously in the trip
-// library (no name, contact details or home city), unless the traveler
-// taps Make private. They can make it private or delete it any time.
+// ---- plan visibility (owner, Dec 27, 2026) ------------------------------
+// Every plan is saved, PRIVATE. Nothing is shared automatically: the owner
+// shares a finished plan with the switch (VisibilityToggle → PATCH
+// /api/trips/:id { visibility }), and can make it private again or delete
+// it any time. A shared copy hides names, contacts, home city, exact
+// dates, addresses, booking numbers and notes.
 
 export function SaveBar({
   trip,
+  chosen,
   save,
   onSaved,
   onPdf,
   showPageLink,
 }: {
   trip: TripPlan;
+  chosen: ChosenItem[];
   save: SaveInfo;
   onSaved: (next: SaveInfo) => void;
   onPdf: () => void;
   showPageLink: boolean;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   // The PDF always needs an account (owner, Dec 20, 2026).
   const account = useAccount();
-
-  async function setSharing(share: 'private' | 'public') {
-    setBusy(true);
-    setError('');
-    try {
-      const res = await fetch('/api/trips', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: save.id, plan: trip, share, forkedFrom: save.forkedFrom }),
-      });
-      const j = (await res.json().catch(() => ({}))) as { trip?: { id: string; visibility: 'private' | 'public'; ownerPrivate?: boolean }; error?: string };
-      if (!res.ok || !j.trip) throw new Error(j.error || 'Could not change sharing');
-      onSaved({ ...save, id: j.trip.id, visibility: j.trip.visibility, ownerPrivate: j.trip.ownerPrivate === true });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not change sharing');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   if (!save.id) return null;
+  const finished = planComplete({ ...trip, chosen });
   return (
-    <div className={s.saveBar}>
+    <div className={s.saveBar} data-testid="plan-visibility">
       <div className={s.saveRow}>
         <span className={s.savedTag}>✓ Saved</span>
-        {save.visibility === 'public' ? (
-          <>
-            <span className={s.publicTag} title="No name, contact details or home city">
-              Shared anonymously in the trip library
-            </span>
-            <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setSharing('private')}>
-              Make private
-            </button>
-          </>
-        ) : save.ownerPrivate ? (
-          <>
-            <span className={s.privateTag}>Private</span>
-            <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setSharing('public')}>
-              Share anonymously when finished
-            </button>
-          </>
-        ) : (
-          <>
-            <span className={s.privateTag} title="No name, contact details or home city are ever shared">
-              Private while you build · shared anonymously when finished
-            </span>
-            <button type="button" className={s.linkBtnBtn} disabled={busy} onClick={() => setSharing('private')}>
-              Keep private
-            </button>
-          </>
-        )}
         <button type="button" className={s.linkBtnBtn} onClick={onPdf}>
           {account.signedIn ? 'Download PDF' : 'Download PDF (sign in)'}
         </button>
@@ -106,7 +63,15 @@ export function SaveBar({
           </Link>
         )}
       </div>
-      {error && <p className={s.saveNote}>{error}</p>}
+      <div className="fj-visibility" style={{ marginTop: 10 }}>
+        <VisibilityToggle
+          key={`${save.id}:${save.visibility}`}
+          tripId={save.id}
+          initial={save.visibility}
+          finished={finished}
+          onChange={(v) => onSaved({ ...save, visibility: v, ownerPrivate: v === 'private' })}
+        />
+      </div>
     </div>
   );
 }

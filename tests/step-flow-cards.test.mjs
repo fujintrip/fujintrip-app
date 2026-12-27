@@ -327,15 +327,20 @@ test('shared trip page: the same bookable lines + food + PDF download; public pl
   assert.deepEqual(downloadAccess({ isOwner: false, isPublic: true, authConfigured: true, signedIn: true }), { kind: 'free' });
   assert.equal(downloadAccess({ isOwner: false, isPublic: false, authConfigured: true, signedIn: true }).kind, 'not_available');
   const route = src('../app/api/trips/[id]/download/route.ts');
-  assert.match(route, /if \(!isOwner && !isPublic\) return NextResponse\.json\(\{ error: 'not found' \}, \{ status: 404 \}\);/);
-  assert.match(route, /isOwner \? trip\.plan : publicPlan\(trip\.plan\)/, 'others get the public version');
+  // Superseded Dec 27, 2026: one viewer check (viewTrip → planForViewer) gives the
+  // owner the whole plan, others the masked copy, and a private trip 404s.
+  assert.match(route, /const view = viewTrip\(trip, ownerId\);\n\s+if \(!view\) return NextResponse\.json\(\{ error: 'not found' \}, \{ status: 404 \}\);/);
+  assert.match(route, /const plan = view\.plan;/, 'others get the public version');
 });
 
-test('library: honest hero when empty (no "real trips" claim); a plan is public only once finished, unless kept private', () => {
+// Superseded Dec 27, 2026: private by default. The planner's auto-save never asks for
+// 'public' (only 'private' or 'auto'); only the owner's switch shares a plan.
+test('library: honest hero when empty (no "real trips" claim); auto-save never shares a plan', () => {
   const page = src('../app/trips/page.tsx');
   assert.match(page, /tab === 'library' && destinations\.length === 0 \?/);
   assert.match(page, /<h1>Trip library<\/h1>/);
-  assert.match(src('../app/api/planner/route.ts'), /share: shareRequestOf\(saveIn\.share\)/);
+  assert.match(src('../app/api/planner/route.ts'), /share: saveIn\.share === 'private' \? \('private' as const\) : \('auto' as const\)/);
+  assert.doesNotMatch(src('../app/api/planner/route.ts'), /share: 'public'/);
   assert.match(src('../app/api/planner/route.ts'), /await saveShared\(/);
 });
 

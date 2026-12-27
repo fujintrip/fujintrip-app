@@ -54,8 +54,9 @@ export default async function TripsPage({ searchParams }: { searchParams: { tab?
             <>
               <h1>Trips real travelers took</h1>
               <p>
-                Every plan here was built with Fujin AI and shared by the traveler who used it. After the trip they tell us how it really went —
-                so you can start from what worked, and reuse any trip free.
+                Plans here were built with Fujin AI and shared by travellers who chose to make them public; every plan is private unless its
+                traveller shares it. A shared plan hides names, contact details, home city and exact dates. After the trip travellers tell us
+                how it really went, so you can start from what worked, and reuse any trip free.
               </p>
             </>
           )}

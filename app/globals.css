@@ -2046,3 +2046,15 @@ input[data-date-picker="fare-calendar"]::-webkit-calendar-picker-indicator{displ
 .deal-links .deal-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
 .deal-links .deal-meta{font-size:13px;color:var(--muted)}
 @media (max-width:640px){.flight-option-actions .book-cta{flex:1 1 auto}}
+
+/* Plan visibility switch (components/library/VisibilityToggle.tsx, Dec 27, 2026):
+   the component ships plain buttons; wrapped in .fj-visibility they take the
+   site's pill style, Cobalt for the main action. */
+.fj-visibility { font-size: 14px; color: var(--ink); }
+.fj-visibility button { cursor: pointer; justify-self: start; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 700 14px var(--font-body), system-ui; padding: 8px 14px; border-radius: 999px; min-height: 40px; }
+.fj-visibility button:hover:not(:disabled) { border-color: var(--ink); }
+.fj-visibility button:first-of-type:not(:disabled) { background: var(--cobalt); border-color: var(--cobalt); color: #ffffff; }
+.fj-visibility button:first-of-type:hover:not(:disabled) { background: var(--cobalt-hover); }
+.fj-visibility button:disabled { opacity: .55; cursor: not-allowed; }
+.fj-visibility small { color: var(--muted); font-size: 13px; }
+:root[data-theme="dark"] .fj-visibility button:first-of-type:not(:disabled) { color: #ffffff; }

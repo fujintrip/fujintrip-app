@@ -98,7 +98,7 @@ export function planToPdf(
   const doc = new PdfDoc(`Planned with Fujin · ${when}`);
   const nights = tripNights(plan);
   const party = `${plan.adults} adult${plan.adults === 1 ? '' : 's'}${plan.children ? `, ${plan.children} child${plan.children === 1 ? '' : 'ren'}` : ''}`;
-  const dates = plan.startDate ? `${plan.startDate}${plan.endDate ? ` to ${plan.endDate}` : ''}` : 'Dates to be decided';
+  const dates = plan.startDate ? `${plan.startDate}${plan.endDate ? ` to ${plan.endDate}` : ''}` : plan.travelMonth ? `${plan.travelMonth} · ${plan.lengthDays ?? plan.days.length} days` : 'Dates to be decided';
   const credit = (p: PdfPhoto) => {
     const line = `Photo: ${p.caption} · ${p.credit}`;
     if (p.creditUrl) doc.link(line, p.creditUrl, { size: 8 });
@@ -302,7 +302,7 @@ export function planToPdf(
 
 export function planToHtml(plan: TripPlan, opts: { pageUrl?: string; generatedAt?: Date } = {}): string {
   const when = (opts.generatedAt ?? new Date()).toISOString().slice(0, 10);
-  const dates = plan.startDate ? `${plan.startDate}${plan.endDate ? ` → ${plan.endDate}` : ''}` : 'Dates to be decided';
+  const dates = plan.startDate ? `${plan.startDate}${plan.endDate ? ` → ${plan.endDate}` : ''}` : plan.travelMonth ? `${plan.travelMonth} · ${plan.lengthDays ?? plan.days.length} days` : 'Dates to be decided';
   const party = `${plan.adults} adult${plan.adults === 1 ? '' : 's'}${plan.children ? `, ${plan.children} child${plan.children === 1 ? '' : 'ren'}` : ''}`;
   const stops = plan.stops
     .map((s) => `<li><b>${esc(s.city)}</b>, ${esc(s.country)} — ${s.nights} night${s.nights === 1 ? '' : 's'}${s.stayArea ? ` · stay in ${esc(s.stayArea)}` : ''}</li>`)

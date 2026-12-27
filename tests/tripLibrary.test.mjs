@@ -76,9 +76,12 @@ test('reviews are due after the trip ends; undated trips any time', () => {
   assert.equal(isReviewDue({ startDate: null, endDate: null }), true);
 });
 
-test('the public copy drops the departure city only', () => {
+// Superseded Dec 27, 2026 (maskPlanForPublic): the public copy also drops the
+// exact dates (month + length instead); the departure city is left out entirely.
+test('the public copy drops the departure city and exact dates, keeps the title', () => {
   const pub = publicPlan(plan);
-  assert.equal(pub.origin, null);
+  assert.ok(!('origin' in pub));
+  assert.ok(!('startDate' in pub) && !('endDate' in pub));
   assert.equal(pub.title, plan.title);
   assert.equal(plan.origin, 'New York');
 });
@@ -112,7 +115,8 @@ test('cards, ranking, search and evidence', () => {
   const a = libraryCard(stored('aaaaaaaa'), []);
   const b = libraryCard(stored('bbbbbbbb'), [review({ overall: 5 })]);
   const c = libraryCard(stored('cccccccc', { reuseCount: 9 }), []);
-  assert.equal(a.authorName, 'A Fujin traveler');
+  // Superseded Dec 27, 2026: the owner's wording, "A Fujin traveller".
+  assert.equal(a.authorName, 'A Fujin traveller');
   assert.equal(b.bestValueUsd, 3200);
   assert.deepEqual(rankCards([a, c, b]).map((x) => x.id), ['bbbbbbbb', 'cccccccc', 'aaaaaaaa']);
   assert.ok(matchesQuery(plan, 'porto portugal'));

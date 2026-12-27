@@ -57,7 +57,8 @@ export default async function HomePage({ searchParams }: { searchParams?: Record
           overall: Math.max(1, Math.min(5, Math.round(r.overall))),
           highlight: r.highlight.trim().slice(0, 280),
           author: shownAuthor(r.authorName),
-          planTitle: t.plan.title,
+          // The masked public copy (viewTrip via libraryCard), never the stored title.
+          planTitle: libraryCard(t, []).title,
           planPath: libraryCard(t, []).path,
           date: new Date(r.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
         })),

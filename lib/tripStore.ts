@@ -96,6 +96,10 @@ CREATE TABLE IF NOT EXISTS fj_trip_reviews (
   UNIQUE (trip_id, author_id)
 );
 ALTER TABLE fj_trips ADD COLUMN IF NOT EXISTS rating_avg real;
+-- Private by default (Dec 27, 2026; also db/2026-12-27_private_by_default.sql):
+-- 'owner' once the owner pressed the switch, 'auto' for the system default.
+ALTER TABLE fj_trips ALTER COLUMN visibility SET DEFAULT 'private';
+ALTER TABLE fj_trips ADD COLUMN IF NOT EXISTS visibility_set_by text NOT NULL DEFAULT 'auto';
 ALTER TABLE fj_trips ADD COLUMN IF NOT EXISTS rating_count integer NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS fj_trips_rating_idx ON fj_trips (visibility, hidden, rating_count DESC, rating_avg DESC);
 CREATE TABLE IF NOT EXISTS fj_api_usage (
@@ -148,6 +152,7 @@ type TripRow = {
   owner_id: string;
   plan: TripPlan;
   visibility: Visibility;
+  visibility_set_by?: 'auto' | 'owner';
   author_name: string;
   forked_from: string | null;
   reuse_count: number;
@@ -178,7 +183,8 @@ const tripFromRow = (r: TripRow): StoredTrip => ({
   id: r.id,
   ownerId: r.owner_id,
   plan: r.plan,
-  visibility: r.visibility,
+  visibility: r.visibility === 'public' ? 'public' : 'private',
+  visibilitySetBy: r.visibility_set_by === 'owner' ? 'owner' : 'auto',
   authorName: r.author_name,
   forkedFrom: r.forked_from,
   reuseCount: r.reuse_count,
@@ -216,7 +222,15 @@ const reviewFromRow = (r: ReviewRow): TripReview => ({
 
 const LIBRARY_FILE = path.join(DATA_DIR, 'library.json');
 type LibraryDoc = { trips: Record<string, StoredTrip>; reviews: Record<string, TripReview> };
-const readDoc = () => readJsonFile<LibraryDoc>(LIBRARY_FILE, { trips: {}, reviews: {} });
+// File fallback: a trip with no visibility is private (Dec 27, 2026).
+const readDoc = async (): Promise<LibraryDoc> => {
+  const doc = await readJsonFile<LibraryDoc>(LIBRARY_FILE, { trips: {}, reviews: {} });
+  for (const t of Object.values(doc.trips)) {
+    t.visibility = t.visibility === 'public' ? 'public' : 'private';
+    t.visibilitySetBy = t.visibilitySetBy === 'owner' ? 'owner' : 'auto';
+  }
+  return doc;
+};
 
 // ---- public API -------------------------------------------------------
 
@@ -225,6 +239,8 @@ export type SaveInput = {
   ownerId: string;
   plan: TripPlan;
   visibility: Visibility;
+  /** Who set the visibility: 'owner' (the switch) or 'auto'. Default 'auto'. */
+  visibilitySetBy?: 'auto' | 'owner';
   authorName: string;
   forkedFrom: string | null;
 };
@@ -232,9 +248,9 @@ export type SaveInput = {
 export class NotOwnerError extends Error {}
 
 /**
- * Save with the hybrid rule (Dec 20, 2026): private while it is being
- * built, public and anonymous once finished unless its traveler said
- * private. Someone else's trip id is never written: a new trip is made.
+ * Save with the private-by-default rule (Dec 27, 2026, decideSharing):
+ * auto-saves never make a plan public; only the owner's explicit choice
+ * does. Someone else's trip id is never written: a new trip is made.
  */
 export async function saveShared(input: Omit<SaveInput, 'visibility'> & { share: ShareRequest }): Promise<StoredTrip> {
   const { share, ...rest } = input;
@@ -242,7 +258,7 @@ export async function saveShared(input: Omit<SaveInput, 'visibility'> & { share:
   const own = before && before.ownerId === rest.ownerId ? before : null;
   const forkedFrom = own ? own.forkedFrom : rest.forkedFrom;
   const decided = decideSharing(share, rest.plan, own, Boolean(forkedFrom));
-  return saveTrip({ ...rest, id: own ? own.id : null, forkedFrom, plan: decided.plan, visibility: decided.visibility });
+  return saveTrip({ ...rest, id: own ? own.id : null, forkedFrom, plan: decided.plan, visibility: decided.visibility, visibilitySetBy: decided.setBy });
 }
 
 // The root of a reuse chain: reusing a reused trip credits the original.
@@ -257,18 +273,18 @@ export async function saveTrip(input: SaveInput): Promise<StoredTrip> {
     const db = await pool();
     if (input.id) {
       const r = await db.query<TripRow>(
-        `UPDATE fj_trips SET plan = $3, visibility = $4, author_name = $5, search = $6, updated_at = now()
+        `UPDATE fj_trips SET plan = $3, visibility = $4, author_name = $5, search = $6, visibility_set_by = $7, updated_at = now()
          WHERE id = $1 AND owner_id = $2 RETURNING *`,
-        [input.id, input.ownerId, JSON.stringify(input.plan), input.visibility, input.authorName, searchTerms(input.plan)]
+        [input.id, input.ownerId, JSON.stringify(input.plan), input.visibility, input.authorName, searchTerms(input.plan), input.visibilitySetBy ?? 'auto']
       );
       if (r.rows[0]) return tripFromRow(r.rows[0]);
       const exists = await db.query('SELECT 1 FROM fj_trips WHERE id = $1', [input.id]);
       if (exists.rowCount) throw new NotOwnerError('not the owner');
     }
     const r = await db.query<TripRow>(
-      `INSERT INTO fj_trips (id, owner_id, plan, visibility, author_name, forked_from, search)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [newId(), input.ownerId, JSON.stringify(input.plan), input.visibility, input.authorName, input.forkedFrom, searchTerms(input.plan)]
+      `INSERT INTO fj_trips (id, owner_id, plan, visibility, author_name, forked_from, search, visibility_set_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [newId(), input.ownerId, JSON.stringify(input.plan), input.visibility, input.authorName, input.forkedFrom, searchTerms(input.plan), input.visibilitySetBy ?? 'auto']
     );
     return tripFromRow(r.rows[0]);
   }
@@ -277,7 +293,7 @@ export async function saveTrip(input: SaveInput): Promise<StoredTrip> {
   if (input.id && doc.trips[input.id]) {
     const t = doc.trips[input.id];
     if (t.ownerId !== input.ownerId) throw new NotOwnerError('not the owner');
-    const next = { ...t, plan: input.plan, visibility: input.visibility, authorName: input.authorName, updatedAt: now };
+    const next = { ...t, plan: input.plan, visibility: input.visibility, visibilitySetBy: input.visibilitySetBy ?? 'auto', authorName: input.authorName, updatedAt: now };
     doc.trips[t.id] = next;
     await writeJsonFile(LIBRARY_FILE, doc);
     return next;
@@ -287,6 +303,7 @@ export async function saveTrip(input: SaveInput): Promise<StoredTrip> {
     ownerId: input.ownerId,
     plan: input.plan,
     visibility: input.visibility,
+    visibilitySetBy: input.visibilitySetBy ?? 'auto',
     authorName: input.authorName,
     forkedFrom: input.forkedFrom,
     reuseCount: 0,

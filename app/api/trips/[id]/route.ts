@@ -1,13 +1,17 @@
 import { NextResponse } from 'next/server';
 import { currentOwner } from '../../../../lib/owner';
 import { deleteTrip, getTrip, reviewOf, reviewsForRoots, saveShared } from '../../../../lib/tripStore';
-import { idFromSlug, isPublicReview, isReviewDue, publicPlan, reviewStats, shownAuthor } from '../../../../lib/tripLibrary';
+import { idFromSlug, isPublicReview, isReviewDue, reviewStats, shownAuthor, viewTrip } from '../../../../lib/tripLibrary';
 
 /**
- * GET /api/trips/:id — one trip. Public trips are readable by anyone
- * (that is the free library); private trips only by their owner.
- * PATCH  /api/trips/:id { share: 'private' | 'public' } — owner only: Make
- *        private, or share anonymously (public only once the plan is finished).
+ * GET /api/trips/:id — one trip. The owner gets the whole plan; anyone
+ * else gets the masked public copy (viewTrip → planForViewer), and a
+ * private or hidden trip is 404 for them.
+ * PATCH  /api/trips/:id { visibility: 'private' | 'public' } — owner only
+ *        (lib/owner.ts). decideVisibility: public only when the plan is
+ *        finished and not a copy of someone else's plan. Saves
+ *        visibility_set_by = 'owner' and answers { visibility } with the
+ *        saved value. The older { share } body is still accepted.
  * DELETE /api/trips/:id — owner only.
  */
 export const dynamic = 'force-dynamic';
@@ -18,19 +22,18 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   // Owner first: right after sign-in this moves the browser's trips to the account.
   const { ownerId } = await currentOwner({ create: false });
   const trip = await getTrip(id);
-  const isOwner = Boolean(trip && ownerId && trip.ownerId === ownerId);
-  if (!trip || (!isOwner && (trip.visibility !== 'public' || trip.hidden))) {
-    return NextResponse.json({ error: 'not found' }, { status: 404 });
-  }
+  const view = trip ? viewTrip(trip, ownerId) : null;
+  if (!trip || !view) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  const isOwner = view.isOwner;
   const root = trip.forkedFrom ?? trip.id;
   const reviews = (await reviewsForRoots([root])).get(root) ?? [];
   const mine = isOwner && ownerId ? await reviewOf(trip.id, ownerId) : null;
   return NextResponse.json({
     trip: {
       id: trip.id,
-      plan: isOwner ? trip.plan : publicPlan(trip.plan),
+      plan: view.plan,
       visibility: trip.visibility,
-      authorName: shownAuthor(trip.authorName),
+      authorName: view.authorName,
       reuseCount: trip.reuseCount,
       forkedFrom: trip.forkedFrom,
       updatedAt: trip.updatedAt,
@@ -58,10 +61,12 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const { ownerId } = await currentOwner({ create: false });
   const trip = id && ownerId ? await getTrip(id) : null;
   if (!trip || trip.ownerId !== ownerId) return NextResponse.json({ error: 'not found' }, { status: 404 });
-  const body = (await req.json().catch(() => ({}))) as { share?: unknown };
-  if (body.share !== 'private' && body.share !== 'public') return NextResponse.json({ error: 'share must be private or public' }, { status: 400 });
-  const saved = await saveShared({ id: trip.id, ownerId, plan: trip.plan, share: body.share, authorName: '', forkedFrom: trip.forkedFrom });
-  return NextResponse.json({ trip: { id: saved.id, visibility: saved.visibility, ownerPrivate: saved.plan.ownerPrivate === true } });
+  const body = (await req.json().catch(() => ({}))) as { visibility?: unknown; share?: unknown };
+  const requested = body.visibility ?? body.share;
+  if (requested !== 'private' && requested !== 'public') return NextResponse.json({ error: 'visibility must be private or public' }, { status: 400 });
+  // decideVisibility({ requested, current, isFork: Boolean(forkedFrom), finished }) runs in saveShared → decideSharing.
+  const saved = await saveShared({ id: trip.id, ownerId, plan: trip.plan, share: requested, authorName: trip.authorName, forkedFrom: trip.forkedFrom });
+  return NextResponse.json({ visibility: saved.visibility, trip: { id: saved.id, visibility: saved.visibility, ownerPrivate: saved.plan.ownerPrivate === true } });
 }
 
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { authConfigured, currentOwner, signedInUserId } from '../../../../../lib/owner';
 import { getTrip } from '../../../../../lib/tripStore';
-import { isTripId, publicPlan } from '../../../../../lib/tripLibrary';
+import { isTripId, viewTrip } from '../../../../../lib/tripLibrary';
 import { downloadAccess, downloadFileName, planToPdf } from '../../../../../lib/planDownload';
 import { affiliatesFromEnv } from '../../../../../lib/affiliateEnv';
 import { SITE_URL } from '../../../../../lib/routePages';
@@ -27,9 +27,11 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   if (!trip) return NextResponse.json({ error: 'not found' }, { status: 404 });
   const auth = authConfigured();
   const signedIn = auth && Boolean(await signedInUserId());
-  const isOwner = Boolean(ownerId && ownerId === trip.ownerId);
+  // Owner: the whole plan. Anyone else: the masked copy of a public plan, or 404.
+  const view = viewTrip(trip, ownerId);
+  if (!view) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  const isOwner = view.isOwner;
   const isPublic = trip.visibility === 'public' && !trip.hidden;
-  if (!isOwner && !isPublic) return NextResponse.json({ error: 'not found' }, { status: 404 });
   const access = downloadAccess({ isOwner, authConfigured: auth, signedIn, isPublic });
   if (access.kind === 'sign_in') {
     // A link opened in the browser goes to sign-in, and comes back for the PDF.
@@ -39,8 +41,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     return NextResponse.json({ error: 'Sign in to download your plan — it’s free.', signIn: true }, { status: 401 });
   }
   if (access.kind !== 'free') return NextResponse.json({ error: 'This plan can’t be downloaded.' }, { status: 403 });
-  // Someone else's shared plan: the public version (no private notes).
-  const plan = isOwner ? trip.plan : publicPlan(trip.plan);
+  // Someone else's shared plan: the masked public version.
+  const plan = view.plan;
   // Licensed photos only (Wikimedia Commons, credited); skipped if slow.
   const media = await pdfPhotos(plan).catch(() => ({ cover: null, photos: {} }));
   // The emblem from the site's own files (no network); the PDF goes out without it if it can't be read.

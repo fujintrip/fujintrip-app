@@ -86,7 +86,12 @@ test('privacy: personal details never reach the public copy of a plan', () => {
   const json = JSON.stringify(pub);
   for (const s of MUST_NOT_APPEAR) assert.ok(!json.includes(s), `public plan leaks “${s}”`);
   assert.deepEqual(personalLeft(json), []);
-  assert.equal(pub.origin, null);
+  // Superseded Dec 27, 2026 (maskPlanForPublic): the departure city and exact
+  // dates are left out entirely (origin was null); month + length stay.
+  assert.ok(!('origin' in pub), 'no departure city');
+  assert.ok(!('startDate' in pub) && !('endDate' in pub), 'no exact dates');
+  assert.ok(pub.days.every((d) => !('date' in d)), 'no exact day dates');
+  if (plan.startDate) assert.match(pub.travelMonth, /^[A-Z][a-z]+ \d{4}$/, 'month + year instead');
   assert.equal(pub.dietary, undefined);
   assert.equal(pub.budgetUsd, undefined);
   // The itinerary itself survives.
@@ -128,57 +133,80 @@ test('privacy: scrubText keeps travel facts and drops people', () => {
   assert.equal(scrubText('Call me Sarah, I love museums.', ctx).includes('Sarah'), false);
 });
 
-test('hybrid sharing: private while building, public once finished, the traveler can always say private', () => {
+// Superseded Dec 27, 2026 (owner): plans are PRIVATE by default. The Dec 20
+// hybrid rule (public automatically once finished) is gone: only the owner's
+// explicit choice shares a finished plan, a copy of someone else's plan never
+// goes public, and auto-saves keep what is stored (decideVisibility).
+test('private by default: auto-saves never share; only the owner shares a finished plan', () => {
   const done = completePlan();
   assert.equal(planComplete(done), true, 'every step and day decided');
   const building = completePlan({ chosen: done.chosen.filter((c) => c.step !== 'stay') });
   assert.equal(planComplete(building), false);
 
   assert.equal(decideSharing('auto', building, null).visibility, 'private', 'private while it is built');
+  assert.equal(decideSharing('auto', done, null).visibility, 'private', 'still private once finished');
+  assert.equal(decideSharing('auto', done, null).setBy, 'auto');
   assert.equal(decideSharing('public', building, null).visibility, 'private', 'never public before it is finished');
-  const first = decideSharing('auto', done, null);
-  assert.equal(first.visibility, 'public', 'shared anonymously when finished');
-  assert.equal(first.plan.ownerPrivate, undefined);
-
-  const priv = decideSharing('private', done, { plan: first.plan, visibility: 'public' });
+  const shared = decideSharing('public', done, { plan: done, visibility: 'private' });
+  assert.equal(shared.visibility, 'public', 'the owner shares a finished plan');
+  assert.equal(shared.setBy, 'owner');
+  // Auto-saves keep the owner's choice, either way.
+  assert.equal(decideSharing('auto', done, { plan: shared.plan, visibility: 'public', visibilitySetBy: 'owner' }).visibility, 'public');
+  assert.equal(decideSharing('auto', done, { plan: shared.plan, visibility: 'public', visibilitySetBy: 'owner' }).setBy, 'owner');
+  const priv = decideSharing('private', done, { plan: shared.plan, visibility: 'public' });
   assert.equal(priv.visibility, 'private');
   assert.equal(priv.plan.ownerPrivate, true);
-  // Later autosaves (any device) keep their word.
   assert.equal(decideSharing('auto', done, { plan: priv.plan, visibility: 'private' }).visibility, 'private');
-  assert.equal(decideSharing('public', done, { plan: priv.plan, visibility: 'private' }).visibility, 'public');
-  // A copy of someone else's plan is not listed a second time on its own.
+  // A copy of someone else's plan never goes public.
   assert.equal(decideSharing('auto', done, null, true).visibility, 'private');
-  assert.equal(decideSharing('public', done, null, true).visibility, 'public');
+  assert.equal(decideSharing('public', done, null, true).visibility, 'private');
   // The public copy never says who chose what.
   assert.equal(publicPlan(priv.plan).ownerPrivate, undefined);
 });
 
-test('store: a finished plan is listed, Make private takes it out of the library and sitemap, delete removes it', async () => {
+test('store: a new plan is private; the owner shares it, makes it private again, deletes it', async () => {
   const prevCwd = process.cwd();
   const prevDb = process.env.DATABASE_URL;
   delete process.env.DATABASE_URL;
   process.chdir(mkdtempSync(path.join(tmpdir(), 'fj-public-')));
   try {
     const store = await import('../lib/tripStore.ts?public-trips');
+    const lib = await import('../lib/tripLibrary.ts');
     const done = completePlan();
     const half = completePlan({ chosen: done.chosen.filter((c) => c.step !== 'stay') });
     const t = await store.saveShared({ id: null, ownerId: 'anon:A', plan: half, share: 'auto', authorName: '', forkedFrom: null });
     assert.equal(t.visibility, 'private');
-    assert.equal((await store.listPublicIds()).length, 0);
+    assert.equal(t.visibilitySetBy, 'auto');
+    // Finished by auto-save: still private, not listed, 404 for others.
     const t2 = await store.saveShared({ id: t.id, ownerId: 'anon:A', plan: done, share: 'auto', authorName: '', forkedFrom: null });
     assert.equal(t2.id, t.id);
-    assert.equal(t2.visibility, 'public');
+    assert.equal(t2.visibility, 'private', 'a finished plan is not shared automatically');
+    assert.equal((await store.listPublicIds()).length, 0);
+    assert.equal((await store.listPublicTrips('rome')).length, 0, 'not in the library');
+    assert.equal(lib.viewTrip(t2, 'anon:B'), null, 'others get a 404');
+    assert.equal(lib.viewTrip(t2, 'anon:A').isOwner, true, 'the owner sees it');
+    // The owner shares it.
+    const pub = await store.saveShared({ id: t.id, ownerId: 'anon:A', plan: done, share: 'public', authorName: '', forkedFrom: null });
+    assert.equal(pub.visibility, 'public');
+    assert.equal(pub.visibilitySetBy, 'owner');
     assert.deepEqual((await store.listPublicIds()).map((x) => x.id), [t.id]);
     assert.equal((await store.listPublicTrips('rome')).length, 1);
+    const seen = lib.viewTrip(pub, null);
+    assert.equal(seen.isOwner, false);
+    assert.equal(seen.authorName, 'A Fujin traveller');
+    assert.ok(!('startDate' in seen.plan) && !('origin' in seen.plan), 'masked copy for others');
     // Someone else can't change it: their save makes a trip of their own.
     const other = await store.saveShared({ id: t.id, ownerId: 'anon:B', plan: done, share: 'private', authorName: '', forkedFrom: null });
     assert.notEqual(other.id, t.id);
     assert.equal((await store.getTrip(t.id)).visibility, 'public');
+    // The next autosave keeps it public.
+    assert.equal((await store.saveShared({ id: t.id, ownerId: 'anon:A', plan: done, share: 'auto', authorName: '', forkedFrom: null })).visibility, 'public');
     // Make private.
     const p = await store.saveShared({ id: t.id, ownerId: 'anon:A', plan: done, share: 'private', authorName: '', forkedFrom: null });
     assert.equal(p.visibility, 'private');
     assert.equal((await store.listPublicIds()).length, 0, 'out of the sitemap');
     assert.equal((await store.listPublicTrips('rome')).length, 0, 'out of the library');
+    assert.equal(lib.viewTrip(p, 'anon:B'), null, '404 again for others');
     // The next autosave keeps it private.
     assert.equal((await store.saveShared({ id: t.id, ownerId: 'anon:A', plan: done, share: 'auto', authorName: '', forkedFrom: null })).visibility, 'private');
     assert.equal(await store.deleteTrip(t.id, 'anon:A'), true);
