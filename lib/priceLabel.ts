@@ -17,10 +17,19 @@ export function priceTag(p: Priced, now = Date.now()): PriceTag | null {
   return Number.isFinite(at) && now - at <= LIVE_FOR_MS ? 'Live' : 'Cached';
 }
 
+/**
+ * The tag to show beside a price (review P2 #10, Dec 27 2026): an estimated
+ * $0 reads "Free" on its own, never "Free · Estimate".
+ */
+export function tagShown(tag: PriceTag | null, usd: number | null): PriceTag | null {
+  return tag === 'Estimate' && usd === 0 ? null : tag;
+}
+
 /** "Live · LetsFG live fares, checked today 10:02" / "Estimate · Fujin AI" */
 export function sourceLine(p: Priced, now = Date.now()): string {
   const tag = priceTag(p, now);
   if (!tag) return 'No price yet';
+  if (tag === 'Estimate' && p.usd === 0) return 'No entry cost expected, per Fujin AI';
   if (tag === 'Estimate') return p.source && !/estimate/i.test(p.source) ? `Estimate. ${p.source}` : 'Estimate by Fujin AI, not a quote';
   return `${tag} price from ${(p.source ?? 'the partner').replace(/ live (fares|rates)$/i, '')}${p.checkedAt ? `, ${checkedLabel(p.checkedAt)}` : ''}`;
 }

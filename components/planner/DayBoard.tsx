@@ -9,7 +9,7 @@ import type { ActivitiesResult } from '../../lib/plannerAgent';
 import { orderByTier, resolveOption, type ResolvedOption } from '../../lib/choices';
 import { countLine, dayBoard, DAY_SLOTS, dayCounts, isMeal, openDays, picksOn, SLOT_LABEL, type DayOption, type DayOptions } from '../../lib/dayPlan';
 import { partyLine, partySize, termsOf } from '../../lib/plannerUi';
-import { feesLine, priceTag, sourceLine } from '../../lib/priceLabel';
+import { feesLine, priceTag, sourceLine, tagShown } from '../../lib/priceLabel';
 import { chosenBookLink, otherLinks, type BookItem } from '../../lib/planBookings';
 import { centreDistance } from '../../lib/planAssembly';
 import type { AffiliateConfig } from '../../lib/bookLinks';
@@ -150,7 +150,7 @@ export function DayBoard({
               <>
                 <span className={s.priceTop}>
                   <strong className={s.num}>{r.usd === 0 ? 'Free' : `${r.priceKind === 'estimate' ? '~' : ''}${formatUsd(r.usd)}`}</strong>
-                  <span className={tag === 'Live' ? s.liveTag : s.estTag}>{tag}</span>
+                  {tagShown(tag, r.usd) && <span className={tag === 'Live' ? s.liveTag : s.estTag}>{tag}</span>}
                 </span>
                 {r.usd > 0 && <small>{`for ${partyLine(trip)}${people > 1 ? ` · ${formatUsd(Math.round(r.usd / people))} each` : ''}`}</small>}
               </>
