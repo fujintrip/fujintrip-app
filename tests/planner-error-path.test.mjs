@@ -250,8 +250,8 @@ test('route: refunds a failed reply, heartbeats, caps slow searches, logs the ca
   const r = src('../app/api/planner/route.ts');
   assert.match(r, /if \(!latestTrip\) refund\(\);/);
   assert.match(r, /setInterval\(\(\) => write\(': ping\\n\\n'\), HEARTBEAT_MS\)/);
-  assert.match(r, /withDeadline\(runSearchFlights\(input\), TOOL_DEADLINE_MS\)/);
-  assert.match(r, /withDeadline\(runSearchHotels\(input\), TOOL_DEADLINE_MS\)/);
+  assert.match(r, /withDeadline\(cachedSearch\('search_flights', input, \(\) => runSearchFlights\(input\), [^)]*\)[^,]*, TOOL_DEADLINE_MS\)/);
+  assert.match(r, /withDeadline\(cachedSearch\('search_hotels', input, \(\) => runSearchHotels\(input\), [^)]*\)[^,]*, TOOL_DEADLINE_MS\)/);
   assert.match(r, /retried \|\| emitted \|\| req\.signal\.aborted \|\| !f\.transient/);
   assert.match(r, /console\.error\('\[planner\] failed', f\.category, f\.detail/);
   assert.doesNotMatch(r, /hit a problem/);

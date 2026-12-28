@@ -1,4 +1,5 @@
 import { asksToChange, countedTurns, FREE_TAPS, isFlowTap, isNewDestination, nextStep, offerProblem, openStays, pruneChoices, wantsBuild, fitCards, ownPicks, wrongHome } from '../../../lib/offerGuard';
+import { cachedSearch } from '../../../lib/searchCache';
 import { namedNewPlace } from '../../../lib/newPlace';
 import Anthropic from '@anthropic-ai/sdk';
 import type { NextRequest } from 'next/server';
@@ -500,21 +501,21 @@ export async function POST(req: NextRequest) {
                   return { type: 'tool_result', tool_use_id: tu.id, content: 'Recorded. The page now shows the finished plan with a booking link on each line.' };
                 }
                 if (tu.name === 'search_flights') {
-                  const r = await withDeadline(runSearchFlights(input), TOOL_DEADLINE_MS);
+                  const r = await withDeadline(cachedSearch('search_flights', input, () => runSearchFlights(input), (x) => x.offers.length > 0), TOOL_DEADLINE_MS);
                   if (r.live) r.offers.forEach((o) => o.id && o.currency === 'USD' && liveRefs.add(o.id));
                   found.flights = r;
                   send({ type: 'flights', result: r });
                   return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
                 }
                 if (tu.name === 'search_hotels') {
-                  const r = await withDeadline(runSearchHotels(input), TOOL_DEADLINE_MS);
+                  const r = await withDeadline(cachedSearch('search_hotels', input, () => runSearchHotels(input), (x) => x.stays.length > 0), TOOL_DEADLINE_MS);
                   if (r.live) r.stays.forEach((h) => h.id && h.currency === 'USD' && liveRefs.add(h.id));
                   found.stays[r.city] = r;
                   send({ type: 'stays', result: r });
                   return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
                 }
                 if (tu.name === 'search_activities') {
-                  const r = await withDeadline(runSearchActivities(input), TOOL_DEADLINE_MS);
+                  const r = await withDeadline(cachedSearch('search_activities', input, () => runSearchActivities(input), (x) => x.activities.length > 0), TOOL_DEADLINE_MS);
                   if (r.live) r.activities.forEach((a) => a.fromPriceUsd !== null && liveRefs.add(a.id));
                   found.activities[r.city] = r;
                   send({ type: 'activities', result: r });
