@@ -1994,10 +1994,10 @@ function FlightResults({
               cards on New York–London and contradicted them). Ignav's and
               LetsFG's own unavailable lines below are named after them
               and appear only when that source returned no live fares. */}
-          {fares.status === 'done' && fares.data && !fares.data.live && !otherLiveFaresShown && (
+          {liveSettled && fares.status === 'done' && fares.data && !fares.data.live && !otherLiveFaresShown && (
             <p>{noFareMessage(fares.data.reason, budgetFlight, budget.qualifier)}</p>
           )}
-          {fares.status === 'done' && !fares.data && !otherLiveFaresShown && (
+          {liveSettled && fares.status === 'done' && !fares.data && !otherLiveFaresShown && (
             <p>
               Could not check live fares right now.
               {known && tripType === 'roundtrip'

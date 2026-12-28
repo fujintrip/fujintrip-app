@@ -10,6 +10,7 @@ import SiteFooter from '../../../components/site/SiteFooter';
 import { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { offlineKeyFor, parseTripCard } from '../../../lib/today';
+import { shortDate } from '../../../lib/displayDate';
 
 const TodayView = dynamic(() => import('../../../components/TodayView'), { ssr: false });
 
@@ -42,7 +43,7 @@ export default function SharedPlanClient({
         {snapshot.days}-day {snapshot.destination} trip
       </h1>
       <p className="plan-muted">
-        {snapshot.travelers} traveler{snapshot.travelers > 1 ? 's' : ''} · shared {new Date(snapshot.savedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ·
+        {snapshot.travelers} traveler{snapshot.travelers > 1 ? 's' : ''} · shared {shortDate(snapshot.savedAt, false)} ·
         saved on this device, so it opens offline from here.
       </p>
       <p style={{ marginTop: 12 }}>

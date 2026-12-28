@@ -43,7 +43,14 @@ export default async function TripsPage({ searchParams }: { searchParams: { tab?
       <div className={s.wrap}>
         <div className={s.hero}>
           {/* No claim of "real trips" until the library actually has some. */}
-          {tab === 'library' && destinations.length === 0 ? (
+          {/* Page test, Dec 28 2026: "My saved trips" showed the public-library
+              heading. Saved trips are the traveler's own, so they get their own. */}
+          {tab === 'mine' ? (
+            <>
+              <h1>My saved trips</h1>
+              <p>Plans you built with Fujin AI on this device. They stay private unless you choose to share one.</p>
+            </>
+          ) : tab === 'library' && destinations.length === 0 ? (
             <>
               <h1>Trip library</h1>
               <p>
@@ -54,8 +61,8 @@ export default async function TripsPage({ searchParams }: { searchParams: { tab?
             <>
               <h1>Trips real travelers took</h1>
               <p>
-                Plans here were built with Fujin AI and shared by travellers who chose to make them public; every plan is private unless its
-                traveller shares it. A shared plan hides names, contact details, home city and exact dates. After the trip travellers tell us
+                Plans here were built with Fujin AI and shared by travelers who chose to make them public; every plan is private unless its
+                traveler shares it. A shared plan hides names, contact details, home city and exact dates. After the trip travelers tell us
                 how it really went, so you can start from what worked, and reuse any trip free.
               </p>
             </>

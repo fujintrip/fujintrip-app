@@ -56,8 +56,23 @@ export const DEFAULT_HOME_TAB: HomeTabId = 'flights';
 // The ?tab= deep link: only a real tab id wins — anything else (or
 // nothing) is the Flights default, so a bad link never renders an
 // empty panel.
+const TAB_ALIASES: Record<string, HomeTabId> = {
+  activities: 'tours',
+  activity: 'tours',
+  stays: 'hotels',
+  stay: 'hotels',
+  flight: 'flights',
+  car: 'cars',
+  cruise: 'cruises',
+  bus: 'buses',
+  taxi: 'taxis',
+};
+
 export function homeTabIdFromQuery(q: string | string[] | null | undefined): HomeTabId {
-  const raw = Array.isArray(q) ? q[0] : q;
+  const given = (Array.isArray(q) ? q[0] : q) ?? '';
+  // Page names people type or share map to their tab (page test, Dec 28
+  // 2026: ?tab=activities fell back to Flights).
+  const raw = TAB_ALIASES[given.toLowerCase()] ?? given;
   const found = HOME_TABS.find((t) => t.id === raw);
   return found ? found.id : DEFAULT_HOME_TAB;
 }

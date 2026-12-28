@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react';
 import { MONTH_NAMES } from '../lib/planner';
 import { priceFor } from '../lib/discovery';
 import ShareMenu from './ShareMenu';
+import { shortDate } from '../lib/displayDate';
 
 export type PublicReelPost = {
   id: string;
@@ -252,11 +253,11 @@ export default function ReelCard({
           )}
         </p>
         <p className="plan-note">
-          {new Date(post.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · {post.destination}
+          {shortDate(post.createdAt)} · {post.destination}
         </p>
         {showTripPrice && priceFor(post.destination) !== null && (
           <p className="reel-trip-price">
-            This trip · from ${Math.round((priceFor(post.destination) ?? 0) / 2).toLocaleString()} per traveler · planning estimate
+            This trip · from ${Math.round((priceFor(post.destination) ?? 0) / 2).toLocaleString('en-US')} per traveler · planning estimate
           </p>
         )}
         {editing ? (
