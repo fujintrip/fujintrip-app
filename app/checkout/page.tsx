@@ -10,6 +10,8 @@ import SiteFooter from '../../components/site/SiteFooter';
 import CheckoutFlow, { type CheckoutParams } from '../../components/CheckoutFlow';
 import { useTheme } from '../../lib/theme';
 
+const CHECKOUT_MAIN_STYLE = { paddingTop: 32, paddingBottom: 48 } as const;
+
 function paramsFromSearch(searchParams: URLSearchParams): CheckoutParams {
   const num = (key: string, fallback: number) => {
     const v = Number(searchParams.get(key));
@@ -35,7 +37,8 @@ function CheckoutInner() {
   return (
     <>
       <SiteHeader theme={theme} onThemeToggle={() => setTheme(theme === 'dark' ? 'light' : 'dark')} myTripsHref="/account" />
-      <main className="wrap">
+      {/* Page test, Dec 28 2026: the checkout card sat flush against the header. */}
+      <main className="wrap" style={CHECKOUT_MAIN_STYLE}>
         <CheckoutFlow params={paramsFromSearch(searchParams)} />
       </main>
       <SiteFooter />
@@ -45,7 +48,7 @@ function CheckoutInner() {
 
 export default function CheckoutPage() {
   return (
-    <Suspense fallback={<main className="wrap"><p>Loading checkout…</p></main>}>
+    <Suspense fallback={<main className="wrap" style={CHECKOUT_MAIN_STYLE}><p>Loading checkout…</p></main>}>
       <CheckoutInner />
     </Suspense>
   );

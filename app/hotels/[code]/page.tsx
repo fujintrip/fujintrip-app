@@ -9,6 +9,7 @@
 // sandbox hotels cannot be booked — the action is "Search stays
 // for this destination".
 import SiteTop from '../../../components/site/SiteTop';
+import { HOTEL_DETAIL_TITLE } from '../../../lib/pageTitles';
 import SiteFooter from '../../../components/site/SiteFooter';
 import { searchHomeHref } from '../../../lib/landingNav';
 import { CITY_INFO } from '../../../lib/tripCard';
@@ -23,7 +24,7 @@ export const dynamic = 'force-dynamic';
 
 // Audit fix (Dec 24, 2026): sandbox pages are test data — never indexed,
 // and labelled as test data in the heading itself.
-export const metadata = { robots: { index: false, follow: false } };
+export const metadata = { title: HOTEL_DETAIL_TITLE, robots: { index: false, follow: false } };
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (

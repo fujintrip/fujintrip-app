@@ -9,6 +9,10 @@ import { HOME_TABS, homeTabIdFromQuery, type HomeTabId } from './homeTabs';
 export const SEARCH_TITLE = 'Fujin — Search travel: flights, stays, cars and more';
 export const ACCOUNT_TITLE = 'Fujin — My Trips';
 export const CHECKOUT_TITLE = 'Fujin — Checkout';
+// Detail pages for sandbox (test) hotels and activities (page test,
+// Dec 28 2026: both showed the generic home title in the tab).
+export const HOTEL_DETAIL_TITLE = 'Fujin — Stay details (test hotel)';
+export const ACTIVITY_DETAIL_TITLE = 'Fujin — Activity details (test data)';
 
 // Tabs that search a route (from → to) rather than one place.
 const ROUTE_TABS: ReadonlySet<HomeTabId> = new Set(['flights', 'buses', 'taxis']);
