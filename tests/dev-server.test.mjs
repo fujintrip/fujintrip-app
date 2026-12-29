@@ -1152,9 +1152,9 @@ test('community: /community renders the hub, the honest notes, and links back; t
   const html = await page.text();
   assert.ok(html.includes('Community'), 'community page renders');
   assert.ok(html.includes('Share your experience'), 'the composer entry point renders');
-  assert.ok(html.includes('keyword filter'), 'moderation is labeled a keyword filter, not AI');
-  assert.ok(html.includes('do not survive a redeploy'), 'the redeploy wipe is stated honestly');
-  assert.ok(html.includes('device'), 'the verified badge is labeled device-local');
+  assert.ok(html.includes('a person for review'), 'flagged posts go to a person (Dec 29, 2026 copy)');
+  assert.ok(!html.includes('do not survive a redeploy'), 'posts are in the database now (Dec 29, 2026)');
+  assert.ok(html.includes('My Trips'), 'the verified badge is tied to My Trips');
   assert.ok(html.includes('/reels'), 'community links to the reels feed');
   // Nothing seeded: the static page carries no post content at all —
   // the feed loads client-side and starts empty (see ReelsFeed).

@@ -1,11 +1,12 @@
 // Server-only store for reel posts.
-// Data lives in data/reels.json (see lib/serverStore for the durability
-// warning: the container filesystem is ephemeral — a redeploy wipes
-// these files until Postgres lands).
+// Postgres (table fj_reel_posts, lib/db.ts) when DATABASE_URL is set, so
+// posts survive a redeploy (Dec 29, 2026). Without it (local dev,
+// tests) posts live in data/reels.json, which a redeploy wipes.
 import fs from 'fs';
 import path from 'path';
 import { randomBytes } from 'crypto';
-import { DATA_DIR, UPLOADS_DIR, readJsonFile, writeJsonFile } from './serverStore';
+import { DATA_DIR, readJsonFile, writeJsonFile, uploadIdsStored } from './serverStore';
+import { dbConfigured, storePool } from './db';
 import type { ReelMedia, ReelPost } from './reels';
 import { REELS_SEED } from './reelsSeed';
 
@@ -26,17 +27,19 @@ export async function listPosts(): Promise<ReelPost[]> {
   // back to the seed's own media (data/uploads is wiped on deploy,
   // so a /api/reels/media/… URL 404s on a fresh deploy and the reel
   // would render as a grey tile instead of its photo).
-  const filePosts = fs.existsSync(POSTS_FILE)
-    ? (await readJsonFile<PostsDoc>(POSTS_FILE, { posts: [] })).posts
-    : [];
-  const posts = Array.isArray(filePosts) ? filePosts : [];
+  const posts = await storedPosts();
+  const localIds = posts
+    .flatMap((p) => p.media)
+    .filter((m) => m.url.startsWith('/api/reels/media/'))
+    .map((m) => m.url.slice('/api/reels/media/'.length));
+  const alive = localIds.length ? await uploadIdsStored(localIds) : new Set<string>();
   const seen = new Set<string>();
   const merged: ReelPost[] = [];
   for (const post of posts) {
     if (seen.has(post.id)) continue;
     seen.add(post.id);
     const seed = REELS_SEED.find((s) => s.id === post.id);
-    merged.push(seed ? { ...post, media: seedMediaFor(post, seed) } : post);
+    merged.push(seed ? { ...post, media: seedMediaFor(post, seed, alive) } : post);
   }
   for (const seed of REELS_SEED) {
     if (!seen.has(seed.id)) merged.push(seed);
@@ -49,26 +52,24 @@ export async function listPosts(): Promise<ReelPost[]> {
 // local-dev upload URL (/api/reels/media/…) whose file is gone from
 // this server falls back to the seed's media, so the reel keeps its
 // photo instead of a grey tile.
-function seedMediaFor(post: ReelPost, seed: ReelPost): ReelMedia[] {
+function seedMediaFor(post: ReelPost, seed: ReelPost, alive: Set<string>): ReelMedia[] {
   if (post.media.length === 0) return seed.media;
   const local = post.media.filter((m) => m.url.startsWith('/api/reels/media/'));
   if (local.length === 0) return post.media;
-  const dead = local.some((m) => !uploadExists(m.url.slice('/api/reels/media/'.length)));
+  const dead = local.some((m) => !alive.has(m.url.slice('/api/reels/media/'.length)));
   return dead ? seed.media : post.media;
 }
 
-// Does a local-dev upload still exist on this server? The uploads
-// index maps id → ext; the file itself is data/uploads/<id>.<ext>.
-function uploadExists(id: string): boolean {
-  try {
-    const raw = fs.readFileSync(path.join(UPLOADS_DIR, 'index.json'), 'utf8');
-    const meta = JSON.parse(raw) as Record<string, { ext: string }>;
-    const entry = meta[id];
-    if (!entry) return false;
-    return fs.existsSync(path.join(UPLOADS_DIR, `${id}.${entry.ext}`));
-  } catch {
-    return false;
+// The posts that were written (not the seed), oldest first.
+async function storedPosts(): Promise<ReelPost[]> {
+  if (dbConfigured()) {
+    const res = await (await storePool()).query('SELECT post FROM fj_reel_posts ORDER BY created_at, id');
+    return res.rows.map((r: { post: ReelPost }) => r.post);
   }
+  const filePosts = fs.existsSync(POSTS_FILE)
+    ? (await readJsonFile<PostsDoc>(POSTS_FILE, { posts: [] })).posts
+    : [];
+  return Array.isArray(filePosts) ? filePosts : [];
 }
 
 export async function getPost(id: string): Promise<ReelPost | null> {
@@ -77,6 +78,14 @@ export async function getPost(id: string): Promise<ReelPost | null> {
 }
 
 export async function savePost(post: ReelPost): Promise<ReelPost> {
+  if (dbConfigured()) {
+    await (await storePool()).query(
+      `INSERT INTO fj_reel_posts (id, post) VALUES ($1, $2::jsonb)
+       ON CONFLICT (id) DO UPDATE SET post = EXCLUDED.post, updated_at = now()`,
+      [post.id, JSON.stringify(post)]
+    );
+    return post;
+  }
   const posts = await listPosts();
   const idx = posts.findIndex((p) => p.id === post.id);
   if (idx >= 0) posts[idx] = post;
@@ -86,6 +95,10 @@ export async function savePost(post: ReelPost): Promise<ReelPost> {
 }
 
 export async function deletePost(id: string): Promise<boolean> {
+  if (dbConfigured()) {
+    const res = await (await storePool()).query('DELETE FROM fj_reel_posts WHERE id = $1', [id]);
+    return (res.rowCount ?? 0) > 0;
+  }
   const posts = await listPosts();
   const next = posts.filter((p) => p.id !== id);
   if (next.length === posts.length) return false;

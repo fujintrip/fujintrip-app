@@ -126,7 +126,7 @@ export default async function StatusPage({ searchParams }: { searchParams: { key
     },
     {
       name: 'Postgres',
-      role: 'Saved trips, public library, reviews',
+      role: 'Saved trips, public library, reviews, reels, share links, uploaded media',
       state: db.mode === 'postgres' ? (db.ok ? 'ok' : 'error') : 'missing',
       detail:
         db.mode === 'postgres'

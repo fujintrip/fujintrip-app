@@ -7,10 +7,10 @@
 // The composer opens with the traveler's own My Trips (localStorage,
 // same as the homepage) so a post can be attached to a trip they
 // actually took — the verification hook for the "Verified trip"
-// badge. The honest notes below stay with the feed: moderation is a
-// keyword filter (not an AI model), posts live on this server until
-// the next redeploy, and the verified badge is device-local until
-// accounts land.
+// badge. The note below stays with the feed in plain words for
+// visitors (Dec 29, 2026: posts are in the database now; flagged posts
+// still go to a person; the verified badge is still device-local until
+// accounts land).
 'use client';
 import { useEffect, useState } from 'react';
 import ReelsFeed from './ReelsFeed';
@@ -59,10 +59,9 @@ export default function CommunityPage() {
       )}
       <div className="box" style={{ marginBottom: 16 }}>
         <p className="plan-muted" style={{ margin: 0 }}>
-          Posts here are from travelers who posted from Fujin — nothing is pulled in from Instagram, Facebook or X, and nothing is
-          invented. Moderation is a keyword filter, not an AI model — flagged posts go to a human review queue. A &ldquo;Verified
-          trip&rdquo; badge means the post is attached to a booked trip in My Trips on the poster&apos;s device; server verification arrives
-          with accounts. Posts live on this server for now and do not survive a redeploy.
+          Posts here are from travelers who posted on Fujin. Nothing is pulled in from Instagram, Facebook or X, and nothing is
+          invented. Posts that look off go to a person for review before they show. A &ldquo;Verified trip&rdquo; badge means the post is
+          linked to a booked trip in the poster&apos;s My Trips.
         </p>
       </div>
       <ReelsFeed onPost={() => openComposer()} />
