@@ -341,9 +341,9 @@ test('searchRequestLabel: the saved request names the search, never a booking', 
     travelers: 2,
     cabin: 'Economy',
   });
-  assert.equal(f, 'Flights: New York → Central Europe · 2027-01-04 – 2027-01-17 · 2 travelers · Economy');
+  assert.equal(f, 'Flights: New York → Central Europe · Jan 4 – Jan 17, 2027 · 2 travelers · Economy');
   const s = searchRequestLabel({ ...emptySearchQuery('hotels'), dest: 'Kyoto', depart: '2027-04-01', ret: '2027-04-05', guests: 2, rooms: 1 }, 'Kyoto');
-  assert.equal(s, 'Stays: Kyoto · 2027-04-01 – 2027-04-05 · 2 guests · 1 room');
+  assert.equal(s, 'Stays: Kyoto · Apr 1 – Apr 5, 2027 · 2 guests · 1 room');
   const c = searchRequestLabel({ ...emptySearchQuery('cruises'), dest: 'Caribbean', month: '2', travelers: 2 }, 'Caribbean');
   assert.equal(c, 'Cruises: Caribbean · February · 2 travelers');
   for (const label of [f, s, c]) {

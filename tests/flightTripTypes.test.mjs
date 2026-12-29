@@ -203,7 +203,7 @@ test('searchRequestLabel: the saved request names the trip type', () => {
     travelers: 2,
     cabin: 'Economy',
   });
-  assert.equal(multi, 'Flights: New York → London · London → Paris · 2027-01-15, 2027-01-20 · 2 travelers · Economy');
+  assert.equal(multi, 'Flights: New York → London · London → Paris · Jan 15, Jan 20 · 2 travelers · Economy');
   const one = searchRequestLabel({
     ...emptySearchQuery('flights'),
     tripType: 'oneway',
@@ -213,7 +213,7 @@ test('searchRequestLabel: the saved request names the trip type', () => {
     travelers: 1,
     cabin: 'Business',
   });
-  assert.equal(one, 'Flights: New York → London · 2027-01-15 · 1 traveler · Business');
+  assert.equal(one, 'Flights: New York → London · Jan 15, 2027 · 1 traveler · Business');
   for (const label of [multi, one]) {
     assert.ok(!/book now|Book now|confirmed|paid/i.test(label), 'a saved request never claims a booking');
   }

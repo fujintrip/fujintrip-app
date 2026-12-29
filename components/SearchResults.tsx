@@ -139,6 +139,7 @@ import PartnerCardList from './PartnerCardList';
 import { asPartnerCard, shelfItems } from '../lib/providerShelves';
 import { Icon } from './icons';
 import { PriceOnly, SaveIconButton, bookLabel } from './CardActions';
+import { dateRangeLabel, dayLabel } from '../lib/displayDate';
 
 // Discovery map (design #15) — same client-only pattern as the trip
 // map. Used only by the Stays "Show on map" toggle.
@@ -253,8 +254,10 @@ function FareCard({
           <AirlineLogo code={offer.carrierCode} name={offer.airline} />
           <div className="fare-card-airline-name">
             <strong>{offer.airline}</strong>
-            {singleFlight && <span className="plan-muted"> · {singleFlight}</span>}
-            <span className="plan-muted fare-card-sub">{cabin}</span>
+            {/* The flight number shares the cabin line ("TP218 · Economy"): on
+                its own it sat on a separate line that started with a dot
+                (page review, Dec 29 2026). */}
+            <span className="plan-muted fare-card-sub">{singleFlight ? `${singleFlight} · ${cabin}` : cabin}</span>
           </div>
         </div>
         <div className="fare-card-times">
@@ -968,16 +971,16 @@ function EverywhereResults({
 
 function searchSummary(q: SearchQuery): string {
   const travelers = `${q.travelers} traveler${q.travelers > 1 ? 's' : ''}`;
-  const dates = q.depart ? `${q.depart}${q.ret ? ` – ${q.ret}` : ''}` : 'Flexible dates';
+  const dates = dateRangeLabel(q.depart, q.ret);
   switch (q.tab) {
     case 'flights': {
       if (q.tripType === 'multicity' && q.legs.length >= 2) {
         const hops = q.legs.map((l) => `${l.from} → ${l.to}`).join(' · ');
-        const dates = q.legs.map((l) => l.depart).join(', ');
+        const dates = q.legs.map((l) => dayLabel(l.depart, false)).join(', ');
         return `Multi-city · ${hops} · ${dates} · ${travelers} · ${q.cabin}`;
       }
       if (q.tripType === 'oneway') {
-        return `One-way · ${q.from || 'Anywhere'} → ${q.to || 'Anywhere'} · ${q.depart || 'Flexible dates'} · ${travelers} · ${q.cabin}`;
+        return `One-way · ${q.from || 'Anywhere'} → ${q.to || 'Anywhere'} · ${dateRangeLabel(q.depart)} · ${travelers} · ${q.cabin}`;
       }
       return `${q.from || 'Anywhere'} → ${q.to || 'Anywhere'} · ${dates} · ${travelers} · ${q.cabin}`;
     }
@@ -2442,7 +2445,7 @@ function StayResults({
   const known = isKnownPlace(query.dest);
   const tiers = known ? stayTierOptions(query.dest, query.guests) : null;
   const nights = stayNightsFor(query, query.dest || undefined);
-  const dates = query.depart ? `${query.depart}${query.ret ? ` – ${query.ret}` : ''}` : 'Flexible dates';
+  const dates = dateRangeLabel(query.depart, query.ret);
   const guests = `${query.guests} guest${query.guests > 1 ? 's' : ''}`;
   const rooms = `${query.rooms} room${query.rooms > 1 ? 's' : ''}`;
   return (
@@ -2550,7 +2553,7 @@ function CarResults({
         .sort((a, b) => (sort === 'cheapest' ? a.car - b.car : (a.tier === 'best' ? -1 : 0) - (b.tier === 'best' ? -1 : 0) || a.car - b.car))
     : null;
   const days = carDaysFor(query, query.dest || undefined);
-  const dates = query.depart ? `${query.depart}${query.ret ? ` – ${query.ret}` : ''}` : 'Flexible dates';
+  const dates = dateRangeLabel(query.depart, query.ret);
   const travelers = `${query.travelers} traveler${query.travelers > 1 ? 's' : ''}`;
   const providers = carProviderCards({
     city: query.dest,
@@ -2909,7 +2912,7 @@ function TourResults({
   const known = isKnownPlace(query.dest);
   const tiers = known ? tourTierOptions(query.dest, query.travelers) : null;
   const days = tourDaysFor(query, query.dest || undefined);
-  const dates = query.depart ? `${query.depart}${query.ret ? ` – ${query.ret}` : ''}` : 'Flexible dates';
+  const dates = dateRangeLabel(query.depart, query.ret);
   const travelers = `${query.travelers} traveler${query.travelers > 1 ? 's' : ''}`;
   return (
     <div aria-label="Attractions results">
@@ -3100,7 +3103,7 @@ function BusResults({
 }) {
   const known = isKnownPlace(query.to);
   const tiers = known ? busTierOptions(query.to, query.travelers) : null;
-  const dates = query.depart ? `${query.depart}${query.ret ? ` – ${query.ret}` : ''}` : 'Flexible dates';
+  const dates = dateRangeLabel(query.depart, query.ret);
   const travelers = `${query.travelers} traveler${query.travelers > 1 ? 's' : ''}`;
   const note = noLegNote('buses');
   return (
@@ -3395,7 +3398,7 @@ function TaxiResults({
   const known = isKnownPlace(dropOff);
   const tiers = known ? taxiTierOptions(dropOff, query.travelers) : null;
   const dates = query.depart
-    ? `${query.depart}${query.pickupTime ? ` · ${query.pickupTime}` : ''}`
+    ? `${dayLabel(query.depart)}${query.pickupTime ? ` · ${query.pickupTime}` : ''}`
     : 'Flexible dates';
   const travelers = `${query.travelers} traveler${query.travelers > 1 ? 's' : ''}`;
   const note = noLegNote('taxis');
@@ -3416,7 +3419,7 @@ function TaxiResults({
           {
             ...fixedCard(
               'bookingcj',
-              [query.from && query.dropoff ? `${query.from} → ${query.dropoff}` : query.from || query.dropoff, query.depart ? `${query.depart}${query.pickupTime ? ` ${query.pickupTime}` : ''}` : '', `${query.travelers} passenger${query.travelers > 1 ? 's' : ''}`]
+              [query.from && query.dropoff ? `${query.from} → ${query.dropoff}` : query.from || query.dropoff, query.depart ? `${dayLabel(query.depart)}${query.pickupTime ? ` ${query.pickupTime}` : ''}` : '', `${query.travelers} passenger${query.travelers > 1 ? 's' : ''}`]
                 .filter(Boolean)
                 .join(' · ')
             ),
