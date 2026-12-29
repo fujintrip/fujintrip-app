@@ -23,7 +23,7 @@ import {
   type FlightsResult,
   type StaysResult,
 } from '../../../lib/plannerAgent';
-import { carryDetails, chosenTotal, formatUsd, nightsText, sanitizeChosen, sanitizeTrip, staleLiveChoices, stayNights, tripNights, withChoice, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
+import { carryDetails, chosenTotal, toldNotes, formatUsd, nightsText, sanitizeChosen, sanitizeTrip, staleLiveChoices, stayNights, tripNights, withChoice, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
 import { clientIp, rateLimitOk, refundRateLimit } from '../../../lib/serverStore';
 import { classifyPlannerError } from '../../../lib/plannerErrors';
 import { IP_ALLOWANCE_MULTIPLIER, freeMessageLimit, plannerGate } from '../../../lib/plannerGate';
@@ -135,6 +135,7 @@ function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: stri
     ...(trip && trip.stops.length ? [`Nights: ${tripNights(trip)} in all, ${trip.days.length} days: ${trip.stops.filter((s) => s.nights > 0).map((s) => `${s.city} ${s.nights}`).join(', ')}. Stay prices cover: ${[...new Set(trip.stops.filter((s) => s.nights > 0).map((s) => s.city))].map((c) => `${c} ${nightsText(stayNights(trip, c))}`).join(', ')}.`] : []),
     ...(trip?.childAges?.length ? [`Children's ages are known (${trip.childAges.join(', ')}): never ask for them again; pass them to every search.`] : []),
     ...(trip?.dietary ? [`Dietary needs are known (${trip.dietary}): every food option must suit them; never ask again.`] : []),
+    ...(trip ? toldNotes(trip) : []),
     ...(trip?.budgetUsd ? [`The traveler's budget is $${trip.budgetUsd} for the whole party and trip. Their picks so far come to $${chosen.reduce((n, c) => n + (c.usd ?? 0), 0)}.`] : []),
     ...(newPlace
       ? [`The traveler just named a different destination: ${newPlace}. That is a NEW trip. Call update_trip with a fresh draft for ${newPlace} (keep only what is still true: from ${before?.origin ?? 'an unknown city'}, ${before ? partyLine(before) : 'party unknown'}${before?.budgetUsd ? `, budget $${before.budgetUsd}` : ''}${before?.dietary ? `, ${before.dietary}` : ''}, unless this message says otherwise), say in one line that you started a new trip, then offer its first step.`]

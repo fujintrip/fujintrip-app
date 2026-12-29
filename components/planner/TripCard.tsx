@@ -13,7 +13,7 @@ import type { AffiliateConfig } from '../../lib/bookLinks';
 import { checkedLabel } from '../../lib/checkedLabel';
 import { liveSoFar, priceLadder } from '../../lib/priceLadder';
 import { leadPhotoFor } from '../../lib/data';
-import { STEP_SHORT, atAGlance, dateLine, overBudget, partyLine, partySize, routeLine, type StepKey } from '../../lib/plannerUi';
+import { STEP_SHORT, atAGlance, dateLine, overBudget, partyLine, partySize, routeLine, toldLine, type StepKey } from '../../lib/plannerUi';
 import { assemblePlan, mapTrip, type Idea } from '../../lib/planAssembly';
 import { coverage } from '../../lib/priceLabel';
 import { coveredNights } from '../../lib/offerGuard';
@@ -221,6 +221,7 @@ export function TripView({
           <p>
             {`${dateLine(trip)} · ${nights} night${nights === 1 ? '' : 's'} · ${partyLine(trip)}`}
           </p>
+          {toldLine(trip) && <p className={s.told}>{toldLine(trip)}</p>}
         </div>
         {credit && (
           <a className={s.photoCredit} href={credit.href} target="_blank" rel="noopener noreferrer">
