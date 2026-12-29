@@ -289,7 +289,7 @@ test('FareCard: logo, timeline, stops with layovers, details toggle, price — i
   assert.ok(src.includes('flightBreakdownParts(offer.price, travelers)'), 'the card shows the per-traveler price');
   assert.ok(src.includes('offer.bags &&'), 'baggage shows only when Duffel provides it');
   assert.ok(src.includes('{s.aircraft &&'), 'aircraft shows only when Duffel provides it');
-  assert.ok(src.includes('{singleFlight &&'), 'the flight number shows on a single-segment card');
+  assert.ok(src.includes('singleFlight ? `${singleFlight} · ${cabin}`'), 'the flight number shows on a single-segment card');
   assert.ok(src.includes('serviceFee(total)'), 'the pair total carries the fee on the card itself');
   assert.ok(src.includes('serviceFee(offer.price)'), 'the one-way total carries the fee on the card itself');
   assert.ok(src.includes('serviceFee(cheapestMultiCityTotal(legLists))'), 'the multi-city total carries the fee line');

@@ -49,6 +49,7 @@ import ProviderShelf from './partners/ProviderShelf';
 import type { ProviderShelf as Shelf } from '../lib/providerShelves';
 import { FieldPhoto } from './brand/FieldPhoto';
 import FieldGuide from './brand/FieldGuide';
+import { dateRangeLabel } from '../lib/displayDate';
 
 // Travelpayouts partners per page (Dec 20, 2026): tracked links to each
 // partner's own site, labelled "Search on X".
@@ -209,7 +210,7 @@ function LiveFareStrip({ dates }: { dates: { depart: string; return: string } })
     <section className="home-section landing-live" aria-label="Live fares right now" ref={stripRef}>
       <p className="eyebrow">Live right now</p>
       <h2>
-        New York → London, {dates.depart} – {dates.return}
+        New York → London, {dateRangeLabel(dates.depart, dates.return)}
       </h2>
       <p className="sub">The cheapest live fare from each seller — book on the seller’s site.</p>
       <div className="landing-live-fares">

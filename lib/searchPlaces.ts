@@ -13,6 +13,7 @@ import { bestTimeFor } from './bestTime';
 import { MONTH_NAMES, buildPlan } from './planner';
 import { HOME_TABS, homeTabIdFromQuery, type HomeTabId, type TabRow } from './homeTabs';
 import { bestValueScore, cabinClassFor, canonicalAirlineName, cleanIataCode, perTravelerPrice, TIME_BUCKETS, timeBucketFor, type DuffelCabinClass, type DuffelFareOffer } from './duffel';
+import { dateRangeLabel, dayLabel } from './displayDate';
 
 let placeCache: string[] | null = null;
 
@@ -1321,34 +1322,26 @@ export function searchRequestLabel(q: SearchQuery, rowDestination?: string): str
     case 'flights': {
       if (q.tripType === 'multicity' && q.legs.length >= 2) {
         const hops = q.legs.map((l) => `${l.from} → ${l.to}`).join(' · ');
-        const dates = q.legs.map((l) => l.depart).join(', ');
+        const dates = q.legs.map((l) => dayLabel(l.depart, false)).join(', ');
         return `Flights: ${hops} · ${dates} · ${travelers} · ${q.cabin}`;
       }
-      return `Flights: ${q.from || 'Anywhere'} → ${q.to || 'Anywhere'} · ${q.depart || 'Flexible'}${
-        q.ret ? ` – ${q.ret}` : ''
-      } · ${travelers} · ${q.cabin}`;
+      return `Flights: ${q.from || 'Anywhere'} → ${q.to || 'Anywhere'} · ${dateRangeLabel(q.depart, q.ret, 'Flexible')} · ${travelers} · ${q.cabin}`;
     }
     case 'hotels':
-      return `Stays: ${dest || 'Anywhere'} · ${q.depart || 'Flexible'}${
-        q.ret ? ` – ${q.ret}` : ''
-      } · ${q.guests} guest${q.guests > 1 ? 's' : ''} · ${q.rooms} room${q.rooms > 1 ? 's' : ''}`;
+      return `Stays: ${dest || 'Anywhere'} · ${dateRangeLabel(q.depart, q.ret, 'Flexible')} · ${q.guests} guest${q.guests > 1 ? 's' : ''} · ${q.rooms} room${q.rooms > 1 ? 's' : ''}`;
     case 'cars':
-      return `Car rental: ${q.dest || 'Anywhere'} · ${q.depart || 'Flexible'}${
+      return `Car rental: ${q.dest || 'Anywhere'} · ${dateRangeLabel(q.depart, null, 'Flexible')}${
         q.pickupTime ? ` ${q.pickupTime}` : ''
       } · ${travelers}`;
     case 'tours':
-      return `Attractions: ${dest || 'Anywhere'} · ${q.depart || 'Flexible'} · ${travelers}`;
+      return `Attractions: ${dest || 'Anywhere'} · ${dateRangeLabel(q.depart, null, 'Flexible')} · ${travelers}`;
     case 'cruises':
       return `Cruises: ${dest || 'Anywhere'} · ${
         q.month ? MONTH_NAMES[Number(q.month) - 1] : 'Flexible month'
       } · ${travelers}`;
     case 'buses':
-      return `Buses: ${q.from || 'Anywhere'} → ${q.to || 'Anywhere'} · ${
-        q.depart || 'Flexible'
-      } · ${travelers}`;
+      return `Buses: ${q.from || 'Anywhere'} → ${q.to || 'Anywhere'} · ${dateRangeLabel(q.depart, null, 'Flexible')} · ${travelers}`;
     case 'taxis':
-      return `Taxis: ${q.from || 'Anywhere'} → ${q.dropoff || 'Anywhere'} · ${
-        q.depart || 'Flexible'
-      }${q.pickupTime ? ` ${q.pickupTime}` : ''} · ${travelers}`;
+      return `Taxis: ${q.from || 'Anywhere'} → ${q.dropoff || 'Anywhere'} · ${dateRangeLabel(q.depart, null, 'Flexible')}${q.pickupTime ? ` ${q.pickupTime}` : ''} · ${travelers}`;
   }
 }
