@@ -149,6 +149,11 @@ export function withChoice(chosen: ChosenItem[], item: ChosenItem, replacing?: s
   return [...kept.slice(0, before), item, ...kept.slice(before)];
 }
 
+/** Flight classes a traveler can ask for (trip questions, Dec 29, 2026). */
+export const CABINS = ['economy', 'premium_economy', 'business', 'first'] as const;
+export type Cabin = (typeof CABINS)[number];
+export const CABIN_LABEL: Record<Cabin, string> = { economy: 'Economy', premium_economy: 'Premium economy', business: 'Business', first: 'First' };
+
 export type TripPlan = {
   title: string;
   summary: string;
@@ -164,6 +169,20 @@ export type TripPlan = {
   budgetUsd?: number;
   /** Diets and allergies the traveler named ("vegetarian, no nuts"). */
   dietary?: string;
+  /** What the traveler said they enjoy ("food, history, beaches"), in their words. */
+  interests?: string[];
+  /** Places or things they named as must-sees. */
+  mustSee?: string[];
+  /** Things they asked to skip ("crowds, long drives"). */
+  avoid?: string[];
+  /** Access or mobility needs, in their words ("wheelchair, no stairs"). Private. */
+  accessibility?: string;
+  /** Why they travel ("honeymoon", "50th birthday"). Private. */
+  occasion?: string;
+  /** How they want to sleep ("2 rooms", "one king bed"). */
+  rooms?: string;
+  /** The flight class they asked for. */
+  cabin?: Cabin;
   /** Airport codes of the start and first city, looked up by the server. */
   airports?: { from: string | null; to: string | null };
   pace: PaceLevel;
@@ -347,17 +366,66 @@ export function sanitizeTrip(v: unknown, nights?: number | null): TripPlan | nul
 }
 
 const IATA = /^[A-Z]{3}$/;
-// The budget, diet and airport codes: from update_trip or a stored plan.
-function knownDetails(t: Record<string, unknown>): Pick<TripPlan, 'budgetUsd' | 'dietary' | 'airports'> {
+// An empty answer ("none", "n/a", '""') is no answer.
+const NO_ANSWER = /^(none|no|nothing|n\/?a|null|undefined|unknown|no (dietary )?(needs|restrictions|diet)|-+)?\.?$/i;
+function said(v: unknown, max: number): string {
+  const text = str(v, max).replace(/^[\s"'“”‘’`]+|[\s"'“”‘’`]+$/g, '');
+  return NO_ANSWER.test(text) ? '' : text;
+}
+// A short list in the traveler's words: an array, or one "a, b and c" line.
+function saidList(v: unknown, maxItems = 8, maxLen = 60): string[] {
+  const parts = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/\s*(?:,|;|\band\b)\s*/i) : [];
+  const out: string[] = [];
+  for (const p of parts) {
+    const x = said(p, maxLen);
+    if (x && !out.some((y) => y.toLowerCase() === x.toLowerCase())) out.push(x);
+  }
+  return out.slice(0, maxItems);
+}
+type Known = Pick<TripPlan, 'budgetUsd' | 'dietary' | 'airports' | 'interests' | 'mustSee' | 'avoid' | 'accessibility' | 'occasion' | 'rooms' | 'cabin'>;
+// The budget, diet, airport codes and the trip questions: from update_trip or a stored plan.
+function knownDetails(t: Record<string, unknown>): Known {
   const usd = money(t.budget_usd ?? t.budgetUsd);
-  // The model has sent '""' and 'none' for no diet: an empty answer is no diet.
-  const said = str(t.dietary, 120).replace(/^[\s"'“”‘’`]+|[\s"'“”‘’`]+$/g, '');
-  const diet = /^(none|no|nothing|n\/?a|null|undefined|unknown|no (dietary )?(needs|restrictions|diet)|-+)?\.?$/i.test(said) ? '' : said;
+  const diet = said(t.dietary, 120);
   const a = obj(t.airports);
   const code = (v: unknown) => (IATA.test(str(v, 3)) ? str(v, 3) : null);
   const airports = { from: code(a.from), to: code(a.to) };
-  return { ...(usd ? { budgetUsd: usd } : {}), ...(diet ? { dietary: diet } : {}), ...(airports.from || airports.to ? { airports } : {}) };
+  const interests = saidList(t.interests);
+  const mustSee = saidList(t.must_see ?? t.mustSee, 8, 80);
+  const avoid = saidList(t.avoid, 8, 80);
+  const accessibility = said(t.accessibility, 160);
+  const occasion = said(t.occasion, 80);
+  const rooms = said(t.rooms, 80);
+  const cabin = (CABINS as readonly string[]).includes(t.cabin as string) ? (t.cabin as Cabin) : null;
+  return {
+    ...(usd ? { budgetUsd: usd } : {}),
+    ...(diet ? { dietary: diet } : {}),
+    ...(airports.from || airports.to ? { airports } : {}),
+    ...(interests.length ? { interests } : {}),
+    ...(mustSee.length ? { mustSee } : {}),
+    ...(avoid.length ? { avoid } : {}),
+    ...(accessibility ? { accessibility } : {}),
+    ...(occasion ? { occasion } : {}),
+    ...(rooms ? { rooms } : {}),
+    ...(cabin ? { cabin } : {}),
+  };
 }
+
+/** The trip questions the traveler answered, as settled notes for the model (Dec 29, 2026). */
+export function toldNotes(trip: TripPlan): string[] {
+  return [
+    ...(trip.interests?.length ? [`Interests are known (${trip.interests.join(', ')}): lean activities, food and stay areas toward them; never ask again.`] : []),
+    ...(trip.mustSee?.length ? [`Must-sees the traveler named: ${trip.mustSee.join(', ')}. Each one goes on a day.`] : []),
+    ...(trip.avoid?.length ? [`The traveler asked to skip: ${trip.avoid.join(', ')}. Never offer these.`] : []),
+    ...(trip.accessibility ? [`Access needs are known (${trip.accessibility}): every stay, activity and transfer must suit them; say when a source can't confirm step-free access; never ask again.`] : []),
+    ...(trip.occasion ? [`The trip is for: ${trip.occasion}. Fit the choices to it; never ask again.`] : []),
+    ...(trip.rooms ? [`Room setup: ${trip.rooms}. Price and offer stays for this setup.`] : []),
+    ...(trip.cabin ? [`Flight class asked for: ${CABIN_LABEL[trip.cabin]}. Offer this class first; when the live fares don't say their class, say so and price this class with est_usd.`] : []),
+  ];
+}
+
+/** The trip questions a traveler answers once and every step uses. */
+export const TOLD_KEYS = ['interests', 'mustSee', 'avoid', 'accessibility', 'occasion', 'rooms', 'cabin'] as const;
 
 /**
  * What the traveler told us once is never lost because a later plan left it
@@ -369,6 +437,7 @@ export function carryDetails(prev: TripPlan | null, next: TripPlan): TripPlan {
   if (!out.childAges?.length && prev.childAges?.length && out.children === prev.children) out.childAges = prev.childAges;
   if (!out.dietary && prev.dietary) out.dietary = prev.dietary;
   if (!out.budgetUsd && prev.budgetUsd) out.budgetUsd = prev.budgetUsd;
+  for (const k of TOLD_KEYS) if (out[k] === undefined && prev[k] !== undefined) (out as Record<string, unknown>)[k] = prev[k];
   return out;
 }
 

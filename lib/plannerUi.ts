@@ -7,7 +7,7 @@ import type { ResolvedOption } from './choices';
 import { nextStep, openStays } from './offerGuard';
 import { openDays } from './dayPlan';
 import { hasGround } from './railRoutes';
-import { chosenTotal, tripNights, type ChosenItem, type TripPlan } from './tripPlan';
+import { CABIN_LABEL, chosenTotal, tripNights, type ChosenItem, type TripPlan } from './tripPlan';
 import { legPick, planTotal, tripLegs, validatePlan } from './tripLogic';
 
 export type StepKey = 'arrival' | 'flights' | 'stay' | 'activities' | 'cruise' | 'food' | 'ground' | 'extras';
@@ -70,6 +70,18 @@ export function partyLine(t: Pick<TripPlan, 'adults' | 'children' | 'childAges'>
   const ages = t.childAges ?? [];
   if (ages.length === t.children) return `${adults} + ${ages.length === 1 ? 'kid' : 'kids'} ${list(ages)}`;
   return `${adults} + ${t.children} ${t.children === 1 ? 'kid' : 'kids'}`;
+}
+/** What the traveler told the planner, in one line: "Likes food & history · Must-see Sagrada Família · Skip crowds · Business class". */
+export function toldLine(t: Pick<TripPlan, 'interests' | 'mustSee' | 'avoid' | 'accessibility' | 'occasion' | 'rooms' | 'cabin'>): string {
+  return [
+    t.occasion ? `For ${t.occasion}` : '',
+    t.interests?.length ? `Likes ${list(t.interests)}` : '',
+    t.mustSee?.length ? `Must-see ${list(t.mustSee)}` : '',
+    t.avoid?.length ? `Skip ${list(t.avoid)}` : '',
+    t.accessibility ? `Access: ${t.accessibility}` : '',
+    t.rooms ?? '',
+    t.cabin ? `${CABIN_LABEL[t.cabin]} class` : '',
+  ].filter(Boolean).join(' · ');
 }
 export const partySize = (t: Pick<TripPlan, 'adults' | 'children'>) => Math.max(1, t.adults + t.children);
 

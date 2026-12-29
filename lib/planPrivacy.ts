@@ -61,7 +61,7 @@ export function decideVisibility(input: VisibilityInput): VisibilityResult {
 
 /** Keys removed anywhere in the plan object, at any depth (case-insensitive match). */
 const SENSITIVE_KEY =
-  /^(origin|home|homeCity|airportFrom|startDate|endDate|date|dates|childAges|dietary|diet|health|medical|allergies|accessibility|budgetUsd|ownerPrivate|notes|privateNotes?|travell?ers?|passengers?|guests?|travell?erNames?|firstName|lastName|fullName|email|phone|mobile|address|street|postcode|zip|passport|dob|birth(date|day)?|bookingRef|bookingReference|booking_ref|confirmation(Code|Number)?|pnr|orderId|order_id|orderRef|ticketNumber|eticket|voucher|reservation(Id|Number)?|loyalty|membership|cardLast4|paymentId|stripe\w*|duffel(Order)?Id)$/i;
+  /^(origin|home|homeCity|airportFrom|startDate|endDate|date|dates|childAges|dietary|diet|health|medical|allergies|accessibility|occasion|avoid|rooms|budgetUsd|ownerPrivate|notes|privateNotes?|travell?ers?|passengers?|guests?|travell?erNames?|firstName|lastName|fullName|email|phone|mobile|address|street|postcode|zip|passport|dob|birth(date|day)?|bookingRef|bookingReference|booking_ref|confirmation(Code|Number)?|pnr|orderId|order_id|orderRef|ticketNumber|eticket|voucher|reservation(Id|Number)?|loyalty|membership|cardLast4|paymentId|stripe\w*|duffel(Order)?Id)$/i;
 
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 // Phone-like runs: digits with spaces, dots, dashes or brackets; masked when they hold 7+ digits
