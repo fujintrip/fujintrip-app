@@ -36,9 +36,11 @@ function withEnv(vars, fn) {
 
 // ---- sign-up slots -----------------------------------------------------
 
+// Dec 29, 2026: Aviasales, Kiwi.com, Trip.com, Agoda and Vrbo were already
+// wired (Stay22, Trip.com, Travelpayouts) and are now live in the list; see
+// the "status list matches the wired partners" test below.
 const SIGNUPS = {
-  aviasales: 'AVIASALES_AFFILIATE_LINK', kiwi: 'KIWI_AFFILIATE_LINK', tripcom: 'TRIPCOM_AFFILIATE_LINK',
-  agoda: 'AGODA_AFFILIATE_LINK', hostelworld: 'HOSTELWORLD_AFFILIATE_LINK', vrbo: 'VRBO_AFFILIATE_LINK',
+  hostelworld: 'HOSTELWORLD_AFFILIATE_LINK',
   thefork: 'THEFORK_AFFILIATE_LINK', opentable: 'OPENTABLE_AFFILIATE_LINK', eatwith: 'EATWITH_AFFILIATE_LINK',
   cookly: 'COOKLY_AFFILIATE_LINK', ferryhopper: 'FERRYHOPPER_AFFILIATE_LINK', '12go': 'TWELVEGO_AFFILIATE_LINK',
   safetywing: 'SAFETYWING_AFFILIATE_LINK', visitorscoverage: 'VISITORSCOVERAGE_AFFILIATE_LINK', ekta: 'EKTA_AFFILIATE_LINK',
@@ -57,9 +59,30 @@ test('sign-up checklist suppliers: all pending with a slot, no link until a real
   assert.equal(linkSource('tripadvisor').status, 'live', 'wired Dec 16, 2026: on when its key is set');
   assert.equal(linkSource('tripadvisor').keyEnv, 'TRIPADVISOR_API_KEY');
   const doc = src('../docs/supplier-signups-checklist-2026-12-16.md');
-  for (const env of [...Object.values(SIGNUPS), 'TRIPADVISOR_API_KEY', 'REDDIT_TIPS_ENABLED', 'FOURSQUARE_API_KEY', 'TICKETMASTER_API_KEY', 'OPEN_METEO_API_KEY', 'OVERPASS_URL']) {
+  for (const env of [...Object.values(SIGNUPS), 'VRBO_AFFILIATE_LINK', 'TRIPADVISOR_API_KEY', 'REDDIT_TIPS_ENABLED', 'FOURSQUARE_API_KEY', 'TICKETMASTER_API_KEY', 'OPEN_METEO_API_KEY', 'OVERPASS_URL']) {
     assert.ok(doc.includes(env), `checklist names ${env}`);
   }
+});
+
+test('status list matches the wired partners (owner, Dec 29, 2026: "Fix the status list")', () => {
+  for (const id of ['aviasales', 'kiwi', 'tripcom', 'agoda', 'vrbo', 'bookingcj', 'kiwitaxi', 'tppartners', 'cjpartners', 'stay22']) {
+    assert.equal(linkSource(id)?.status, 'live', id);
+    assert.equal(linkAllowed(id, {}), true, id);
+  }
+  for (const id of ['kiwi', 'tripcom', 'agoda', 'aviasales']) assert.equal(linkSource(id).slotEnv, undefined, `${id}: no slot needed`);
+  // Vrbo keeps its slot for the planner's whole-home link, but is not off without it.
+  assert.equal(linkSource('vrbo').slotEnv, 'VRBO_AFFILIATE_LINK');
+  const rows = (env) => Object.fromEntries(sourceStatusRows(env).map((r) => [r.name, r]));
+  const none = rows({});
+  for (const n of ['Kiwi.com (Stay22)', 'Trip.com', 'Agoda (Stay22)', 'Vrbo', 'Booking.com (CJ)', 'Kiwitaxi / GetTransfer', 'Travelpayouts partners', 'CJ partners', 'Stay22 (other sites)']) {
+    assert.equal(none[n].state, 'ok', n);
+  }
+  assert.match(none['Vrbo'].detail, /optional/);
+  assert.equal(rows({ VRBO_AFFILIATE_LINK: 'https://example.com/v' })['Vrbo'].state, 'ok');
+  assert.equal(none['Aviasales (Travelpayouts)'].state, 'missing', 'needs TRAVELPAYOUTS_MARKER');
+  assert.equal(rows({ TRAVELPAYOUTS_MARKER: '1' })['Aviasales (Travelpayouts)'].state, 'ok');
+  // The planner's own Booking.com link still waits on an affiliate ID.
+  assert.equal(none['Booking.com'].state, 'pending');
 });
 
 test('status rows: keyed data sources off until their key / endpoint, Reddit off by default', () => {
