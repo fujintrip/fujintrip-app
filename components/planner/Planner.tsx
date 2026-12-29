@@ -35,6 +35,7 @@ import { TripBar } from './TripBar';
 import { ROTATING, Welcome } from './Welcome';
 import type { ReadyTrip } from './Discover';
 import { readSaved, toggleSaved, writeSaved, type SavedPlace } from './saved';
+import { recheckSavedTrip } from '../../lib/savedTripCheck';
 import { bestPick, changeNote, pickNote, termsOf, tripAction, waitLine, stepCount, planStatus } from '../../lib/plannerUi';
 import { chosenFrom, orderByTier, resolveOption } from '../../lib/choices';
 import { dayBoard, freeDay, isMeal, mergeDayOptions, openDays, picksOn, placePicks, slotsToFill, type DayOption, type DayOptions } from '../../lib/dayPlan';
@@ -360,6 +361,14 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
           setPlanShown(saved.planShown === true);
           setDayOptions(saved.dayOptions && typeof saved.dayOptions === 'object' ? saved.dayOptions : {});
           setBoard(typeof saved.board === 'number' ? saved.board : null);
+          // The saved copy on the server may be gone (see lib/savedTripCheck):
+          // then the plan is saved again, so its links don't lead to a 404.
+          if (saved.save?.id && plan) {
+            const was = saved.save;
+            void recheckSavedTrip(was, { ...plan, chosen: kept }, fetch).then((next) => {
+              if (next) setSave((cur) => (cur.id === was.id ? next : cur));
+            });
+          }
         }
       }
     } catch {
