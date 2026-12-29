@@ -19,6 +19,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { pointAtHostedMapWorker } from '../lib/mapWorker';
 import type { DiscoveryEntry } from '../lib/discovery';
 import { styleForTheme } from '../lib/mapStyles';
 import LeafletDiscoveryMap from './DiscoveryMapLeaflet';
@@ -74,6 +75,7 @@ export default function DiscoveryMap({
     // is the fallback, same as a style that never loads.
     let map: maplibregl.Map;
     try {
+      pointAtHostedMapWorker(maplibregl);
       map = new maplibregl.Map({
         container,
         style: styleForTheme(dark),

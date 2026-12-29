@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { pointAtHostedMapWorker } from '../lib/mapWorker';
 import type { Feature, LineString } from 'geojson';
 import type { TripLeg } from '../lib/tripCard';
 import { mapStopsKey, priceTagAnchorY, tagStaggerDelay, TAG_ANCHOR_X } from '../lib/tripCard';
@@ -210,6 +211,7 @@ export default function TripMap({
     // is the fallback, same as a style that never loads.
     let map: maplibregl.Map;
     try {
+      pointAtHostedMapWorker(maplibregl);
       map = new maplibregl.Map({
         container,
         style: styleForTheme(darkRef.current),
