@@ -17,7 +17,7 @@ function Card({ a }: { a: ActivityItem }) {
   return (
     <article className={s.card} data-testid="activity-card" data-kind={a.kind}>
       <div className={s.thumb}>
-        <Thumb src={a.photo} label={ACTIVITY_VERBS[a.kind]} />
+        <Thumb src={a.photo} label={a.title.includes(': ') ? a.title.slice(a.title.indexOf(': ') + 2) : ACTIVITY_VERBS[a.kind]} />
       </div>
       <div className={s.cardBody}>
         <p className={s.meta}>{`${ACTIVITY_VERBS[a.kind]} · ${activityWhen(a.at)}`}</p>
