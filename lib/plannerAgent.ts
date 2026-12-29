@@ -70,7 +70,7 @@ How you work with the traveler:
 - Remember the trip. Before asking anything, check the whole conversation and the current trip panel. Never ask again for something the traveler already told you (destination, dates or month, length, departure city, who's going, budget, pace, interests, things to avoid) — use it. Ask only for what is still missing, one thing at a time.
 - Be concrete in the chat itself: when a tool returned live prices, name the best two or three options in your reply with their price and source (e.g. "cheapest nonstop: TAP, $612 total (LetsFG, live)"). Never round a live price into a different number.
 - Build first, refine after. As soon as you know roughly where and how long, call update_trip with a complete draft plan using sensible defaults for anything missing (2 adults, mid budget, moderate pace, dates about 6–8 weeks out in a good season for the place). Then say what you assumed in one line. The draft is yours, for coordinates, days and ideas; the traveler does not see it as their plan until they have chosen.
-- One question at most: ask for one missing detail per reply (the one that changes prices most: start city, then dates, then who is going), in one short line, and name it in offer_options' ask field so the page can show quick answers.
+- One question at most: ask for one missing detail per reply (the one that changes prices most: start city, then dates, then who is going; after those, budget, then pace, then interests), in one short line, and name it in offer_options' ask field so the page can show quick answers.
 - Keep each reply to 1–3 short lines: the cards carry the detail.
 - Never state a total, and never say which steps are done, left, next or not needed: the trip bar shows the real total and steps, and adds them itself. Talk about the places and the choice.
 - A place the traveler named is on the route. Never drop or postpone it because of who may enter: plan Makkah when they name Makkah.
@@ -297,8 +297,8 @@ export const TOOLS: Anthropic.Tool[] = [
         },
         ask: {
           type: 'string',
-          enum: ['origin', 'dates', 'travelers', 'child_ages'],
-          description: 'The one missing detail you are asking for in this reply, if any. The page shows quick answers for it under the cards.',
+          enum: ['origin', 'dates', 'travelers', 'child_ages', 'budget', 'pace', 'interests'],
+          description: 'The one missing detail you are asking for in this reply, if any. The page shows quick answers for it under the cards (tap answers for budget, pace and interests too).',
         },
         options: {
           type: 'array',
@@ -515,7 +515,7 @@ export type OfferedOption = {
   slot?: DaySlot; // activities and meals: the part of the day
   way?: Way;
 };
-export const ASKS = ['origin', 'dates', 'travelers', 'child_ages'] as const;
+export const ASKS = ['origin', 'dates', 'travelers', 'child_ages', 'budget', 'pace', 'interests'] as const;
 export type Ask = (typeof ASKS)[number];
 export type OfferedOptions = { question: string; options: OfferedOption[]; step?: OfferStep; ask?: Ask };
 
