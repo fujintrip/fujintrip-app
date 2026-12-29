@@ -10,6 +10,7 @@ import { ACTIVITY_EVENT, ACTIVITY_VERBS, activityWhen, clearActivity, loadActivi
 import { formatUsd } from '../../lib/tripPlan';
 import BookCta from './BookCta';
 import Thumb from './Thumb';
+import { photoForSearchTitle } from '../../lib/rememberSearch';
 import s from './HomeSections.module.css';
 
 function Card({ a }: { a: ActivityItem }) {
@@ -17,7 +18,7 @@ function Card({ a }: { a: ActivityItem }) {
   return (
     <article className={s.card} data-testid="activity-card" data-kind={a.kind}>
       <div className={s.thumb}>
-        <Thumb src={a.photo} label={a.title.includes(': ') ? a.title.slice(a.title.indexOf(': ') + 2) : ACTIVITY_VERBS[a.kind]} />
+        <Thumb src={a.photo ?? (a.kind === 'searched' ? photoForSearchTitle(a.title) : undefined)} label={a.title.includes(': ') ? a.title.slice(a.title.indexOf(': ') + 2) : ACTIVITY_VERBS[a.kind]} />
       </div>
       <div className={s.cardBody}>
         <p className={s.meta}>{`${ACTIVITY_VERBS[a.kind]} · ${activityWhen(a.at)}`}</p>

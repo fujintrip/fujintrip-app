@@ -73,3 +73,15 @@ export function rememberSearch(q: SearchQuery): void {
     photo: searchPhoto(q),
   });
 }
+
+/**
+ * The photo for a search card saved before searches carried one
+ * ("Stays: Lisbon", "Flights: Boston → Lisbon"): the place it goes to.
+ */
+export function photoForSearchTitle(title: string): string | undefined {
+  const i = title.indexOf(': ');
+  if (i < 0) return undefined;
+  const place = title.slice(i + 2).split('→').pop()!.split(',')[0].trim();
+  if (!place || place === 'Anywhere') return undefined;
+  return destinationPhoto(place) ?? undefined;
+}
