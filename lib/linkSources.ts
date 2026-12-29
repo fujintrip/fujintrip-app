@@ -48,6 +48,9 @@ export type LinkSource = {
   /** Pending, but a plain (untracked) link is still useful to the
    * traveller and is disclosed as earning nothing. */
   plainLinkWhilePending?: boolean;
+  /** Live through built-in links already; the slot only adds one more
+   * link, so an empty slot does not turn the source off (Vrbo). */
+  slotOptional?: boolean;
   /** Data sources that work only once a key / endpoint is configured
    * (Muse supplies it). Unset → the source is off, never faked. */
   keyEnv?: string;
@@ -95,8 +98,13 @@ export const LINK_SOURCES: LinkSource[] = [
   {
     id: 'booking', name: 'Booking.com', category: 'hotels', status: 'pending',
     role: 'Hotel search link',
-    env: ['BOOKING_AFFILIATE_ID'], via: 'Booking.com via CJ (pending)', plainLinkWhilePending: true,
-    note: 'Plain search link, disclosed as earning nothing, until the CJ approval gives an aid.',
+    env: ['BOOKING_AFFILIATE_ID'], via: 'Booking.com affiliate ID (planner link only)', plainLinkWhilePending: true,
+    note: 'The planner\'s own Booking.com search link: plain, disclosed as earning nothing, until BOOKING_AFFILIATE_ID is set. The tracked CJ link on search pages already earns (row "Booking.com (CJ)").',
+  },
+  {
+    id: 'bookingcj', name: 'Booking.com (CJ)', category: 'hotels', status: 'live',
+    role: 'Booking.com cards on search pages (tracked CJ link)', env: [], via: 'CJ (lib/partnerCatalog.ts)',
+    note: 'Tracked CJ link built in, used as given. Status corrected Dec 29, 2026.',
   },
   // ---- activities ----
   {
@@ -190,27 +198,30 @@ export const LINK_SOURCES: LinkSource[] = [
   },
 
   // ---- sign-up checklist, Dec 16, 2026 (docs/supplier-signups-checklist-2026-12-16.md) ----
-  // All pending: no link and no claim until Muse pastes the approved
-  // tracked link / ID into the slot env var.
+  // Pending: no link and no claim until Muse pastes the approved
+  // tracked link / ID into the slot env var. Dec 29, 2026: Aviasales,
+  // Kiwi.com, Trip.com, Agoda and Vrbo were already wired through
+  // lib/partnerCatalog.ts (Stay22, Trip.com) and Travelpayouts, so they
+  // are live here; this list had not been updated.
   {
-    id: 'aviasales', name: 'Aviasales (Travelpayouts)', category: 'flights', status: 'pending',
-    role: 'Flight search with commission', env: [], slotEnv: 'AVIASALES_AFFILIATE_LINK', via: 'Travelpayouts (program join)',
-    note: 'Gap: flights may earn nothing today (LetsFG terms unconfirmed, Ignav none).',
+    id: 'aviasales', name: 'Aviasales (Travelpayouts)', category: 'flights', status: 'live',
+    role: 'Flight search with commission', env: ['TRAVELPAYOUTS_MARKER', 'TRAVELPAYOUTS_PROGRAM_AVIASALES', 'AVIASALES_LINK_TEMPLATE'], via: 'Travelpayouts',
+    note: 'Tracked when TRAVELPAYOUTS_MARKER and AVIASALES_LINK_TEMPLATE are set (lib/bookLinks.ts). Status corrected Dec 29, 2026.',
   },
   {
-    id: 'kiwi', name: 'Kiwi.com (Travelpayouts)', category: 'flights', status: 'pending',
-    role: 'Flights incl. virtual interlining', env: [], slotEnv: 'KIWI_AFFILIATE_LINK', via: 'Travelpayouts (program join)',
-    note: 'No link until approved.',
+    id: 'kiwi', name: 'Kiwi.com (Stay22)', category: 'flights', status: 'live',
+    role: 'Flights incl. virtual interlining (flight search and the planner flight step)', env: [], via: 'Stay22 Allez (aid fujintrip, lib/partnerCatalog.ts)',
+    note: 'Built-in Stay22 link. Status corrected Dec 29, 2026.',
   },
   {
-    id: 'tripcom', name: 'Trip.com', category: 'flights', status: 'pending',
-    role: 'Flights + hotels (Asia strength)', env: [], slotEnv: 'TRIPCOM_AFFILIATE_LINK', via: 'Trip.com affiliate / Travelpayouts',
-    note: 'No link until approved.',
+    id: 'tripcom', name: 'Trip.com', category: 'flights', status: 'live',
+    role: 'Flights, hotels and trains (Asia strength)', env: [], via: 'Trip.com affiliate (lib/partnerCatalog.ts)',
+    note: 'Tracked Trip.com links built in, used as given. Status corrected Dec 29, 2026.',
   },
   {
-    id: 'agoda', name: 'Agoda', category: 'hotels', status: 'pending',
-    role: 'Hotels (Asia strength)', env: [], slotEnv: 'AGODA_AFFILIATE_LINK', via: 'Agoda Partners',
-    note: 'No link until approved.',
+    id: 'agoda', name: 'Agoda (Stay22)', category: 'hotels', status: 'live',
+    role: 'Hotels (Asia strength): hotel search and the planner stay step', env: [], via: 'Stay22 Allez (aid fujintrip, lib/partnerCatalog.ts)',
+    note: 'Built-in Stay22 link. Status corrected Dec 29, 2026.',
   },
   {
     id: 'hostelworld', name: 'Hostelworld', category: 'hotels', status: 'pending',
@@ -218,9 +229,9 @@ export const LINK_SOURCES: LinkSource[] = [
     note: 'No link until approved.',
   },
   {
-    id: 'vrbo', name: 'Vrbo', category: 'hotels', status: 'pending',
-    role: 'Holiday homes (families, groups)', env: [], slotEnv: 'VRBO_AFFILIATE_LINK', via: 'Expedia Group affiliate',
-    note: 'No link until approved; may come through the Expedia Travel Creator account.',
+    id: 'vrbo', name: 'Vrbo', category: 'hotels', status: 'live', slotOptional: true,
+    role: 'Holiday homes (families, groups)', env: [], slotEnv: 'VRBO_AFFILIATE_LINK', via: 'Stay22 Allez (built in) + Expedia Group link (slot)',
+    note: 'Stay22 cards earn without the slot; VRBO_AFFILIATE_LINK adds the planner\'s whole-home link. Status corrected Dec 29, 2026.',
   },
   {
     id: 'thefork', name: 'TheFork', category: 'food', status: 'pending',
@@ -271,6 +282,26 @@ export const LINK_SOURCES: LinkSource[] = [
     id: 'bounce', name: 'Bounce', category: 'extras', status: 'live',
     role: 'Luggage storage', env: [], via: 'Bounce affiliate (commission confirmed by the owner, Dec 24, 2026)',
     note: 'Built-in tracked link https://go.bounce.com/FUJINTRIP85682564936. Opens Bounce, not a search: no price is shown.',
+  },
+  {
+    id: 'kiwitaxi', name: 'Kiwitaxi / GetTransfer', category: 'ground', status: 'live',
+    role: 'Airport and city transfers (planner arrival step, transfers shelf)', env: [], via: 'Travelpayouts (lib/partnerLinks.ts)',
+    note: 'Tracked Travelpayouts short links built in. Added to this list Dec 29, 2026.',
+  },
+  {
+    id: 'tppartners', name: 'Travelpayouts partners', category: 'extras', status: 'live',
+    role: 'eSIMs (Yesim, Saily), city passes (Go City), luggage (Radical Storage), tours (KKday, WeGoTrip), flight-delay claims (AirHelp, Compensair), cars (Economybookings, AutoEurope, QEEQ, Localrent), bikes (BikesBooking)', env: [], via: 'Travelpayouts (lib/partnerLinks.ts)',
+    note: 'Tracked Travelpayouts short links built in. Added to this list Dec 29, 2026.',
+  },
+  {
+    id: 'cjpartners', name: 'CJ partners', category: 'extras', status: 'live',
+    role: 'Expedia (CJ), Alternative Airlines, Iberia, CityPASS, Carla, VIPCars', env: [], via: 'CJ / Awin (lib/partnerCatalog.ts)',
+    note: 'Tracked links built in, used as given. Added to this list Dec 29, 2026.',
+  },
+  {
+    id: 'stay22', name: 'Stay22 (other sites)', category: 'hotels', status: 'live',
+    role: 'Booking.com, Hotels.com, Expedia, Klook, GetYourGuide, Viator, Omio and Airalo cards on search pages', env: [], via: 'Stay22 Allez (aid fujintrip, lib/partnerCatalog.ts)',
+    note: 'Built-in Stay22 links. Added to this list Dec 29, 2026.',
   },
   {
     id: 'sherpa', name: 'Sherpa', category: 'extras', status: 'pending',
@@ -353,7 +384,7 @@ export function linkAllowed(id: string, env: Record<string, string | undefined> 
   const src = linkSource(id);
   if (!src) return false;
   // A live source whose link comes only from a slot (Omio): no slot, no link.
-  if (src.status === 'live') return src.slotEnv && !src.keyEnv ? slotLink(id, env) !== null : true;
+  if (src.status === 'live') return src.slotEnv && !src.keyEnv && !src.slotOptional ? slotLink(id, env) !== null : true;
   if (src.status === 'pending') return Boolean(src.plainLinkWhilePending) || slotLink(id, env) !== null;
   return false; // fare_source / not_approved: never a booking link
 }
@@ -381,8 +412,12 @@ export function sourceStatusRows(env: Record<string, string | undefined>): Sourc
       detail = set ? `${s.keyEnv} set` : `Off until ${s.keyEnv} is set (${s.via})`;
     } else if (s.status === 'live' && s.slotEnv) {
       const link = slotLink(s.id, env);
-      state = link ? 'ok' : 'missing';
-      detail = link ? `${s.slotEnv} set — tracked link shown` : `Off until ${s.slotEnv} holds the tracked https link (${s.via})`;
+      state = link || s.slotOptional ? 'ok' : 'missing';
+      detail = link
+        ? `${s.slotEnv} set — tracked link shown`
+        : s.slotOptional
+          ? `Built in · ${s.slotEnv} not set (optional extra link)`
+          : `Off until ${s.slotEnv} holds the tracked https link (${s.via})`;
     } else if (s.id === 'reddit') {
       const on = (env.REDDIT_TIPS_ENABLED ?? '').trim().toLowerCase() === 'true';
       state = on ? 'test' : 'pending';
