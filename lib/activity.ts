@@ -46,7 +46,10 @@ function isItem(v: unknown): v is ActivityItem {
     typeof r.at === 'string' &&
     (r.kind === 'searched' || r.kind === 'viewed' || r.kind === 'saved' || r.kind === 'clicked') &&
     // Only our own pages or https partner links: nothing else is ever rendered as a link.
-    (r.href.startsWith('/') || r.href.startsWith('https://'))
+    (r.href.startsWith('/') || r.href.startsWith('https://')) &&
+    // A search remembered before Dec 29 2026 could name no place at all
+    // ("Taxis: Anywhere → Anywhere"): it is dropped, not shown.
+    !(r.kind === 'searched' && /:\s*Anywhere(\s*→\s*Anywhere)?$/.test(r.title))
   );
 }
 

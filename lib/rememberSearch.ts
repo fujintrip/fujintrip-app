@@ -4,7 +4,7 @@
 // activity. Cleared by the home Clear history control.
 import { HOME_TABS } from './homeTabs';
 import { searchHomeHref } from './landingNav';
-import { searchQueryToParams, type SearchQuery } from './searchPlaces';
+import { destinationPhoto, searchQueryToParams, type SearchQuery } from './searchPlaces';
 import { LAST_SEARCH_KEY, recordActivity } from './activity';
 
 export function searchPlace(q: SearchQuery): string {
@@ -33,13 +33,33 @@ export function parseLastSearch(raw: string | null): SearchQuery | null {
   if (!raw) return null;
   try {
     const q = JSON.parse(raw) as Partial<SearchQuery>;
-    return q && typeof q === 'object' && HOME_TABS.some((t) => t.id === q.tab) ? (q as SearchQuery) : null;
+    return q && typeof q === 'object' && HOME_TABS.some((t) => t.id === q.tab) && searchHasPlace(q as SearchQuery) ? (q as SearchQuery) : null;
   } catch {
     return null;
   }
 }
 
+/**
+ * Does this search name any place? A bare /search?tab=taxis link, or a
+ * search sent with every place box empty, names none: remembering it
+ * filled Recent activity with "Taxis: Anywhere → Anywhere" cards
+ * (page review, Dec 29 2026).
+ */
+export function searchHasPlace(q: SearchQuery): boolean {
+  const vals = [q.dest, q.from, q.to, q.dropoff];
+  return vals.some((v) => typeof v === 'string' && v.trim() !== '');
+}
+
+/** The photo for a remembered search: the place it goes to, when we have one on file. */
+export function searchPhoto(q: SearchQuery): string | undefined {
+  const raw = (q.tab === 'flights' || q.tab === 'buses' ? q.to : q.tab === 'taxis' ? q.dropoff || q.from : q.dest) || '';
+  const city = raw.split(',')[0].replace(/\s*\([^)]*\)\s*$/, '').trim();
+  if (!city) return undefined;
+  return destinationPhoto(city) ?? undefined;
+}
+
 export function rememberSearch(q: SearchQuery): void {
+  if (!searchHasPlace(q)) return;
   try {
     localStorage.setItem(LAST_SEARCH_KEY, JSON.stringify(q));
   } catch {
@@ -50,5 +70,6 @@ export function rememberSearch(q: SearchQuery): void {
     title: `${searchTabLabel(q)}: ${searchPlace(q)}`,
     sub: `${searchDates(q)} · ${q.travelers} traveler${q.travelers > 1 ? 's' : ''}`,
     href: searchHref(q),
+    photo: searchPhoto(q),
   });
 }
