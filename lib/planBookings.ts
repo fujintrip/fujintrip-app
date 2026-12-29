@@ -16,7 +16,7 @@
 // Where only the partner's tracked homepage is verified, the label says
 // what to search there — a destination URL is never guessed.
 import { TP_BY_CATEGORY, TP_PARTNERS, tpLabel, type TpPartner } from './partnerLinks';
-import { FIXED_PARTNERS, stay22Url } from './partnerCatalog';
+import { FIXED_PARTNERS, stay22Cards, stay22Url, type PartnerCard } from './partnerCatalog';
 import { OMIO_PROMO, omioPromoActive } from './omioPromo';
 import { trackedProductUrl } from './viator';
 import {
@@ -351,6 +351,18 @@ export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config
     default:
       return null;
   }
+}
+
+/**
+ * Hotel sites to compare in the planner stay step (owner, Dec 29, 2026:
+ * "Build the cards"). Agoda through Stay22, prefilled with this stop's city,
+ * the plan's dates for it and the adults. Empty without a trip or a city.
+ */
+export function stayPartnerCards(trip: TripPlan | null, city: string): PartnerCard[] {
+  const place = (city ?? '').trim();
+  if (!trip || !place) return [];
+  const leg = stopDates(trip).find((l) => l.city === place);
+  return stay22Cards('planStay', { city: place, checkin: leg?.checkin, checkout: leg?.checkout, adults: trip.adults });
 }
 
 /** Other partners for the same step, folded into a card's details. */

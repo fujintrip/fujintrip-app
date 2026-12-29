@@ -47,6 +47,9 @@ export const STAY22_BY_TAB: Record<string, Stay22Provider[]> = {
   tours: ['getyourguide', 'viator', 'klook', 'tripadvisor'],
   buses: ['omio', 'kiwi'],
   extras: ['airalo'],
+  // Planner stay step (owner, Dec 29, 2026: "Build the cards"): Agoda only.
+  // Expedia and Vrbo already have their own links in that step.
+  planStay: ['agoda'],
 };
 
 export type TravellerSearch = {

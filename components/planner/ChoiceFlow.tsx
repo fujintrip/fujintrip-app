@@ -25,7 +25,7 @@ import { bestPick, partyLine, partySize, termsOf } from '../../lib/plannerUi';
 import type { AffiliateConfig } from '../../lib/bookLinks';
 import { PRICED_STEPS } from '../../lib/offerGuard';
 import { applyFilter, sharedFilters, sortCards, STEP_FILTERS, usefulFilters, type CardSort } from '../../lib/cardFilters';
-import { chosenBookLink, otherLinks, VRBO_CHOICE, type BookItem, type Extra } from '../../lib/planBookings';
+import { chosenBookLink, otherLinks, stayPartnerCards, VRBO_CHOICE, type BookItem, type Extra } from '../../lib/planBookings';
 import { isRailLook } from '../../lib/railRoutes';
 import { centreDistance } from '../../lib/planAssembly';
 import { feesLine, priceTag, sourceLine, tagShown } from '../../lib/priceLabel';
@@ -722,6 +722,16 @@ export function ChoiceCards({
           })}
           details={flightDetailsLine({ from: flights?.from || trip.origin || '', to: flights?.to || trip.stops[0]?.city || '', depart: trip.startDate, ret: trip.endDate, adults: trip.adults })}
           note="No prices here: each site shows its own live fares. Fujin may earn a commission on these links."
+        />
+      )}
+      {/* Hotel sites to compare (owner, Dec 29, 2026): Agoda through Stay22,
+          prefilled with this stop's city and dates, never priced. */}
+      {step === 'stay' && trip && stepCity && (
+        <PartnerCardList
+          title="Compare hotel sites"
+          label="Hotel sites to compare"
+          cards={stayPartnerCards(trip, stepCity)}
+          note="No prices here: each site shows its own live rates. Fujin may earn a commission on these links."
         />
       )}
       {testRates && !resolved.some((r) => r.priceKind === 'live') && <p className={s.noFares}>Live hotel prices aren&apos;t on yet (test data only, so we don&apos;t show it). These are planning estimates.</p>}
