@@ -283,3 +283,57 @@ export function plannerProfileNote(profile: TravelerProfile, newTrip: boolean): 
     profile.lastKidsAges?.length ? `Last time the kids were ${profile.lastKidsAges.join(' and ')}: ask whether the same kids are coming before using these ages.` : '',
   ].filter(Boolean).join(' ');
 }
+
+type PickLike = { step: string; own: boolean; tier?: 'cheapest' | 'best' | 'premium' };
+type TripLike = { pace?: string; dietary?: string; childAges?: number[] };
+
+const DIET_WORDS: Array<[RegExp, Dietary]> = [
+  [/\bvegan\b/, 'vegan'],
+  [/\bvegetarian\b/, 'vegetarian'],
+  [/\bhalal\b/, 'halal'],
+  [/\bgluten[- ]?free\b|\bceliac\b|\bcoeliac\b/, 'gluten-free'],
+  [/^(none|no restrictions?|nothing|no)$/, 'none'],
+];
+
+/**
+ * What this trip's own picks say about the traveler, as profile fields to
+ * OFFER saving (Dec 29, 2026). Nothing is saved here: the planner shows these
+ * and saves them only when the traveler taps Save. Only fields that differ
+ * from what is already saved come back. Budget band needs at least two
+ * paid picks that agree on a price tier.
+ */
+export function picksToSave(trip: TripLike, chosen: PickLike[], saved: TravelerProfile): TravelerProfile {
+  const out: TravelerProfile = {};
+  const tiers = chosen.filter((c) => !c.own && c.tier).map((c) => c.tier!);
+  if (tiers.length >= 2) {
+    const count = (t: string) => tiers.filter((x) => x === t).length;
+    const top = (['cheapest', 'best', 'premium'] as const).reduce((a, b) => (count(b) > count(a) ? b : a));
+    if (count(top) * 2 > tiers.length) {
+      const band = top === 'cheapest' ? 'budget' : top === 'best' ? 'mid' : 'premium';
+      if (saved.budgetBand !== band) out.budgetBand = band;
+    }
+  }
+  const pace = trip.pace === 'relaxed' ? 'relaxed' : trip.pace === 'packed' ? 'fast' : null;
+  if (pace && saved.pace !== pace) out.pace = pace;
+  const diet = (trip.dietary ?? '').trim().toLowerCase();
+  const hits = DIET_WORDS.filter(([re]) => re.test(diet)).map(([, d]) => d);
+  if (hits.length === 1 && saved.dietary !== hits[0]) out.dietary = hits[0];
+  const ages = (trip.childAges ?? []).filter((n) => Number.isInteger(n) && n >= 0 && n <= 17).slice(0, 8);
+  if (ages.length && ages.join(',') !== (saved.lastKidsAges ?? []).join(',')) out.lastKidsAges = ages;
+  return out;
+}
+
+/** The offer in words: "mid-range picks · relaxed pace · halal · kids 7 and 10". */
+export function picksToSaveLine(p: TravelerProfile): string {
+  const bits: string[] = [];
+  if (p.budgetBand) bits.push(p.budgetBand === 'budget' ? 'budget picks' : p.budgetBand === 'mid' ? 'mid-range picks' : 'premium picks');
+  if (p.pace) bits.push(`${p.pace} pace`);
+  if (p.dietary) bits.push(p.dietary === 'none' ? 'no food restrictions' : DIETARY_LABELS[p.dietary].toLowerCase());
+  if (p.lastKidsAges?.length) bits.push(`kids ${p.lastKidsAges.join(' and ')}`);
+  return bits.join(' · ');
+}
+
+/** Merge on the traveler's yes; the result is validated like any stored profile. */
+export function saveProfileFields(saved: TravelerProfile, add: TravelerProfile): TravelerProfile {
+  return parseProfile({ ...saved, ...add });
+}

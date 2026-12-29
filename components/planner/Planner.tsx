@@ -49,7 +49,7 @@ import authStyles from '../auth/Auth.module.css';
 import { AccountButton, useAccount, useMounted } from '../AccountGate';
 import { ArrowUp, Heart, Mic, Moon, Plus, Square, Sun, X } from 'lucide-react';
 import s from './Planner.module.css';
-import { PROFILE_KEY, parseProfile, profileSummary, type TravelerProfile } from '../../lib/preferences';
+import { PROFILE_KEY, parseProfile, picksToSave, picksToSaveLine, profileSummary, saveProfileFields, type TravelerProfile } from '../../lib/preferences';
 import { planTotal, withLeg } from '../../lib/tripLogic';
 import { BrandHead } from '../brand/BrandArt';
 
@@ -200,11 +200,27 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   // Saved preferences on this device (set in My trips): sent to the planner as
   // starting answers the traveler confirms, never applied silently.
   const [profile, setProfile] = useState<TravelerProfile>({});
+  // Trips where the traveler already answered "save these for next time?".
+  const [askedSave, setAskedSave] = useState<string[]>([]);
   useEffect(() => {
     try {
       setProfile(parseProfile(JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}')));
+      const asked = JSON.parse(localStorage.getItem(`${PROFILE_KEY}-asked`) ?? '[]');
+      if (Array.isArray(asked)) setAskedSave(asked.filter((x): x is string => typeof x === 'string').slice(-50));
     } catch {}
   }, []);
+  const answerSave = (tripId: string, add: TravelerProfile | null) => {
+    const asked = [...askedSave.filter((x) => x !== tripId), tripId].slice(-50);
+    setAskedSave(asked);
+    try {
+      localStorage.setItem(`${PROFILE_KEY}-asked`, JSON.stringify(asked));
+      if (add) {
+        const next = saveProfileFields(profile, add);
+        localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
+        setProfile(next);
+      }
+    } catch {}
+  };
   const [flights, setFlights] = useState<FlightsResult | null>(null);
   const [stays, setStays] = useState<Record<string, StaysResult>>({});
   const [activities, setActivities] = useState<Record<string, ActivitiesResult>>({});
@@ -1102,6 +1118,10 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   // has been chosen so far.
   const planReady = !busy && !openOffer && !toGo && !extrasOpen && boardDay === null;
   const planAnchor = trip && planReady ? lastAi : null;
+  // Past choices: offered for saving once the plan is ready, saved only on Save.
+  const saveAdd = trip && planReady && !gated && save.id && !askedSave.includes(save.id) && choices.filter((c) => !c.own).length >= 2 ? picksToSave(trip, choices, profile) : null;
+  const saveOfferLine = saveAdd ? picksToSaveLine(saveAdd) : '';
+  const saveOffer = saveAdd && saveOfferLine && save.id ? { id: save.id, add: saveAdd } : null;
   const action = tripAction(trip, choices, openedBooking, Boolean(save.id));
   const spoken = choices.length ? `${planStatus(trip, choices) ?? `${stepCount(trip, choices).done} of ${stepCount(trip, choices).of} steps chosen`}. Total ${formatUsd(planTotal(trip, choices).totalUsd)}.${toGo ? ` Next: ${nounOf(toGo)}.` : ''}` : '';
   const lineOf = (c: ChosenItem) => (
@@ -1363,6 +1383,17 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
                     {t}
                   </button>
                 ))}
+              </div>
+            )}
+            {saveOffer && (
+              <div className={s.saveOffer} role="group" aria-label="Save for next time">
+                <p>{`Save these for your next trip? ${saveOfferLine}`}</p>
+                <button type="button" className={s.smallBtn} onClick={() => answerSave(saveOffer.id, saveOffer.add)}>
+                  Save
+                </button>
+                <button type="button" className={s.chipSm} onClick={() => answerSave(saveOffer.id, null)}>
+                  No thanks
+                </button>
               </div>
             )}
           </div>
