@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
     const poll = await store.vote(id, voterToken, optionIndex);
     if (!poll) {
       return NextResponse.json(
-        { message: 'This poll link is unknown — it may predate a redeploy that cleared stored polls. Ask the traveler to share a fresh link.' },
+        { message: 'This poll link is unknown. Ask the traveler to share a fresh link.' },
         { status: 404 }
       );
     }
@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
   const poll = await store.get(id);
   if (!poll) {
     return NextResponse.json(
-      { message: 'This poll link is unknown — it may predate a redeploy that cleared stored polls. Ask the traveler to share a fresh link.' },
+      { message: 'This poll link is unknown. Ask the traveler to share a fresh link.' },
       { status: 404 }
     );
   }

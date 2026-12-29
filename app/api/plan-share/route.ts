@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
   const snapshot = await getShare(id);
   if (!snapshot) {
     return NextResponse.json(
-      { message: 'This plan link is unknown — it may have been shared before a redeploy cleared stored links. Ask the traveler to send it again.' },
+      { message: 'This plan link is unknown. Ask the traveler to send it again.' },
       { status: 404 }
     );
   }

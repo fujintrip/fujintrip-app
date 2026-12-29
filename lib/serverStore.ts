@@ -12,8 +12,14 @@
 // share links made on the live site do not survive a deploy. This store
 // is the dev + verification path and the shape of the real one — the
 // Postgres replacement keeps the same function signatures.
+//
+// Dec 29, 2026: uploaded media goes to Postgres (fj_uploads, lib/db.ts)
+// when DATABASE_URL is set; reels and plan shares moved there too (see
+// lib/reelsStore and lib/planShareStore). The files below remain the
+// local-dev path.
 import { promises as fs } from 'fs';
 import path from 'path';
+import { dbConfigured, storePool } from './db';
 
 export const DATA_DIR = path.join(process.cwd(), 'data');
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
@@ -45,6 +51,11 @@ export function writeJsonFile(file: string, value: unknown): Promise<void> {
 }
 
 export async function readUploadFile(id: string): Promise<{ buffer: Buffer; mime: string } | null> {
+  if (dbConfigured()) {
+    const res = await (await storePool()).query('SELECT mime, data FROM fj_uploads WHERE id = $1', [id]);
+    if (!res.rows.length) return null;
+    return { buffer: Buffer.from(res.rows[0].data as Buffer), mime: String(res.rows[0].mime) };
+  }
   const meta = await readJsonFile<Record<string, { mime: string; ext: string }>>(
     path.join(UPLOADS_DIR, 'index.json'),
     {}
@@ -60,6 +71,14 @@ export async function readUploadFile(id: string): Promise<{ buffer: Buffer; mime
 }
 
 export async function saveUploadFile(id: string, mime: string, ext: string, buffer: Buffer): Promise<void> {
+  if (dbConfigured()) {
+    await (await storePool()).query(
+      `INSERT INTO fj_uploads (id, mime, ext, data) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (id) DO UPDATE SET mime = EXCLUDED.mime, ext = EXCLUDED.ext, data = EXCLUDED.data`,
+      [id, mime, ext, buffer]
+    );
+    return;
+  }
   await ensureDir(UPLOADS_DIR);
   await fs.writeFile(path.join(UPLOADS_DIR, `${id}.${ext}`), buffer);
   const meta = await readJsonFile<Record<string, { mime: string; ext: string }>>(
@@ -68,6 +87,28 @@ export async function saveUploadFile(id: string, mime: string, ext: string, buff
   );
   meta[id] = { mime, ext };
   await writeJsonFile(path.join(UPLOADS_DIR, 'index.json'), meta);
+}
+
+/** Which of these upload ids are stored on this server (database or files). */
+export async function uploadIdsStored(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  if (dbConfigured()) {
+    const res = await (await storePool()).query('SELECT id FROM fj_uploads WHERE id = ANY($1::text[])', [ids]);
+    return new Set(res.rows.map((r: { id: string }) => r.id));
+  }
+  const meta = await readJsonFile<Record<string, { ext: string }>>(path.join(UPLOADS_DIR, 'index.json'), {});
+  const out = new Set<string>();
+  for (const id of ids) {
+    const entry = meta[id];
+    if (!entry) continue;
+    try {
+      await fs.access(path.join(UPLOADS_DIR, `${id}.${entry.ext}`));
+      out.add(id);
+    } catch {
+      /* gone */
+    }
+  }
+  return out;
 }
 
 // Basic anti-spam guard for unauthenticated writes (no accounts yet):

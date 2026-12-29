@@ -356,7 +356,7 @@ export default function TodayView({
             </>
           )}
           {shareMsg && <p className="plan-note">{shareMsg}</p>}
-          <p className="plan-note">The link opens a copy of this plan on another device — your done-toggles stay on this device. Links are stored on this server and do not survive a redeploy; accounts and real sync are still to come.</p>
+          <p className="plan-note">The link opens a copy of this plan on another device. Your done-toggles stay on this device.</p>
         </div>
       )}
     </div>
