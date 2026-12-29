@@ -49,6 +49,7 @@ import authStyles from '../auth/Auth.module.css';
 import { AccountButton, useAccount, useMounted } from '../AccountGate';
 import { ArrowUp, Heart, Mic, Moon, Plus, Square, Sun, X } from 'lucide-react';
 import s from './Planner.module.css';
+import { PROFILE_KEY, parseProfile, profileSummary, type TravelerProfile } from '../../lib/preferences';
 import { planTotal, withLeg } from '../../lib/tripLogic';
 import { BrandHead } from '../brand/BrandArt';
 
@@ -196,6 +197,14 @@ function RichText({ text }: { text: string }) {
 export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [trip, setTrip] = useState<TripPlan | null>(null);
+  // Saved preferences on this device (set in My trips): sent to the planner as
+  // starting answers the traveler confirms, never applied silently.
+  const [profile, setProfile] = useState<TravelerProfile>({});
+  useEffect(() => {
+    try {
+      setProfile(parseProfile(JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}')));
+    } catch {}
+  }, []);
   const [flights, setFlights] = useState<FlightsResult | null>(null);
   const [stays, setStays] = useState<Record<string, StaysResult>>({});
   const [activities, setActivities] = useState<Record<string, ActivitiesResult>>({});
@@ -542,6 +551,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
             trip: trip ? { ...trip, chosen: choicesRef.current } : null,
             choices: choicesRef.current,
             save: { id: save.id, share: 'auto', forkedFrom: save.forkedFrom },
+            profile,
           }),
           signal: ctrl.signal,
         });
@@ -1176,6 +1186,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
       <main className={empty ? `${s.column} ${s.columnWide}` : s.split} data-pane={pane} aria-label="Plan a trip with Fujin AI">
         {empty ? (
           <Welcome
+            remembered={profileSummary(profile)}
             composer={composer}
             mirror={input.trim()}
             ready={readyTrips}

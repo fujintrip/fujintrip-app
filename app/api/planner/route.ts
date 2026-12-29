@@ -23,6 +23,7 @@ import {
   type FlightsResult,
   type StaysResult,
 } from '../../../lib/plannerAgent';
+import { parseProfile, plannerProfileNote, type TravelerProfile } from '../../../lib/preferences';
 import { carryDetails, chosenTotal, toldNotes, formatUsd, nightsText, sanitizeChosen, sanitizeTrip, staleLiveChoices, stayNights, tripNights, withChoice, type ChosenItem, type TripPlan } from '../../../lib/tripPlan';
 import { clientIp, rateLimitOk, refundRateLimit } from '../../../lib/serverStore';
 import { classifyPlannerError } from '../../../lib/plannerErrors';
@@ -123,7 +124,7 @@ function withAirports(trip: TripPlan): TripPlan {
   return from || to ? { ...trip, airports: { from, to } } : trip;
 }
 
-function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: string | null, before: TripPlan | null, toldOrigin: string | null = null): string {
+function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: string | null, before: TripPlan | null, toldOrigin: string | null = null, profile: TravelerProfile = {}): string {
   const today = new Date().toISOString().slice(0, 10);
   return [
     `Today is ${today}.`,
@@ -136,6 +137,7 @@ function contextNote(trip: TripPlan | null, chosen: ChosenItem[], newPlace: stri
     ...(trip?.childAges?.length ? [`Children's ages are known (${trip.childAges.join(', ')}): never ask for them again; pass them to every search.`] : []),
     ...(trip?.dietary ? [`Dietary needs are known (${trip.dietary}): every food option must suit them; never ask again.`] : []),
     ...(trip ? toldNotes(trip) : []),
+    ...[plannerProfileNote(profile, !before || !!newPlace)].filter(Boolean),
     ...(trip?.budgetUsd ? [`The traveler's budget is $${trip.budgetUsd} for the whole party and trip. Their picks so far come to $${chosen.reduce((n, c) => n + (c.usd ?? 0), 0)}.`] : []),
     ...(newPlace
       ? [`The traveler just named a different destination: ${newPlace}. That is a NEW trip. Call update_trip with a fresh draft for ${newPlace} (keep only what is still true: from ${before?.origin ?? 'an unknown city'}, ${before ? partyLine(before) : 'party unknown'}${before?.budgetUsd ? `, budget $${before.budgetUsd}` : ''}${before?.dietary ? `, ${before.dietary}` : ''}, unless this message says otherwise), say in one line that you started a new trip, then offer its first step.`]
@@ -149,6 +151,8 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const history = parseHistory(body.messages);
   const openTrip = body.trip ? sanitizeTrip(body.trip) : null;
+  // Saved preferences from this device (lib/preferences): only stated ones, validated.
+  const profileIn = parseProfile(body.profile);
   // The traveler's step-by-step picks: sent on their own (they can come
   // before the first draft plan exists), else carried on the trip.
   const chosenIn = Array.isArray(body.choices) ? ownPicks(openTrip, sanitizeChosen(body.choices)) : openTrip?.chosen ?? [];
@@ -241,7 +245,7 @@ export async function POST(req: NextRequest) {
       // The departure city from the traveler's words, unless it is one of the stops ("from Lisbon to Athens").
       const saidOrigin = [...userTexts].reverse().map(originOf).find(Boolean) ?? null;
       const toldOrigin = saidOrigin && !(openTrip?.stops ?? []).some((x) => normPlace(x.city) === normPlace(saidOrigin.replace(/\s*\(.*?\)\s*$/, ''))) ? saidOrigin : null;
-      messages.push({ role: 'system', content: contextNote(currentTrip, chosenIn, newPlace, openTrip, toldOrigin) } as unknown as Anthropic.Beta.BetaMessageParam);
+      messages.push({ role: 'system', content: contextNote(currentTrip, chosenIn, newPlace, openTrip, toldOrigin, profileIn) } as unknown as Anthropic.Beta.BetaMessageParam);
 
       let latestTrip: TripPlan | null = null;
       // The traveler's picks that apply to this reply: dropped when the

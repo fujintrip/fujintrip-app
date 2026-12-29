@@ -27,6 +27,7 @@ const WHY = [
 ];
 
 export function Welcome({
+  remembered = '',
   composer,
   mirror,
   ready,
@@ -36,6 +37,8 @@ export function Welcome({
   onSend,
   onUse,
 }: {
+  /** The saved preferences in words ("direct flights, window seat"), or ''. */
+  remembered?: string;
   composer: ReactNode;
   mirror: string;
   ready: ReadyTrip[];
@@ -64,6 +67,12 @@ export function Welcome({
             </button>
           ))}
         </div>
+        {remembered && (
+          <p className={s.remembered}>
+            {`I'll start from what you told me before: ${remembered}. `}
+            <Link href="/account">Change it</Link>
+          </p>
+        )}
         <a className={s.readyJump} href="#ready-trips">
           Or start from a ready trip <ArrowDown size={15} aria-hidden />
         </a>
