@@ -158,3 +158,19 @@ test('planner flight step: without the Aviasales marker, flights still reach Alt
   const cf = src('../components/planner/ChoiceFlow.tsx');
   assert.match(cf, /step === 'flights' && trip && [\s\S]{0,80}<PartnerCardList[\s\S]{0,120}flightPartnerCards\(/, 'flight sites shown in the planner flight step');
 });
+
+test('planner stay step: Agoda through Stay22, prefilled with the stop and its dates (Dec 29, 2026)', async () => {
+  const { stayPartnerCards } = await import('../lib/planBookings.ts');
+  const t = { startDate: '2027-05-10', adults: 2, children: 0, stops: [{ city: 'Lisbon', nights: 3 }, { city: 'Porto', nights: 2 }] };
+  const porto = stayPartnerCards(t, 'Porto');
+  assert.deepEqual(porto.map((c) => c.name), ['Agoda']);
+  assert.equal(porto[0].href, 'https://www.stay22.com/allez/agoda?aid=fujintrip&address=Porto&checkin=2027-05-13&checkout=2027-05-15&adults=2');
+  assert.equal(porto[0].label, 'Check price on Agoda ↗');
+  assert.match(porto[0].disclosure, /may earn a commission/);
+  // No dates on the plan: the city alone, nothing guessed.
+  assert.equal(stayPartnerCards({ ...t, startDate: '' }, 'Lisbon')[0].href, 'https://www.stay22.com/allez/agoda?aid=fujintrip&address=Lisbon&adults=2');
+  assert.deepEqual(stayPartnerCards(null, 'Lisbon'), []);
+  assert.deepEqual(stayPartnerCards(t, '  '), []);
+  const cf = src('../components/planner/ChoiceFlow.tsx');
+  assert.match(cf, /step === 'stay' && trip && stepCity && \([\s\S]{0,40}<PartnerCardList[\s\S]{0,160}stayPartnerCards\(trip, stepCity\)/, 'hotel sites shown in the planner stay step');
+});
