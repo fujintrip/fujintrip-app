@@ -263,3 +263,23 @@ export function dietaryBlock(dietary: Dietary): string {
   const label = DIETARY_LABELS[dietary];
   return `The traveler is ${label}. Only suggest restaurants and dishes that fit ${label}; when a listing does not say, mark it as unknown — never call a place "safe" for allergies or dietary needs. A place that looks halal-friendly is "likely halal", never "certified halal", unless the listing says it is certified.`;
 }
+
+/** Where the profile lives on this device (FujinApp writes it; the planner reads it). */
+export const PROFILE_KEY = 'fujintrip-profile';
+
+/**
+ * The saved preferences as a note for the planner model (Dec 29, 2026).
+ * Stated preferences only, used as starting answers the traveler confirms:
+ * on a new trip the model says once what it is using and asks if it changed.
+ * A saved diet is confirmed before the food step, never applied silently.
+ */
+export function plannerProfileNote(profile: TravelerProfile, newTrip: boolean): string {
+  const block = preferencesBlock(profile);
+  if (!block) return '';
+  return [
+    block,
+    newTrip ? 'This is a new trip: in your first reply, say in one short line what you are using from these and ask if anything changed. Ask once.' : '',
+    profile.dietary && profile.dietary !== 'none' ? `Their saved diet is ${DIETARY_LABELS[profile.dietary]}: confirm it once before the food step, then put it in dietary.` : '',
+    profile.lastKidsAges?.length ? `Last time the kids were ${profile.lastKidsAges.join(' and ')}: ask whether the same kids are coming before using these ages.` : '',
+  ].filter(Boolean).join(' ');
+}
