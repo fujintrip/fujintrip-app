@@ -1,10 +1,12 @@
 'use client';
 // Quick answers for the one detail Fujin AI asked for: month chips and
-// exact dates, travelers, each child's age, or the start city.
+// exact dates, travelers, each child's age, the start city, and (Dec 29,
+// 2026) budget, pace and interests as taps.
 import { useState } from 'react';
 import type { Ask } from '../../lib/plannerAgent';
 import s from './Planner.module.css';
 import { datePickerProps } from '../../lib/datePicker';
+import { BUDGETS, INTERESTS, PACES, budgetAmountAnswer, interestsAnswer } from '../../lib/quickAnswers';
 
 function months(now = new Date()): string[] {
   return [1, 2, 3, 4].map((n) => new Date(now.getFullYear(), now.getMonth() + n, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
@@ -33,7 +35,56 @@ export function QuickAnswers({ ask, adults, children, busy, onAnswer }: { ask: A
   const [from, setFrom] = useState('');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
+  const [amount, setAmount] = useState('');
+  const [likes, setLikes] = useState<string[]>([]);
   const today = new Date().toISOString().slice(0, 10);
+
+  if (ask === 'budget') {
+    const said = budgetAmountAnswer(amount);
+    return (
+      <div className={s.quick} role="group" aria-label="What budget?">
+        {BUDGETS.map(([label, text]) => (
+          <button key={label} type="button" className={s.chipSm} disabled={busy} onClick={() => onAnswer(text)}>
+            {label}
+          </button>
+        ))}
+        <details className={s.quickMore}>
+          <summary className={s.chipSm}>An amount</summary>
+          <span className={s.quickForm}>
+            <input className={s.quickInput} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Total in USD" aria-label="Total budget in US dollars" maxLength={10} />
+            <button type="button" className={s.smallBtn} disabled={busy || !said} onClick={() => said && onAnswer(said)}>
+              Use this
+            </button>
+          </span>
+        </details>
+      </div>
+    );
+  }
+  if (ask === 'pace') {
+    return (
+      <div className={s.quick} role="group" aria-label="What pace?">
+        {PACES.map(([label, text]) => (
+          <button key={label} type="button" className={s.chipSm} disabled={busy} onClick={() => onAnswer(text)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  if (ask === 'interests') {
+    return (
+      <div className={s.quick} role="group" aria-label="What do you enjoy?">
+        {INTERESTS.map((x) => (
+          <button key={x} type="button" className={s.chipSm} aria-pressed={likes.includes(x)} disabled={busy} onClick={() => setLikes(likes.includes(x) ? likes.filter((y) => y !== x) : [...likes, x])}>
+            {likes.includes(x) ? `✓ ${x}` : x}
+          </button>
+        ))}
+        <button type="button" className={s.smallBtn} disabled={busy || !likes.length} onClick={() => onAnswer(interestsAnswer(likes))}>
+          Done
+        </button>
+      </div>
+    );
+  }
 
   if (ask === 'dates') {
     return (
