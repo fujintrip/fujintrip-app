@@ -1671,7 +1671,7 @@ function FlightResults({
       perTraveler: Math.round(total / query.travelers),
       travelers: query.travelers,
       route: opts?.route ?? `${ctx.origin} → ${destCity}`,
-      dates: opts?.dates ?? (tripType === 'oneway' ? departIso : `${departIso} – ${returnIso}`),
+      dates: opts?.dates ?? (tripType === 'oneway' ? dayLabel(departIso) : dateRangeLabel(departIso, returnIso)),
       checkedAt: new Date().toISOString(),
     };
     onSaveFare(label, detail);
@@ -1724,10 +1724,10 @@ function FlightResults({
               query.travelers > 1 ? 's' : ''
             } · ${query.cabin}`
           : tripType === 'oneway'
-            ? `Flights · One-way · ${ctx.origin} → ${destCity} · ${departIso} · ${query.travelers} traveler${
+            ? `Flights · One-way · ${ctx.origin} → ${destCity} · ${dayLabel(departIso)} · ${query.travelers} traveler${
                 query.travelers > 1 ? 's' : ''
               } · ${query.cabin}`
-            : `Flights · ${ctx.origin} → ${destCity} · ${departIso} – ${returnIso} · ${query.travelers} traveler${
+            : `Flights · ${ctx.origin} → ${destCity} · ${dateRangeLabel(departIso, returnIso)} · ${query.travelers} traveler${
                 query.travelers > 1 ? 's' : ''
               } · ${query.cabin}`}
       </h3>
@@ -2041,12 +2041,12 @@ function FlightResults({
                     itinerary={it}
                     travelers={query.travelers}
                     cabin={query.cabin}
-                    labels={queryLegs.map((l, i) => `Leg ${i + 1} — ${l.from} → ${l.to} · ${l.depart}`)}
+                    labels={queryLegs.map((l, i) => `Leg ${i + 1} — ${l.from} → ${l.to} · ${dayLabel(l.depart)}`)}
                     sourceLabel={ignavTagShown}
                     onSaveFare={(label) =>
                       saveFare('Ignav', it.price, false, label, it.legs.map((l) => l.airline).join(' + '), {
                         route: queryLegs.map((l) => `${l.from} → ${l.to}`).join(' · '),
-                        dates: queryLegs.length > 1 ? `${queryLegs[0].depart} – ${queryLegs[queryLegs.length - 1].depart}` : queryLegs[0].depart,
+                        dates: queryLegs.length > 1 ? dateRangeLabel(queryLegs[0].depart, queryLegs[queryLegs.length - 1].depart) : dayLabel(queryLegs[0].depart),
                         ret: queryLegs[queryLegs.length - 1].depart,
                       })
                     }
