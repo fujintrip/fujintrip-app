@@ -293,7 +293,7 @@ test('Travelpayouts: the active short links, each "Search on X", pending program
   assert.equal(isTpShortLink('https://kiwitaxi.com/'), false);
   const trip = completePlan();
   const arrival = otherLinks('arrival', 'Rome', trip, {}, null);
-  assert.deepEqual(arrival.map((l) => l.label), ['Search on Kiwitaxi ↗', 'Search on GetTransfer ↗']);
+  assert.deepEqual(arrival.map((l) => l.label), ['Search on Kiwitaxi ↗', 'Search on GetTransfer ↗', 'Search airport taxis on Booking.com ↗']);
   assert.ok(arrival.every((l) => /may earn a commission/.test(l.disclosure)));
   const acts = otherLinks('activities', 'Rome', trip, {}, null).map((l) => l.label);
   for (const l of ['Search on KKday ↗', 'Search on WeGoTrip ↗', 'Search on Go City ↗']) assert.ok(acts.includes(l), l);

@@ -152,7 +152,7 @@ test('every pick books through a tracked link: the live fare, the named place, e
   const transfer = chosenBookLink({ step: 'arrival', city: 'Lisbon' }, trip, LIVE_CONFIG);
   assert.match(transfer.url, /^https:\/\/tp\.media\/r\?marker=821524&p=8919/);
   for (const l of [fare, tour, hotel, transfer]) assert.ok(l.source === 'letsfg' || linkCarriesTracking(l.source, LIVE_CONFIG), l.label);
-  assert.equal(chosenBookLink({ step: 'stay', place: 'Memmo', city: 'Lisbon' }, trip, {}), null, 'no tracked hotel partner → no link, never a plain one');
+  assert.equal(chosenBookLink({ step: 'stay', place: 'Memmo', city: 'Lisbon' }, trip, {})?.source, 'bookingcj', 'Dec 31, 2026: with no other hotel partner set, the tracked Booking.com CJ link, never a plain one');
   assert.equal(chosenBookLink({ step: 'plan' }, trip, LIVE_CONFIG), null);
   assert.ok(!planBookings(trip, {}).missing.some((m) => /connected/.test(m.reason)), 'gap reasons carry no setup wording');
 });
