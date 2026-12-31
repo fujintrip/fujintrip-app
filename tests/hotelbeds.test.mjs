@@ -188,14 +188,14 @@ test('availability mapping: cheapest rate wins, names and boards carried, prices
   assert.equal(hotels[0].perTraveler, 105);
   assert.equal(hotels[0].currency, 'EUR');
   assert.equal(hotels[0].roomName, 'Single');
-  assert.equal(hotels[0].boardName, 'ROOM ONLY');
+  assert.equal(hotels[0].boardName, 'Room only');
   assert.equal(hotels[0].rateType, 'BOOKABLE');
   assert.equal(hotels[1].name, 'Hotel Example Palma');
   assert.equal(hotels[1].price, 421);
   assert.equal(hotels[1].perNight, 60);
   assert.equal(hotels[1].perTraveler, 210);
   assert.equal(hotels[1].roomName, 'Double Standard');
-  assert.equal(hotels[1].boardName, 'ROOM ONLY');
+  assert.equal(hotels[1].boardName, 'Room only');
   assert.equal(hotels[1].rateType, 'RECHECK');
   assert.equal(hotels[1].categoryName, '4 STARS');
   assert.equal(hotels[1].zoneName, 'Palma');
@@ -266,7 +266,7 @@ test('availability mapping: the live dead-end shapes parse honestly (Nov 17, 202
   assert.equal(mapped[0].name, 'Hotel Plural');
   assert.equal(mapped[0].price, 280);
   assert.equal(mapped[0].roomName, 'Double');
-  assert.equal(mapped[0].boardName, 'BED AND BREAKFAST');
+  assert.equal(mapped[0].boardName, 'Bed and breakfast');
   // A single hotel object (not an array) wraps instead of failing.
   const single = {
     hotels: {
@@ -351,7 +351,7 @@ test('facets: star/zone/board options from the returned hotels, with counts', ()
     { value: '2', label: '2 stars', count: 1 },
   ]);
   assert.deepEqual(hotelbedsZoneOptions(hotels), [{ value: 'Palma', label: 'Palma', count: 2 }]);
-  assert.deepEqual(hotelbedsBoardOptions(hotels), [{ value: 'ROOM ONLY', label: 'ROOM ONLY', count: 2 }]);
+  assert.deepEqual(hotelbedsBoardOptions(hotels), [{ value: 'Room only', label: 'Room only', count: 2 }]);
 });
 
 test('facets: star + zone + board + max price narrow together; unknown values never match', () => {
@@ -363,12 +363,12 @@ test('facets: star + zone + board + max price narrow together; unknown values ne
   assert.equal(filterHotelbedsHotels(hotels, { ...none, star: 5 }).length, 0);
   assert.equal(filterHotelbedsHotels(hotels, { ...none, zone: 'Palma' }).length, 2);
   assert.equal(filterHotelbedsHotels(hotels, { ...none, zone: 'Soller' }).length, 0);
-  assert.equal(filterHotelbedsHotels(hotels, { ...none, board: 'ROOM ONLY' }).length, 2);
-  assert.equal(filterHotelbedsHotels(hotels, { ...none, board: 'HALF BOARD' }).length, 0);
+  assert.equal(filterHotelbedsHotels(hotels, { ...none, board: 'Room only' }).length, 2);
+  assert.equal(filterHotelbedsHotels(hotels, { ...none, board: 'Half board' }).length, 0);
   assert.equal(filterHotelbedsHotels(hotels, { ...none, maxPrice: 150 }).length, 1);
   assert.equal(filterHotelbedsHotels(hotels, { ...none, maxPrice: 150 })[0].code, 2050);
   assert.equal(
-    filterHotelbedsHotels(hotels, { star: 4, zone: 'Palma', board: 'ROOM ONLY', maxPrice: 300 }).length,
+    filterHotelbedsHotels(hotels, { star: 4, zone: 'Palma', board: 'Room only', maxPrice: 300 }).length,
     1
   );
 });

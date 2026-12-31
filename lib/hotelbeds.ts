@@ -394,6 +394,19 @@ function isObj(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
+/**
+ * Hotelbeds sends board and room names in capitals ("BED AND
+ * BREAKFAST", "DOUBLE STANDARD"). Shown as is they read as shouting,
+ * so an all-capitals name becomes sentence case (Dec 31, 2026).
+ */
+export function readableLabel(v: string | undefined): string | undefined {
+  if (!v) return v;
+  const t = v.trim().replace(/\s+/g, ' ');
+  if (!t || t !== t.toUpperCase() || !/[A-Z]/.test(t)) return t;
+  const lower = t.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
 function asStr(v: unknown): string | undefined {
   return typeof v === 'string' && v.trim() ? v.trim() : undefined;
 }
@@ -441,11 +454,11 @@ function cheapestRate(roomRaw: unknown): {
       if (best && net >= best.net) continue;
       best = {
         net,
-        ...(asStr(room.name) ? { roomName: asStr(room.name) } : {}),
+        ...(asStr(room.name) ? { roomName: readableLabel(asStr(room.name)) } : {}),
         ...(asStr(rate.rateKey) ? { rateKey: asStr(rate.rateKey) } : {}),
         ...(rate.rateType === 'BOOKABLE' || rate.rateType === 'RECHECK' ? { rateType: rate.rateType } : {}),
         ...(asStr(rate.boardCode) ? { boardCode: asStr(rate.boardCode) } : {}),
-        ...(asStr(rate.boardName) ? { boardName: asStr(rate.boardName) } : {}),
+        ...(asStr(rate.boardName) ? { boardName: readableLabel(asStr(rate.boardName)) } : {}),
       };
     }
   }
