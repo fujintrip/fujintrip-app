@@ -102,6 +102,9 @@ export type BookSource =
   | 'alternativeairlines' // Awin fixed link (lib/partnerCatalog.ts)
   | 'rail' // a railway's own site: no commission
   | 'tourradar' // curated Share links only (lib/tourRadarLinks.ts)
+  | 'tripcom' // Trip.com Allianceid links (lib/partnerCatalog.ts)
+  | 'bookingcj' // Booking.com through CJ (lib/partnerCatalog.ts)
+  | 'kiwi' // Kiwi.com through Stay22 (lib/partnerCatalog.ts)
   | TpPartner; // Travelpayouts short links (lib/partnerLinks.ts)
 
 export const VIATOR_AFFILIATE_PID = 'P00333805';
@@ -142,6 +145,9 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   alternativeairlines: 'Alternative Airlines',
   rail: 'the railway',
   tourradar: 'TourRadar',
+  tripcom: 'Trip.com',
+  bookingcj: 'Booking.com',
+  kiwi: 'Kiwi.com',
   ...(Object.fromEntries(TP_PARTNER_IDS.map((id) => [id, TP_PARTNERS[id].name])) as Record<TpPartner, string>),
 };
 
@@ -233,6 +239,13 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
       return Boolean(clean(config.travelpayoutsMarker)) || (source === 'aviasales' && isLinkTemplate(config.aviasalesTemplate));
     case 'tourradar':
       return true; // curated Share links only, each with the partner utm_source
+    // Built-in tracked links, live since Dec 29, 2026 (lib/linkSources.ts):
+    // Trip.com's Allianceid links, Booking.com's CJ link and Kiwi.com
+    // through Stay22's aid (lib/partnerCatalog.ts).
+    case 'tripcom':
+    case 'bookingcj':
+    case 'kiwi':
+      return true;
     default:
       // The Travelpayouts short links carry their tracking in the link itself.
       return (TP_PARTNER_IDS as string[]).includes(source) && isTpShortLink(TP_PARTNERS[source as TpPartner].url);

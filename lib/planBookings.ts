@@ -39,10 +39,11 @@ import {
 } from './bookLinks';
 import { CITY_IATA } from './duffel';
 import { slotLink } from './linkSources';
-import { omioSells, railFor, TRAIN } from './railRoutes';
+import { omioSells, railFor, railLegs, TRAIN } from './railRoutes';
 import { normPlace } from './normPlace';
 import type { TripPlan } from './tripPlan';
 import { stopDates } from './tripPlan';
+import { dayLabel } from './displayDate';
 
 export type BookStep = 'transfer' | 'flights' | 'stays' | 'activities' | 'cruise' | 'food' | 'ground' | 'extras';
 
@@ -297,8 +298,11 @@ export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config
   switch (choice.step) {
     case 'arrival':
       if (CAR.test(text)) return link('transfer', 'discovercars', discovercarsUrl(config), config, { hint: `Enter pickup in ${city} and your dates there.` });
-      if (ON_THE_SPOT.test(text) || !linkCarriesTracking('welcomepickups', config)) return null;
-      return link('transfer', 'welcomepickups', travelpayoutsUrl('welcomepickups', config), config, { city, hint: `Enter your arrival airport in ${city}, your flight and your hotel.` });
+      if (ON_THE_SPOT.test(text)) return null;
+      if (linkCarriesTracking('welcomepickups', config)) return link('transfer', 'welcomepickups', travelpayoutsUrl('welcomepickups', config), config, { city, hint: `Enter your arrival airport in ${city}, your flight and your hotel.` });
+      // Dec 31, 2026: without Welcome Pickups a booked transfer still earns, on Kiwitaxi.
+      if (linkCarriesTracking('kiwitaxi', config)) return item('transfer', 'kiwitaxi', TP_PARTNERS.kiwitaxi.url, tpLabel('kiwitaxi'), config, { city, hint: city ? `Enter your arrival airport and your hotel in ${city} there.` : 'Enter your arrival airport and your hotel there.' });
+      return null;
     case 'flights':
       return trip ? flightSearch(trip, config) : null;
     case 'stay': {
@@ -308,7 +312,8 @@ export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config
       const where = place && city && !place.toLowerCase().includes(city.toLowerCase()) ? `${place}, ${city}` : place || city;
       if (linkCarriesTracking('expedia', config)) return link('stays', 'expedia', expediaSearchUrl({ city: where, checkin: leg?.checkin ?? '', checkout: leg?.checkout ?? '' }, config), config, { city });
       if (linkCarriesTracking('booking', config) && leg && trip) return link('stays', 'booking', bookingSearchUrl({ city: where, checkin: leg.checkin, checkout: leg.checkout, adults: trip.adults, childrenAges: trip.childAges }, config), config, { city });
-      return null;
+      // Dec 31, 2026: Booking.com's tracked CJ link, so a stay pick always earns.
+      return link('stays', 'bookingcj', FIXED_PARTNERS.bookingcj.url, config, { city, what: 'hotels', hint: enterThere(where, leg?.checkin, leg?.checkout) });
     }
     case 'activities': {
       const q = place || choice.label || '';
@@ -365,16 +370,42 @@ export function stayPartnerCards(trip: TripPlan | null, city: string): PartnerCa
   return stay22Cards('planStay', { city: place, checkin: leg?.checkin, checkout: leg?.checkout, adults: trip.adults });
 }
 
+/** What to type on a partner's own search: the place and, when known, the dates. */
+function enterThere(place: string, checkin?: string, checkout?: string): string {
+  const where = place ? `“${place}”` : 'your city';
+  return checkin && checkout ? `Enter ${where}, ${dayLabel(checkin, false)} to ${dayLabel(checkout)} there.` : `Enter ${where} and your dates there.`;
+}
+
 /** Other partners for the same step, folded into a card's details. */
 export function otherLinks(step: string, city: string, trip: TripPlan | null, config: AffiliateConfig, shown: BookSource | null): BookItem[] {
   const out: BookItem[] = [];
   if (step === 'flights' && trip) {
     const f = flightSearch(trip, config);
     if (f) out.push(f);
+    // Dec 31, 2026: every approved flight seller beside the card, so the
+    // traveler can compare and every booking still earns.
+    const dest = trip.stops[0]?.city ?? city;
+    const route = trip.origin && dest ? `${trip.origin} to ${dest}` : '';
+    const hint = route ? `Enter ${route}${trip.startDate ? `, ${dayLabel(trip.startDate)}${trip.endDate ? ` to ${dayLabel(trip.endDate)}` : ''}` : ''} there.` : 'Enter your route and dates there.';
+    const kiwi = dest ? stay22Url('kiwi', { city: dest, checkin: trip.startDate ?? undefined, checkout: trip.endDate ?? undefined, adults: trip.adults }) : null;
+    out.push(link('flights', 'tripcom', FIXED_PARTNERS.tripcomflights.url, config, { what: 'flights', hint }));
+    if (kiwi) out.push(link('flights', 'kiwi', kiwi, config, { what: 'flights', hint: trip.origin ? `Enter ${trip.origin} as your departure there.` : undefined }));
+    out.push(link('flights', 'bookingcj', FIXED_PARTNERS.bookingcj.url, config, { what: 'flights', hint }));
+    if (f?.source !== 'alternativeairlines') out.push(link('flights', 'alternativeairlines', FIXED_PARTNERS.alternativeairlines.url, config, { what: 'flights', hint }));
   }
   if (step === 'stay' && city) {
     const all = chosenBookLink({ step, city }, trip, config);
     if (all && all.source !== shown) out.push(all);
+    const leg = trip ? stopDates(trip).find((l) => l.city === city) : undefined;
+    const hint = enterThere(city, leg?.checkin, leg?.checkout);
+    if (all?.source !== 'bookingcj') out.push(link('stays', 'bookingcj', FIXED_PARTNERS.bookingcj.url, config, { city, what: 'hotels', hint }));
+    out.push(link('stays', 'tripcom', FIXED_PARTNERS.tripcomhotels.url, config, { city, what: 'hotels', hint }));
+  }
+  if (step === 'ground') {
+    // Dec 31, 2026: Trip.com sells trains in Europe and Asia; offered beside a real train leg only.
+    const leg = railLegs(trip)[0];
+    if (leg) out.push(link('ground', 'tripcom', FIXED_PARTNERS.tripcomtrains.url, config, { what: 'trains', hint: `Enter ${leg.from} to ${leg.to} and your date there.` }));
+    if (trip && tripInvolvesDriving(trip)) out.push(...tpLinks('ground', TP_BY_CATEGORY.cars, city, config));
   }
   if (step === 'activities' && city) {
     out.push(
@@ -389,6 +420,7 @@ export function otherLinks(step: string, city: string, trip: TripPlan | null, co
     out.push(...tpLinks('transfer', TP_BY_CATEGORY.transfers, city, config));
     // Dec 26, 2026: Welcome Pickups through the existing Travelpayouts wiring, only when the marker makes it tracked.
     if (linkCarriesTracking('welcomepickups', config)) out.push(link('transfer', 'welcomepickups', travelpayoutsUrl('welcomepickups', config), config, { what: 'airport pickups', hint: city ? `Enter your flight and “${city}” there.` : undefined }));
+    out.push(link('transfer', 'bookingcj', FIXED_PARTNERS.bookingcj.url, config, { what: 'airport taxis', hint: city ? `Open Airport taxis there and enter your flight and “${city}”.` : 'Open Airport taxis there and enter your flight.' }));
   }
   // Dec 26, 2026: food tours on the food step, from the approved activity partners' own search builders.
   if (step === 'food' && city) {
