@@ -16,6 +16,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { DATA_DIR, readJsonFile, writeJsonFile } from './serverStore';
 import { isPollShape, type Poll, type PollInput } from './poll';
+import { connectionConfig } from './db';
 
 export type PollStoreKind = 'postgres' | 'file';
 
@@ -106,11 +107,11 @@ function rowToPoll(row: Record<string, unknown>): Poll | null {
 async function postgresStore(connectionString: string): Promise<PollStore | null> {
   try {
     const mod = await import('pg');
-    const pool: PgPoolLike = new mod.Pool({
-      connectionString,
-      // DigitalOcean Managed Postgres requires SSL.
-      ssl: { rejectUnauthorized: false },
-    });
+    // Same SSL rules as lib/db: DigitalOcean's address carries
+    // sslmode=require, which pg treats as a full certificate check and
+    // which would override the ssl option here, so the connection
+    // failed and polls quietly went to the file store (Dec 31, 2026).
+    const pool: PgPoolLike = new mod.Pool(connectionConfig(connectionString));
     await pool.query(POLLS_TABLE_SQL);
     await pool.query('SELECT 1');
     const get = async (id: string): Promise<Poll | null> => {
