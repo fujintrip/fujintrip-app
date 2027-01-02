@@ -2914,7 +2914,7 @@ function CarResults({
             <li key={c.id} className="car-provider" data-provider={c.id}>
               <div className="car-provider-main">
                 <strong>{c.name}</strong>
-                {c.prefilled === 'city' && <span className="car-provider-tag">Opens {query.dest}</span>}
+                <span className="car-provider-tag" data-search-only={c.prefilled === 'city' ? 'no' : 'yes'}>{c.prefilled === 'city' ? `Opens ${query.dest}` : 'Search only'}</span>
                 <span className="plan-muted">{c.what}</span>
                 <span className="car-provider-enter">{c.enterThere}</span>
               </div>

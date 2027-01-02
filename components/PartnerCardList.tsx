@@ -86,7 +86,8 @@ export default function PartnerCardList({
           <li key={c.id} className="car-provider" data-provider={c.id}>
             <div className="car-provider-main">
               <strong>{c.name}</strong>
-              {c.prefilled && <span className="car-provider-tag">Opens your search</span>}
+              {/* Partner wiring (Jan 2 2027): a link that opens the site empty is labelled search-only. */}
+              <span className="car-provider-tag" data-search-only={c.prefilled ? 'no' : 'yes'}>{c.prefilled ? 'Opens your search' : 'Search only'}</span>
               <span className="plan-muted">{c.what}</span>
               {c.enterThere && <span className="car-provider-enter">{c.enterThere}</span>}
             </div>
