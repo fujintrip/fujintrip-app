@@ -559,7 +559,10 @@ test('retry: a persistent throw still fails honestly after one retry', async () 
 });
 
 test('freshness label: observed_at becomes a checked time, null stays generic', () => {
-  assert.ok(ignavFreshnessLabel('2026-11-15T18:00:00Z').startsWith('Live · checked'), 'a timestamp labels the check');
+  // Live or cached by the check time, against a fixed clock (P0, Jan 2 2027).
+  const soon = Date.parse('2026-11-15T18:10:00Z');
+  assert.ok(ignavFreshnessLabel('2026-11-15T18:00:00Z', soon).startsWith('Live · checked'), 'a fresh timestamp labels the check live');
+  assert.ok(ignavFreshnessLabel('2026-11-15T18:00:00Z', soon + 3_600_000).startsWith('Cached · checked'), 'an hour later it is cached');
   assert.ok(ignavFreshnessLabel('2026-11-15T18:00:00Z').includes('Nov 15'), 'the check date is visible');
   // The zone is named (Nov 16, 2026): a bare clock time is UTC in
   // one browser and local time in another, so the label carries the
@@ -570,8 +573,8 @@ test('freshness label: observed_at becomes a checked time, null stays generic', 
     .split(' ')
     .pop();
   assert.ok(ignavFreshnessLabel('2026-11-15T18:00:00Z').endsWith(zone), 'the checked time names its timezone');
-  assert.equal(ignavFreshnessLabel(null), 'Live fares from Ignav');
-  assert.equal(ignavFreshnessLabel('not-a-date'), 'Live fares from Ignav');
+  assert.equal(ignavFreshnessLabel(null), 'Fares from Ignav', 'no timestamp: no live claim');
+  assert.equal(ignavFreshnessLabel('not-a-date'), 'Fares from Ignav');
 });
 
 test('sort + filter: itineraries sort by price/duration/departure and match the panel filters', () => {
@@ -654,9 +657,11 @@ test('source tag: every live fare is labelled with its source and when it was ch
     'en-US',
     { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }
   )}`;
-  assert.equal(ignavSourceTag(ts), expected, 'the tag carries the freshness time and its zone');
-  assert.equal(ignavSourceTag(undefined), 'Ignav · live fare', 'no timestamp is still a live tag, never a fake time');
-  assert.equal(ignavSourceTag('not-a-date'), 'Ignav · live fare', 'an unparseable timestamp is never shown');
+  const at = Date.parse(ts);
+  assert.equal(ignavSourceTag(ts, at + 60_000), expected, 'the tag carries the freshness time and its zone');
+  assert.equal(ignavSourceTag(ts, at + 3_600_000), expected.replace('· live,', '· cached,'), 'an hour-old fare is cached (P0, Jan 2 2027)');
+  assert.equal(ignavSourceTag(undefined), 'Ignav fare', 'no timestamp: no live claim and no fake time');
+  assert.equal(ignavSourceTag('not-a-date'), 'Ignav fare', 'an unparseable timestamp is never shown');
 });
 
 test('booking links: parse flattens options, drops dead links', () => {

@@ -74,7 +74,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     intro:
       'Fujin works like Google Flights: we show fares from different sellers in one list, each labelled with its source and when it was checked. You pick a fare and book on the seller’s own site — Fujin never takes your payment.',
     liveNote:
-      'Live fares from Ignav and LetsFG, checked just now — each labelled with its source and checked time.',
+      'Fares from Ignav and LetsFG, each labelled live or cached with its source and the time it was checked.',
     steps: [
       { title: 'Search', text: 'Tell us where you’re flying from, where to, and when.' },
       { title: 'Compare', text: 'Live fares from Ignav and LetsFG in one list, cheapest first — each with its source and checked time.' },

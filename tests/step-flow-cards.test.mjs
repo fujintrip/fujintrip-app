@@ -293,10 +293,15 @@ test('PDF: the traveler’s choices with prices and Book links, the all-in total
   const photo = { jpeg: JPEG, caption: 'Lisbon', credit: 'Someone · CC BY-SA 4.0 · Wikimedia Commons', creditUrl: 'https://commons.wikimedia.org/wiki/File:L.jpg' };
   const bytes = planToPdf(trip, LIVE_CONFIG, { cover: photo, photos: { 'Belém Tower': photo } });
   const txt = Buffer.from(bytes).toString('latin1');
-  for (const s of ['(The verdict)', '($652 all-in for', 'cached partner prices \\($612, may have changed\\), the rest Fujin estimates \\($40\\)', '(Budget breakdown)', 'TAP nonstop', '$612', 'Cached price from LetsFG, checked Dec 18', 'Book on LetsFG', 'arranging yourself: transfer', 'Photo: Lisbon']) {
+  for (const s of ['(The verdict)', '($652 all-in for', 'cached partner prices \\($612, may have changed\\), the rest Fujin estimates \\($40\\)', '(Budget breakdown)', 'TAP nonstop', '$612', 'Cached price from LetsFG, checked Dec 18', 'arranging yourself: transfer', 'Photo: Lisbon']) {
     assert.ok(txt.includes(s), s);
   }
-  assert.match(txt, /\/URI \(https:\/\/letsfg\.co\/b\/1\)/, 'the chosen fare is clickable in the PDF');
+  // P0 (Jan 2 2027): a fare checked Dec 18 is no longer bookable as that fare:
+  // the PDF links a flight search, never the old LetsFG ticket.
+  assert.ok(!txt.includes('Book on LetsFG'), 'a cached fare is not offered as that exact ticket');
+  assert.doesNotMatch(txt, /\/URI \(https:\/\/letsfg\.co\/b\/1\)/);
+  const fresh = planToPdf({ ...trip, chosen: trip.chosen.map((c) => (c.step === 'flights' ? { ...c, checkedAt: new Date().toISOString() } : c)) }, LIVE_CONFIG, {});
+  assert.match(Buffer.from(fresh).toString('latin1'), /\/URI \(https:\/\/letsfg\.co\/b\/1\)/, 'a live fare is clickable in the PDF');
   assert.match(txt, /\/Subtype \/Image \/Width 2 \/Height 1 \/ColorSpace \/DeviceGray \/BitsPerComponent 8 \/Filter \/DCTDecode \/Length \d+ >>/);
   assert.match(txt, /\/XObject << \/Im0 \d+ 0 R/);
   const xref = Number(txt.match(/startxref\n(\d+)\n/)[1]);

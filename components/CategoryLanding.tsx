@@ -28,6 +28,7 @@
 // booking: referral-first — the traveler books on the seller's
 // site.
 'use client';
+import { checkedStamp, fareWord } from '../lib/fareFreshness';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SiteHeader from './SiteHeader';
@@ -78,12 +79,6 @@ type LiveSourceState = {
 
 const CHECKING: LiveSourceState = { status: 'checking', live: false, price: null, observedAt: null };
 
-function checkedTime(observedAt: string | null): string {
-  if (!observedAt) return '';
-  const d = new Date(observedAt);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
 
 function LiveFareStrip({ dates }: { dates: { depart: string; return: string } }) {
   const [ignav, setIgnav] = useState<LiveSourceState>(CHECKING);
@@ -193,7 +188,7 @@ function LiveFareStrip({ dates }: { dates: { depart: string; return: string } })
         </div>
       );
     }
-    const checked = checkedTime(s.observedAt);
+    const word = fareWord(s.observedAt);
     return (
       <div className="landing-live-fare">
         <strong>{label}</strong>
@@ -201,18 +196,18 @@ function LiveFareStrip({ dates }: { dates: { depart: string; return: string } })
           from ${s.price.toLocaleString()} <span className="plan-muted">total, {FEATURED_FLIGHT_ROUTE.travelers} travelers</span>
         </p>
         <p className="plan-muted">
-          Live fare{checked ? ` · checked ${checked}` : ''}
+          {word ? `${word === 'live' ? 'Live' : 'Cached'} fare · checked ${checkedStamp(s.observedAt as string)}` : 'Fare from this seller'}
         </p>
       </div>
     );
   };
   return (
-    <section className="home-section landing-live" aria-label="Live fares right now" ref={stripRef}>
-      <p className="eyebrow">Live right now</p>
+    <section className="home-section landing-live" aria-label="Fares for one route" ref={stripRef}>
+      <p className="eyebrow">Fares for one route</p>
       <h2>
         New York → London, {dateRangeLabel(dates.depart, dates.return)}
       </h2>
-      <p className="sub">The cheapest live fare from each seller — book on the seller’s site.</p>
+      <p className="sub">The cheapest fare from each seller, labelled live or cached with the time it was checked. You book on the seller’s site.</p>
       <div className="landing-live-fares">
         {renderSource('Ignav', ignav, ignavEmptyMessage)}
         {renderSource('LetsFG', letsfg, letsfgEmptyMessage)}

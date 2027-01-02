@@ -515,6 +515,8 @@
 .chosenText small { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
 .linklike { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--link); font: 600 14px var(--font-body), system-ui; text-decoration: none; cursor: pointer; }
 .linklike:hover { text-decoration: underline; }
+.recheckLine { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.recheckLine .linklike { min-height: 32px; font-size: 13px; }
 .changeNote { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: 8px; padding: 4px 14px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); font-size: 14px; }
 .changeNote span { padding: 7px 0; }
 .aiRowBare { display: none; }

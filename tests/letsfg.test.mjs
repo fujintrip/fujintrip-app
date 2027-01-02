@@ -378,13 +378,17 @@ test('stops / duration / matches / sort: outbound-first, missing sorts last', ()
 });
 
 test('source tag + freshness label: LetsFG + named timezone, or no time claimed', () => {
-  assert.equal(letsfgSourceTag(null), 'LetsFG · live fare');
-  assert.equal(letsfgSourceTag('not-a-date'), 'LetsFG · live fare');
-  const tag = letsfgSourceTag('2026-11-17T00:12:27.000Z');
+  assert.equal(letsfgSourceTag(null), 'LetsFG fare');
+  assert.equal(letsfgSourceTag('not-a-date'), 'LetsFG fare');
+  const at = Date.parse('2026-11-17T00:12:27.000Z');
+  const tag = letsfgSourceTag('2026-11-17T00:12:27.000Z', at + 60_000);
   assert.ok(tag.startsWith('LetsFG · live, checked '), tag);
   assert.ok(/Nov 16|Nov 17/.test(tag), tag);
-  assert.equal(letsfgFreshnessLabel(null), 'Live fares from LetsFG');
-  assert.ok(letsfgFreshnessLabel('2026-11-17T00:12:27.000Z').startsWith('Live · checked '));
+  // P0 (Jan 2 2027): older than 30 minutes is cached, in the tag and the label alike.
+  assert.ok(letsfgSourceTag('2026-11-17T00:12:27.000Z', at + 31 * 60_000).startsWith('LetsFG · cached, checked '));
+  assert.equal(letsfgFreshnessLabel(null), 'Fares from LetsFG');
+  assert.ok(letsfgFreshnessLabel('2026-11-17T00:12:27.000Z', at + 60_000).startsWith('Live · checked '));
+  assert.ok(letsfgFreshnessLabel('2026-11-17T00:12:27.000Z', at + 31 * 60_000).startsWith('Cached · checked '));
 });
 
 test('empty messages: every failure reason has an honest line', () => {

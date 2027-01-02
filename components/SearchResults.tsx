@@ -11,6 +11,7 @@
 // anywhere — the primary action on every card is "Save this search"
 // (a request in My Trips, no booking, no payment).
 'use client';
+import { fareFooter } from '../lib/fareFreshness';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { comparisonFor, hasOwnPlannerFigure, ROUTE_STOPS, routeKeyForDestination } from '../lib/planner';
@@ -2030,7 +2031,7 @@ function FlightResults({
           )}
           {letsfg.status === 'done' && letsfg.data?.live && (
             <p className="plan-muted">
-              Live fares from LetsFG — prices are live and can change; booking opens on letsfg.co.
+              {fareFooter('LetsFG', letsfg.data.observedAt, 'booking opens on letsfg.co.')}
             </p>
           )}
             {ignav.status === 'done' && ignav.data?.live && tripType === 'multicity' && ignav.data.itineraries.length > 0 && (
@@ -2115,7 +2116,7 @@ function FlightResults({
             )}
             {ignav.status === 'done' && ignav.data?.live && (
               <p className="plan-muted">
-                Live fares from Ignav — prices are approximate and can change; confirm on the booking site.
+                {fareFooter('Ignav', ignav.data.observedAt, 'prices are approximate, so confirm on the booking site.')}
               </p>
             )}
           </div>

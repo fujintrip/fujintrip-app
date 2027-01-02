@@ -25,10 +25,12 @@ import { bestPick, partyLine, partySize, termsOf } from '../../lib/plannerUi';
 import type { AffiliateConfig } from '../../lib/bookLinks';
 import { PRICED_STEPS } from '../../lib/offerGuard';
 import { applyFilter, sharedFilters, sortCards, STEP_FILTERS, usefulFilters, type CardSort } from '../../lib/cardFilters';
+import { flightsForTrip } from '../../lib/flightFit';
 import { chosenBookLink, otherLinks, stayPartnerCards, VRBO_CHOICE, type BookItem, type Extra, disclosureText } from '../../lib/planBookings';
 import { isRailLook } from '../../lib/railRoutes';
 import { centreDistance } from '../../lib/planAssembly';
 import { feesLine, priceTag, sourceLine, tagShown } from '../../lib/priceLabel';
+import { needsRecheck } from '../../lib/fareRecheck';
 import { tourRadarLinksFor } from '../../lib/tourRadarLinks';
 import { TripadvisorFoldout } from './TripadvisorFoldout';
 export type { ResolvedOption };
@@ -36,7 +38,7 @@ import type { CardPhoto, CardRating, PlaceCard } from '../../lib/placeCards';
 import { MULTI_STEPS, formatUsd, keptPhoto, type ChosenItem, type KeptPhoto, type TripPlan, WAY_LABEL, nightsText, stayNights } from '../../lib/tripPlan';
 import { drawnAs, KindIcon, STEP_KIND } from './kinds';
 import { QuickAnswers } from './QuickAnswers';
-import { checkedLabel } from '../../lib/checkedLabel';
+import { checkedAtLabel, checkedLabel } from '../../lib/checkedLabel';
 import { AirlineLogo } from '../AirlineLogo';
 import s from './Planner.module.css';
 
@@ -368,6 +370,7 @@ export function ChosenLine({
   onReopen,
   onAdd,
   onBooked,
+  onRecheck,
   busy,
 }: {
   item: ChosenItem;
@@ -376,10 +379,14 @@ export function ChosenLine({
   onReopen: (item: ChosenItem) => void;
   onAdd?: () => void;
   onBooked?: () => void;
+  /** Runs the flight search again for a cached fare (P0, Jan 2 2027). */
+  onRecheck?: (item: ChosenItem) => Promise<'updated' | 'gone' | 'failed'>;
   busy: boolean;
 }) {
   const meta = STEP[item.step];
-  const link = item.own ? null : chosenBookLink({ step: item.step, label: item.label, place: item.place, city: item.city, liveUrl: item.bookUrl, usd: item.usd }, trip, affiliates);
+  const [recheck, setRecheck] = useState<'idle' | 'running' | 'gone' | 'failed'>('idle');
+  const stale = needsRecheck(item);
+  const link = item.own ? null : chosenBookLink({ step: item.step, label: item.label, place: item.place, city: item.city, liveUrl: item.bookUrl, usd: item.usd, checkedAt: item.checkedAt }, trip, affiliates);
   const where = item.step === 'stay' && item.city && (trip?.stops.length ?? 0) > 1 ? ` in ${item.city}` : '';
   return (
     <div className={s.chosenLine} data-step={item.step}>
@@ -396,6 +403,29 @@ export function ChosenLine({
         </b>
         <span>{item.own ? (item.label === 'Skipped' ? "Skipped. I'll do this myself" : "I'll do this myself") : [item.tier && TIER_LABEL[item.tier], item.label, item.way && WAY_LABEL[item.way], item.step === 'stay' && trip && stayNights(trip, item.city) > 0 && nightsText(stayNights(trip, item.city))].filter(Boolean).join(' · ')}</span>
         {item.why && <small>{`Fujin picked ${item.why}.`}</small>}
+        {stale && (
+          <small className={s.recheckLine} role="status">
+            {recheck === 'gone'
+              ? 'This fare is no longer offered. Choose Change to pick a current one.'
+              : recheck === 'failed'
+                ? 'The price could not be checked right now. Try again in a minute.'
+                : `Cached price, ${checkedAtLabel(item.checkedAt)}. It may have changed.`}{' '}
+            {onRecheck && recheck !== 'gone' && (
+              <button
+                type="button"
+                className={s.linklike}
+                disabled={busy || recheck === 'running'}
+                onClick={async () => {
+                  setRecheck('running');
+                  const r = await onRecheck(item).catch(() => 'failed' as const);
+                  setRecheck(r === 'updated' ? 'idle' : r);
+                }}
+              >
+                {recheck === 'running' ? 'Checking the price…' : 'Check price again'}
+              </button>
+            )}
+          </small>
+        )}
       </span>
       <PriceMark item={item} />
       <span className={s.chosenActs}>
@@ -448,7 +478,7 @@ const still = () => typeof window !== 'undefined' && window.matchMedia('(prefers
 export function ChoiceCards({
   offer,
   trip,
-  flights,
+  flights: flightsAny,
   stays,
   activities = {},
   affiliates = {},
@@ -493,6 +523,8 @@ export function ChoiceCards({
   // Every option (Dec 21, 2026): Fujin's cards and every other live result
   // of the search, in price order. Cheapest / Best value / Premium are
   // badges set by price on three of them; they don't limit the list.
+  // Only a search for this plan's own flight leg prices a flight card (P0, Jan 2 2027).
+  const flights = useMemo(() => flightsForTrip(flightsAny, trip), [flightsAny, trip]);
   const all = useMemo(() => [...offer.options, ...liveOptions(offer.step ?? '', offer.options, flights, stays, activities)], [offer, flights, stays, activities]);
   const ordered = useMemo(() => orderByTier(all.map((o) => resolveOption(o, flights, stays, activities))), [all, flights, stays, activities]);
   const { cards, loading } = useCardMedia(all);
@@ -541,7 +573,7 @@ export function ChoiceCards({
   const people = trip ? partySize(trip) : 0;
   const ask = offer.ask ?? (trip && trip.children > 0 && !trip.childAges?.length ? 'child_ages' : undefined);
   const off = busy || answered;
-  const linkOf = (r: ResolvedOption) => chosenBookLink({ step, label: r.option.label, place: r.option.place ?? r.activity?.title, city: r.option.city ?? stepCity, liveUrl: r.flight?.bookUrl ?? r.activity?.bookUrl ?? null, usd: r.usd }, trip, affiliates);
+  const linkOf = (r: ResolvedOption) => chosenBookLink({ step, label: r.option.label, place: r.option.place ?? r.activity?.title, city: r.option.city ?? stepCity, liveUrl: r.flight?.bookUrl ?? r.activity?.bookUrl ?? null, usd: r.usd, checkedAt: r.checkedAt }, trip, affiliates);
   // An area photo shows the neighborhood, so it is not kept as the pick's own.
   const keep = (r: ResolvedOption) => { const p = mediaOf(r)?.photo; return p && !p.area ? keptPhoto(p) : undefined; };
   const links = resolved.map(linkOf);

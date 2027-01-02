@@ -222,7 +222,9 @@ test('search_flights labels live fares with source, checked time, provider booki
   assert.ok(searched.destination, 'destination code resolved');
   const text = result.content[0].text;
   assert.match(text, /from \$1,402/);
-  assert.match(text, /Ignav · live, checked/);
+  // The fixture's fare was checked Dec 9 2026: cached now, never called live (P0, Jan 2 2027).
+  assert.match(text, /Ignav · cached, checked/);
+  assert.match(text, /^Cached fares /);
   assert.match(text, /Book on the provider's site/);
   assert.match(text, /earns nothing on Ignav links/);
   assert.match(text, /Cancellation terms: not provided by this source/);

@@ -131,7 +131,7 @@ test('landing: live-fare strip is flights-only, labelled live, honest when empty
   assert.ok(src.includes("fetch('/api/letsfg-fares'"));
   assert.ok(src.includes('ignavEmptyMessage'));
   assert.ok(src.includes('letsfgEmptyMessage'));
-  assert.ok(src.includes('Live fare'));
+  assert.ok(src.includes('fareWord(s.observedAt)') && src.includes("'Cached'"), 'the strip says live or cached by the check time (P0, Jan 2 2027)');
   assert.ok(src.includes('checked '));
   assert.ok(src.includes('not on Fujin'));
 });

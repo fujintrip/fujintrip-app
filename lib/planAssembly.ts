@@ -12,6 +12,7 @@ import { googleMapsUrl, isDayFree, kmBetween, nightsText, slotOf, stayFactsFor, 
 import { effectiveChosen, endsAtStart, legId, legOfPick, legPick, planStatusLine, railTime, tripLegs, type TripLeg } from './tripLogic';
 import { formatUsd } from './tripPlan';
 import { isFreeSight } from './planBookings';
+import { isKnownPaidSight } from './paidSights';
 
 /**
  * Review P2 #10 (Dec 27 2026): "~$40 Estimate" beside "Free to visit" read
@@ -20,6 +21,7 @@ import { isFreeSight } from './planBookings';
  */
 export function freeNote(c: Pick<ChosenItem, 'step' | 'label' | 'place' | 'usd' | 'priceKind'>): { note?: string } {
   if (c.step !== 'activities') return {};
+  if (isKnownPaidSight(`${c.label} ${c.place ?? ''}`)) return {}; // Park Güell, Tram 28: never "free" (P0, Jan 2 2027)
   if (c.usd === 0) return { note: 'Free to visit' };
   if (!isFreeSight(`${c.label} ${c.place ?? ''}`, c.usd)) return {};
   if (c.usd === null) return { note: 'Free to visit' };
@@ -120,7 +122,7 @@ export function assemblePlan(trip: TripPlan, picked: ChosenItem[], config: Affil
   const at = (n: number) => days.find((d) => d.day === n) ?? days[0];
   const picks = chosen.filter((c) => !c.own);
   const fromPicks = chosen.length > 0;
-  const linkFor = (c: Pick<ChosenItem, 'step' | 'label' | 'place' | 'city'> & { bookUrl?: string | null; usd?: number | null }) => chosenBookLink({ step: c.step, label: c.label, place: c.place, city: c.city, liveUrl: c.bookUrl, usd: c.usd }, trip, config);
+  const linkFor = (c: Pick<ChosenItem, 'step' | 'label' | 'place' | 'city'> & { bookUrl?: string | null; usd?: number | null; checkedAt?: string | null }) => chosenBookLink({ step: c.step, label: c.label, place: c.place, city: c.city, liveUrl: c.bookUrl, usd: c.usd, ...('checkedAt' in c ? { checkedAt: c.checkedAt } : {}) }, trip, config);
 
   if (!fromPicks) {
     // A ready-made plan nobody has picked from yet: its own days are the
@@ -254,7 +256,7 @@ export function assemblePlan(trip: TripPlan, picked: ChosenItem[], config: Affil
  * so it costs nothing extra here and says so; a way back that no pick
  * covers is said to be missing from the total.
  */
-function wayBack(trip: TripPlan, chosen: ChosenItem[], days: PlanDay[], linkFor: (c: Pick<ChosenItem, 'step' | 'label' | 'place' | 'city'> & { bookUrl?: string | null }) => BookItem | null): void {
+function wayBack(trip: TripPlan, chosen: ChosenItem[], days: PlanDay[], linkFor: (c: Pick<ChosenItem, 'step' | 'label' | 'place' | 'city'> & { bookUrl?: string | null; checkedAt?: string | null }) => BookItem | null): void {
   const end = days[days.length - 1];
   const beds = trip.stops.filter((s) => s.nights > 0);
   const first = beds[0] ?? trip.stops[0];
@@ -278,7 +280,7 @@ function wayBack(trip: TripPlan, chosen: ChosenItem[], days: PlanDay[], linkFor:
   // open-jaw fare books both ways on the same page as day 1. Only a
   // one-way fare leaves the way home to a separate search.
   const oneWay = Boolean(fly) && /\bone[- ]way\b/i.test(`${fly!.label} ${(fly!.facts ?? []).join(' ')}`);
-  const homeLink = (city: string | null): BookItem | null => (!fly || fly.own ? null : linkFor({ step: 'flights', label: fly.label, place: null, city, bookUrl: oneWay ? null : fly.bookUrl }));
+  const homeLink = (city: string | null): BookItem | null => (!fly || fly.own ? null : linkFor({ step: 'flights', label: fly.label, place: null, city, bookUrl: oneWay ? null : fly.bookUrl, checkedAt: fly.checkedAt }));
   if (endsAtStart(trip)) {
     // The last city has no airport (Makkah): back by ground to the first city, home from there.
     const g = chosen.find((c) => c.step === 'ground' && !c.own) ?? chosen.find((c) => c.step === 'ground');

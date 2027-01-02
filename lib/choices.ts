@@ -2,6 +2,7 @@
 // (a LetsFG fare or a live hotel rate, by the id Fujin AI passed), or the
 // AI's planning estimate, or no price. Sandbox / test rates never price a
 // choice, and non-USD amounts are never shown as dollars.
+import { isKnownPaidSight } from './paidSights';
 import type { ActivitiesResult, ActivityCard, FlightCard, FlightsResult, OfferedOption, StayCard, StaysResult } from './plannerAgent';
 import type { ChosenItem, KeptPhoto } from './tripPlan';
 
@@ -57,7 +58,10 @@ export function resolveOption(
       };
     }
   }
-  if (typeof o.estUsd === 'number') return { ...base, usd: o.estUsd, priceKind: 'estimate', source: 'Fujin AI estimate' };
+  if (typeof o.estUsd === 'number') {
+    if (o.estUsd === 0 && isKnownPaidSight(`${o.label} ${o.place ?? ''}`)) return base; // never "Free" for a ticketed sight (P0, Jan 2 2027)
+    return { ...base, usd: o.estUsd, priceKind: 'estimate', source: 'Fujin AI estimate' };
+  }
   return base;
 }
 

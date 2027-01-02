@@ -6,6 +6,7 @@
 // Pure functions only: shared by the API route, the client and tests.
 
 import { normPlace } from './normPlace';
+import { isKnownPaidSight } from './paidSights';
 import { foodTitle, restaurantName, stopNear, stopOf } from './placeFit';
 export { stopNear };
 export const ACTIVITY_KINDS = [
@@ -253,7 +254,8 @@ export function sanitizeActivity(v: unknown): TripActivity | null {
     lat: la !== null && ln !== null ? la : null,
     lng: la !== null && ln !== null ? ln : null,
     durationMin: dur !== null && dur > 0 && dur <= 24 * 60 ? Math.round(dur) : null,
-    estCostUsd: money(a.estCostUsd),
+    // A ticketed sight at $0 has no price, never "free" (P0, Jan 2 2027).
+    estCostUsd: money(a.estCostUsd) === 0 && isKnownPaidSight(`${title} ${str(a.place, 160)}`) ? null : money(a.estCostUsd),
     ...(str(a.city, 80) ? { city: str(a.city, 80) } : {}),
   };
 }
@@ -496,7 +498,8 @@ export function sanitizeChosen(raw: unknown): ChosenItem[] {
       const label = step === 'food' && c.own !== true ? foodTitle(said, str(c.place, 100), str(c.city, 80)) ?? said : said;
       const url = str(c.bookUrl, 600);
       const priceKind = oneOf(c.priceKind, PRICE_KINDS, 'none');
-      const usd = priceKind === 'none' ? null : money(c.usd);
+      const paid0 = money(c.usd) === 0 && priceKind === 'estimate' && isKnownPaidSight(`${said} ${str(c.place, 100)}`);
+      const usd = priceKind === 'none' || paid0 ? null : money(c.usd);
       return {
         step,
         label,

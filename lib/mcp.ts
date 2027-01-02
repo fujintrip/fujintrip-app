@@ -17,6 +17,7 @@
 // the provider's site, and Fujin earns nothing on Ignav links.
 // Duffel test fares never appear here.
 
+import { fareWord } from './fareFreshness';
 import { resolveAirportCode } from './airportCodes';
 import { displayTotals } from './displayTotals';
 import {
@@ -449,8 +450,9 @@ async function searchFlights(args: Json, deps: McpDeps): Promise<ToolResult> {
   );
 
   const tag = ignavSourceTag(result.observedAt);
+  const word = fareWord(result.observedAt); // live or cached by the check time (P0, Jan 2 2027)
   const text = [
-    `Live fares ${originCode} → ${destinationCode}, ${depart}${ret ? ` – ${ret}` : ' (one-way)'}, ${travelers} traveler${travelers > 1 ? 's' : ''} — ${tag}. Prices are party totals, approximate until confirmed at booking.`,
+    `${word === 'live' ? 'Live fares' : word === 'cached' ? 'Cached fares' : 'Fares'} ${originCode} → ${destinationCode}, ${depart}${ret ? ` – ${ret}` : ' (one-way)'}, ${travelers} traveler${travelers > 1 ? 's' : ''} — ${tag}. Prices are party totals, approximate until confirmed at booking.`,
     '',
     ...fares.flatMap((f, i) => [
       `${i + 1}. from ${money(f.price)} ${f.currency} total — ${tag}`,

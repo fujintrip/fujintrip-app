@@ -6,6 +6,8 @@
 // trip bar above the box holds the route, the steps, the total and the
 // next action, and opens the whole trip at any time. The conversation is
 // kept in this browser (localStorage).
+import { matchRecheckedFare, recheckRequest, recheckedPick } from '../../lib/fareRecheck';
+import type { LetsfgItinerary } from '../../lib/letsfg';
 import SiteTop from '../site/SiteTop';
 import { BOOK_MENU } from '../../lib/siteMenu';
 import dynamic from 'next/dynamic';
@@ -930,6 +932,20 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   };
   const waiting = () => (offer && !offer.picked ? (offer.mode ? offer.resume ?? null : offer) : null);
 
+  /** A cached fare, checked again with one search of the plan's flight leg (P0, Jan 2 2027). */
+  const recheck = async (item: ChosenItem): Promise<'updated' | 'gone' | 'failed'> => {
+    const body = trip ? recheckRequest(trip) : null;
+    if (!body) return 'failed';
+    const r = await fetch('/api/letsfg-fares', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) })
+      .then((x) => x.json() as Promise<{ live?: boolean; reason?: string; observedAt?: string | null; itineraries?: LetsfgItinerary[] }>)
+      .catch(() => null);
+    if (!r || (!r.live && r.reason !== 'no_offers' && r.reason !== 'off_route')) return 'failed';
+    const next = recheckedPick(item, matchRecheckedFare(item, r.itineraries ?? []), r.observedAt ?? new Date().toISOString());
+    if (!next) return 'gone';
+    setPicks(withChoice(choicesRef.current, next));
+    return 'updated';
+  };
+
   /** Open a pick's cards again. No restart: later picks are kept. */
   const reopen = (item: ChosenItem) => {
     if (busy) return;
@@ -1134,7 +1150,7 @@ export default function Planner({ readyTrips = [] }: { readyTrips?: ReadyTrip[] 
   const action = tripAction(trip, choices, openedBooking, Boolean(save.id));
   const spoken = choices.length ? `${planStatus(trip, choices) ?? `${stepCount(trip, choices).done} of ${stepCount(trip, choices).of} steps chosen`}. Total ${formatUsd(planTotal(trip, choices).totalUsd)}.${toGo ? ` Next: ${nounOf(toGo)}.` : ''}` : '';
   const lineOf = (c: ChosenItem) => (
-    <ChosenLine key={slotOf(c)} item={c} trip={trip} affiliates={affiliates} busy={busy} onReopen={reopen} onAdd={MULTI_STEPS.has(c.step) && !c.own && c === [...choices].reverse().find((x) => x.step === c.step) ? () => addMore(c.step) : undefined} onBooked={() => setOpenedBooking(true)} />
+    <ChosenLine key={slotOf(c)} item={c} trip={trip} affiliates={affiliates} busy={busy} onReopen={reopen} onAdd={MULTI_STEPS.has(c.step) && !c.own && c === [...choices].reverse().find((x) => x.step === c.step) ? () => addMore(c.step) : undefined} onBooked={() => setOpenedBooking(true)} onRecheck={recheck} />
   );
   const onAction = () => {
     if (action === 'pdf' && save.id) void downloadPdf();

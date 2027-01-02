@@ -36,6 +36,7 @@
 // letsfg.co via the offer's `booking_url` and the traveler's own
 // Revolut method — Fujin never takes payment for a LetsFG fare
 // and never presents one as bookable on Fujin.
+import { fareFreshnessLabel, fareSourceTag } from './fareFreshness';
 import { publicReason } from './publicReason';
 import {
   bestValueScore,
@@ -49,17 +50,23 @@ import {
   type DuffelFareSegment,
 } from './duffel';
 import type { RowSort } from './searchPlaces';
+import { sameAirportArea } from './airportArea';
 
 const LETSFG_API = 'https://letsfg.co/developers/api/v1';
 const FETCH_TIMEOUT_MS = 15000;
 // Inside LetsFG's 10-minute result expiry: a repeat search for the
 // same trip within 5 minutes costs nothing and stays fresh.
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const POLL_INTERVAL_MS = 5000;
-// ~90s of polling — the sync search takes 60–90s, so a search still
-// pending after this is abandoned honestly (reason 'timeout'), never
-// left hanging or guessed.
+// P0 (Jan 2 2027): one LetsFG lookup, retries and polls included,
+// gets 10 seconds at most. Past that the caller shows the other
+// sources and says LetsFG is still searching; the same search is
+// picked up (not started again) by the next lookup for that trip.
+export const LETSFG_BUDGET_MS = 10_000;
+const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 18;
+// A search abandoned at the budget can still finish on LetsFG's side
+// (results are kept 10 minutes); it is resumed within this window.
+const RESUME_TTL_MS = 5 * 60 * 1000;
 // The panel shows the cheapest few itineraries, like Ignav's 3 —
 // a longer list is noise, not choice.
 // No display cap (owner directive Dec 20 2026, report Dec 25): every
@@ -107,6 +114,34 @@ export type LetsfgFaresResponse = LetsfgSearchResult & {
   travelers: number;
   cabin: DuffelCabinClass;
 };
+
+// --- Route check ------------------------------------------------------
+// P0 (Jan 2 2027): a New York → Lisbon plan showed, and linked to, an
+// Athens → New York fare. Nothing checked that an offer LetsFG returned
+// flies the searched leg. Every offer is now checked against the
+// search: the outbound leaves the origin (or an airport of the same
+// city) on the depart date and reaches the destination; a round trip's
+// inbound leaves the destination on the return date and comes back.
+// An offer that fails is dropped: never shown, never booked.
+
+export { sameAirportArea } from './airportArea';
+
+export type LetsfgRoute = { origin: string; destination: string; departDate: string; returnDate?: string | null; tripType: LetsfgTripType };
+
+function legFlies(leg: LetsfgLegOffer | undefined, from: string, to: string, date: string): boolean {
+  const segs = leg?.segments ?? [];
+  if (!segs.length) return false;
+  const first = segs[0];
+  const last = segs[segs.length - 1];
+  return sameAirportArea(first.from, from) && sameAirportArea(last.to, to) && (first.departIso ?? '').slice(0, 10) === date;
+}
+
+/** Does this offer fly the searched leg (airports and dates)? */
+export function letsfgItineraryOnRoute(it: LetsfgItinerary, route: LetsfgRoute): boolean {
+  if (!legFlies(it.legs[0], route.origin, route.destination, route.departDate)) return false;
+  if (route.tripType === 'roundtrip' && route.returnDate) return legFlies(it.legs[1], route.destination, route.origin, route.returnDate);
+  return it.legs.length === 1;
+}
 
 export type LetsfgSearchInput = {
   tripType: LetsfgTripType;
@@ -362,32 +397,17 @@ export function letsfgCabinClass(cabin: DuffelCabinClass): 'M' | 'W' | 'C' | 'F'
 
 // --- Freshness, sorting, filtering ---------------------------------
 
-export function letsfgFreshnessLabel(observedAt: string | null): string {
-  if (!observedAt) return 'Live fares from LetsFG';
-  const d = new Date(observedAt);
-  if (Number.isNaN(d.getTime())) return 'Live fares from LetsFG';
-  // The zone is named (Nov 16, 2026): the tag renders in the
-  // viewer's browser, so a bare "4:40 PM" reads as UTC in one
-  // browser and local time in another — "4:40 PM UTC" is never
-  // mistaken for the traveler's own clock.
-  return `Live · checked ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString(
-    'en-US',
-    { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }
-  )}`;
+export function letsfgFreshnessLabel(observedAt: string | null, now = Date.now()): string {
+  // Live or cached by the check time, the same rule as every fare label (P0, Jan 2 2027).
+  return fareFreshnessLabel('LetsFG', observedAt, now);
 }
 
 // The short source tag on each individual LetsFG fare: source +
 // freshness, discreet — the big column header is gone, but every
 // fare still says where it came from and when it was checked. No
 // timestamp on file means no time is claimed.
-export function letsfgSourceTag(observedAt: string | null): string {
-  if (!observedAt) return 'LetsFG · live fare';
-  const d = new Date(observedAt);
-  if (Number.isNaN(d.getTime())) return 'LetsFG · live fare';
-  return `LetsFG · live, checked ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString(
-    'en-US',
-    { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }
-  )}`;
+export function letsfgSourceTag(observedAt: string | null | undefined, now = Date.now()): string {
+  return fareSourceTag('LetsFG', observedAt, now);
 }
 
 // The trip's stop count — the OUTBOUND leg's stops (Nov 16, 2026):
@@ -471,6 +491,8 @@ export function letsfgEmptyMessageRaw(reason?: string): string {
       return 'LetsFG has no airport code for this route, so no live fares were checked.';
     case 'no_offers':
       return 'LetsFG found no live fares for these dates.';
+    case 'off_route':
+      return 'LetsFG returned no fares for this exact route and these dates.';
     case 'unauthorized':
       return 'LetsFG rejected the API key — check LETSFG_API_KEY in DigitalOcean.';
     case 'payment_required':
@@ -478,7 +500,7 @@ export function letsfgEmptyMessageRaw(reason?: string): string {
     case 'rate_limited':
       return 'LetsFG is busy right now — try the search again shortly.';
     case 'timeout':
-      return 'LetsFG is still searching — try the search again shortly.';
+      return 'LetsFG is still searching. The fares shown are from the other sources; search again in a minute for LetsFG.';
     case 'search_failed':
       return 'The LetsFG search failed — try the search again shortly.';
     case 'search_expired':
@@ -496,6 +518,9 @@ export function letsfgEmptyMessageRaw(reason?: string): string {
 
 const searchCache = new Map<string, { ts: number; result: LetsfgSearchResult }>();
 const inflight = new Map<string, Promise<LetsfgSearchResult>>();
+// Searches abandoned at the 10-second budget, picked up by the next
+// lookup for the same trip instead of starting a second search.
+const pendingSearches = new Map<string, { ts: number; pollUrl: string }>();
 
 // Test-only: the module cache survives across tests in one process,
 // so a test that stubs fetch clears it between cases. Production
@@ -503,6 +528,7 @@ const inflight = new Map<string, Promise<LetsfgSearchResult>>();
 export function clearLetsfgCache(): void {
   searchCache.clear();
   inflight.clear();
+  pendingSearches.clear();
 }
 
 function errorReason(status: number): string {
@@ -519,11 +545,12 @@ function sleep(ms: number): Promise<void> {
 
 async function fetchLetsfg(
   url: string,
-  opts: { method?: string; body?: Record<string, unknown> }
+  opts: { method?: string; body?: Record<string, unknown> },
+  limitMs: number = FETCH_TIMEOUT_MS
 ): Promise<{ ok: boolean; status: number; json: unknown }> {
   const apiKey = process.env.LETSFG_API_KEY ?? '';
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), Math.max(1, Math.min(FETCH_TIMEOUT_MS, limitMs)));
   try {
     const res = await fetch(url, {
       method: opts.method ?? 'GET',
@@ -542,20 +569,25 @@ async function fetchLetsfg(
 }
 
 export type LetsfgSearchOptions = {
-  // Test hooks only — production uses the defaults (5s polls, 18
-  // polls ≈ 90s). A test that polls the real defaults would wait
-  // a minute and a half to prove a timeout.
+  // Test hooks only. Production: 2.5s polls inside a 10s total
+  // budget (P0, Jan 2 2027); an unfinished search resumes on the
+  // next call instead of blocking the page.
   pollIntervalMs?: number;
   maxPolls?: number;
+  /** Total time for the lookup, start and polls included. Default LETSFG_BUDGET_MS. */
+  budgetMs?: number;
 };
 
 async function runLetsfgSearch(
   input: LetsfgSearchInput,
   cabin: DuffelCabinClass,
   base: LetsfgSearchResult,
-  opts: LetsfgSearchOptions
+  opts: LetsfgSearchOptions,
+  key: string
 ): Promise<LetsfgSearchResult> {
   const seats = Math.min(9, Math.max(1, input.travelers));
+  const deadline = Date.now() + (opts.budgetMs ?? LETSFG_BUDGET_MS);
+  const left = () => deadline - Date.now();
   const body: Record<string, unknown> = {
     origin: input.origin,
     destination: input.destination,
@@ -571,49 +603,76 @@ async function runLetsfgSearch(
     body.return_from = input.returnDate;
     body.return_to = input.returnDate;
   }
+  const route: LetsfgRoute = { origin: input.origin, destination: input.destination, departDate: input.departDate, returnDate: input.returnDate ?? null, tripType: input.tripType };
   try {
-    const start = await fetchLetsfg(`${LETSFG_API}/flights/search/async`, { method: 'POST', body });
-    if (!start.ok) return { ...base, reason: errorReason(start.status) };
-    const started = parseLetsfgStartResponse(start.json);
-    if (!started) return { ...base, reason: 'bad_response' };
-    const pollUrl =
-      started.pollUrl ?? `${LETSFG_API}/flights/results/${encodeURIComponent(started.searchId)}`;
-    const interval =
-      started.pollIntervalSeconds !== undefined
-        ? started.pollIntervalSeconds * 1000
-        : opts.pollIntervalMs ?? POLL_INTERVAL_MS;
+    let pollUrl: string;
+    let interval = opts.pollIntervalMs ?? POLL_INTERVAL_MS;
+    const resumed = pendingSearches.get(key);
+    if (resumed && Date.now() - resumed.ts < RESUME_TTL_MS) {
+      pollUrl = resumed.pollUrl;
+    } else {
+      pendingSearches.delete(key);
+      const start = await fetchLetsfg(`${LETSFG_API}/flights/search/async`, { method: 'POST', body }, left());
+      if (!start.ok) return { ...base, reason: errorReason(start.status) };
+      const started = parseLetsfgStartResponse(start.json);
+      if (!started) return { ...base, reason: 'bad_response' };
+      pollUrl = started.pollUrl ?? `${LETSFG_API}/flights/results/${encodeURIComponent(started.searchId)}`;
+      if (started.pollIntervalSeconds !== undefined) interval = started.pollIntervalSeconds * 1000;
+    }
     const maxPolls = opts.maxPolls ?? MAX_POLLS;
     for (let i = 0; i < maxPolls; i += 1) {
-      await sleep(interval);
+      // A resumed search is read at once; a new one waits one interval.
+      if (i > 0 || !resumed) {
+        if (left() <= 0) break;
+        await sleep(Math.min(interval, Math.max(0, left())));
+      }
+      if (left() <= 0) break;
       let poll: { ok: boolean; status: number; json: unknown };
       try {
-        poll = await fetchLetsfg(pollUrl, {});
+        poll = await fetchLetsfg(pollUrl, {}, left());
       } catch {
+        if (left() <= 0) break;
+        pendingSearches.delete(key);
         return { ...base, reason: 'error' };
       }
       if (!poll.ok) {
+        pendingSearches.delete(key);
         if (poll.status === 404) return { ...base, reason: 'search_expired' };
         return { ...base, reason: errorReason(poll.status) };
       }
       const parsed = parseLetsfgPollResponse(poll.json);
-      if (!parsed) return { ...base, reason: 'bad_response' };
-      if (parsed.status === 'error') return { ...base, reason: 'search_failed' };
+      if (!parsed) {
+        pendingSearches.delete(key);
+        return { ...base, reason: 'bad_response' };
+      }
+      if (parsed.status === 'error') {
+        pendingSearches.delete(key);
+        return { ...base, reason: 'search_failed' };
+      }
       if (parsed.status === 'complete') {
-        const itineraries = parsed.offers
+        pendingSearches.delete(key);
+        const all = parsed.offers
           .map((o) => letsfgItineraryFromOffer(o, seats))
           .filter((it): it is LetsfgItinerary => !!it);
+        const itineraries = all.filter((it) => letsfgItineraryOnRoute(it, route));
+        if (itineraries.length < all.length) {
+          console.warn('[letsfg] dropped offers off the searched route', { searched: `${input.origin}-${input.destination}`, dropped: all.length - itineraries.length });
+        }
         return {
           ...base,
           live: itineraries.length > 0,
           observedAt: new Date().toISOString(),
           itineraries,
-          ...(itineraries.length ? {} : { reason: 'no_offers' }),
+          ...(itineraries.length ? {} : { reason: all.length ? 'off_route' : 'no_offers' }),
         };
       }
       // pending → poll again.
     }
+    // Out of time: keep the search so the next lookup reads it, not a new one.
+    pendingSearches.set(key, { ts: resumed?.ts ?? Date.now(), pollUrl });
     return { ...base, reason: 'timeout' };
   } catch {
+    if (left() <= 0) return { ...base, reason: 'timeout' };
     return { ...base, reason: 'error' };
   }
 }
@@ -642,14 +701,14 @@ export async function searchLetsfgFares(
   // starting a second billable search.
   const running = inflight.get(key);
   if (running) return running;
-  const promise = runLetsfgSearch(input, cabin, base, opts);
+  const promise = runLetsfgSearch(input, cabin, base, opts, key);
   inflight.set(key, promise);
   try {
     const result = await promise;
     // Only a completed poll is cached — an error or timeout never
     // poisons the cache, and a failed request is never retried in a
     // loop.
-    if (result.live || result.reason === 'no_offers') {
+    if (result.live || result.reason === 'no_offers' || result.reason === 'off_route') {
       searchCache.set(key, { ts: Date.now(), result });
     }
     return result;

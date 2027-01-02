@@ -11,6 +11,7 @@
 //   find_travel_videos — recent YouTube travel videos (official API)
 // The executors below reuse the existing supplier libraries, so keys and
 // supplier quirks stay in one place.
+import { isKnownPaidSight } from './paidSights';
 import type Anthropic from '@anthropic-ai/sdk';
 import { clipWords } from './textClip';
 import { resolveAirportCode } from './airportCodes';
@@ -77,7 +78,7 @@ How you work with the traveler:
 - The nights in stops and the city of each day must agree: each day is in the city where that night is spent. Multi-city trips are open-jaw by default: fly into the first city and home from the last one (New York → Lisbon, then Athens → New York), never back to the first city, unless the traveler asks for it or a live price proves the round trip cheaper. Search flights for exactly that (one ticket in, one home, or a multi-city ticket). Put the cities in geographic order with the least backtracking. A city visited twice is one stay: est_usd covers all its nights.
 - Nights add up: the nights in stops sum to the trip's nights, and there is one more day than nights (8 nights is 9 days). When you mention nights, the parts must add up to the whole.
 - What is planned on a day is in that day's city: never a Jeddah mall or restaurant on a Makkah day. On a day you change city, plan only things in the city you sleep in that night.
-- Every meal names a real restaurant, café or market in place; leave a meal out rather than writing "dinner in the old town". A restaurant is a restaurant card, never a food tour: offer a food tour only when the traveler asks for one. A free sight (a park, a square, a viewpoint, a walk, a free museum day) is free, with est_usd 0 and no tour or ticket link: never point it at Viator.
+- Every meal names a real restaurant, café or market in place; leave a meal out rather than writing "dinner in the old town". A restaurant is a restaurant card, never a food tour: offer a food tour only when the traveler asks for one. A free sight (a park, a square, a viewpoint, a walk, a free museum day) is free, with est_usd 0 and no tour or ticket link: never point it at Viator. A ticketed sight is never free, even when it is a park or a ride: Park Güell, Tram 28 and Sintra's palaces charge, so give them an est_usd above 0 or null.
 - Tight budget: say in one line what fits the budget and what it trades away. When the picks so far go over a budget the traveler gave, say so with the amount.
 - Cards first: every reply in the planning flow shows choice cards (offer_options); never send a reply that only asks questions. On the first reply for a destination, call update_trip with the draft and then offer_options for the first step not yet decided (arrival, or destination when the place is still open), and ask for the one most useful missing detail in one short line next to the cards.
 - Details told once are settled: origin, dates, party, kids' ages, dietary needs (dietary), a named budget (budget_usd), interests, must-sees (must_see), things to skip (avoid), access or mobility needs (accessibility), the reason for the trip (occasion), the room setup (rooms) and the flight class (cabin). Put each in update_trip as soon as the traveler says it, in their words, send them in every update_trip and use them in every step: food cards must suit the diet, stays and activities the kids and the access needs, activities the interests, every must-see on a day, nothing they asked to skip, prices the budget. Leave a field out when they haven't said it: never fill one in yourself.
@@ -563,7 +564,9 @@ export function parseDayOptions(input: unknown): DayOptions {
       if (!opt.label || !isDaySlot(o.slot)) return [];
       // Free is a price too, for a thing to do.
       const est = o.est_usd ?? o.estUsd;
-      return [{ ...opt, ...(est === 0 && !opt.ref && o.slot !== 'lunch' && o.slot !== 'dinner' ? { estUsd: 0 } : {}), slot: o.slot, day: Math.round(day) }];
+      // A ticketed sight at $0 (Park Güell, Tram 28) gets no price, never "Free" (P0, Jan 2 2027).
+      const free = est === 0 && !opt.ref && o.slot !== 'lunch' && o.slot !== 'dinner' && !isKnownPaidSight(`${opt.label} ${opt.place ?? ''}`);
+      return [{ ...opt, ...(free ? { estUsd: 0 } : {}), slot: o.slot, day: Math.round(day) }];
     });
     if (list.length) out[Math.round(day)] = [...(out[Math.round(day)] ?? []), ...list];
   }
@@ -642,6 +645,10 @@ export type FlightsResult = {
   // When these prices were fetched (ISO) — shown as "checked …".
   checkedAt?: string;
   reason?: string;
+  // Airport codes the fares were searched for (P0, Jan 2 2027): the
+  // page checks them against the plan's flight leg before using a fare.
+  originIata?: string;
+  destIata?: string;
 };
 
 export type StayCard = {
@@ -725,10 +732,12 @@ async function searchFlightsInner(input: Record<string, unknown>): Promise<Fligh
   const originIata = resolveAirportCode(from, s(input.origin_iata) || null);
   const destIata = resolveAirportCode(to, s(input.destination_iata) || null);
   if (!originIata || !destIata) return { ...base, reason: `no airport code found for ${!originIata ? from : to}` };
+  base.originIata = originIata;
+  base.destIata = destIata;
 
   // 1) LetsFG — the primary flight source (owner, Dec 15, 2026): live
-  // fares with each offer's own booking link. Polling is capped at
-  // ~45s inside a chat turn; a timeout falls through to Ignav.
+  // fares with each offer's own booking link. The lookup gets 10s at
+  // most (P0, Jan 2 2027); a timeout falls through to Ignav.
   if (letsfgConfigured()) {
     try {
       const r = await searchLetsfgFares(
@@ -739,8 +748,7 @@ async function searchFlightsInner(input: Record<string, unknown>): Promise<Fligh
           departDate: depart,
           returnDate: ret ?? undefined,
           travelers: Math.min(9, adults + childSeats),
-        },
-        { maxPolls: 9 }
+        }
       );
       if (r.live && r.itineraries.length) {
         const offers = [...r.itineraries]
