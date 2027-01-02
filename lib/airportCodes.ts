@@ -46,10 +46,32 @@ for (const [name, code] of Object.entries(AIRPORT_CODES)) {
   if (!normalizedIndex.has(n)) normalizedIndex.set(n, code);
 }
 
+// Every code the two maps know. A code written in the place name is
+// used only when it is one of these, so a typo never becomes a search.
+const knownCodes = new Set<string>([...Object.values(CITY_IATA), ...Object.values(AIRPORT_CODES)]);
+
+function lookupCity(name: string): string | null {
+  return CITY_IATA[name] ?? AIRPORT_CODES[name] ?? normalizedIndex.get(normalizeCityName(name)) ?? null;
+}
+
+// P2 audit (Jan 2 2027): a shared link or a picked place reads
+// "New York (JFK)", and that name matched nothing, so the flights page
+// showed "No live fares". Now, in order: the name as written; a known
+// code in brackets at the end ("(JFK)") or the whole name as a known
+// code ("JFK"); then the city with the brackets taken off ("New York").
 export function airportCodeForCity(name: string): string | null {
   if (!name || !name.trim()) return null;
   const trimmed = name.trim();
-  return CITY_IATA[trimmed] ?? AIRPORT_CODES[trimmed] ?? normalizedIndex.get(normalizeCityName(trimmed)) ?? null;
+  const direct = lookupCity(trimmed);
+  if (direct) return direct;
+  const bracket = trimmed.match(/\(([A-Za-z]{3})\)\s*$/);
+  const written = (bracket ? bracket[1] : /^[A-Za-z]{3}$/.test(trimmed) ? trimmed : '').toUpperCase();
+  if (written && knownCodes.has(written)) return written;
+  if (bracket) {
+    const city = trimmed.slice(0, bracket.index).trim().replace(/,\s*$/, '');
+    if (city) return lookupCity(city);
+  }
+  return null;
 }
 
 // The full resolution: a passed (picker) code wins; otherwise the

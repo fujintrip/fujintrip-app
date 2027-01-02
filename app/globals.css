@@ -2186,3 +2186,9 @@ input[data-date-picker="fare-calendar"]::-webkit-calendar-picker-indicator{displ
   .hero-booking.hero-category .hero-booking-sub{font-size:15px;margin:6px 0 12px}
   .hero-booking.hero-category .hero-trust{display:none}
 }
+/* P2 audit (Jan 2 2027): the rows measured 75px on the preview, over
+   Prompt 2's 64 to 72px, because the price stack (label, price, source)
+   set the height. Tighter padding and line height bring it to about 68px. */
+.frow-summary{padding-top:8px;padding-bottom:8px}
+.frow-price{line-height:1.15}
+.frow-price-value{line-height:1.1}

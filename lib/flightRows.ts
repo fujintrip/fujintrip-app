@@ -46,12 +46,48 @@ function isoDay(iso?: string): number | null {
   return Date.UTC(y, m - 1, d) / 86400000;
 }
 
+/** "9:05 PM" or "21:05" as minutes after midnight; null when unreadable. */
+function clockMinutes(clock?: string): number | null {
+  const m = (clock ?? '').trim().match(/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/);
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = Number(m[2]);
+  if (m[3]) {
+    const pm = m[3].toUpperCase() === 'PM';
+    if (h === 12) h = pm ? 12 : 0;
+    else if (pm) h += 12;
+  }
+  return h < 24 && min < 60 ? h * 60 + min : null;
+}
+
+/**
+ * The local calendar day of a segment time, as a day number.
+ * P2 audit (Jan 2 2027): Duffel gives local times ("2027-02-10T21:05:00"),
+ * but Ignav gives UTC ("2027-02-11T02:05:00Z"), so comparing the raw
+ * dates put "+1" on the wrong rows. A time with a zone is moved to local
+ * time using the local clock time the source also gives; with a zone and
+ * no clock time the day is unknown, never guessed.
+ */
+export function localDay(iso?: string, clock?: string): number | null {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso)) return isoDay(iso);
+  if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(iso)) return isoDay(iso);
+  const at = Date.parse(iso);
+  const local = clockMinutes(clock);
+  if (!Number.isFinite(at) || local === null) return null;
+  const utc = new Date(at);
+  let offset = local - (utc.getUTCHours() * 60 + utc.getUTCMinutes());
+  // Real offsets run from UTC-12 to UTC+14.
+  if (offset > 14 * 60) offset -= 1440;
+  if (offset < -12 * 60) offset += 1440;
+  return Math.floor((at + offset * 60000) / 86400000);
+}
+
 export function legSummary(leg: DuffelFareOffer): LegSummary {
   const segs = leg.segments ?? [];
   const first = segs[0];
   const last = segs[segs.length - 1];
-  const a = isoDay(first?.departIso);
-  const b = isoDay(last?.arriveIso);
+  const a = localDay(first?.departIso, first?.departTime ?? leg.departTime);
+  const b = localDay(last?.arriveIso, last?.arriveTime ?? leg.arriveTime);
   return {
     airline: leg.airline,
     carrierCode: leg.carrierCode ?? first?.carrierCode,
@@ -138,12 +174,23 @@ export function rowAction(o: FlightOption, duffelHref?: string): RowAction {
 // A leg's flight identity, without price or provider: the segments'
 // carrier + flight number + route + departure when the source gives
 // them, else airline + times + stops + duration.
+/**
+ * One key per flight as the traveller sees it. P2 audit (Jan 2 2027):
+ * keying on flight numbers showed the same Air France flight twice
+ * (a codeshare number on one copy), and keying on raw segment times
+ * never matched Duffel (local) with Ignav (UTC). Now: the route through
+ * every stop, the local day and clock time of each departure, the
+ * arrival time and the total length. Same route, same times, same
+ * day: one row, whatever number the seller printed.
+ */
 export function legIdentity(l: DuffelFareOffer): string {
   const segs = l.segments ?? [];
-  if (segs.length && segs.every((g) => g.flightNumber)) {
-    return segs.map((g) => `${(g.carrierCode || g.carrierName).toUpperCase()}${g.flightNumber}@${g.from}-${g.to}@${(g.departIso ?? g.departTime ?? '').slice(0, 16)}`).join('+');
+  const carrier = (l.carrierCode ?? segs[0]?.carrierCode ?? l.airline).toUpperCase();
+  if (segs.length) {
+    const path = segs.map((g) => `${g.from}-${g.to}@${localDay(g.departIso, g.departTime) ?? ''}T${clockMinutes(g.departTime) ?? g.departTime ?? ''}`).join('+');
+    return `${carrier}|${path}|${clockMinutes(segs[segs.length - 1].arriveTime) ?? ''}|${l.durationMinutes ?? ''}`;
   }
-  return `${l.airline.toUpperCase()}|${l.departTime ?? ''}|${l.arriveTime ?? ''}|${l.stops}|${l.durationMinutes ?? ''}`;
+  return `${carrier}|${l.departTime ?? ''}|${l.arriveTime ?? ''}|${l.stops}|${l.durationMinutes ?? ''}`;
 }
 
 export function itineraryIdentity(o: FlightOption): string {

@@ -195,7 +195,7 @@ test('flight results: left-rail filters, card grid, merged list, tags kept', () 
   assert.ok(src.includes('DuffelPairCard'), 'a Duffel round-trip is one pair card');
   assert.ok(css.includes('.flight-card-grid{display:grid'), 'the grid is a responsive grid');
   // Count row above the list, not in a bar.
-  assert.ok(src.includes('Showing ${liveOptions.shownOptions} of ${liveOptions.totalOptions} options'), 'the count row counts the merged cards');
+  assert.ok(src.includes('Showing ${liveOptions.shownOptions} of ${liveOptions.totalOptions} trips'), 'the count row counts the merged trips (P2 audit: "trips", Jan 2 2027)');
   assert.ok(
     src.includes('Showing ${liveOptions.shownCount} of ${liveOptions.totalCount} live fares'),
     'multi-city falls back to fare counts, having no merged grid'

@@ -269,7 +269,7 @@ test('filter system: the results wire every filter to the live offers', () => {
   assert.ok(!src.includes('flight-filter-bar'), 'the top filter bar is gone — the facets live in the rail');
   assert.ok(!src.includes('results-section--flights'), 'flights no longer break out of the container');
   assert.ok(src.includes('results-count-row'), 'the count row sits above the list');
-  assert.ok(src.includes('Showing ${liveOptions.shownOptions} of ${liveOptions.totalOptions} options'), 'the count row counts the merged cards');
+  assert.ok(src.includes('Showing ${liveOptions.shownOptions} of ${liveOptions.totalOptions} trips'), 'the count row counts the merged trips (P2 audit: "trips", Jan 2 2027)');
   assert.ok(src.includes('Showing ${liveOptions.shownCount} of ${liveOptions.totalCount} live fares'), 'multi-city falls back to fare counts');
   assert.ok(!src.includes('Showing {liveOptionsValue.shownCount} of {liveOptionsValue.totalCount} live fares'), 'the old sidebar summary line is gone');
   assert.ok(src.includes('clearAllLiveFilters'), 'clearing restores the full list');

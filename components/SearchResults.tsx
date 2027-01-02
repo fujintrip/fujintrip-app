@@ -4318,7 +4318,7 @@ export default function SearchResults({
               <span>
                 {liveOptions
                   ? liveOptions.shownOptions !== undefined
-                    ? `Showing ${liveOptions.shownOptions} of ${liveOptions.totalOptions} options`
+                    ? `Showing ${liveOptions.shownOptions} of ${liveOptions.totalOptions} trips`
                     : `Showing ${liveOptions.shownCount} of ${liveOptions.totalCount} live fares`
                   : liveSettled
                     ? 'No live fares for this search right now'
