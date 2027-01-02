@@ -18,7 +18,7 @@
 import { LIVE_FOR_MS } from './priceLabel';
 import { isKnownPaidSight } from './paidSights';
 import { TP_BY_CATEGORY, TP_PARTNERS, tpLabel, type TpPartner } from './partnerLinks';
-import { FIXED_PARTNERS, stay22Cards, stay22Url, type PartnerCard } from './partnerCatalog';
+import { FIXED_PARTNERS, isCityPassCity, stay22Cards, stay22Url, type PartnerCard } from './partnerCatalog';
 import { OMIO_PROMO, omioPromoActive } from './omioPromo';
 import { trackedProductUrl } from './viator';
 import {
@@ -434,7 +434,13 @@ export function otherLinks(step: string, city: string, trip: TripPlan | null, co
     // Dec 31, 2026: Trip.com sells trains in Europe and Asia; offered beside a real train leg only.
     const leg = railLegs(trip)[0];
     if (leg) out.push(link('ground', 'tripcom', FIXED_PARTNERS.tripcomtrains.url, config, { what: 'trains', hint: `Enter ${leg.from} to ${leg.to} and your date there.` }));
-    if (trip && tripInvolvesDriving(trip)) out.push(...tpLinks('ground', TP_BY_CATEGORY.cars, city, config));
+    if (trip && tripInvolvesDriving(trip)) {
+      out.push(...tpLinks('ground', TP_BY_CATEGORY.cars, city, config));
+      // Partner wiring (Jan 2 2027): the CJ car links from the car search results, fixed links used as given.
+      const carHint = city ? `Enter pickup in ${city} and your dates there.` : 'Enter your pickup city and dates there.';
+      out.push(link('ground', 'carla', FIXED_PARTNERS.carla.url, config, { what: 'rental cars', hint: carHint }));
+      out.push(link('ground', 'vipcars', FIXED_PARTNERS.vipcars.url, config, { what: 'rental cars', hint: carHint }));
+    }
   }
   if (step === 'activities' && city) {
     out.push(
@@ -444,6 +450,8 @@ export function otherLinks(step: string, city: string, trip: TripPlan | null, co
       link('activities', 'getyourguide', getyourguideUrl(city, config), config, { city, hint: `Enter “${city}” there.` }),
       ...tpLinks('activities', TP_BY_CATEGORY.activities, city, config)
     );
+    // Partner wiring (Jan 2 2027): CityPASS, only in the cities it covers.
+    if (isCityPassCity(city)) out.push(link('activities', 'citypass', FIXED_PARTNERS.citypass.url, config, { what: 'city passes', city, hint: `Pick the ${city} pass there.` }));
   }
   if (step === 'arrival') {
     out.push(...tpLinks('transfer', TP_BY_CATEGORY.transfers, city, config));

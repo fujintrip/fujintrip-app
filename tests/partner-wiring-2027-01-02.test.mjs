@@ -83,3 +83,23 @@ test('no pending or unlinked candidate appears anywhere in the partner wiring', 
     assert.doesNotMatch(src, new RegExp(name, 'i'), `${name} has no verified tracked link: not wired`);
   }
 });
+
+test('planner: a driving trip offers Carla and VIP Cars; CityPASS only in its cities', async () => {
+  const { otherLinks } = await import('../lib/planBookings.ts');
+  const { commissionDisclosure } = await import('../lib/bookLinks.ts');
+  const plan = (city, title) => ({ title, summary: '', origin: 'Boston', startDate: '2027-05-10', adults: 2, stops: [{ city, nights: 3 }], days: [{ city, activities: [{ kind: 'sight', title: 'Old town' }] }] });
+  const drive = otherLinks('ground', 'Lisbon', plan('Lisbon', 'Portugal road trip'), {}, null);
+  const carla = drive.find((x) => x.source === 'carla');
+  const vip = drive.find((x) => x.source === 'vipcars');
+  assert.equal(carla.url, FIXED_PARTNERS.carla.url);
+  assert.equal(vip.url, FIXED_PARTNERS.vipcars.url);
+  assert.equal(carla.label, 'Search rental cars on Carla Car Rental ↗');
+  assert.equal(carla.hint, 'Enter pickup in Lisbon and your dates there.');
+  assert.match(commissionDisclosure('carla'), /may earn a commission/);
+  const walk = otherLinks('ground', 'Lisbon', plan('Lisbon', 'Lisbon city break'), {}, null);
+  assert.ok(!walk.some((x) => x.source === 'carla' || x.source === 'vipcars'), 'no driving, no rental cars');
+  const ny = otherLinks('activities', 'New York', plan('New York', 'NYC'), {}, null).find((x) => x.source === 'citypass');
+  assert.equal(ny.url, FIXED_PARTNERS.citypass.url);
+  assert.equal(ny.label, 'Search city passes on CityPASS ↗');
+  assert.ok(!otherLinks('activities', 'Lisbon', plan('Lisbon', 'Lisbon'), {}, null).some((x) => x.source === 'citypass'), 'CityPASS only in its cities');
+});

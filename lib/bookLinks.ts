@@ -105,6 +105,9 @@ export type BookSource =
   | 'tripcom' // Trip.com Allianceid links (lib/partnerCatalog.ts)
   | 'bookingcj' // Booking.com through CJ (lib/partnerCatalog.ts)
   | 'kiwi' // Kiwi.com through Stay22 (lib/partnerCatalog.ts)
+  | 'carla' // Carla Car Rental, CJ fixed link (lib/partnerCatalog.ts)
+  | 'vipcars' // VIP Cars, CJ fixed link (lib/partnerCatalog.ts)
+  | 'citypass' // CityPASS, CJ fixed link, its cities only (lib/partnerCatalog.ts)
   | TpPartner; // Travelpayouts short links (lib/partnerLinks.ts)
 
 export const VIATOR_AFFILIATE_PID = 'P00333805';
@@ -148,6 +151,9 @@ export const BOOK_SOURCE_NAMES: Record<BookSource, string> = {
   tripcom: 'Trip.com',
   bookingcj: 'Booking.com',
   kiwi: 'Kiwi.com',
+  carla: 'Carla Car Rental',
+  vipcars: 'VIP Cars',
+  citypass: 'CityPASS',
   ...(Object.fromEntries(TP_PARTNER_IDS.map((id) => [id, TP_PARTNERS[id].name])) as Record<TpPartner, string>),
 };
 
@@ -245,6 +251,12 @@ export function linkCarriesTracking(source: BookSource, config: AffiliateConfig 
     case 'tripcom':
     case 'bookingcj':
     case 'kiwi':
+      return true;
+    // CJ fixed links already on the car and tours search results (owner, Dec 24 2026),
+    // offered in the planner since the partner wiring of Jan 2, 2027.
+    case 'carla':
+    case 'vipcars':
+    case 'citypass':
       return true;
     default:
       // The Travelpayouts short links carry their tracking in the link itself.
