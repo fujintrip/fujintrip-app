@@ -96,7 +96,8 @@ test('every shelf button: "Search deals", new tab, noopener, partner named small
       assert.equal((html.match(/>Search deals</g) ?? []).length, shelf.items.length);
       assert.equal((html.match(/target="_blank"/g) ?? []).length, shelf.items.length);
       assert.equal((html.match(/rel="sponsored noopener noreferrer"/g) ?? []).length, shelf.items.length);
-      for (const i of shelf.items) assert.ok(html.includes(`on ${i.name} · you book and pay there`), i.id);
+      // P1 (Jan 2 2027): shelf links open the partner's own search, so they say so.
+      for (const i of shelf.items) assert.ok(html.includes(`search on ${i.name} · enter your trip there`), i.id);
       assert.doesNotMatch(html, /\$\d/, 'no price claimed');
     }
   }
@@ -112,7 +113,7 @@ test('pages, search results and planner are wired', async () => {
   assert.match(sr, /\['tiqets', 'gocity', 'kkday', 'wegotrip'\]\.includes\(p\.id\)/, 'tours results');
   assert.match(sr, /shelfItems\('ground', \{\}\)\s*\.filter\(\(p\) => p\.id !== 'haramain'\)/, 'buses results');
   assert.match(sr, /p\.id === 'kiwitaxi' \|\| p\.id === 'gettransfer'/, 'taxis results');
-  assert.match(read('components/PartnerCardList.tsx'), /Search deals\s*<\/a>\s*\{\/\*.*\*\/\}\s*<small className="car-provider-partner">\{`on \$\{c\.name\} · you book and pay there`\}<\/small>/s);
+  assert.match(read('components/PartnerCardList.tsx'), /Search deals\s*<\/a>\s*\{\/\*.*\*\/\}\s*<small className="car-provider-partner">\{c\.prefilled \? `on \$\{c\.name\} · you book and pay there` : `search on \$\{c\.name\} · enter your trip there`\}<\/small>/s);
   const { otherLinks, tripExtras } = await import('../lib/planBookings.ts');
   const arrival = otherLinks('arrival', 'Lisbon', null, MARKER, null);
   assert.ok(arrival.some((l) => l.url === 'https://tp.media/r?marker=821524&p=8919&u=https%3A%2F%2Fwww.welcomepickups.com%2F'));

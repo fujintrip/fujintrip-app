@@ -19,6 +19,7 @@
 // every price comes from tabRowsFor (lib/homeTabs) or a live fare
 // response — never a hand-written number.
 
+import { CATEGORY_NAMES } from './categoryNames';
 import { CITY_PHOTOS, GLOBAL_DESTINATIONS, HIDDEN_GEMS } from './data';
 import type { HomeTabId } from './homeTabs';
 import type { FieldId } from './fieldPhotos';
@@ -74,7 +75,7 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     intro:
       'Fujin works like Google Flights: we show fares from different sellers in one list, each labelled with its source and when it was checked. You pick a fare and book on the seller’s own site — Fujin never takes your payment.',
     liveNote:
-      'Live fares from Ignav and LetsFG, checked just now — each labelled with its source and checked time.',
+      'Fares from Ignav and LetsFG, each labelled live or cached with its source and the time it was checked.',
     steps: [
       { title: 'Search', text: 'Tell us where you’re flying from, where to, and when.' },
       { title: 'Compare', text: 'Live fares from Ignav and LetsFG in one list, cheapest first — each with its source and checked time.' },
@@ -185,15 +186,15 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     heroAlt: 'Caribbean — turquoise water and island hopping',
     metaTitle: 'Fujin — Cruises: plan with honest estimates',
     metaDescription:
-      'Ocean and river cruises for every trip, with full-trip planning estimates per traveler while live cruise prices connect. Live prices where we have them, estimates labelled as estimates — Fujin.',
+      'Ocean and river cruises for every trip: compare cruise sites and plan the sailing into a whole trip with Fujin AI.',
     introTitle: 'Plan the cruise, honestly',
     intro:
-      'The planner does not break out a cruise leg yet, so the rows below are the full-trip planning estimates for each route — they are not cruise prices, and they say so. Live cruise prices aren’t shown here yet.',
+      'Fujin doesn’t show cruise prices yet. The cruise sites below search sailings for your dates, or ask Fujin AI to fit a cruise into a whole trip.',
     liveNote:
       'Live cruise prices aren’t shown here yet.',
     steps: [
       { title: 'Search', text: 'Tell us where you’d like to sail and when.' },
-      { title: 'Compare trips', text: 'Full-trip planning estimates per traveler for each route — labelled as full-trip estimates, never as cruise prices.' },
+      { title: 'Compare sites', text: 'Each cruise site shows its own live prices for your dates. You book and pay there.' },
       { title: 'Plan it with AI', text: 'Ask Fujin AI and the cruise becomes part of one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
     trust: [
@@ -206,23 +207,23 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     tab: 'buses',
     field: 'buses',
     route: '/buses',
-    label: 'Buses',
-    h1: 'Buses',
+    label: CATEGORY_NAMES.buses.label,
+    h1: CATEGORY_NAMES.buses.label,
     eyebrow: 'Buses · Overland, the slow way',
     sub: 'Bus travel between cities — plan with honest estimates while live bus prices connect. Every price is labelled as what it is.',
     heroPhoto: CITY_PHOTOS['Lisbon'],
     heroAlt: 'Lisbon — Tram 28 climbing the old town',
     metaTitle: 'Fujin — Buses: plan with honest estimates',
     metaDescription:
-      'Bus travel between cities, with full-trip planning estimates per traveler while live bus prices connect. Live prices where we have them, estimates labelled as estimates — Fujin.',
+      'Bus travel between cities: compare bus and train sites and plan the route into a whole trip with Fujin AI.',
     introTitle: 'Plan the bus, honestly',
     intro:
-      'The planner does not break out a bus leg yet, so the rows below are the full-trip planning estimates for each route — they are not bus prices, and they say so. Live bus prices aren’t shown here yet.',
+      'Fujin doesn’t show bus prices yet. The sites below search buses and trains for your route, or ask Fujin AI to fit the bus into a whole trip.',
     liveNote:
       'Live bus prices aren’t shown here yet.',
     steps: [
       { title: 'Search', text: 'Tell us where you’re leaving from, where to, and when.' },
-      { title: 'Compare trips', text: 'Full-trip planning estimates per traveler for each route — labelled as full-trip estimates, never as bus prices.' },
+      { title: 'Compare sites', text: 'Each bus and train site shows its own prices for your route. You book and pay there.' },
       { title: 'Plan it with AI', text: 'Ask Fujin AI and the bus becomes part of one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
     trust: [
@@ -235,23 +236,23 @@ export const CATEGORY_LANDING: Record<HomeTabId, CategoryLandingConfig> = {
     tab: 'taxis',
     guide: 'taxis',
     route: '/taxis',
-    label: 'Taxis',
-    h1: 'Taxis & transfers',
+    label: CATEGORY_NAMES.taxis.label,
+    h1: CATEGORY_NAMES.taxis.label,
     eyebrow: 'Taxis · Door to door, on arrival',
     sub: 'Taxis and airport transfers — plan with honest estimates while live transfer prices connect. Every price is labelled as what it is.',
     heroPhoto: CITY_PHOTOS['London'],
     heroAlt: 'London — Big Ben at sunset',
     metaTitle: 'Fujin — Taxis & transfers: plan with honest estimates',
     metaDescription:
-      'Taxis and airport transfers for every trip, with full-trip planning estimates per traveler while live transfer prices connect. Fujin.',
+      'Taxis and airport transfers for every trip: compare transfer sites and add the ride to a whole trip with Fujin AI.',
     introTitle: 'Plan the transfer, honestly',
     intro:
-      'The planner does not break out a taxi leg yet, so the rows below are the full-trip planning estimates for each route — they are not taxi prices, and they say so. Live transfer prices aren’t shown here yet.',
+      'Fujin doesn’t show taxi prices yet. The transfer sites below price your ride before you book, or ask Fujin AI to add the transfer to a whole trip.',
     liveNote:
       'Live taxi prices aren’t shown here yet.',
     steps: [
       { title: 'Search', text: 'Tell us where you’re picked up, where to, and when.' },
-      { title: 'Compare trips', text: 'Full-trip planning estimates per traveler for each route — labelled as full-trip estimates, never as taxi prices.' },
+      { title: 'Compare sites', text: 'Each transfer site shows its price for your ride before you book. You book and pay there.' },
       { title: 'Plan it with AI', text: 'Ask Fujin AI and the transfer becomes part of one day-by-day trip in Cheapest, Best value or Premium.' },
     ],
     trust: [

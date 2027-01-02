@@ -29,7 +29,7 @@ import {
  * missing key, a 402, an error, or an empty result is an honest
  * live:false + reason, never an invented fare. LETSFG_API_KEY never
  * leaves the server. The route starts an async LetsFG search and
- * polls server-side (max ~90s) — the client makes one request per
+ * polls server-side (10s at most, P0 Jan 2 2027) — the client makes one request per
  * search, never per poll.
  *
  * Booking: every itinerary carries its own booking_url to letsfg.co

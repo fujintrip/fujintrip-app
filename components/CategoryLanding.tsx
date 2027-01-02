@@ -28,6 +28,7 @@
 // booking: referral-first — the traveler books on the seller's
 // site.
 'use client';
+import { checkedStamp, fareWord } from '../lib/fareFreshness';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SiteHeader from './SiteHeader';
@@ -35,7 +36,7 @@ import SiteFooter from './site/SiteFooter';
 import SearchWidget from './SearchWidget';
 import PhotoCarousel from './PhotoCarousel';
 import { useTheme } from '../lib/theme';
-import { HOME_TABS, noLegNote, tabRowsFor, type HomeTabId } from '../lib/homeTabs';
+import { HOME_TABS, landingTripRows, type HomeTabId } from '../lib/homeTabs';
 import { searchHomeHref } from '../lib/landingNav';
 import { CATEGORY_LANDING, FEATURED_FLIGHT_ROUTE, categoryRouteFor, featuredFlightDates } from '../lib/categoryLanding';
 import { leadPhotoFor } from '../lib/data';
@@ -78,12 +79,6 @@ type LiveSourceState = {
 
 const CHECKING: LiveSourceState = { status: 'checking', live: false, price: null, observedAt: null };
 
-function checkedTime(observedAt: string | null): string {
-  if (!observedAt) return '';
-  const d = new Date(observedAt);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
 
 function LiveFareStrip({ dates }: { dates: { depart: string; return: string } }) {
   const [ignav, setIgnav] = useState<LiveSourceState>(CHECKING);
@@ -193,7 +188,7 @@ function LiveFareStrip({ dates }: { dates: { depart: string; return: string } })
         </div>
       );
     }
-    const checked = checkedTime(s.observedAt);
+    const word = fareWord(s.observedAt);
     return (
       <div className="landing-live-fare">
         <strong>{label}</strong>
@@ -201,18 +196,18 @@ function LiveFareStrip({ dates }: { dates: { depart: string; return: string } })
           from ${s.price.toLocaleString()} <span className="plan-muted">total, {FEATURED_FLIGHT_ROUTE.travelers} travelers</span>
         </p>
         <p className="plan-muted">
-          Live fare{checked ? ` · checked ${checked}` : ''}
+          {word ? `${word === 'live' ? 'Live' : 'Cached'} fare · checked ${checkedStamp(s.observedAt as string)}` : 'Fare from this seller'}
         </p>
       </div>
     );
   };
   return (
-    <section className="home-section landing-live" aria-label="Live fares right now" ref={stripRef}>
-      <p className="eyebrow">Live right now</p>
+    <section className="home-section landing-live" aria-label="Fares for one route" ref={stripRef}>
+      <p className="eyebrow">Fares for one route</p>
       <h2>
         New York → London, {dateRangeLabel(dates.depart, dates.return)}
       </h2>
-      <p className="sub">The cheapest live fare from each seller — book on the seller’s site.</p>
+      <p className="sub">The cheapest fare from each seller, labelled live or cached with the time it was checked. You book on the seller’s site.</p>
       <div className="landing-live-fares">
         {renderSource('Ignav', ignav, ignavEmptyMessage)}
         {renderSource('LetsFG', letsfg, letsfgEmptyMessage)}
@@ -232,8 +227,11 @@ export default function CategoryLanding({ tab, shelves = [] }: { tab: HomeTabId;
   const [prefill, setPrefill] = useState<{ destination: string; nonce: number } | null>(null);
   const searchRef = useRef<HTMLElement | null>(null);
   const [dates] = useState(() => featuredFlightDates());
-  const rows = tabRowsFor(tab, 2);
-  const note = noLegNote(tab);
+  // P1 (Jan 2 2027): a tab the planner prices no leg for (cruises, buses,
+  // taxis) showed eight full-trip totals under "Popular trips": filler, not
+  // a cruise, bus or taxi result. Only a tab with its own planner leg lists
+  // trips now.
+  const rows = landingTripRows(tab, 2);
   const entries = discoveryDestinations();
   const byDest = new Map(entries.map((e) => [e.destination, e]));
   const cards = rows.slice(0, VISIBLE_CARDS);
@@ -265,7 +263,7 @@ export default function CategoryLanding({ tab, shelves = [] }: { tab: HomeTabId;
           homepage uses — full-bleed photo, scrim, white headline,
           and the search bar floating as a white pill card in light
           AND dark mode. */}
-      <section className="hero-booking" ref={searchRef} id="landing-search">
+      <section className="hero-booking hero-category" ref={searchRef} id="landing-search">
         {cfg.field ? <FieldPhoto id={cfg.field} className="hero-photo" creditClassName="field-credit" /> : <img className="hero-photo" src={cfg.heroPhoto} alt={cfg.heroAlt} />}
         <div className="hero-scrim" aria-hidden="true" />
         <div className="wrap hero-booking-inner">
@@ -303,14 +301,11 @@ export default function CategoryLanding({ tab, shelves = [] }: { tab: HomeTabId;
             <PackageTours all title="Guided tour packages" />
           </div>
         )}
+        {cards.length > 0 && (
         <section className="home-section" aria-label="Popular trips">
           <p className="eyebrow">Where travelers go</p>
           <h2>Popular trips</h2>
-          {note ? (
-            <p className="sub">{note}</p>
-          ) : (
-            <p className="sub">Best value per traveler — planning estimate, not a live quote.</p>
-          )}
+          <p className="sub">Best value per traveler — planning estimate, not a live quote.</p>
           <div className="landing-cards">
             {cards.map((r) => {
               const entry = byDest.get(r.destination);
@@ -350,6 +345,7 @@ export default function CategoryLanding({ tab, shelves = [] }: { tab: HomeTabId;
             <a href={searchHomeHref(`tab=${tab}`)}>See every trip for {cfg.label.toLowerCase()} →</a>
           </p>
         </section>
+        )}
         <section className="home-section" aria-label="How it works">
           <p className="eyebrow">How it works</p>
           <h2>Three steps, no surprises</h2>

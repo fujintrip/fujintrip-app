@@ -306,11 +306,13 @@ test('FareCard: logo, timeline, stops with layovers, details toggle, price — i
   // LetsfgItineraryGroup renders its legs through FareCard too, the
   // same shared pattern as the Ignav group. Hacker Fares add two
   // more (roadmap, Nov 21 2026 — F13): the hacker card renders one
-  // FareCard per leg, out and back, so the count is 9.
+  // FareCard per leg, out and back, so the count is 9. P2 (Jan 2
+  // 2027) adds two: the outbound and return step rows open onto the
+  // leg's FareCard, so the count is 11.
   const cardUses = (src.match(/<FareCard/g) ?? []).length;
   assert.equal(
     cardUses,
-    9,
+    11,
     'Duffel: one-way, multi-city, pair out, pair back; Ignav: itinerary-group legs, per-leg multi-city; LetsFG: itinerary-group legs; Hacker: out leg, back leg'
   );
   assert.ok(src.includes('hidePrice'), 'Ignav itinerary groups hide the per-card price — the trip total shows once');

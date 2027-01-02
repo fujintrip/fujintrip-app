@@ -174,7 +174,7 @@ test('(g) searchQueryFromParams: the widget’s own names win when both are pres
 // --- (a) the results copy, (e) the test-fare checkout gate -----------------
 
 test('(a) the live-trip lines show the real counts in one template literal, never "the N cheapest" (cap removed Dec 25 2026)', () => {
-  assert.ok(searchResultsSrc.includes('`Showing ${flightPage(mergedOptions, shownCards).shown} of ${mergedOptions.length}`'));
+  assert.ok(searchResultsSrc.includes('`Showing ${Math.min(Math.max(FLIGHT_PAGE_SIZE, shownCards), total)} of ${total}`'), 'the pager counts every row (P2 rows, Jan 2 2027)');
   assert.ok(searchResultsSrc.includes("liveTripsHeader('Ignav', ignavAll.length)"));
   assert.ok(searchResultsSrc.includes("liveTripsHeader('LetsFG', letsfgAll.length)"));
   assert.ok(!/cheapest live trips from/.test(searchResultsSrc), 'no "Showing the 3 cheapest" line survives');

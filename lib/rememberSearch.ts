@@ -25,6 +25,20 @@ export function searchTabLabel(q: SearchQuery): string {
   return HOME_TABS.find((t) => t.id === q.tab)?.label ?? q.tab;
 }
 
+/**
+ * The two lines of the compact results hero (P2, Jan 2 2027): what was
+ * searched, and when and for how many. Stays count guests, the rest
+ * travelers.
+ */
+export function compactHeroLines(q: SearchQuery): { title: string; line: string } {
+  const people = q.tab === 'hotels' ? q.guests || q.travelers : q.travelers;
+  const noun = q.tab === 'hotels' ? 'guest' : 'traveler';
+  return {
+    title: `${searchTabLabel(q)}: ${searchPlace(q)}`,
+    line: `${searchDates(q)} · ${people} ${noun}${people === 1 ? '' : 's'}`,
+  };
+}
+
 export function searchHref(q: SearchQuery): string {
   return searchHomeHref(searchQueryToParams(q));
 }

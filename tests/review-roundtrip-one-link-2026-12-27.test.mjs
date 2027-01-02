@@ -21,7 +21,7 @@ function trip() {
     days, tiers: [], tips: [], food: [],
   };
 }
-const fly = (over = {}) => ({ step: 'flights', label: 'TAP · round trip', usd: 1200, priceKind: 'live', source: 'LetsFG', checkedAt: null, bookUrl: LETSFG, city: 'Lisbon', place: null, own: false, ...over });
+const fly = (over = {}) => ({ step: 'flights', label: 'TAP · round trip', usd: 1200, priceKind: 'live', source: 'LetsFG', checkedAt: new Date().toISOString(), bookUrl: LETSFG, city: 'Lisbon', place: null, own: false, ...over });
 const lines = (plan) => plan.days.flatMap((d) => d.lines);
 
 test('a round-trip fare: the flight home opens the same LetsFG ticket as day 1', () => {

@@ -11,6 +11,7 @@
 // anywhere — the primary action on every card is "Save this search"
 // (a request in My Trips, no booking, no payment).
 'use client';
+import { fareFooter } from '../lib/fareFreshness';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { comparisonFor, hasOwnPlannerFigure, ROUTE_STOPS, routeKeyForDestination } from '../lib/planner';
@@ -41,7 +42,6 @@ import {
   sortFareOffers,
   sortTabRows,
   BUS_TIERS,
-  busTierOptions,
   busTierRows,
   CAR_TIERS,
   carDaysFor,
@@ -55,7 +55,6 @@ import {
   stayTierOptions,
   stayTierRows,
   TAXI_TIERS,
-  taxiTierOptions,
   taxiTierRows,
   TOUR_TIERS,
   tourDaysFor,
@@ -133,8 +132,12 @@ import { AirlineLogo } from './AirlineLogo';
 import { NoFaresBookLink } from './NoFaresBookLink';
 import { commissionDisclosure, cruiseboundUrl } from '../lib/bookLinks';
 import ProviderCards from './ProviderCards';
+import IncludedToggle from './IncludedToggle';
+import { activityIncluded, highlightLine, hotelIncluded } from '../lib/compactCards';
+import FlightRow, { DealRow, LegLine, type FlightRowAction } from './flights/FlightRow';
+import { groupFlightOptions, isBookable, legSummary, optionDirections, optionSource, outboundChoices, pairDeals, returnChoices, rowAction, type LegChoice } from '../lib/flightRows';
 import { carDetailsLine, carProviderCards } from '../lib/carProviders';
-import { fixedCard, isCityPassCity, stay22Cards, tripDetailsLine, type TravellerSearch } from '../lib/partnerCatalog';
+import { fixedCard, isCityPassCity, stay22Cards, tripDetailsLine, type PartnerCard, type TravellerSearch } from '../lib/partnerCatalog';
 import PartnerCardList from './PartnerCardList';
 import { asPartnerCard, shelfItems } from '../lib/providerShelves';
 import { Icon } from './icons';
@@ -1511,6 +1514,17 @@ function FlightResults({
   // "Show more": 20 cards at first, 20 more per click. A new search,
   // sort or filter starts again at 20.
   const [shownCards, setShownCards] = useState(FLIGHT_PAGE_SIZE);
+  // Compact rows (P2): one open row at a time, and the round-trip
+  // steps. A new search starts at step 1; a slower supplier's fares
+  // arriving later never reset the traveler's choice.
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [outKey, setOutKey] = useState<string | null>(null);
+  const [backKey, setBackKey] = useState<string | null>(null);
+  useEffect(() => {
+    setOutKey(null);
+    setBackKey(null);
+    setOpenKey(null);
+  }, [query.from, query.to, query.dest, query.depart, query.ret, query.travelers, query.cabin, tripType]);
   useEffect(() => {
     setShownCards(FLIGHT_PAGE_SIZE);
   }, [ignav.data, letsfg.data, fares.data, sort, stopsFilter, airlinesFilter, timesFilter, maxPrice, tripType]);
@@ -1716,6 +1730,356 @@ function FlightResults({
   // line (and the budget inside noFareMessage) stays round-trip only.
   const budgetFlight = tripType === 'roundtrip' ? plannerFlight : 0;
 
+  // The full card for one option (the detail behind a compact row):
+  // the same card the grid used to show, with its own Book, Save and
+  // alert actions and exact links.
+  const renderCard = (opt: FlightOption) => {
+            if (opt.kind === 'duffel-pair') {
+              return (
+                <DuffelPairCard
+                  key={opt.key}
+                  out={opt.out}
+                  back={opt.back}
+                  travelers={query.travelers}
+                  cabin={query.cabin}
+                  sourceLabel={duffelTagShown}
+                  departDate={fares.data?.departDate ?? departIso}
+                  returnDate={fares.data?.returnDate ?? returnIso}
+                  onSaveFare={(label) =>
+                    saveFare('Duffel', opt.out.price + opt.back.price, duffelTest, label, `${opt.out.airline} + ${opt.back.airline}`)
+                  }
+                  alreadySaved={isFareSaved('Duffel', opt.out.price + opt.back.price, `${opt.out.airline} + ${opt.back.airline}`)}
+                  testFare={duffelTest}
+                  checkoutHref={duffelCheckoutHref({
+                    offerId: opt.out.offerId,
+                    returnOfferId: opt.back.offerId,
+                    originCity: ctx.origin,
+                    destCity,
+                    departDate: fares.data?.departDate ?? departIso,
+                    returnDate: fares.data?.returnDate ?? returnIso,
+                    travelers: query.travelers,
+                    fare: opt.out.price + opt.back.price,
+                    currency: opt.out.currency,
+                    airline: opt.out.airline,
+                  })}
+                />
+              );
+            }
+            if (opt.kind === 'duffel-oneway') {
+              return (
+                <DuffelOneWayCard
+                  key={opt.key}
+                  offer={opt.offer}
+                  travelers={query.travelers}
+                  cabin={query.cabin}
+                  sourceLabel={duffelTagShown}
+                  onSaveFare={(label) => saveFare('Duffel', opt.offer.price, duffelTest, label, opt.offer.airline)}
+                  alreadySaved={isFareSaved('Duffel', opt.offer.price, opt.offer.airline)}
+                  testFare={duffelTest}
+                  checkoutHref={duffelCheckoutHref({
+                    offerId: opt.offer.offerId,
+                    originCity: ctx.origin,
+                    destCity,
+                    departDate: fares.data?.departDate ?? departIso,
+                    returnDate: '',
+                    travelers: query.travelers,
+                    fare: opt.offer.price,
+                    currency: opt.offer.currency,
+                    airline: opt.offer.airline,
+                  })}
+                />
+              );
+            }
+            if (opt.kind === 'letsfg') {
+              return (
+                <li key={opt.key} className="flight-option-card">
+                  <LetsfgItineraryGroup
+                    itinerary={opt.itinerary}
+                    travelers={query.travelers}
+                    cabin={query.cabin}
+                    labels={tripType === 'oneway' ? ['One-way'] : ['Outbound', 'Return']}
+                    sourceLabel={letsfgTagShown}
+                    onSaveFare={(label) =>
+                      saveFare('LetsFG', opt.itinerary.price, false, label, opt.itinerary.legs[0]?.airline ?? 'LetsFG')
+                    }
+                    alreadySaved={isFareSaved('LetsFG', opt.itinerary.price, opt.itinerary.legs[0]?.airline ?? 'LetsFG')}
+                  />
+                </li>
+              );
+            }
+            if (opt.kind === 'hacker') {
+              return (
+                <li key={opt.key} className="flight-option-card">
+                  <HackerFareCard
+                    comparison={opt.comparison}
+                    travelers={query.travelers}
+                    cabin={query.cabin}
+                    sourceLabel={hideSourceTags ? undefined : hackerFareLabel()}
+                    outSourceLabel={hideSourceTags ? undefined : ignavSourceTag(opt.comparison.outCheckedAt)}
+                    backSourceLabel={hideSourceTags ? undefined : ignavSourceTag(opt.comparison.backCheckedAt)}
+                    onSaveFare={(label) =>
+                      saveFare(
+                        'Ignav',
+                        opt.comparison.combinedTotal,
+                        false,
+                        label,
+                        `${opt.comparison.out.legs[0]?.airline ?? 'Ignav'} + ${opt.comparison.back.legs[0]?.airline ?? 'Ignav'}`
+                      )
+                    }
+                    alreadySaved={isFareSaved(
+                      'Ignav',
+                      opt.comparison.combinedTotal,
+                      `${opt.comparison.out.legs[0]?.airline ?? 'Ignav'} + ${opt.comparison.back.legs[0]?.airline ?? 'Ignav'}`
+                    )}
+                  />
+                </li>
+              );
+            }
+            return (
+              <li key={opt.key} className="flight-option-card">
+                <IgnavItineraryGroup
+                  itinerary={opt.itinerary}
+                  travelers={query.travelers}
+                  cabin={query.cabin}
+                  labels={tripType === 'oneway' ? ['One-way'] : ['Outbound', 'Return']}
+                  sourceLabel={ignavTagShown}
+                  onSaveFare={(label) =>
+                    saveFare('Ignav', opt.itinerary.price, false, label, opt.itinerary.legs[0]?.airline ?? 'Ignav')
+                  }
+                  alreadySaved={isFareSaved('Ignav', opt.itinerary.price, opt.itinerary.legs[0]?.airline ?? 'Ignav')}
+                  onSetAlert={onSetAlert ? () => setAlertFor(opt.itinerary) : undefined}
+                  alertSet={isAlertSet}
+                />
+              </li>
+            );
+  };
+  // The exact Duffel checkout link for an option (the same link the
+  // card's own Book button uses); undefined for other sources.
+  const duffelHrefFor = (opt: FlightOption): string | undefined => {
+    if (opt.kind === 'duffel-pair')
+      return duffelCheckoutHref({
+        offerId: opt.out.offerId,
+        returnOfferId: opt.back.offerId,
+        originCity: ctx.origin,
+        destCity,
+        departDate: fares.data?.departDate ?? departIso,
+        returnDate: fares.data?.returnDate ?? returnIso,
+        travelers: query.travelers,
+        fare: opt.out.price + opt.back.price,
+        currency: opt.out.currency,
+        airline: opt.out.airline,
+      }) ?? undefined;
+    if (opt.kind === 'duffel-oneway')
+      return duffelCheckoutHref({
+        offerId: opt.offer.offerId,
+        originCity: ctx.origin,
+        destCity,
+        departDate: fares.data?.departDate ?? departIso,
+        returnDate: '',
+        travelers: query.travelers,
+        fare: opt.offer.price,
+        currency: opt.offer.currency,
+        airline: opt.offer.airline,
+      }) ?? undefined;
+    return undefined;
+  };
+  const partySuffix = query.travelers > 1 ? `, ${query.travelers} travelers` : '';
+  const usd = (n: number) => `$${Math.round(n).toLocaleString()}`;
+  const sourceNote = (o: FlightOption) => (o.kind === 'duffel-pair' || o.kind === 'duffel-oneway') && duffelTest ? 'Duffel test fare' : optionSource(o);
+  // A row action for one option: its own exact link, or, when the
+  // source has no direct link (Ignav looks its links up on request),
+  // a button that opens the row where that lookup lives.
+  const actionFor = (o: FlightOption, rowKey: string): FlightRowAction => {
+    const a = rowAction(o, duffelHrefFor(o));
+    if (a.type === 'link') return { type: 'link', href: a.href, label: a.label, source: optionSource(o) };
+    if (a.type === 'deals') return { type: 'button', label: a.label, onClick: () => setOpenKey(rowKey) };
+    return { type: 'none' };
+  };
+  const sourcesLine = (c: LegChoice) => c.sources.map((x) => (x === 'Duffel' && duffelTest ? 'Duffel test fare' : x)).join(' · ');
+  const stepHead = (n: 1 | 2 | 3) => (
+    <ol className="flight-steps" aria-label="Steps">
+      {['Outbound', 'Return', 'Deals'].map((label, i) => (
+        <li key={label} aria-current={i + 1 === n ? 'step' : undefined} data-done={i + 1 < n ? 'true' : undefined}>
+          <span className="flight-step-n">{i + 1}</span> {label}
+        </li>
+      ))}
+    </ol>
+  );
+  const pager = (total: number) =>
+    total > FLIGHT_PAGE_SIZE && (
+      <div className="flight-pager" data-testid="flight-pager">
+        <p className="plan-muted" aria-live="polite">
+          {`Showing ${Math.min(Math.max(FLIGHT_PAGE_SIZE, shownCards), total)} of ${total}`}
+        </p>
+        {total > Math.max(FLIGHT_PAGE_SIZE, shownCards) && (
+          <button type="button" className="secondary" onClick={() => setShownCards((n) => n + FLIGHT_PAGE_SIZE)}>
+            {`Show ${Math.min(FLIGHT_PAGE_SIZE, total - Math.max(FLIGHT_PAGE_SIZE, shownCards))} more`}
+          </button>
+        )}
+      </div>
+    );
+  const toList = () => document.getElementById('fare-live-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Round trip, in three steps (owner Prompt 2): pick the outbound,
+  // then the return, then the deal. Each outbound row carries the
+  // cheapest round trip that starts with it; never a one-way split.
+  const renderRoundTripSteps = () => {
+    const outs = outboundChoices(mergedOptions);
+    const chosenOut = outKey ? outs.find((c) => c.key === outKey) : undefined;
+    const backs = chosenOut ? returnChoices(mergedOptions, chosenOut.key) : [];
+    const chosenBack = chosenOut && backKey ? backs.find((c) => c.key === backKey) : undefined;
+    if (!chosenOut) {
+      const page = flightPage(outs, shownCards);
+      return (
+        <>
+          {stepHead(1)}
+          {outKey && <p className="plan-muted">That outbound flight no longer matches the filters. Pick another below.</p>}
+          <ul className="flight-rows" aria-label="Outbound flights">
+            {page.items.map((c) => {
+              const rowKey = `out:${c.key}`;
+              return (
+                <li key={rowKey}>
+                  <FlightRow
+                    id={`fr-${page.items.indexOf(c)}-out`}
+                    open={openKey === rowKey}
+                    onToggle={(o) => setOpenKey(o ? rowKey : null)}
+                    legs={[legSummary(c.leg)]}
+                    priceLabel={`Round trip from${partySuffix}`}
+                    price={usd(c.fromTotal)}
+                    source={sourcesLine(c)}
+                    action={{ type: 'button', label: 'Select', primary: true, onClick: () => { setOutKey(c.key); setBackKey(null); setOpenKey(null); setShownCards(FLIGHT_PAGE_SIZE); toList(); } }}
+                  >
+                    <ul className="fare-list">
+                      <FareCard offer={c.leg} travelers={query.travelers} cabin={query.cabin} hidePrice testFare={duffelTest && c.sources.includes('Duffel')} />
+                    </ul>
+                    <p className="plan-muted">
+                      {c.optionCount} round trip{c.optionCount === 1 ? '' : 's'} start with this flight. Select it to pick your return.
+                    </p>
+                  </FlightRow>
+                </li>
+              );
+            })}
+          </ul>
+          {pager(outs.length)}
+        </>
+      );
+    }
+    const chosenBlock = (
+      <div className="flight-chosen">
+        <div className="flight-chosen-leg">
+          <span className="flight-chosen-label">Outbound</span>
+          <LegLine leg={legSummary(chosenOut.leg)} />
+          <button type="button" className="linklike" onClick={() => { setOutKey(null); setBackKey(null); setOpenKey(null); }}>
+            Change
+          </button>
+        </div>
+        {chosenBack && (
+          <div className="flight-chosen-leg">
+            <span className="flight-chosen-label">Return</span>
+            <LegLine leg={legSummary(chosenBack.leg)} />
+            <button type="button" className="linklike" onClick={() => { setBackKey(null); setOpenKey(null); }}>
+              Change
+            </button>
+          </div>
+        )}
+      </div>
+    );
+    if (!chosenBack) {
+      const page = flightPage(backs, shownCards);
+      return (
+        <>
+          {stepHead(2)}
+          {chosenBlock}
+          <ul className="flight-rows" aria-label="Return flights">
+            {page.items.map((c) => {
+              const rowKey = `back:${c.key}`;
+              return (
+                <li key={rowKey}>
+                  <FlightRow
+                    id={`fr-${page.items.indexOf(c)}-back`}
+                    open={openKey === rowKey}
+                    onToggle={(o) => setOpenKey(o ? rowKey : null)}
+                    legs={[legSummary(c.leg)]}
+                    priceLabel={`Round trip${c.optionCount > 1 ? ' from' : ''}${partySuffix}`}
+                    price={usd(c.fromTotal)}
+                    source={sourcesLine(c)}
+                    action={{ type: 'button', label: 'Select', primary: true, onClick: () => { setBackKey(c.key); setOpenKey(null); toList(); } }}
+                  >
+                    <ul className="fare-list">
+                      <FareCard offer={c.leg} travelers={query.travelers} cabin={query.cabin} hidePrice testFare={duffelTest && c.sources.includes('Duffel')} />
+                    </ul>
+                  </FlightRow>
+                </li>
+              );
+            })}
+          </ul>
+          {pager(backs.length)}
+        </>
+      );
+    }
+    const deals = pairDeals(mergedOptions, chosenOut.key, chosenBack.key);
+    return (
+      <>
+        {stepHead(3)}
+        {chosenBlock}
+        <ul className="flight-rows" aria-label="Deals for this trip">
+          {deals.map((o, i) => {
+            const rowKey = `deal:${o.key}`;
+            return (
+              <li key={rowKey}>
+                <DealRow
+                  id={`fr-${i}-deal`}
+                  open={openKey === rowKey}
+                  onToggle={(x) => setOpenKey(x ? rowKey : null)}
+                  source={sourceNote(o)}
+                  note={i === 0 ? 'Cheapest for these flights' : undefined}
+                  priceLabel={`${o.kind === 'duffel-pair' ? 'Trip total' : 'Trip total from'}${partySuffix}`}
+                  price={usd(o.total)}
+                  action={actionFor(o, rowKey)}
+                >
+                  <ul className="flight-card-detail">{renderCard(o)}</ul>
+                </DealRow>
+              </li>
+            );
+          })}
+        </ul>
+      </>
+    );
+  };
+  // One-way: one row per itinerary, grouped across sites. The row
+  // shows the cheapest bookable deal; every site's card is inside.
+  const renderOneWayRows = () => {
+    const groups = groupFlightOptions(mergedOptions, (o) => isBookable(o, duffelHrefFor(o)));
+    const page = flightPage(groups, shownCards);
+    return (
+      <>
+        <ul className="flight-rows" aria-label="Flights">
+          {page.items.map((g, i) => {
+            const rowKey = `one:${g.key}`;
+            const leg = optionDirections(g.lead)[0];
+            const more = g.deals.length - 1;
+            return (
+              <li key={rowKey}>
+                <FlightRow
+                  id={`fr-${i}-one`}
+                  open={openKey === rowKey}
+                  onToggle={(o) => setOpenKey(o ? rowKey : null)}
+                  legs={leg ? [legSummary(leg)] : []}
+                  priceLabel={`${g.lead.kind === 'duffel-oneway' ? 'Total' : 'From'}${partySuffix}`}
+                  price={usd(g.lead.total)}
+                  source={`${sourceNote(g.lead)}${more > 0 ? ` · ${more} more site${more > 1 ? 's' : ''}` : ''}`}
+                  action={actionFor(g.lead, rowKey)}
+                >
+                  <ul className="flight-card-detail">{g.deals.map((d) => renderCard(d))}</ul>
+                </FlightRow>
+              </li>
+            );
+          })}
+        </ul>
+        {pager(groups.length)}
+      </>
+    );
+  };
+
   return (
     <div aria-label="Flight results">
       <h3>
@@ -1740,32 +2104,6 @@ function FlightResults({
           filter is on). The "Showing X of Y" line lives in the
           count row above the list, not here. Multi-city keeps its
           per-leg lists below. */}
-      {tripType !== 'multicity' && liveSettled && (
-        <ProviderCards
-          input={{
-            tripType,
-            travelers: query.travelers,
-            typedDates: Boolean(query.depart),
-            ignav: ignav.data
-              ? { live: ignav.data.live, cheapest: cheapestIgnavItinerary(ignav.data.itineraries), currency: ignav.data.itineraries[0]?.currency, observedAt: ignav.data.observedAt, count: ignav.data.itineraries.length }
-              : undefined,
-            letsfg: letsfg.data
-              ? { live: letsfg.data.live, cheapest: cheapestLetsfgItinerary(letsfg.data.itineraries), currency: letsfg.data.itineraries[0]?.currency, observedAt: letsfg.data.observedAt, count: letsfg.data.itineraries.length }
-              : undefined,
-            aviasalesFare: competitor.data
-              ? { available: competitor.data.available, total: competitor.data.total, currency: competitor.data.currency, checkedAt: competitor.data.checkedAt }
-              : undefined,
-          }}
-          typed={{
-            from: query.from.trim(),
-            to: (query.to || query.dest).trim(),
-            depart: query.depart || null,
-            ret: tripType === 'roundtrip' && query.depart ? query.ret || null : null,
-            adults: query.travelers,
-          }}
-          onSeeFares={() => document.getElementById('fare-live-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-        />
-      )}
       <div className="fare-live-list" id="fare-live-list">
         {/* One loading state (UX direction, Nov 19 2026 — P0-8):
             the results bar above carries the single "Checking live
@@ -1786,128 +2124,11 @@ function FlightResults({
               </p>
             )}
             {mergedOptions.length > 0 ? (
-              <ul className="flight-card-grid">
-                {flightPage(mergedOptions, shownCards).items.map((opt) => {
-                  if (opt.kind === 'duffel-pair') {
-                    return (
-                      <DuffelPairCard
-                        key={opt.key}
-                        out={opt.out}
-                        back={opt.back}
-                        travelers={query.travelers}
-                        cabin={query.cabin}
-                        sourceLabel={duffelTagShown}
-                        departDate={fares.data?.departDate ?? departIso}
-                        returnDate={fares.data?.returnDate ?? returnIso}
-                        onSaveFare={(label) =>
-                          saveFare('Duffel', opt.out.price + opt.back.price, duffelTest, label, `${opt.out.airline} + ${opt.back.airline}`)
-                        }
-                        alreadySaved={isFareSaved('Duffel', opt.out.price + opt.back.price, `${opt.out.airline} + ${opt.back.airline}`)}
-                        testFare={duffelTest}
-                        checkoutHref={duffelCheckoutHref({
-                          offerId: opt.out.offerId,
-                          returnOfferId: opt.back.offerId,
-                          originCity: ctx.origin,
-                          destCity,
-                          departDate: fares.data?.departDate ?? departIso,
-                          returnDate: fares.data?.returnDate ?? returnIso,
-                          travelers: query.travelers,
-                          fare: opt.out.price + opt.back.price,
-                          currency: opt.out.currency,
-                          airline: opt.out.airline,
-                        })}
-                      />
-                    );
-                  }
-                  if (opt.kind === 'duffel-oneway') {
-                    return (
-                      <DuffelOneWayCard
-                        key={opt.key}
-                        offer={opt.offer}
-                        travelers={query.travelers}
-                        cabin={query.cabin}
-                        sourceLabel={duffelTagShown}
-                        onSaveFare={(label) => saveFare('Duffel', opt.offer.price, duffelTest, label, opt.offer.airline)}
-                        alreadySaved={isFareSaved('Duffel', opt.offer.price, opt.offer.airline)}
-                        testFare={duffelTest}
-                        checkoutHref={duffelCheckoutHref({
-                          offerId: opt.offer.offerId,
-                          originCity: ctx.origin,
-                          destCity,
-                          departDate: fares.data?.departDate ?? departIso,
-                          returnDate: '',
-                          travelers: query.travelers,
-                          fare: opt.offer.price,
-                          currency: opt.offer.currency,
-                          airline: opt.offer.airline,
-                        })}
-                      />
-                    );
-                  }
-                  if (opt.kind === 'letsfg') {
-                    return (
-                      <li key={opt.key} className="flight-option-card">
-                        <LetsfgItineraryGroup
-                          itinerary={opt.itinerary}
-                          travelers={query.travelers}
-                          cabin={query.cabin}
-                          labels={tripType === 'oneway' ? ['One-way'] : ['Outbound', 'Return']}
-                          sourceLabel={letsfgTagShown}
-                          onSaveFare={(label) =>
-                            saveFare('LetsFG', opt.itinerary.price, false, label, opt.itinerary.legs[0]?.airline ?? 'LetsFG')
-                          }
-                          alreadySaved={isFareSaved('LetsFG', opt.itinerary.price, opt.itinerary.legs[0]?.airline ?? 'LetsFG')}
-                        />
-                      </li>
-                    );
-                  }
-                  if (opt.kind === 'hacker') {
-                    return (
-                      <li key={opt.key} className="flight-option-card">
-                        <HackerFareCard
-                          comparison={opt.comparison}
-                          travelers={query.travelers}
-                          cabin={query.cabin}
-                          sourceLabel={hideSourceTags ? undefined : hackerFareLabel()}
-                          outSourceLabel={hideSourceTags ? undefined : ignavSourceTag(opt.comparison.outCheckedAt)}
-                          backSourceLabel={hideSourceTags ? undefined : ignavSourceTag(opt.comparison.backCheckedAt)}
-                          onSaveFare={(label) =>
-                            saveFare(
-                              'Ignav',
-                              opt.comparison.combinedTotal,
-                              false,
-                              label,
-                              `${opt.comparison.out.legs[0]?.airline ?? 'Ignav'} + ${opt.comparison.back.legs[0]?.airline ?? 'Ignav'}`
-                            )
-                          }
-                          alreadySaved={isFareSaved(
-                            'Ignav',
-                            opt.comparison.combinedTotal,
-                            `${opt.comparison.out.legs[0]?.airline ?? 'Ignav'} + ${opt.comparison.back.legs[0]?.airline ?? 'Ignav'}`
-                          )}
-                        />
-                      </li>
-                    );
-                  }
-                  return (
-                    <li key={opt.key} className="flight-option-card">
-                      <IgnavItineraryGroup
-                        itinerary={opt.itinerary}
-                        travelers={query.travelers}
-                        cabin={query.cabin}
-                        labels={tripType === 'oneway' ? ['One-way'] : ['Outbound', 'Return']}
-                        sourceLabel={ignavTagShown}
-                        onSaveFare={(label) =>
-                          saveFare('Ignav', opt.itinerary.price, false, label, opt.itinerary.legs[0]?.airline ?? 'Ignav')
-                        }
-                        alreadySaved={isFareSaved('Ignav', opt.itinerary.price, opt.itinerary.legs[0]?.airline ?? 'Ignav')}
-                        onSetAlert={onSetAlert ? () => setAlertFor(opt.itinerary) : undefined}
-                        alertSet={isAlertSet}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
+              tripType === 'roundtrip' ? (
+                renderRoundTripSteps()
+              ) : (
+                renderOneWayRows()
+              )
             ) : (
               (fares.data?.live || ignav.data?.live || letsfg.data?.live) && (
                 <p className="plan-muted">
@@ -1920,17 +2141,30 @@ function FlightResults({
                 </p>
               )
             )}
-            {mergedOptions.length > FLIGHT_PAGE_SIZE && (
-              <div className="flight-pager" data-testid="flight-pager">
-                <p className="plan-muted" aria-live="polite">
-                  {`Showing ${flightPage(mergedOptions, shownCards).shown} of ${mergedOptions.length}`}
-                </p>
-                {flightPage(mergedOptions, shownCards).more > 0 && (
-                  <button type="button" className="secondary" onClick={() => setShownCards((n) => n + FLIGHT_PAGE_SIZE)}>
-                    {`Show ${flightPage(mergedOptions, shownCards).more} more`}
-                  </button>
-                )}
-              </div>
+            {liveSettled && (
+              <ProviderCards
+                input={{
+                  tripType,
+                  travelers: query.travelers,
+                  typedDates: Boolean(query.depart),
+                  ignav: ignav.data
+                    ? { live: ignav.data.live, cheapest: cheapestIgnavItinerary(ignav.data.itineraries), currency: ignav.data.itineraries[0]?.currency, observedAt: ignav.data.observedAt, count: ignav.data.itineraries.length }
+                    : undefined,
+                  letsfg: letsfg.data
+                    ? { live: letsfg.data.live, cheapest: cheapestLetsfgItinerary(letsfg.data.itineraries), currency: letsfg.data.itineraries[0]?.currency, observedAt: letsfg.data.observedAt, count: letsfg.data.itineraries.length }
+                    : undefined,
+                  aviasalesFare: competitor.data
+                    ? { available: competitor.data.available, total: competitor.data.total, currency: competitor.data.currency, checkedAt: competitor.data.checkedAt }
+                    : undefined,
+                }}
+                typed={{
+                  from: query.from.trim(),
+                  to: (query.to || query.dest).trim(),
+                  depart: query.depart || null,
+                  ret: tripType === 'roundtrip' && query.depart ? query.ret || null : null,
+                  adults: query.travelers,
+                }}
+              />
             )}
             <p>
               <button type="button" className="ghost" onClick={() => onSave(searchRequestLabel(query))}>
@@ -2030,7 +2264,7 @@ function FlightResults({
           )}
           {letsfg.status === 'done' && letsfg.data?.live && (
             <p className="plan-muted">
-              Live fares from LetsFG — prices are live and can change; booking opens on letsfg.co.
+              {fareFooter('LetsFG', letsfg.data.observedAt, 'booking opens on letsfg.co.')}
             </p>
           )}
             {ignav.status === 'done' && ignav.data?.live && tripType === 'multicity' && ignav.data.itineraries.length > 0 && (
@@ -2115,7 +2349,7 @@ function FlightResults({
             )}
             {ignav.status === 'done' && ignav.data?.live && (
               <p className="plan-muted">
-                Live fares from Ignav — prices are approximate and can change; confirm on the booking site.
+                {fareFooter('Ignav', ignav.data.observedAt, 'prices are approximate, so confirm on the booking site.')}
               </p>
             )}
           </div>
@@ -2253,11 +2487,11 @@ function HotelbedsHotelCard({
           </p>
         )}
         <p className="plan-muted">
-          {hotel.nights} night{hotel.nights > 1 ? 's' : ''} · {query.guests} guest{query.guests > 1 ? 's' : ''} ·{' '}
-          {query.rooms} room{query.rooms > 1 ? 's' : ''}
-          {hotel.roomName ? ` · ${hotel.roomName}` : ''}
-          {hotel.boardName ? ` · ${hotel.boardName}` : ''}
+          {hotel.nights} night{hotel.nights > 1 ? 's' : ''} · {query.guests} guest{query.guests > 1 ? 's' : ''}
         </p>
+        {/* Compact card (P2, Jan 2 2027): room, board and rooms sit
+            behind "What's included". */}
+        <IncludedToggle items={hotelIncluded(hotel, query.rooms)} />
         <p className="fare-card-source">{hotelbedsSandboxTag(checkedAt)}</p>
       </div>
       <div className="result-wide-side">
@@ -2421,6 +2655,85 @@ function travellerSearch(city: string, q: SearchQuery, adults: number): Travelle
 // selected tier. Every figure is the planner's own hotel leg for
 // the party — a planning estimate, never a live quote, never a named
 // property. No "Book now": no live supplier exists yet.
+// One source for each tab's partner cards (P1, Jan 2 2027): the results
+// section and the compact empty state list the same sites, so an unknown
+// place is never a dead end and the two can't drift apart.
+function taxiDetails(query: SearchQuery): string {
+  return [query.from && query.dropoff ? `${query.from} → ${query.dropoff}` : query.from || query.dropoff, query.depart].filter(Boolean).join(' · ');
+}
+function busDetails(query: SearchQuery): string {
+  return [query.from && query.to ? `${query.from} → ${query.to}` : query.to || query.from, query.depart].filter(Boolean).join(' · ');
+}
+export function tabPartnerCards(query: SearchQuery): { title: string; label: string; cards: PartnerCard[]; details: string } | null {
+  switch (query.tab) {
+    case 'hotels': {
+      const details = tripDetailsLine(travellerSearch(query.dest, query, query.guests));
+      return {
+        title: 'Check live prices on these sites',
+        label: 'Stay sites to compare',
+        details,
+        cards: [...stay22Cards('hotels', travellerSearch(query.dest, query, query.guests)), { ...fixedCard('bookingcj', details), what: 'Hotels and apartments' }, fixedCard('tripcomhotels', details)],
+      };
+    }
+    case 'tours': {
+      const details = tripDetailsLine(travellerSearch(query.dest, query, query.travelers));
+      return {
+        title: 'Find tours and tickets on these sites',
+        label: 'Attraction sites to compare',
+        details,
+        cards: query.dest
+          ? [
+              ...stay22Cards('tours', travellerSearch(query.dest, query, query.travelers)),
+              ...(isCityPassCity(query.dest) ? [fixedCard('citypass', details)] : []),
+              fixedCard('expediacj', details),
+              { ...fixedCard('bookingcj', details), what: 'Attractions and tours' },
+              // Dec 26, 2026: the other approved activity partners (Stay22 above already covers GetYourGuide, Viator and Klook for this city).
+              ...shelfItems('activities', {})
+                .filter((p) => ['tiqets', 'gocity', 'kkday', 'wegotrip'].includes(p.id))
+                .map((p) => asPartnerCard(p, details)),
+            ]
+          : [],
+      };
+    }
+    case 'taxis':
+      return {
+        title: 'Book an airport taxi',
+        label: 'Taxi sites to compare',
+        details: taxiDetails(query),
+        cards: [
+          {
+            ...fixedCard(
+              'bookingcj',
+              [query.from && query.dropoff ? `${query.from} → ${query.dropoff}` : query.from || query.dropoff, query.depart ? `${dayLabel(query.depart)}${query.pickupTime ? ` ${query.pickupTime}` : ''}` : '', `${query.travelers} passenger${query.travelers > 1 ? 's' : ''}`]
+                .filter(Boolean)
+                .join(' · ')
+            ),
+            what: 'Airport taxis',
+          },
+          // Dec 26, 2026: Kiwitaxi and GetTransfer (Welcome Pickups needs the server's marker: on /taxis and in the planner).
+          ...shelfItems('transfers', {})
+            .filter((p) => p.id === 'kiwitaxi' || p.id === 'gettransfer')
+            .map((p) => asPartnerCard(p, taxiDetails(query))),
+        ],
+      };
+    case 'buses':
+      return {
+        title: 'Search trains, buses and ferries',
+        label: 'Ground transport sites to compare',
+        details: busDetails(query),
+        cards: [
+          ...stay22Cards('buses', travellerSearch(query.to, query, query.travelers)),
+          // Dec 26, 2026: Omio's own tracked link (with its promo in window) and Trip.com trains.
+          ...shelfItems('ground', {})
+            .filter((p) => p.id !== 'haramain')
+            .map((p) => asPartnerCard(p, busDetails(query))),
+        ],
+      };
+    default:
+      return null;
+  }
+}
+
 function StayResults({
   query,
   sort,
@@ -2462,14 +2775,7 @@ function StayResults({
         No named property is attached to these prices. Live stay prices aren’t shown here yet.
       </p>
       <PartnerCardList
-        title="Check live prices on these sites"
-        label="Stay sites to compare"
-        cards={[
-          ...stay22Cards('hotels', travellerSearch(query.dest, query, query.guests)),
-          { ...fixedCard('bookingcj', tripDetailsLine(travellerSearch(query.dest, query, query.guests))), what: 'Hotels and apartments' },
-          fixedCard('tripcomhotels', tripDetailsLine(travellerSearch(query.dest, query, query.guests))),
-        ]}
-        details={tripDetailsLine(travellerSearch(query.dest, query, query.guests))}
+        {...(tabPartnerCards(query) as NonNullable<ReturnType<typeof tabPartnerCards>>)}
         note="“Check price” links open that site’s own search for your place, dates and guests; “Search on” links open the site, where you enter the details shown. No prices are shown here: no live rate feed is connected for these sites."
       />
       {tiers && (
@@ -2714,14 +3020,14 @@ function HotelbedsActivityCard({
           <a href={detailHref}>{activity.name}</a>
         </h3>
         {place && <p className="plan-muted">{place}</p>}
-        {(activity.modalityName || activity.durationDays !== undefined) && (
-          <p className="plan-muted">
-            {activity.modalityName ?? ''}
-            {activity.modalityName && activity.durationDays !== undefined ? ' · ' : ''}
-            {activity.durationDays !== undefined ? `${activity.durationDays} day${activity.durationDays === 1 ? '' : 's'}` : ''}
-          </p>
+        {activity.durationDays !== undefined && (
+          <p className="plan-muted">{`${activity.durationDays} day${activity.durationDays === 1 ? '' : 's'}`}</p>
         )}
-        {activity.summary && <p className="plan-muted">{activity.summary}</p>}
+        {/* Compact card (P2, Jan 2 2027): one highlight line; the
+            full description and the option sit behind "What's
+            included". */}
+        {highlightLine(activity.summary) && <p className="plan-muted result-highlight">{highlightLine(activity.summary)}</p>}
+        <IncludedToggle items={activityIncluded(activity)} />
         <p className="result-price">
           from {money(activity.price)} per person{' '}
           <span className="plan-muted">
@@ -2924,25 +3230,7 @@ function TourResults({
       <p className="plan-muted">
         No attraction, tour, or operator is attached to these prices. Live attraction prices aren’t shown here yet.
       </p>
-      <PartnerCardList
-        title="Find tours and tickets on these sites"
-        label="Attraction sites to compare"
-        cards={
-          query.dest
-            ? [
-                ...stay22Cards('tours', travellerSearch(query.dest, query, query.travelers)),
-                ...(isCityPassCity(query.dest) ? [fixedCard('citypass', tripDetailsLine(travellerSearch(query.dest, query, query.travelers)))] : []),
-                fixedCard('expediacj', tripDetailsLine(travellerSearch(query.dest, query, query.travelers))),
-                { ...fixedCard('bookingcj', tripDetailsLine(travellerSearch(query.dest, query, query.travelers))), what: 'Attractions and tours' },
-                // Dec 26, 2026: the other approved activity partners (Stay22 above already covers GetYourGuide, Viator and Klook for this city).
-                ...shelfItems('activities', {})
-                  .filter((p) => ['tiqets', 'gocity', 'kkday', 'wegotrip'].includes(p.id))
-                  .map((p) => asPartnerCard(p, tripDetailsLine(travellerSearch(query.dest, query, query.travelers)))),
-              ]
-            : []
-        }
-        details={tripDetailsLine(travellerSearch(query.dest, query, query.travelers))}
-      />
+      <PartnerCardList {...(tabPartnerCards(query) as NonNullable<ReturnType<typeof tabPartnerCards>>)} />
       {tiers && (
         <>
           <h4>Attractions in {query.dest}</h4>
@@ -3101,65 +3389,23 @@ function BusResults({
   busTier: BusTier;
   onSave: (label: string) => void;
 }) {
-  const known = isKnownPlace(query.to);
-  const tiers = known ? busTierOptions(query.to, query.travelers) : null;
+  // P1 (Jan 2 2027): the three full-trip totals that stood here were not
+  // bus prices, only filler under a Buses heading. The page now shows the
+  // sites that sell this route, in one compact block.
+  void busTier;
+  void onSave;
   const dates = dateRangeLabel(query.depart, query.ret);
   const travelers = `${query.travelers} traveler${query.travelers > 1 ? 's' : ''}`;
-  const note = noLegNote('buses');
   return (
     <div aria-label="Buses results">
       <h3>
         Buses · {query.from || 'Anywhere'} → {query.to || 'Anywhere'} · {dates} · {travelers}
       </h3>
-      <p className="plan-muted">These are planning estimates, not live prices.</p>
-      {note && <p className="results-note">{note}</p>}
-      <p className="plan-muted">
-        These are full-trip totals, not bus prices, and no bus operator, route, or timetable is attached to them. Live bus prices aren’t shown here yet.
-      </p>
+      <p className="plan-muted">Fujin doesn’t show bus prices yet. These sites search buses and trains for your route.</p>
       <PartnerCardList
-        title="Search trains, buses and ferries"
-        label="Ground transport sites to compare"
-        cards={[
-          ...stay22Cards('buses', travellerSearch(query.to, query, query.travelers)),
-          // Dec 26, 2026: Omio's own tracked link (with its promo in window) and Trip.com trains.
-          ...shelfItems('ground', {})
-            .filter((p) => p.id !== 'haramain')
-            .map((p) => asPartnerCard(p, [query.from && query.to ? `${query.from} → ${query.to}` : query.to || query.from, query.depart].filter(Boolean).join(' · '))),
-        ]}
+        {...(tabPartnerCards(query) as NonNullable<ReturnType<typeof tabPartnerCards>>)}
         note={`Each link opens that site’s search for ${query.to || 'your destination'}${query.depart ? ' and your dates' : ''}; set your departure city there. No prices are shown here.`}
       />
-      {tiers && (
-        <>
-          <h4>Buses to {query.to}</h4>
-          <div className="result-cards">
-            {tiers.map((t) => (
-              <article key={t.tier} className={`result-card${t.tier === busTier ? ' result-match' : ''}`}>
-                <div className="result-body">
-                  <h3>
-                    {t.label}
-                    {t.tier === 'best' ? ' · Our pick' : ''}
-                  </h3>
-                  <p className="plan-muted">
-                    {query.from || 'Anywhere'} → {query.to} · {dates} · {travelers}
-                  </p>
-                  <p className="card-note">Full-trip total — not a bus price.</p>
-                  <p className="result-price">
-                    from ${t.perTraveler.toLocaleString()} per traveler{' '}
-                    <span className="plan-muted">· Full trip · planning estimate</span>
-                  </p>
-                  <p className="plan-muted">
-                    ${t.total.toLocaleString()} total for {travelers}
-                  </p>
-                  <div className="card-actions">
-                    <PriceOnly estimate />
-                    <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, query.to))} />
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </>
-      )}
     </div>
   );
 }
@@ -3395,74 +3641,22 @@ function TaxiResults({
   onSave: (label: string) => void;
 }) {
   const dropOff = query.dropoff || query.from;
-  const known = isKnownPlace(dropOff);
-  const tiers = known ? taxiTierOptions(dropOff, query.travelers) : null;
+  // P1 (Jan 2 2027): the three full-trip totals that stood here were not
+  // taxi prices, only filler under a Taxis heading. The page now shows the
+  // transfer sites in one compact block, then any sandbox transfers.
+  void taxiTier;
+  void dropOff;
   const dates = query.depart
     ? `${dayLabel(query.depart)}${query.pickupTime ? ` · ${query.pickupTime}` : ''}`
     : 'Flexible dates';
   const travelers = `${query.travelers} traveler${query.travelers > 1 ? 's' : ''}`;
-  const note = noLegNote('taxis');
   return (
     <div aria-label="Taxis results">
       <h3>
         Taxis · {query.from || 'Anywhere'} → {query.dropoff || 'Anywhere'} · {dates} · {travelers}
       </h3>
-      <p className="plan-muted">These are planning estimates, not live prices.</p>
-      {note && <p className="results-note">{note}</p>}
-      <p className="plan-muted">
-        These are full-trip totals, not taxi prices, and no taxi company, route, or timetable is attached to them. Live taxi prices aren’t shown here yet.
-      </p>
-      <PartnerCardList
-        title="Book an airport taxi"
-        label="Taxi sites to compare"
-        cards={[
-          {
-            ...fixedCard(
-              'bookingcj',
-              [query.from && query.dropoff ? `${query.from} → ${query.dropoff}` : query.from || query.dropoff, query.depart ? `${dayLabel(query.depart)}${query.pickupTime ? ` ${query.pickupTime}` : ''}` : '', `${query.travelers} passenger${query.travelers > 1 ? 's' : ''}`]
-                .filter(Boolean)
-                .join(' · ')
-            ),
-            what: 'Airport taxis',
-          },
-          // Dec 26, 2026: Kiwitaxi and GetTransfer (Welcome Pickups needs the server's marker: on /taxis and in the planner).
-          ...shelfItems('transfers', {})
-            .filter((p) => p.id === 'kiwitaxi' || p.id === 'gettransfer')
-            .map((p) => asPartnerCard(p, [query.from && query.dropoff ? `${query.from} → ${query.dropoff}` : query.from || query.dropoff, query.depart].filter(Boolean).join(' · '))),
-        ]}
-      />
-      {tiers && (
-        <>
-          <h4>Taxis to {dropOff}</h4>
-          <div className="result-cards">
-            {tiers.map((t) => (
-              <article key={t.tier} className={`result-card${t.tier === taxiTier ? ' result-match' : ''}`}>
-                <div className="result-body">
-                  <h3>
-                    {t.label}
-                    {t.tier === 'best' ? ' · Our pick' : ''}
-                  </h3>
-                  <p className="plan-muted">
-                    {query.from || 'Anywhere'} → {query.dropoff || 'Anywhere'} · {dates} · {travelers}
-                  </p>
-                  <p className="card-note">Full-trip total — not a taxi price.</p>
-                  <p className="result-price">
-                    from ${t.perTraveler.toLocaleString()} per traveler{' '}
-                    <span className="plan-muted">· Full trip · planning estimate</span>
-                  </p>
-                  <p className="plan-muted">
-                    ${t.total.toLocaleString()} total for {travelers}
-                  </p>
-                  <div className="card-actions">
-                    <PriceOnly estimate />
-                    <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, dropOff))} />
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </>
-      )}
+      <p className="plan-muted">Fujin doesn’t show taxi prices yet. These sites price your transfer before you book.</p>
+      <PartnerCardList {...(tabPartnerCards(query) as NonNullable<ReturnType<typeof tabPartnerCards>>)} />
       {hotelbedsProductEnabled('transfers') && (
         <HotelbedsTransfers query={query} sort={sort} maxPrice={maxPrice} onSave={onSave} />
       )}
@@ -3719,6 +3913,7 @@ export default function SearchResults({
     // Best value, so the source tags come back too.
     setSort('best');
   };
+  const flightFilterCount = stopsFilter.length + airlinesFilter.length + timesFilter.length + (maxPrice !== null ? 1 : 0);
   const filtersBody = (
     <>
       {/* Sort + max price live in the sidebar for every tab
@@ -4064,13 +4259,22 @@ export default function SearchResults({
           too (Dec 25, 2026): a cruise region (Mediterranean, Miami, Alaska)
           gets the Cruisebound card and honestly labelled general estimates. */}
       {unknownPlace && query.tab !== 'flights' && query.tab !== 'cars' && query.tab !== 'cruises' ? (
-        <div>
-          <p>
-            No results for &ldquo;{primaryPlace}&rdquo; yet — try another destination or date. Live prices aren’t shown here yet.
-          </p>
+        // Compact empty state (P1, Jan 2 2027): one short block with the
+        // sites that do sell this, never a dead end or a page of filler.
+        <div className="empty-compact" data-testid="empty-compact">
+          <p>{`Fujin has no estimates for “${primaryPlace}” yet.`}</p>
+          {(() => {
+            const partners = tabPartnerCards(query);
+            return partners && partners.cards.length > 0 ? (
+              <PartnerCardList {...partners} title={`Search ${primaryPlace} on these sites`} compact />
+            ) : null;
+          })()}
           <p>
             <button type="button" className="ghost" onClick={() => onSaveSearch(searchRequestLabel(query))}>
               Save this search
+            </button>{' '}
+            <button type="button" className="ghost" onClick={onEditSearch}>
+              Try another place
             </button>
           </p>
         </div>
@@ -4086,16 +4290,30 @@ export default function SearchResults({
         // bar is gone. Sort + price + facets live in the rail
         // (filtersBody); the count row above the list carries the
         // "Showing X of Y" count, counted from the cards.
-        <div className="results-layout">
-          <aside className="results-filters" aria-label="Filters">
-            {filtersBody}
-          </aside>
+        <div className="results-layout results-layout-flights">
           <div className="results-main">
-            <p className="filters-open-row">
-              <button type="button" className="ghost" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((o) => !o)}>
-                Filters
+            {/* One sticky bar (P2, Jan 2 2027, owner Prompt 2): Best,
+                Cheapest and Fastest on top, filters in a popup. The
+                left rail is gone for flights so the rows get the full
+                width. */}
+            <div className="flight-sortbar" role="toolbar" aria-label="Sort and filter flights">
+              <div className="flight-sort-tabs">
+                {(
+                  [
+                    ['best', 'Best'],
+                    ['cheapest', 'Cheapest'],
+                    ['duration', 'Fastest'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button key={id} type="button" className="flight-sort-tab" aria-pressed={sort === id} onClick={() => setSort(id)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="ghost flight-filters-btn" aria-expanded={filtersOpen} aria-controls="flight-filters" onClick={() => setFiltersOpen((o) => !o)}>
+                Filters{flightFilterCount > 0 ? ` (${flightFilterCount})` : ''}
               </button>
-            </p>
+            </div>
             <div className="results-count-row">
               <span>
                 {liveOptions
@@ -4211,7 +4429,15 @@ export default function SearchResults({
         </div>
       )}
       {filtersOpen && (
-        <div className="filters-sheet" role="dialog" aria-label="Filters">
+        <div
+          id={query.tab === 'flights' ? 'flight-filters' : undefined}
+          className={query.tab === 'flights' ? 'filters-sheet filters-popup' : 'filters-sheet'}
+          role="dialog"
+          aria-label="Filters"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setFiltersOpen(false);
+          }}
+        >
           <div className="filters-sheet-head">
             <strong>Filters</strong>
             <button type="button" className="ghost" onClick={() => setFiltersOpen(false)}>

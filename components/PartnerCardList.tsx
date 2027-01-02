@@ -13,6 +13,7 @@ export default function PartnerCardList({
   cards,
   details,
   note,
+  compact = false,
 }: {
   title: string;
   label: string;
@@ -20,6 +21,8 @@ export default function PartnerCardList({
   /** The traveller's own details, offered to copy for fixed links. */
   details?: string;
   note?: string;
+  /** One short block of links (the empty state, P1 Jan 2 2027): no card per site. */
+  compact?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   if (cards.length === 0) return null;
@@ -34,6 +37,37 @@ export default function PartnerCardList({
       () => setCopied(false)
     );
   };
+  if (compact) {
+    const earners = cards.filter((c) => !/earns nothing/i.test(c.disclosure)).map((c) => c.name);
+    return (
+      <section className="partner-compact" aria-label={label}>
+        <p className="partner-compact-title">{title}</p>
+        <ul className="partner-compact-list">
+          {cards.map((c) => (
+            <li key={c.id} data-provider={c.id}>
+              <a
+                className="ghost"
+                href={c.href}
+                target="_blank"
+                rel="noopener noreferrer sponsored"
+                data-source={c.id}
+                data-partner-click={c.id}
+                data-prefilled={c.prefilled ? 'yes' : 'no'}
+                title={c.disclosure}
+                aria-label={c.prefilled ? `Search deals on ${c.name}` : `Search on ${c.name}, enter your trip there`}
+              >
+                {`${c.name} ↗`}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="plan-muted partner-compact-note">
+          {details ? `Enter there: ${details}. ` : ''}
+          {`You book and pay on the partner’s site.${earners.length ? ` Fujin may earn a commission from ${earners.join(', ')}.` : ''}`}
+        </p>
+      </section>
+    );
+  }
   return (
     <section className="car-providers partner-cards" aria-label={label}>
       <div className="car-providers-head">
@@ -68,7 +102,8 @@ export default function PartnerCardList({
               Search deals
             </a>
             {/* Owner wording, Dec 26 2026: "Search deals", partner named small. */}
-            <small className="car-provider-partner">{`on ${c.name} · you book and pay there`}</small>
+            {/* P1 (Jan 2 2027): a link that opens the site empty says so. */}
+            <small className="car-provider-partner">{c.prefilled ? `on ${c.name} · you book and pay there` : `search on ${c.name} · enter your trip there`}</small>
             <p className="car-provider-disclose">{c.disclosure}</p>
           </li>
         ))}

@@ -1,3 +1,4 @@
+import { flightsForTrip } from '../../../lib/flightFit';
 import { asksToChange, countedTurns, FREE_TAPS, isFlowTap, isNewDestination, nextStep, offerProblem, openStays, pruneChoices, wantsBuild, fitCards, ownPicks, wrongHome } from '../../../lib/offerGuard';
 import { cachedSearch } from '../../../lib/searchCache';
 import { namedNewPlace } from '../../../lib/newPlace';
@@ -499,7 +500,7 @@ export async function POST(req: NextRequest) {
                   for (const { step, option } of parseSettled(input)) {
                     const open = step === 'stay' ? openStays(plan, chosenNow).length > 0 : !chosenNow.some((c) => c.step === step);
                     if (!open) continue; // the traveler decided this one
-                    const r = resolveOption(option, found.flights, found.stays, found.activities);
+                    const r = resolveOption(option, flightsForTrip(found.flights, plan), found.stays, found.activities);
                     // "At Best value" only for a pick with a price (review, Dec 27 2026: an unpriced taxi said it).
                     chosenNow = withChoice(chosenNow, withLeg(plan, chosenFrom(step, r, { why: settledWhy(r.usd), terms: termsOf(r) })));
                   }
@@ -510,7 +511,10 @@ export async function POST(req: NextRequest) {
                   if (r.live) r.offers.forEach((o) => o.id && o.currency === 'USD' && liveRefs.add(o.id));
                   found.flights = r;
                   send({ type: 'flights', result: r });
-                  return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) };
+                  // P0 (Jan 2 2027): fares for another route or other dates never price the plan's flight step.
+                  const plan = latestTrip ?? currentTrip;
+                  const offLeg = plan && !flightsForTrip(r, plan) ? ` Note: these fares are for ${r.from} to ${r.to} on ${r.departDate}${r.returnDate ? `–${r.returnDate}` : ''}, not the plan's flight (${plan.origin ?? '?'} to ${plan.stops[0]?.city ?? '?'}${plan.startDate ? ` on ${plan.startDate}` : ''}). Don't offer them for the plan's flight step; search that leg instead.` : '';
+                  return { type: 'tool_result', tool_use_id: tu.id, content: toolResultText(r) + offLeg };
                 }
                 if (tu.name === 'search_hotels') {
                   const r = await withDeadline(cachedSearch('search_hotels', input, () => runSearchHotels(input), (x) => x.stays.length > 0), TOOL_DEADLINE_MS);

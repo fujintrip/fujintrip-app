@@ -20,14 +20,12 @@ function money(n: number, currency: string): string {
 export default function ProviderCards({
   input,
   typed,
-  onSeeFares,
 }: {
   input: Omit<ProviderCardInput, 'aviasales' | 'partners'> & {
     aviasalesFare?: { available: boolean; total: number | null; currency: string; checkedAt: string };
   };
   // What the traveller typed — the only values a partner link carries.
   typed: { from: string; to: string; depart: string | null; ret: string | null; adults: number };
-  onSeeFares: () => void;
 }) {
   const [config, setConfig] = useState<AffiliateConfig | null>(null);
   useEffect(() => {
@@ -69,51 +67,46 @@ export default function ProviderCards({
     // Expedia is not offered on flights: its CJ air commission is 0%.
     partners: partnerCards.map((c) => ({ id: c.id, name: c.name, link: c.href, label: c.label, prefilled: c.prefilled, enterThere: c.enterThere, disclosure: c.disclosure })),
   });
-  if (cards.length < 2) return null;
+  // "Also search" strip (P2, Jan 2 2027, owner Prompt 2): the live
+  // fares from Ignav and LetsFG are already the rows above, so their
+  // summary cards are gone; what stays is every site the traveller can
+  // search next, each with its own exact tracked link. A cached price
+  // keeps its source and check time; a site with no price claims none.
+  const links = cards.filter((c): c is typeof c & { action: { type: 'link'; href: string; label: string } } => c.action.type === 'link');
+  if (links.length === 0) return null;
   return (
-    <section className="provider-cards" aria-label="Compare sites">
+    <section className="provider-cards also-search" aria-label="Also search">
       <div className="car-providers-head">
-        <h4>Compare sites</h4>
+        <h4>Also search</h4>
         {details && (
           <button type="button" className="ghost car-copy" onClick={copy}>
             {copied ? 'Copied' : 'Copy my flight details'}
           </button>
         )}
       </div>
-      <ul>
-        {cards.map((c) => (
-          <li key={c.id} className={`provider-card${c.cheapest ? ' is-cheapest' : ''}`} data-provider={c.id}>
-            <div className="provider-card-main">
+      <ul className="also-search-list">
+        {links.map((c) => (
+          <li key={c.id} className="also-search-item" data-provider={c.id}>
+            <a
+              className="also-search-go"
+              href={c.action.href}
+              target="_blank"
+              rel="noopener noreferrer sponsored"
+              data-source={c.id}
+              data-partner-click={c.id}
+            >
               <strong className="provider-card-name">{c.name}</strong>
-              {c.cheapest && <span className="provider-card-badge">Cheapest here</span>}
-              <span className="provider-card-fresh">{c.freshness}</span>
-              {c.enterThere && <span className="provider-card-enter">{c.enterThere}</span>}
-            </div>
-            <div className="provider-card-price">
-              {c.price !== null ? (
-                <>
-                  <span className="provider-card-from">from</span> {money(c.price, c.currency)}
-                </>
-              ) : (
-                <span className="provider-card-none">—</span>
-              )}
-            </div>
-            {c.action.type === 'link' ? (
-              <a
-                className="provider-card-go"
-                href={c.action.href}
-                target="_blank"
-                rel="noopener noreferrer sponsored"
-                data-source={c.id}
-                data-partner-click={c.id}
-              >
-                {c.action.label}
-              </a>
-            ) : (
-              <button type="button" className="provider-card-go" onClick={onSeeFares}>
-                {c.action.label}
-              </button>
-            )}
+              <span className="also-search-meta">
+                {c.price !== null ? (
+                  <>
+                    from {money(c.price, c.currency)}
+                    {c.freshness ? ` · ${c.freshness}` : ''}
+                  </>
+                ) : (
+                  c.enterThere ?? c.action.label
+                )}
+              </span>
+            </a>
             <p className="provider-card-disclose">{c.disclosure}</p>
           </li>
         ))}

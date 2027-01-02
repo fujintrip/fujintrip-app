@@ -36,7 +36,7 @@ test('round 2 P0-1: the hero is a photo, one headline, one line, AI as a quiet t
   assert.ok(css.includes('.hero-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}'), 'the photo fills the hero');
   assert.ok(css.includes('.hero-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,12,22,.62) 0%,rgba(8,12,22,.30) 42%,rgba(8,12,22,.60) 100%)}'), 'a real scrim carries the white text');
   assert.ok(css.includes('.hero-booking-inner h1{color:#fff;font-size:clamp(38px,8.5vw,72px);font-weight:800'), 'the hero headline is big white display type');
-  assert.ok(fujinAppSrc.includes('className="hero-booking"'), 'the hero section renders');
+  assert.ok(fujinAppSrc.includes("className={search ? 'hero-booking hero-compact' : 'hero-booking'}"), 'the hero section renders');
   assert.ok(fujinAppSrc.includes('className="hero-photo"'), 'the hero carries the photo');
   assert.ok(fujinAppSrc.includes('<h1>Travel globally.<br />Act locally.</h1>'), 'the headline is the brand line');
   assert.ok(!fujinAppSrc.includes('backgroundImage: `url('), 'no hero background image — the photo is an <img>');

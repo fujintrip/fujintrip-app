@@ -3,11 +3,14 @@
 // Dec 26, 2026: approved ground providers (Omio, Trip.com trains, the
 // Haramain railway) from lib/providerShelves; Rail Europe and 12Go are
 // pending and show nothing.
+// P1, Jan 2 2027: a real From/To/Date/Travelers form (components/partners/TrainsForm).
 import type { Metadata } from 'next';
 import SimpleCategory from '../../components/partners/SimpleCategory';
 import ProviderShelf from '../../components/partners/ProviderShelf';
 import { affiliatesFromEnv } from '../../lib/affiliateEnv';
 import { shelvesFor } from '../../lib/providerShelves';
+import TrainsForm from '../../components/partners/TrainsForm';
+import { OMIO_LINK } from '../../lib/partnerCatalog';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,9 +27,10 @@ export default function TrainsPage() {
       field="trains"
       active="/trains"
       title="Trains"
-      intro="Tell Fujin where you go and it plans the trains between your cities: the real line, about how long it takes, and the railway's own site to book it. Train fares are estimates until you see them on the booking site."
+      intro="Enter two cities and Fujin names the real train line between them and where to book it. Fares change by date, so you see them on the booking site."
       placeholder="Where are you going by train?"
       example="Rome to Florence and Venice by train, 6 days in May"
+      form={<TrainsForm omioHref={OMIO_LINK} />}
     >
       {shelvesFor('trains', config).map((sh) => (
         <ProviderShelf key={sh.id} shelf={sh} />

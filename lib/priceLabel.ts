@@ -1,7 +1,7 @@
 // The words next to a price (Dec 19, 2026): Live, Cached or Estimate, where
 // it came from, what it includes and what the source says about
 // cancelling. Silence from the source is said as silence.
-import { checkedLabel } from './checkedLabel';
+import { checkedAtLabel, checkedLabel } from './checkedLabel';
 import type { ChosenItem } from './tripPlan';
 
 /** A live price older than this is shown as Cached until it is checked again. */
@@ -31,7 +31,9 @@ export function sourceLine(p: Priced, now = Date.now()): string {
   if (!tag) return 'No price yet';
   if (tag === 'Estimate' && p.usd === 0) return 'No entry cost expected, per Fujin AI';
   if (tag === 'Estimate') return p.source && !/estimate/i.test(p.source) ? `Estimate. ${p.source}` : 'Estimate by Fujin AI, not a quote';
-  return `${tag} price from ${(p.source ?? 'the partner').replace(/ live (fares|rates)$/i, '')}${p.checkedAt ? `, ${checkedLabel(p.checkedAt)}` : ''}`;
+  // A cached price says the date and the time it was true, and that it may have changed (P0, Jan 2 2027).
+  const when = p.checkedAt ? (tag === 'Cached' ? checkedAtLabel(p.checkedAt, new Date(now)) : checkedLabel(p.checkedAt, new Date(now))) : '';
+  return `${tag} price from ${(p.source ?? 'the partner').replace(/ live (fares|rates)$/i, '')}${when ? `, ${when}` : ''}${tag === 'Cached' ? '. It may have changed' : ''}`;
 }
 
 export function feesLine(p: Priced): string {

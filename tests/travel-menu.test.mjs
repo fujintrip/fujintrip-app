@@ -11,7 +11,7 @@ const css = src('../components/site/Site.module.css');
 
 test('Travel items link exactly the pages the old category row linked, in order', () => {
   assert.deepEqual(TRAVEL_MENU.map((m) => m.href), BOOK_MENU.map((m) => m.href));
-  assert.deepEqual(TRAVEL_MENU.map((m) => m.label), ['Flights', 'Stays & hotels', 'Activities', 'Cars', 'Cruises', 'Trains & buses', 'Food', 'Packages', 'Trips']);
+  assert.deepEqual(TRAVEL_MENU.map((m) => m.label), ['Flights', 'Stays & hotels', 'Activities', 'Cars', 'Cruises', 'Trains', 'Buses', 'Taxis', 'Food', 'Packages', 'Trips']);
   for (const m of TRAVEL_MENU) {
     assert.ok(m.description.length > 8 && m.description.length < 45, `${m.label}: one-line description`);
     assert.ok(m.icon, `${m.label}: icon`);

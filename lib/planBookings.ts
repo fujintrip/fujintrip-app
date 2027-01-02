@@ -15,6 +15,8 @@
 // Deep links are built only from verified patterns (lib/bookLinks.ts).
 // Where only the partner's tracked homepage is verified, the label says
 // what to search there — a destination URL is never guessed.
+import { LIVE_FOR_MS } from './priceLabel';
+import { isKnownPaidSight } from './paidSights';
 import { TP_BY_CATEGORY, TP_PARTNERS, tpLabel, type TpPartner } from './partnerLinks';
 import { FIXED_PARTNERS, stay22Cards, stay22Url, type PartnerCard } from './partnerCatalog';
 import { OMIO_PROMO, omioPromoActive } from './omioPromo';
@@ -261,13 +263,22 @@ const PASS = /\b(pass|passes|metro card|travel ?card|metro|subway|tram|city card
 /** The stay alternative offered beside the cards while the Vrbo link is set. */
 export const VRBO_CHOICE = 'A whole home on Vrbo';
 
-export type LinkChoice = { step: string; label?: string; place?: string | null; city?: string | null; liveUrl?: string | null; usd?: number | null };
+/** checkedAt: when the live price behind liveUrl was checked. A fare link older than 30 minutes is never "Book it now" (P0, Jan 2 2027). */
+export type LinkChoice = { step: string; label?: string; place?: string | null; city?: string | null; liveUrl?: string | null; usd?: number | null; checkedAt?: string | null };
+
+/** A fare link (LetsFG) is bookable as that exact fare only while its price is live. */
+export function fareLinkStale(checkedAt: string | null | undefined, now = Date.now()): boolean {
+  if (checkedAt === undefined) return false;
+  const at = checkedAt ? Date.parse(checkedAt) : NaN;
+  return !(Number.isFinite(at) && now - at <= LIVE_FOR_MS);
+}
 
 // A free sight — a park, a square, a viewpoint, a stroll — has nothing to
 // book: never a Viator search (owner, Dec 25 2026).
 const FREE_SIGHT = /\b(park|parque|garden|gardens|jardin|jardim|square|plaza|praça|piazza|place des|viewpoint|miradouro|mirador|lookout|belvedere|beach|promenade|stroll|wander|neighbou?rhood walk|old town walk|waterfront|riverside|boardwalk|free (entry|museum|admission))\b/i;
 const PAID_THING = /\b(tour|guided|tickets?|skip|class|cruise|admission|entry ticket|pass|tasting|show)\b/i;
-export const isFreeSight = (text: string, usd?: number | null): boolean => usd === 0 || (FREE_SIGHT.test(text) && !PAID_THING.test(text));
+/** Free to visit. Never a known ticketed sight (Park Güell, Tram 28), whatever its words or a $0 estimate say (P0, Jan 2 2027). */
+export const isFreeSight = (text: string, usd?: number | null): boolean => !isKnownPaidSight(text) && (usd === 0 || (FREE_SIGHT.test(text) && !PAID_THING.test(text)));
 
 /** The leg a ground pick names ("Train Madrid → Barcelona"): the two adjacent stops in the text, in order. */
 export function legOfText(text: string, trip: TripPlan | null): { from: string; to: string } | null {
@@ -281,6 +292,14 @@ export function legOfText(text: string, trip: TripPlan | null): { from: string; 
   return null;
 }
 
+/** The transfer company a pick's words name, if any (P0, Jan 2 2027). */
+export function namedTransferProvider(text: string): 'kiwitaxi' | 'welcomepickups' | 'gettransfer' | null {
+  if (/\bkiwi\s*taxi\b/i.test(text)) return 'kiwitaxi';
+  if (/\bwelcome\s*pick\s*-?\s*ups?\b/i.test(text)) return 'welcomepickups';
+  if (/\bget\s*transfer\b/i.test(text)) return 'gettransfer';
+  return null;
+}
+
 /**
  * The tracked link for ONE choice, on its card and later on its plan line.
  * The live offer's own page when there is one, else a tracked search for
@@ -288,7 +307,8 @@ export function legOfText(text: string, trip: TripPlan | null): { from: string; 
  * nothing to book (the metro from the airport): never an untracked link.
  */
 export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config: AffiliateConfig): BookItem | null {
-  const exact = exactLink(choice.step, choice.liveUrl);
+  const found = exactLink(choice.step, choice.liveUrl);
+  const exact = found && found.source === 'letsfg' && fareLinkStale(choice.checkedAt) ? null : found;
   const step = STEP_TO_BOOK[choice.step];
   if (exact && step) return link(step, exact.source, exact.url, config, { exact: true, city: choice.city ?? undefined });
   const city = choice.city || trip?.stops[0]?.city || '';
@@ -299,10 +319,19 @@ export function chosenBookLink(choice: LinkChoice, trip: TripPlan | null, config
     case 'arrival':
       if (CAR.test(text)) return link('transfer', 'discovercars', discovercarsUrl(config), config, { hint: `Enter pickup in ${city} and your dates there.` });
       if (ON_THE_SPOT.test(text)) return null;
-      if (linkCarriesTracking('welcomepickups', config)) return link('transfer', 'welcomepickups', travelpayoutsUrl('welcomepickups', config), config, { city, hint: `Enter your arrival airport in ${city}, your flight and your hotel.` });
+    {
+      // P0 (Jan 2 2027): a pick that names its provider opens that provider,
+      // or nothing: "Kiwitaxi" on the card never books on Welcome Pickups.
+      const named = namedTransferProvider(text);
+      const welcome = () => link('transfer', 'welcomepickups', travelpayoutsUrl('welcomepickups', config), config, { city, hint: `Enter your arrival airport in ${city}, your flight and your hotel.` });
+      const tp = (id: 'kiwitaxi' | 'gettransfer') => item('transfer', id, TP_PARTNERS[id].url, tpLabel(id), config, { city, hint: city ? `Enter your arrival airport and your hotel in ${city} there.` : 'Enter your arrival airport and your hotel there.' });
+      if (named === 'welcomepickups') return linkCarriesTracking('welcomepickups', config) ? welcome() : null;
+      if (named) return linkCarriesTracking(named, config) ? tp(named) : null;
+      if (linkCarriesTracking('welcomepickups', config)) return welcome();
       // Dec 31, 2026: without Welcome Pickups a booked transfer still earns, on Kiwitaxi.
-      if (linkCarriesTracking('kiwitaxi', config)) return item('transfer', 'kiwitaxi', TP_PARTNERS.kiwitaxi.url, tpLabel('kiwitaxi'), config, { city, hint: city ? `Enter your arrival airport and your hotel in ${city} there.` : 'Enter your arrival airport and your hotel there.' });
+      if (linkCarriesTracking('kiwitaxi', config)) return tp('kiwitaxi');
       return null;
+    }
     case 'flights':
       return trip ? flightSearch(trip, config) : null;
     case 'stay': {
@@ -471,4 +500,30 @@ export function tripExtras(config: AffiliateConfig, city?: string): Extra[] {
   tp('compensair', 'Flight delay claims, another option', 'Compare the share each service keeps before you claim.');
   tp('bikesbooking', 'Scooter or bike rental', 'Get around on two wheels where the city allows it.');
   return out;
+}
+
+/**
+ * One disclosure for links shown together. Commission is claimed only for
+ * the links whose own disclosure claims it (supplier audit, Jan 2 2027:
+ * "You book and pay on LetsFG, Expedia… Fujin may earn a commission on these
+ * links" read as a claim on the LetsFG fare, which earns nothing). Links that
+ * earn nothing (LetsFG, Ignav, untracked links) and official railway links
+ * are named apart.
+ */
+export function disclosureText(links: Pick<BookItem, 'source' | 'provider' | 'disclosure'>[]): string {
+  if (!links.length) return '';
+  const uniq = (xs: string[]) => [...new Set(xs)];
+  const names = uniq(links.map((l) => l.provider));
+  const earns = (l: Pick<BookItem, 'source' | 'disclosure'>) => l.source !== 'rail' && /may earn a commission/i.test(l.disclosure);
+  const earning = uniq(links.filter(earns).map((l) => l.provider));
+  const nothing = uniq(links.filter((l) => l.source !== 'rail' && !earns(l) && /earns nothing/i.test(l.disclosure)).map((l) => l.provider)).filter((n) => !earning.includes(n));
+  const official = links.some((l) => l.source === 'rail');
+  const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const claim = !earning.length
+    ? ''
+    : earning.length < names.length
+      ? ` Fujin may earn a commission on the ${list(earning)} link${earning.length === 1 ? '' : 's'}. It costs you nothing extra.`
+      : ' Fujin may earn a commission on these links. It costs you nothing extra.';
+  const none = nothing.length ? ` Fujin earns nothing on the ${list(nothing)} link${nothing.length === 1 ? '' : 's'}.` : '';
+  return `You book and pay on ${names.join(', ')}.${claim}${none}${official ? ' Fujin earns nothing on the official railway link.' : ''}`;
 }

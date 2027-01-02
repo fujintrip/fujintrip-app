@@ -1,6 +1,8 @@
 // One shelf of approved providers (Dec 26, 2026). Each card: name, what it
 // is for, an optional note (a promo, a city limit, "earns nothing"), and the
 // partner button: "Search deals" in a new tab with the partner named small.
+// These links open the partner's own search empty (P1, Jan 2 2027), so
+// the small line says "search on X · enter your trip there".
 // The href is rendered exactly as lib/providerShelves gives it.
 import BookCta from '../home/BookCta';
 import type { ProviderShelf as Shelf } from '../../lib/providerShelves';
@@ -20,7 +22,7 @@ export default function ProviderShelf({ shelf }: { shelf: Shelf }) {
             <p className={s.what}>{p.what}</p>
             {p.note && <p className={s.note}>{p.note}</p>}
             <div className={s.foot}>
-              <BookCta href={p.href} partner={p.name} bookable={false} activity={JSON.stringify({ kind: 'clicked', title: p.name, sub: p.what, href: p.href, partner: p.name, bookable: false })} />
+              <BookCta href={p.href} partner={p.name} bookable={false} prefilled={false} activity={JSON.stringify({ kind: 'clicked', title: p.name, sub: p.what, href: p.href, partner: p.name, bookable: false })} />
             </div>
           </article>
         ))}

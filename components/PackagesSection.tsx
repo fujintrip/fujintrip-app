@@ -20,6 +20,8 @@ import { shareTextFor } from '../lib/share';
 import { Icon } from './icons';
 import { SafeImg } from './FujinChat';
 import ShareMenu from './ShareMenu';
+import IncludedToggle from './IncludedToggle';
+import { highlightLine, packageIncluded } from '../lib/compactCards';
 
 export type SavePackageFn = (pkg: Package, price: { perTraveler: number; label: string; source: string | null }) => void;
 
@@ -89,10 +91,14 @@ export function PackageCard({
         </div>
         {!shownPhoto && <h3>{pkg.destination}</h3>}
         <p className="pkg-route">{pkg.stops.join(' → ')}</p>
+        {/* Compact card (P2, Jan 2 2027): days and places up front,
+            one highlight line, and the inclusion list behind
+            "What's included". The price and its label are unchanged. */}
         <p className="pkg-meta">
           <Icon name="calendar" size={15} /> {pkg.nights} nights · {pkg.stops.length}{' '}
-          {pkg.stops.length === 1 ? 'city' : 'cities'} · {pkg.experiences} experiences
+          {pkg.stops.length === 1 ? 'city' : 'cities'}
         </p>
+        {highlightLine(pkg.bestNote) && <p className="pkg-highlight">{highlightLine(pkg.bestNote)}</p>}
         {!shownPhoto && (
           <p className="pkg-price">
             from ${price.perTraveler.toLocaleString()} <span>per traveler</span>
@@ -114,6 +120,7 @@ export function PackageCard({
         {price.bundleHotel && (
           <p className="plan-muted">{bundleHotelLabel(price.bundleHotel)}</p>
         )}
+        <IncludedToggle items={packageIncluded(pkg)} />
         <div className="pkg-actions">
           <a className="primary" href={`/destination/${encodeURIComponent(pkg.destination)}`}>View trip</a>
           {onSavePackage && (

@@ -24,6 +24,7 @@
 // planner cannot price never gets a row (discovery only lists priced
 // trips — see lib/discovery.ts).
 
+import { CATEGORY_NAMES } from './categoryNames';
 import { comparisonFor } from './planner';
 import { discoveryDestinations, routeLineFor } from './discovery';
 import { bestTimeFor } from './bestTime';
@@ -47,8 +48,8 @@ export const HOME_TABS: { id: HomeTabId; label: string; icon: IconName; tab: Tab
   { id: 'tours', label: 'Activities', icon: 'ticket', tab: 'Sightseeing' },
   { id: 'cars', label: 'Cars', icon: 'car', tab: 'Car rental' },
   { id: 'cruises', label: 'Cruises', icon: 'ship', tab: 'Cruises' },
-  { id: 'buses', label: 'Buses', icon: 'bus', tab: 'Buses' },
-  { id: 'taxis', label: 'Taxis', icon: 'taxi', tab: 'Taxis & transfers' },
+  { id: 'buses', label: CATEGORY_NAMES.buses.label, icon: 'bus', tab: 'Buses' },
+  { id: 'taxis', label: CATEGORY_NAMES.taxis.label, icon: 'taxi', tab: 'Taxis & transfers' },
 ];
 
 export const DEFAULT_HOME_TAB: HomeTabId = 'flights';
@@ -117,6 +118,15 @@ export function tabRowsFor(tab: HomeTabId, travelers: number): TabRow[] {
       };
     })
     .filter((r) => Number.isFinite(r.pricePerTraveler) && r.pricePerTraveler > 0);
+}
+
+/**
+ * The "Popular trips" cards on a landing page (P1, Jan 2 2027): only for a
+ * tab with its own planner leg. A tab without one (cruises, buses, taxis)
+ * would list full-trip totals that are not its prices, so it lists none.
+ */
+export function landingTripRows(tab: HomeTabId, travelers: number): TabRow[] {
+  return LEG_FOR_TAB[tab] ? tabRowsFor(tab, travelers) : [];
 }
 
 // The note above the rows for a tab with no planner leg: the honest

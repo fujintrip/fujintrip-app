@@ -1051,7 +1051,8 @@ export default function SearchWidget({
           2026 — P1-3): the per-card "planning estimate" repetition is
           gone, this line + the trust line in the hero carry it. */}
       <p className="sw-honest">
-        Prices are planning estimates, not live quotes —{' '}
+        {/* Flights show sellers' fares, each labelled live or cached (P0, Jan 2 2027). */}
+        {tab === 'flights' ? 'Fares are labelled live or cached, with the time each was checked' : 'Prices are planning estimates, not live quotes'} —{' '}
         <a href="/faq#pricing">how pricing works →</a>
       </p>
     </div>

@@ -26,6 +26,7 @@
 // at booking, so the panel does. Booking links open the airline's
 // or OTA's own site — the traveler books and pays there, never on
 // Fujin, and no commission is claimed.
+import { fareFreshnessLabel, fareSourceTag } from './fareFreshness';
 import { publicReason } from './publicReason';
 import {
   bestValueScore,
@@ -420,34 +421,17 @@ export function parseIgnavBookingLinksResponse(value: unknown): IgnavBookingLink
 
 // --- Freshness, sorting, filtering ---------------------------------
 
-export function ignavFreshnessLabel(observedAt: string | null): string {
-  if (!observedAt) return 'Live fares from Ignav';
-  const d = new Date(observedAt);
-  if (Number.isNaN(d.getTime())) return 'Live fares from Ignav';
-  // The zone is named (Nov 16, 2026): the tag renders in the
-  // viewer's browser, so a bare "4:40 PM" reads as UTC in one
-  // browser and local time in another — "4:40 PM UTC" is never
-  // mistaken for the traveler's own clock.
-  return `Live · checked ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString(
-    'en-US',
-    { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }
-  )}`;
+export function ignavFreshnessLabel(observedAt: string | null, now = Date.now()): string {
+  // Live or cached by the check time, the same rule as every fare label (P0, Jan 2 2027).
+  return fareFreshnessLabel('Ignav', observedAt, now);
 }
 
 // The short source tag on each individual Ignav fare (Nov 15,
 // 2026): source + freshness, discreet — the big column header is
 // gone, but every fare still says where it came from and when it
 // was checked. No timestamp on file means no time is claimed.
-export function ignavSourceTag(observedAt: string | null): string {
-  if (!observedAt) return 'Ignav · live fare';
-  const d = new Date(observedAt);
-  if (Number.isNaN(d.getTime())) return 'Ignav · live fare';
-  // The zone is named — see ignavFreshnessLabel: a bare clock time
-  // is UTC in one browser and local time in another.
-  return `Ignav · live, checked ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString(
-    'en-US',
-    { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }
-  )}`;
+export function ignavSourceTag(observedAt: string | null | undefined, now = Date.now()): string {
+  return fareSourceTag('Ignav', observedAt, now);
 }
 
 // The itineraries, re-ordered by the same sort the sidebar offers:

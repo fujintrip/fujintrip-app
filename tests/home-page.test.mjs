@@ -13,7 +13,9 @@ test('home: the header has one Travel menu with every booking section and a Plan
   assert.match(top, /href="\/planner" className=\{s\.planBtn\}/);
   assert.match(top, /TRAVEL_MENU\.map/);
   assert.ok(!/BOOK_MENU\.map\(link\)/.test(top), 'no category row');
-  for (const c of ['Flights', 'Hotels', 'Activities', 'Cars', 'Cruises', 'Trains', 'Food', 'Packages']) assert.match(src('../lib/siteMenu.ts'), new RegExp(`label: '${c}'`));
+  for (const c of ['Flights', 'Hotels', 'Activities', 'Cars', 'Cruises', 'Food', 'Packages']) assert.match(src('../lib/siteMenu.ts'), new RegExp(`label: '${c}'`));
+  // Trains, Buses and Taxis take their label from one place (P1, Jan 2 2027).
+  for (const k of ['trains', 'buses', 'taxis']) assert.match(src('../lib/siteMenu.ts'), new RegExp(`label: CATEGORY_NAMES\\.${k}\\.label`));
 });
 
 // Superseded Dec 26 2026 (owner home order): eight tabs, Flights, Stays,
