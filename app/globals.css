@@ -44,6 +44,7 @@
 [data-theme="dark"] .map-fullbleed{background:var(--card)}
 [data-theme="dark"] .leaflet-bar a{background:var(--card);color:var(--ink);border-color:var(--line)}
 [data-theme="dark"] .leaflet-control-attribution{background:rgba(30,42,50,.85);color:var(--muted)}
+.leaflet-container .leaflet-control-attribution a{color:var(--cobalt)} /* Leaflet ships #0078a8 links (Jan 2, 2027) */
 [data-theme="dark"] .leaflet-control-attribution a{color:var(--muted)}
    /* Accent split by use: --accent (#34597e) is display-only
       (logo dot, big totals) — white on it is 5.57:1 and passes AA
