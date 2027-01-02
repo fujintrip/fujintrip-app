@@ -470,7 +470,7 @@ const STEP_NOUN: Record<string, string> = { arrival: 'airport transfer', flights
  * pick with no price is excluded and named, the same as an unpriced leg.
  * Activities and meals with no price are counted apart (paid on the spot).
  */
-export function totalSplit(trip: TripPlan, picked: ChosenItem[], opts: { returnToStart?: boolean } = {}): { bookableUsd: number; estimateUsd: number; excluded: string[]; unpricedOptional: number; totalUsd: number } {
+export function totalSplit(trip: TripPlan, picked: ChosenItem[], opts: { returnToStart?: boolean } = {}): { bookableUsd: number; estimateUsd: number; excluded: string[]; missing: string[]; unpricedOptional: number; totalUsd: number } {
   const chosen = effectiveChosen(trip, picked).chosen;
   let bookableUsd = 0;
   let estimateUsd = 0;
@@ -480,15 +480,21 @@ export function totalSplit(trip: TripPlan, picked: ChosenItem[], opts: { returnT
     else estimateUsd += c.usd;
   }
   const excluded = validatePlan(trip, picked, opts).issues.filter((i) => i.code === 'unpriced-leg').map((i) => i.message);
+  // The short names of what is missing (P1, Jan 2 2027), for the total's own
+  // line: "partial: airport transfer not priced".
+  const missing = excluded.map((m) => m.replace(/ \(day \d+\).*$/, ''));
   // Picks already named as an unpriced leg above are not named twice.
   const onLegs = new Set(tripLegs(trip, opts).map((l) => legPick(l, chosen, trip)).filter((c): c is ChosenItem => c !== null));
   let unpricedOptional = 0;
   for (const c of chosen) {
     if (c.own || c.usd !== null || onLegs.has(c)) continue;
-    if (REQUIRED_STEPS.has(c.step)) excluded.push(`“${c.label}” (${STEP_NOUN[c.step] ?? c.step}) has no price yet.`);
+    if (REQUIRED_STEPS.has(c.step)) {
+      excluded.push(`“${c.label}” (${STEP_NOUN[c.step] ?? c.step}) has no price yet.`);
+      missing.push(STEP_NOUN[c.step] ?? c.step);
+    }
     else unpricedOptional++;
   }
-  return { bookableUsd, estimateUsd, excluded, unpricedOptional, totalUsd: bookableUsd + estimateUsd };
+  return { bookableUsd, estimateUsd, excluded, missing, unpricedOptional, totalUsd: bookableUsd + estimateUsd };
 }
 
 /**
@@ -500,12 +506,12 @@ export function planStatusLine(trip: TripPlan, chosen: ChosenItem[]): { status: 
   const check = validatePlan(trip, chosen);
   const split = totalSplit(trip, chosen);
   const money = [split.bookableUsd > 0 && `${fmtUsd(split.bookableUsd)} bookable now`, split.estimateUsd > 0 && `${fmtUsd(split.estimateUsd)} estimated`].filter(Boolean).join(' and ');
-  const left = split.excluded.length ? ` ${split.excluded.length} required part${split.excluded.length === 1 ? ' is' : 's are'} not priced yet and not in the total.` : '';
+  const left = split.excluded.length ? ` Not priced yet and not in the total: ${missingLine(split.missing)}.` : '';
   if (check.status === 'draft') {
     return { status: 'draft', split, text: `${check.draftReason ?? 'Draft'}.${split.totalUsd > 0 ? ` So far ${fmtUsd(split.totalUsd)}${money ? ` (${money})` : ''}.` : ''}${left}` };
   }
   if (split.excluded.length) {
-    return { status: 'ready', split, text: `${split.excluded.length} required part${split.excluded.length === 1 ? ' is' : 's are'} not priced yet and not in the total.${split.totalUsd > 0 ? ` So far ${fmtUsd(split.totalUsd)}${money ? ` (${money})` : ''}.` : ''}` };
+    return { status: 'ready', split, text: `Partial total: ${missingLine(split.missing)} not priced yet, so ${split.missing.length === 1 ? 'it is' : 'they are'} not in the total.${split.totalUsd > 0 ? ` So far ${fmtUsd(split.totalUsd)}${money ? ` (${money})` : ''}.` : ''}` };
   }
   return { status: 'ready', split, text: `Every required part is priced: ${fmtUsd(split.totalUsd)}${money ? ` (${money})` : ''}.` };
 }
@@ -586,6 +592,23 @@ export function planLiveSplit(trip: Pick<TripPlan, 'origin' | 'stops' | 'startDa
     else cachedUsd += c.usd;
   }
   return { liveUsd, cachedUsd };
+}
+
+/** "airport transfer", "flights and airport transfer", "a, b and c". */
+export function missingLine(missing: string[]): string {
+  const names = [...new Set(missing)];
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/**
+ * The words under the trip bar's total when a required part has no price
+ * (P1, Jan 2 2027): the total said "live + estimates" with the airport
+ * transfer missing from it. Null when nothing required is missing.
+ */
+export function partialTotalNote(trip: TripPlan, chosen: ChosenItem[]): string | null {
+  const { missing } = totalSplit(trip, chosen);
+  return missing.length ? `partial: ${missingLine(missing)} not priced` : null;
 }
 
 /** The words under a total: "live + estimates", "cached + estimates", "live prices"… */

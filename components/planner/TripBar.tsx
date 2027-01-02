@@ -1,7 +1,7 @@
 'use client';
 // The trip, always in reach above the message box: route, steps done, the
 // running total and the one next action.
-import { planLiveSplit, planTotal, totalKindLabel } from '../../lib/tripLogic';
+import { partialTotalNote, planLiveSplit, planTotal, totalKindLabel } from '../../lib/tripLogic';
 import { useEffect, useRef, useState } from 'react';
 import { chosenTotal, formatUsd, type ChosenItem, type TripPlan } from '../../lib/tripPlan';
 import { doneSteps, STEP_SHORT, dateLine, overBudget, partyLine, planStatus, routeLine, stepCount, tripSteps, type StepKey } from '../../lib/plannerUi';
@@ -59,6 +59,7 @@ export function TripBar({
   const done = new Set([...doneSteps(trip, chosen)].filter((k) => k !== current));
   const over = overBudget(trip, chosen);
   const draft = planStatus(trip, chosen);
+  const partial = partialTotalNote(trip, chosen);
   return (
     <div className={`${s.tripBar} ${slim ? s.tripBarSlim : ''}`} data-testid="trip-bar">
       <button type="button" className={s.tripBarMain} onClick={onOpen} aria-label={`Open your trip: ${routeLine(trip)}, ${draft ?? `${count.done} of ${count.of} steps chosen`}`}>
@@ -83,6 +84,11 @@ export function TripBar({
         <small>
           {`${totalKindLabel(planLiveSplit(trip, chosen), t.estimateUsd)}${current ? ` · next: ${(STEP_SHORT[current as StepKey] ?? current).toLowerCase()}` : ''}`}
         </small>
+        {partial && t.totalUsd > 0 && (
+          <small className={s.warnText} data-testid="total-partial">
+            {partial}
+          </small>
+        )}
         {over && <small className={s.warnText}>{over}</small>}
       </div>
       <button type="button" className={s.barBtn} onClick={onAction}>

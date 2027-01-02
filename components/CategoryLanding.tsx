@@ -36,7 +36,7 @@ import SiteFooter from './site/SiteFooter';
 import SearchWidget from './SearchWidget';
 import PhotoCarousel from './PhotoCarousel';
 import { useTheme } from '../lib/theme';
-import { HOME_TABS, noLegNote, tabRowsFor, type HomeTabId } from '../lib/homeTabs';
+import { HOME_TABS, landingTripRows, type HomeTabId } from '../lib/homeTabs';
 import { searchHomeHref } from '../lib/landingNav';
 import { CATEGORY_LANDING, FEATURED_FLIGHT_ROUTE, categoryRouteFor, featuredFlightDates } from '../lib/categoryLanding';
 import { leadPhotoFor } from '../lib/data';
@@ -227,8 +227,11 @@ export default function CategoryLanding({ tab, shelves = [] }: { tab: HomeTabId;
   const [prefill, setPrefill] = useState<{ destination: string; nonce: number } | null>(null);
   const searchRef = useRef<HTMLElement | null>(null);
   const [dates] = useState(() => featuredFlightDates());
-  const rows = tabRowsFor(tab, 2);
-  const note = noLegNote(tab);
+  // P1 (Jan 2 2027): a tab the planner prices no leg for (cruises, buses,
+  // taxis) showed eight full-trip totals under "Popular trips": filler, not
+  // a cruise, bus or taxi result. Only a tab with its own planner leg lists
+  // trips now.
+  const rows = landingTripRows(tab, 2);
   const entries = discoveryDestinations();
   const byDest = new Map(entries.map((e) => [e.destination, e]));
   const cards = rows.slice(0, VISIBLE_CARDS);
@@ -298,14 +301,11 @@ export default function CategoryLanding({ tab, shelves = [] }: { tab: HomeTabId;
             <PackageTours all title="Guided tour packages" />
           </div>
         )}
+        {cards.length > 0 && (
         <section className="home-section" aria-label="Popular trips">
           <p className="eyebrow">Where travelers go</p>
           <h2>Popular trips</h2>
-          {note ? (
-            <p className="sub">{note}</p>
-          ) : (
-            <p className="sub">Best value per traveler — planning estimate, not a live quote.</p>
-          )}
+          <p className="sub">Best value per traveler — planning estimate, not a live quote.</p>
           <div className="landing-cards">
             {cards.map((r) => {
               const entry = byDest.get(r.destination);
@@ -345,6 +345,7 @@ export default function CategoryLanding({ tab, shelves = [] }: { tab: HomeTabId;
             <a href={searchHomeHref(`tab=${tab}`)}>See every trip for {cfg.label.toLowerCase()} →</a>
           </p>
         </section>
+        )}
         <section className="home-section" aria-label="How it works">
           <p className="eyebrow">How it works</p>
           <h2>Three steps, no surprises</h2>

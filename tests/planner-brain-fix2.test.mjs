@@ -97,7 +97,9 @@ test('2. one status source: the chat line is the validator\u2019s, never "Everyt
   assert.equal(line.split.totalUsd, split.totalUsd);
   assert.equal(split.bookableUsd, 0);
   assert.match(line.text, new RegExp(`\\$${split.estimateUsd.toLocaleString('en-US')} estimated`));
-  assert.match(line.text, new RegExp(`${split.excluded.length} required parts are not priced yet`));
+  // P1 (Jan 2 2027): the line names what is missing, not only how many.
+  assert.match(line.text, /Not priced yet and not in the total: Lisbon → Madrid/);
+  assert.ok(split.missing.length >= split.excluded.length);
   // The route sends the validator's line and drops the model's own claims.
   const route = readFileSync(new URL('../app/api/planner/route.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(route, /Everything is chosen\. Your picks/);

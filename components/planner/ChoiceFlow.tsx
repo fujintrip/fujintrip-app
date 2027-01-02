@@ -39,6 +39,7 @@ import { MULTI_STEPS, formatUsd, keptPhoto, type ChosenItem, type KeptPhoto, typ
 import { drawnAs, KindIcon, STEP_KIND } from './kinds';
 import { QuickAnswers } from './QuickAnswers';
 import { checkedAtLabel, checkedLabel } from '../../lib/checkedLabel';
+import { CATEGORY_NAMES } from '../../lib/categoryNames';
 import { AirlineLogo } from '../AirlineLogo';
 import s from './Planner.module.css';
 
@@ -55,7 +56,7 @@ export type Offer = OfferedOptions & {
 };
 
 export const FLOW_STEPS: { key: string; label: string; noun: string }[] = [
-  { key: 'arrival', label: 'Transfer', noun: 'airport transfer' },
+  { key: 'arrival', label: CATEGORY_NAMES.taxis.label, noun: 'airport transfer' },
   { key: 'flights', label: 'Flights', noun: 'flights' },
   { key: 'stay', label: 'Stay', noun: 'stay' },
   { key: 'activities', label: 'Activities', noun: 'activities' },
@@ -231,13 +232,15 @@ export function BookButton({ link, what, className, onBooked }: { link: BookItem
       rel={link.source === 'rail' ? 'noopener noreferrer' : 'sponsored noopener noreferrer'}
       data-source={link.source}
       data-exact={link.exact ? 'yes' : 'no'}
+      data-prefilled={link.exact || !link.hint ? 'yes' : 'no'}
       title={[full, link.hint, link.offer, link.disclosure].filter(Boolean).join(' ')}
       aria-label={`${main} on ${link.provider}: ${what}. ${full} (opens a new tab)`}
       data-label={full}
       onClick={onBooked}
     >
       <span>{main}</span>
-      <small className={s.bookPartner}>{`on ${link.provider} · you book and pay there`}</small>
+      {/* P1 (Jan 2 2027): a search that opens empty says so; a filled-in search or an exact offer names the partner. */}
+      <small className={s.bookPartner}>{!link.exact && link.hint ? `search on ${link.provider} · enter your trip there` : `on ${link.provider} · you book and pay there`}</small>
     </a>
   );
 }

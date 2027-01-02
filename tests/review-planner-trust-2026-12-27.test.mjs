@@ -50,7 +50,7 @@ test('P1 #4: an unpriced airport transfer is excluded and named, never "every pa
   assert.match(split.excluded[0], /Taxi from the airport.*airport transfer.*no price yet/);
   const line = planStatusLine(t, [flights, stay, taxi]);
   assert.doesNotMatch(line.text, /Every required part is priced/);
-  assert.match(line.text, /^1 required part is not priced yet and not in the total\. So far \$2,600/);
+  assert.match(line.text, /^Partial total: airport transfer not priced yet, so it is not in the total\. So far \$2,600/);
 });
 
 test('P1 #4: a meal with no price is counted apart, not as a required part', () => {

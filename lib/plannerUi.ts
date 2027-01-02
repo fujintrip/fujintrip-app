@@ -2,6 +2,7 @@
 // the step dots, "priced for 2 adults + kids 7 & 10", what a change did to
 // the plan, and which one action the trip bar offers. Pure functions, so
 // the page, the trip card and the tests agree.
+import { CATEGORY_NAMES } from './categoryNames';
 import { BOOK_SOURCE_NAMES, type BookSource } from './bookLinks';
 import type { ResolvedOption } from './choices';
 import { nextStep, openStays } from './offerGuard';
@@ -16,7 +17,7 @@ export type StepKey = 'arrival' | 'flights' | 'stay' | 'activities' | 'cruise' |
 export const STEP_SHORT: Record<StepKey, string> = {
   flights: 'Flights',
   stay: 'Stay',
-  arrival: 'Transfer',
+  arrival: CATEGORY_NAMES.taxis.short,
   activities: 'Days',
   cruise: 'Cruise',
   food: 'Eat',

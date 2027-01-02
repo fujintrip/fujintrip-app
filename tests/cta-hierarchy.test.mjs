@@ -89,8 +89,8 @@ test('unbookable fares: no Book button, "Price only — no booking link"', () =>
 });
 
 test('estimate and sandbox cards: no filled Save, a price-only label and the Save icon', () => {
-  assert.equal((results.match(/<PriceOnly estimate \/>/g) || []).length, 8, 'stays, cars, activities, cruises, buses, taxis, estimate rows, map panel');
-  assert.ok((results.match(/<SaveIconButton label="Save this search"/g) || []).length >= 12);
+  assert.equal((results.match(/<PriceOnly estimate \/>/g) || []).length, 6, 'stays, cars, activities, cruises, estimate rows, map panel (bus and taxi tier cards removed, P1 Jan 2 2027)');
+  assert.ok((results.match(/<SaveIconButton label="Save this search"/g) || []).length >= 10);
   assert.ok(!/className="primary"[^>]*onClick=\{\(\) => onSave/.test(results), 'no primary Save this search on a card');
   assert.ok(!/className="primary"[\s\S]{0,80}Save this search/.test(results));
   for (const f of ['../components/PackagesSection.tsx', '../components/FujinApp.tsx']) {

@@ -282,7 +282,7 @@ export function sanitizeTrip(v: unknown, nights?: number | null): TripPlan | nul
     .filter((s): s is TripStop => s !== null)
     .slice(0, 12);
 
-  const days = (Array.isArray(t.days) ? t.days : [])
+  const days = inDayOrder(Array.isArray(t.days) ? t.days : [])
     .map((d, i): TripDay | null => {
       const o = obj(d);
       const activities = (Array.isArray(o.activities) ? o.activities : [])
@@ -295,6 +295,7 @@ export function sanitizeTrip(v: unknown, nights?: number | null): TripPlan | nul
         })
         .slice(0, 12);
       const city = str(o.city, 80);
+      activities.splice(0, activities.length, ...inTimeOrder(activities));
       if (!city && activities.length === 0) return null;
       return {
         day: i + 1, // renumbered: the model's numbering is never trusted
@@ -643,6 +644,53 @@ const cityKey = normPlace;
  * nights say the city; a thing to do or eat in another stop moves to a day
  * there, also off a travel day. A day trip to somewhere else stays.
  */
+/**
+ * Days in the order they happen (P1, Jan 2 2027). Days are renumbered from
+ * their place in the list, so a list the model sent as day 1, 3, 2 showed
+ * day 3's sights as day 2. When every day carries its own number, or every
+ * day its own date, the list is put in that order first. Anything mixed or
+ * repeated keeps the order it came in.
+ */
+export function inDayOrder<T>(raw: T[]): T[] {
+  const rec = (d: unknown) => (d && typeof d === 'object' ? (d as Record<string, unknown>) : {});
+  const nums = raw.map((d) => rec(d).day);
+  if (nums.every((n) => typeof n === 'number' && Number.isFinite(n)) && new Set(nums).size === nums.length) {
+    return raw.map((d, i) => ({ d, k: nums[i] as number })).sort((a, b) => a.k - b.k).map((x) => x.d);
+  }
+  const dates = raw.map((d) => rec(d).date);
+  if (dates.every((x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x)) && new Set(dates).size === dates.length) {
+    return raw.map((d, i) => ({ d, k: dates[i] as string })).sort((a, b) => a.k.localeCompare(b.k)).map((x) => x.d);
+  }
+  return raw;
+}
+
+const clockMinutes = (time: string): number | null => {
+  const m = /^(\d{1,2})[:.](\d{2})\s*(am|pm)?$/i.exec(time.trim());
+  if (m) {
+    let h = Number(m[1]) % 24;
+    if (m[3]) h = (h % 12) + (/pm/i.test(m[3]) ? 12 : 0);
+    return h * 60 + Number(m[2]);
+  }
+  const part = /^(early morning|morning|midday|noon|lunch|afternoon|evening|dinner|night)$/i.exec(time.trim());
+  if (!part) return null;
+  return { 'early morning': 360, morning: 540, midday: 720, noon: 720, lunch: 750, afternoon: 900, evening: 1080, dinner: 1170, night: 1260 }[part[1].toLowerCase()] ?? null;
+};
+
+/**
+ * A day's items by their time (P1, Jan 2 2027): "14:00" never shows above
+ * "09:00". Items with a time the code can't read keep their own slot, and
+ * only the timed ones move among themselves, so nothing jumps to the top.
+ */
+export function inTimeOrder<T extends { time: string }>(items: T[]): T[] {
+  const timed = items.map((a, i) => ({ a, i, m: clockMinutes(a.time) })).filter((x) => x.m !== null);
+  const sorted = [...timed].sort((x, y) => (x.m as number) - (y.m as number) || x.i - y.i);
+  const out = [...items];
+  timed.forEach((slot, n) => {
+    out[slot.i] = sorted[n].a;
+  });
+  return out;
+}
+
 export function alignDays(days: TripDay[], stops: TripStop[], food: CityFood[] = []): TripDay[] {
   const beds = stops.filter((s) => s.nights > 0);
   if (days.length < 2 || beds.length < 2) return days;

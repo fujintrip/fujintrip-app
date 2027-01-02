@@ -30,7 +30,7 @@ import type { Focus } from './PlannerMap';
 import { LocalGuide, SaveBar, SourcesPanel, VideoStrip, useDayRatings, type Evidence, type SaveInfo } from './TripExtras';
 import { useTick } from './TripBar';
 import { PlanCheck, TotalSplit, TripLegs } from './TripLegs';
-import { accurateTitle, effectiveChosen, legPick, planLiveSplit, planTotal, totalSplit, tripLegs, validateAssembled } from '../../lib/tripLogic';
+import { accurateTitle, effectiveChosen, legPick, missingLine, planLiveSplit, planTotal, totalSplit, tripLegs, validateAssembled } from '../../lib/tripLogic';
 import s from './Planner.module.css';
 
 const PlannerMap = dynamic(() => import('./PlannerMap'), {
@@ -259,7 +259,7 @@ export function TripView({
           <small>
             {[ages.liveUsd > 0 && `${formatUsd(ages.liveUsd)} live`, ages.cachedUsd > 0 && `${formatUsd(ages.cachedUsd)} cached`, sum.estimateUsd > 0 && `${formatUsd(sum.estimateUsd)} estimated`, excludedLegs > 0 && `${excludedLegs} not priced`, split.unpricedOptional > 0 && `${split.unpricedOptional} with no price (pay there)`].filter(Boolean).join(' · ')}
             <br />
-            {overBudget(trip, chosen) ?? (excludedLegs ? `Not in this total: ${excludedLegs} required part${excludedLegs === 1 ? '' : 's'} not priced yet (see below).` : plan.extras.length ? 'Extras are not included.' : 'Nothing hidden: this is the sum of the lines below.')}
+            {overBudget(trip, chosen) ?? (excludedLegs ? `Partial total. Not in it: ${missingLine(split.missing)}, not priced yet (see below).` : plan.extras.length ? 'Extras are not included.' : 'Nothing hidden: this is the sum of the lines below.')}
           </small>
           <TotalSplit trip={trip} chosen={chosen} />
         </div>

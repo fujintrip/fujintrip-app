@@ -10,7 +10,7 @@ import { FieldPhoto } from '../brand/FieldPhoto';
 import FieldGuide from '../brand/FieldGuide';
 import type { FieldId } from '../../lib/fieldPhotos';
 
-export default function SimpleCategory({ title, intro, placeholder, example, active, children, field }: { title: string; intro: string; placeholder: string; example: string; active?: string; children?: ReactNode; field?: FieldId }) {
+export default function SimpleCategory({ title, intro, placeholder, example, active, children, field, form }: { title: string; intro: string; placeholder: string; example: string; active?: string; children?: ReactNode; field?: FieldId; /** A page's own search form in place of the free-text box (Trains, P1 Jan 2 2027). */ form?: ReactNode }) {
   return (
     <div className={s.page}>
       <LibraryHeader active={active} />
@@ -27,6 +27,8 @@ export default function SimpleCategory({ title, intro, placeholder, example, act
         <p className={s.muted} style={{ maxWidth: 680, margin: '0 0 18px' }}>
           {intro}
         </p>
+        {form ?? (
+          <>
         <form action="/planner" method="get" className={s.searchRow} role="search" aria-label={`${title}: ask Fujin AI`}>
           <input name="q" type="search" required maxLength={300} placeholder={placeholder} aria-label={placeholder} defaultValue="" />
           <button type="submit" className={s.cta}>
@@ -34,6 +36,8 @@ export default function SimpleCategory({ title, intro, placeholder, example, act
           </button>
         </form>
         <p className={s.muted} style={{ fontSize: 13, margin: '8px 0 0' }}>{`For example: “${example}”. Fujin opens with this filled in; nothing is sent until you tap send.`}</p>
+          </>
+        )}
         {children}
       </div>
       {field && <FieldGuide id={field} />}

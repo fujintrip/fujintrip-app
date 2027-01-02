@@ -9,7 +9,7 @@
 // phone it is a full-width panel under the header. Pages pass extra
 // actions (the planner's New trip) as children.
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { BedDouble, Car, ChevronDown, Map, Moon, Package, Plane, Ship, Sparkles, Sun, Ticket, TrainFront, Utensils } from 'lucide-react';
+import { BedDouble, Bus, Car, CarTaxiFront, ChevronDown, Map, Moon, Package, Plane, Ship, Sparkles, Sun, Ticket, TrainFront, Utensils } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AccountButton, useAccount, useMounted } from '../AccountGate';
@@ -22,7 +22,7 @@ import { BrandLogo } from '../brand/BrandArt';
 // On /search a category selects the hero search tab instead of leaving.
 const TAB_FOR_HREF: Record<string, HomeTabId> = { '/flights': 'flights', '/hotels': 'hotels', '/cars': 'cars', '/activities': 'tours', '/cruises': 'cruises' };
 
-const ICONS: Record<TravelIcon, typeof Plane> = { plane: Plane, bed: BedDouble, ticket: Ticket, car: Car, ship: Ship, train: TrainFront, food: Utensils, package: Package, map: Map };
+const ICONS: Record<TravelIcon, typeof Plane> = { plane: Plane, bed: BedDouble, ticket: Ticket, car: Car, ship: Ship, train: TrainFront, bus: Bus, taxi: CarTaxiFront, food: Utensils, package: Package, map: Map };
 
 export default function SiteTop({
   active,

@@ -18,8 +18,8 @@ test('the flow starts with flights, then stay, then the transfer', () => {
   assert.equal(nextStep([pick('flights'), pick('stay'), pick('arrival')], null), 'activities');
 });
 
-test('the step dots read Flights, Stay, Transfer, Days', () => {
-  assert.deepEqual(Object.values(STEP_SHORT).slice(0, 4), ['Flights', 'Stay', 'Transfer', 'Days']);
+test('the step dots read Flights, Stay, Taxis, Days (Taxis named once, P1 Jan 2 2027)', () => {
+  assert.deepEqual(Object.values(STEP_SHORT).slice(0, 4), ['Flights', 'Stay', 'Taxis', 'Days']);
 });
 
 test('the model is told the same order', () => {

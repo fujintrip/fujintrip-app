@@ -42,7 +42,6 @@ import {
   sortFareOffers,
   sortTabRows,
   BUS_TIERS,
-  busTierOptions,
   busTierRows,
   CAR_TIERS,
   carDaysFor,
@@ -56,7 +55,6 @@ import {
   stayTierOptions,
   stayTierRows,
   TAXI_TIERS,
-  taxiTierOptions,
   taxiTierRows,
   TOUR_TIERS,
   tourDaysFor,
@@ -135,7 +133,7 @@ import { NoFaresBookLink } from './NoFaresBookLink';
 import { commissionDisclosure, cruiseboundUrl } from '../lib/bookLinks';
 import ProviderCards from './ProviderCards';
 import { carDetailsLine, carProviderCards } from '../lib/carProviders';
-import { fixedCard, isCityPassCity, stay22Cards, tripDetailsLine, type TravellerSearch } from '../lib/partnerCatalog';
+import { fixedCard, isCityPassCity, stay22Cards, tripDetailsLine, type PartnerCard, type TravellerSearch } from '../lib/partnerCatalog';
 import PartnerCardList from './PartnerCardList';
 import { asPartnerCard, shelfItems } from '../lib/providerShelves';
 import { Icon } from './icons';
@@ -2422,6 +2420,85 @@ function travellerSearch(city: string, q: SearchQuery, adults: number): Travelle
 // selected tier. Every figure is the planner's own hotel leg for
 // the party — a planning estimate, never a live quote, never a named
 // property. No "Book now": no live supplier exists yet.
+// One source for each tab's partner cards (P1, Jan 2 2027): the results
+// section and the compact empty state list the same sites, so an unknown
+// place is never a dead end and the two can't drift apart.
+function taxiDetails(query: SearchQuery): string {
+  return [query.from && query.dropoff ? `${query.from} → ${query.dropoff}` : query.from || query.dropoff, query.depart].filter(Boolean).join(' · ');
+}
+function busDetails(query: SearchQuery): string {
+  return [query.from && query.to ? `${query.from} → ${query.to}` : query.to || query.from, query.depart].filter(Boolean).join(' · ');
+}
+export function tabPartnerCards(query: SearchQuery): { title: string; label: string; cards: PartnerCard[]; details: string } | null {
+  switch (query.tab) {
+    case 'hotels': {
+      const details = tripDetailsLine(travellerSearch(query.dest, query, query.guests));
+      return {
+        title: 'Check live prices on these sites',
+        label: 'Stay sites to compare',
+        details,
+        cards: [...stay22Cards('hotels', travellerSearch(query.dest, query, query.guests)), { ...fixedCard('bookingcj', details), what: 'Hotels and apartments' }, fixedCard('tripcomhotels', details)],
+      };
+    }
+    case 'tours': {
+      const details = tripDetailsLine(travellerSearch(query.dest, query, query.travelers));
+      return {
+        title: 'Find tours and tickets on these sites',
+        label: 'Attraction sites to compare',
+        details,
+        cards: query.dest
+          ? [
+              ...stay22Cards('tours', travellerSearch(query.dest, query, query.travelers)),
+              ...(isCityPassCity(query.dest) ? [fixedCard('citypass', details)] : []),
+              fixedCard('expediacj', details),
+              { ...fixedCard('bookingcj', details), what: 'Attractions and tours' },
+              // Dec 26, 2026: the other approved activity partners (Stay22 above already covers GetYourGuide, Viator and Klook for this city).
+              ...shelfItems('activities', {})
+                .filter((p) => ['tiqets', 'gocity', 'kkday', 'wegotrip'].includes(p.id))
+                .map((p) => asPartnerCard(p, details)),
+            ]
+          : [],
+      };
+    }
+    case 'taxis':
+      return {
+        title: 'Book an airport taxi',
+        label: 'Taxi sites to compare',
+        details: taxiDetails(query),
+        cards: [
+          {
+            ...fixedCard(
+              'bookingcj',
+              [query.from && query.dropoff ? `${query.from} → ${query.dropoff}` : query.from || query.dropoff, query.depart ? `${dayLabel(query.depart)}${query.pickupTime ? ` ${query.pickupTime}` : ''}` : '', `${query.travelers} passenger${query.travelers > 1 ? 's' : ''}`]
+                .filter(Boolean)
+                .join(' · ')
+            ),
+            what: 'Airport taxis',
+          },
+          // Dec 26, 2026: Kiwitaxi and GetTransfer (Welcome Pickups needs the server's marker: on /taxis and in the planner).
+          ...shelfItems('transfers', {})
+            .filter((p) => p.id === 'kiwitaxi' || p.id === 'gettransfer')
+            .map((p) => asPartnerCard(p, taxiDetails(query))),
+        ],
+      };
+    case 'buses':
+      return {
+        title: 'Search trains, buses and ferries',
+        label: 'Ground transport sites to compare',
+        details: busDetails(query),
+        cards: [
+          ...stay22Cards('buses', travellerSearch(query.to, query, query.travelers)),
+          // Dec 26, 2026: Omio's own tracked link (with its promo in window) and Trip.com trains.
+          ...shelfItems('ground', {})
+            .filter((p) => p.id !== 'haramain')
+            .map((p) => asPartnerCard(p, busDetails(query))),
+        ],
+      };
+    default:
+      return null;
+  }
+}
+
 function StayResults({
   query,
   sort,
@@ -2463,14 +2540,7 @@ function StayResults({
         No named property is attached to these prices. Live stay prices aren’t shown here yet.
       </p>
       <PartnerCardList
-        title="Check live prices on these sites"
-        label="Stay sites to compare"
-        cards={[
-          ...stay22Cards('hotels', travellerSearch(query.dest, query, query.guests)),
-          { ...fixedCard('bookingcj', tripDetailsLine(travellerSearch(query.dest, query, query.guests))), what: 'Hotels and apartments' },
-          fixedCard('tripcomhotels', tripDetailsLine(travellerSearch(query.dest, query, query.guests))),
-        ]}
-        details={tripDetailsLine(travellerSearch(query.dest, query, query.guests))}
+        {...(tabPartnerCards(query) as NonNullable<ReturnType<typeof tabPartnerCards>>)}
         note="“Check price” links open that site’s own search for your place, dates and guests; “Search on” links open the site, where you enter the details shown. No prices are shown here: no live rate feed is connected for these sites."
       />
       {tiers && (
@@ -2925,25 +2995,7 @@ function TourResults({
       <p className="plan-muted">
         No attraction, tour, or operator is attached to these prices. Live attraction prices aren’t shown here yet.
       </p>
-      <PartnerCardList
-        title="Find tours and tickets on these sites"
-        label="Attraction sites to compare"
-        cards={
-          query.dest
-            ? [
-                ...stay22Cards('tours', travellerSearch(query.dest, query, query.travelers)),
-                ...(isCityPassCity(query.dest) ? [fixedCard('citypass', tripDetailsLine(travellerSearch(query.dest, query, query.travelers)))] : []),
-                fixedCard('expediacj', tripDetailsLine(travellerSearch(query.dest, query, query.travelers))),
-                { ...fixedCard('bookingcj', tripDetailsLine(travellerSearch(query.dest, query, query.travelers))), what: 'Attractions and tours' },
-                // Dec 26, 2026: the other approved activity partners (Stay22 above already covers GetYourGuide, Viator and Klook for this city).
-                ...shelfItems('activities', {})
-                  .filter((p) => ['tiqets', 'gocity', 'kkday', 'wegotrip'].includes(p.id))
-                  .map((p) => asPartnerCard(p, tripDetailsLine(travellerSearch(query.dest, query, query.travelers)))),
-              ]
-            : []
-        }
-        details={tripDetailsLine(travellerSearch(query.dest, query, query.travelers))}
-      />
+      <PartnerCardList {...(tabPartnerCards(query) as NonNullable<ReturnType<typeof tabPartnerCards>>)} />
       {tiers && (
         <>
           <h4>Attractions in {query.dest}</h4>
@@ -3102,65 +3154,23 @@ function BusResults({
   busTier: BusTier;
   onSave: (label: string) => void;
 }) {
-  const known = isKnownPlace(query.to);
-  const tiers = known ? busTierOptions(query.to, query.travelers) : null;
+  // P1 (Jan 2 2027): the three full-trip totals that stood here were not
+  // bus prices, only filler under a Buses heading. The page now shows the
+  // sites that sell this route, in one compact block.
+  void busTier;
+  void onSave;
   const dates = dateRangeLabel(query.depart, query.ret);
   const travelers = `${query.travelers} traveler${query.travelers > 1 ? 's' : ''}`;
-  const note = noLegNote('buses');
   return (
     <div aria-label="Buses results">
       <h3>
         Buses · {query.from || 'Anywhere'} → {query.to || 'Anywhere'} · {dates} · {travelers}
       </h3>
-      <p className="plan-muted">These are planning estimates, not live prices.</p>
-      {note && <p className="results-note">{note}</p>}
-      <p className="plan-muted">
-        These are full-trip totals, not bus prices, and no bus operator, route, or timetable is attached to them. Live bus prices aren’t shown here yet.
-      </p>
+      <p className="plan-muted">Fujin doesn’t show bus prices yet. These sites search buses and trains for your route.</p>
       <PartnerCardList
-        title="Search trains, buses and ferries"
-        label="Ground transport sites to compare"
-        cards={[
-          ...stay22Cards('buses', travellerSearch(query.to, query, query.travelers)),
-          // Dec 26, 2026: Omio's own tracked link (with its promo in window) and Trip.com trains.
-          ...shelfItems('ground', {})
-            .filter((p) => p.id !== 'haramain')
-            .map((p) => asPartnerCard(p, [query.from && query.to ? `${query.from} → ${query.to}` : query.to || query.from, query.depart].filter(Boolean).join(' · '))),
-        ]}
+        {...(tabPartnerCards(query) as NonNullable<ReturnType<typeof tabPartnerCards>>)}
         note={`Each link opens that site’s search for ${query.to || 'your destination'}${query.depart ? ' and your dates' : ''}; set your departure city there. No prices are shown here.`}
       />
-      {tiers && (
-        <>
-          <h4>Buses to {query.to}</h4>
-          <div className="result-cards">
-            {tiers.map((t) => (
-              <article key={t.tier} className={`result-card${t.tier === busTier ? ' result-match' : ''}`}>
-                <div className="result-body">
-                  <h3>
-                    {t.label}
-                    {t.tier === 'best' ? ' · Our pick' : ''}
-                  </h3>
-                  <p className="plan-muted">
-                    {query.from || 'Anywhere'} → {query.to} · {dates} · {travelers}
-                  </p>
-                  <p className="card-note">Full-trip total — not a bus price.</p>
-                  <p className="result-price">
-                    from ${t.perTraveler.toLocaleString()} per traveler{' '}
-                    <span className="plan-muted">· Full trip · planning estimate</span>
-                  </p>
-                  <p className="plan-muted">
-                    ${t.total.toLocaleString()} total for {travelers}
-                  </p>
-                  <div className="card-actions">
-                    <PriceOnly estimate />
-                    <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, query.to))} />
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </>
-      )}
     </div>
   );
 }
@@ -3396,74 +3406,22 @@ function TaxiResults({
   onSave: (label: string) => void;
 }) {
   const dropOff = query.dropoff || query.from;
-  const known = isKnownPlace(dropOff);
-  const tiers = known ? taxiTierOptions(dropOff, query.travelers) : null;
+  // P1 (Jan 2 2027): the three full-trip totals that stood here were not
+  // taxi prices, only filler under a Taxis heading. The page now shows the
+  // transfer sites in one compact block, then any sandbox transfers.
+  void taxiTier;
+  void dropOff;
   const dates = query.depart
     ? `${dayLabel(query.depart)}${query.pickupTime ? ` · ${query.pickupTime}` : ''}`
     : 'Flexible dates';
   const travelers = `${query.travelers} traveler${query.travelers > 1 ? 's' : ''}`;
-  const note = noLegNote('taxis');
   return (
     <div aria-label="Taxis results">
       <h3>
         Taxis · {query.from || 'Anywhere'} → {query.dropoff || 'Anywhere'} · {dates} · {travelers}
       </h3>
-      <p className="plan-muted">These are planning estimates, not live prices.</p>
-      {note && <p className="results-note">{note}</p>}
-      <p className="plan-muted">
-        These are full-trip totals, not taxi prices, and no taxi company, route, or timetable is attached to them. Live taxi prices aren’t shown here yet.
-      </p>
-      <PartnerCardList
-        title="Book an airport taxi"
-        label="Taxi sites to compare"
-        cards={[
-          {
-            ...fixedCard(
-              'bookingcj',
-              [query.from && query.dropoff ? `${query.from} → ${query.dropoff}` : query.from || query.dropoff, query.depart ? `${dayLabel(query.depart)}${query.pickupTime ? ` ${query.pickupTime}` : ''}` : '', `${query.travelers} passenger${query.travelers > 1 ? 's' : ''}`]
-                .filter(Boolean)
-                .join(' · ')
-            ),
-            what: 'Airport taxis',
-          },
-          // Dec 26, 2026: Kiwitaxi and GetTransfer (Welcome Pickups needs the server's marker: on /taxis and in the planner).
-          ...shelfItems('transfers', {})
-            .filter((p) => p.id === 'kiwitaxi' || p.id === 'gettransfer')
-            .map((p) => asPartnerCard(p, [query.from && query.dropoff ? `${query.from} → ${query.dropoff}` : query.from || query.dropoff, query.depart].filter(Boolean).join(' · '))),
-        ]}
-      />
-      {tiers && (
-        <>
-          <h4>Taxis to {dropOff}</h4>
-          <div className="result-cards">
-            {tiers.map((t) => (
-              <article key={t.tier} className={`result-card${t.tier === taxiTier ? ' result-match' : ''}`}>
-                <div className="result-body">
-                  <h3>
-                    {t.label}
-                    {t.tier === 'best' ? ' · Our pick' : ''}
-                  </h3>
-                  <p className="plan-muted">
-                    {query.from || 'Anywhere'} → {query.dropoff || 'Anywhere'} · {dates} · {travelers}
-                  </p>
-                  <p className="card-note">Full-trip total — not a taxi price.</p>
-                  <p className="result-price">
-                    from ${t.perTraveler.toLocaleString()} per traveler{' '}
-                    <span className="plan-muted">· Full trip · planning estimate</span>
-                  </p>
-                  <p className="plan-muted">
-                    ${t.total.toLocaleString()} total for {travelers}
-                  </p>
-                  <div className="card-actions">
-                    <PriceOnly estimate />
-                    <SaveIconButton label="Save this search" onSave={() => onSave(searchRequestLabel(query, dropOff))} />
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </>
-      )}
+      <p className="plan-muted">Fujin doesn’t show taxi prices yet. These sites price your transfer before you book.</p>
+      <PartnerCardList {...(tabPartnerCards(query) as NonNullable<ReturnType<typeof tabPartnerCards>>)} />
       {hotelbedsProductEnabled('transfers') && (
         <HotelbedsTransfers query={query} sort={sort} maxPrice={maxPrice} onSave={onSave} />
       )}
@@ -4065,13 +4023,22 @@ export default function SearchResults({
           too (Dec 25, 2026): a cruise region (Mediterranean, Miami, Alaska)
           gets the Cruisebound card and honestly labelled general estimates. */}
       {unknownPlace && query.tab !== 'flights' && query.tab !== 'cars' && query.tab !== 'cruises' ? (
-        <div>
-          <p>
-            No results for &ldquo;{primaryPlace}&rdquo; yet — try another destination or date. Live prices aren’t shown here yet.
-          </p>
+        // Compact empty state (P1, Jan 2 2027): one short block with the
+        // sites that do sell this, never a dead end or a page of filler.
+        <div className="empty-compact" data-testid="empty-compact">
+          <p>{`Fujin has no estimates for “${primaryPlace}” yet.`}</p>
+          {(() => {
+            const partners = tabPartnerCards(query);
+            return partners && partners.cards.length > 0 ? (
+              <PartnerCardList {...partners} title={`Search ${primaryPlace} on these sites`} compact />
+            ) : null;
+          })()}
           <p>
             <button type="button" className="ghost" onClick={() => onSaveSearch(searchRequestLabel(query))}>
               Save this search
+            </button>{' '}
+            <button type="button" className="ghost" onClick={onEditSearch}>
+              Try another place
             </button>
           </p>
         </div>

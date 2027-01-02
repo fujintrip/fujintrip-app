@@ -9,12 +9,18 @@ export function partnerLine(partner: string): string {
   return `on ${partner} · you book and pay there`;
 }
 
+/** P1 (Jan 2 2027): a link that opens the partner's own search, empty, says so. */
+export function searchOnPartnerLine(partner: string): string {
+  return `search on ${partner} · enter your trip there`;
+}
+
 export default function BookCta({
   href,
   partner,
   bookable,
   activity,
   className,
+  prefilled = true,
 }: {
   href: string;
   partner: string;
@@ -23,13 +29,15 @@ export default function BookCta({
   /** JSON for the device-only activity log, read by ActivityTracker. */
   activity?: string;
   className?: string;
+  /** false: the link opens the partner's search with nothing filled in, and the card says so. */
+  prefilled?: boolean;
 }) {
   return (
     <span className={`${s.cta} ${className ?? ''}`}>
       <a className={s.book} href={href} target="_blank" rel="sponsored noopener noreferrer" data-cta="book" data-partner-href data-activity={activity}>
         {bookable ? 'Book it now' : 'Search deals'}
       </a>
-      <small className={s.partnerSmall}>{partnerLine(partner)}</small>
+      <small className={s.partnerSmall} data-prefilled={bookable || prefilled ? 'yes' : 'no'}>{bookable || prefilled ? partnerLine(partner) : searchOnPartnerLine(partner)}</small>
     </span>
   );
 }

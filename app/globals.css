@@ -1982,6 +1982,12 @@ button.continue-card:hover{border-color:var(--ink)}
 
 /* Car rental provider cards (Dec 21, 2026). */
 .car-providers{margin:8px 0 20px}
+/* Compact partner links (P1, Jan 2 2027): the empty state is one short block. */
+.partner-compact{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px;margin:8px 0 16px;display:grid;gap:8px}
+.partner-compact-title{margin:0;font-weight:700}
+.partner-compact-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.partner-compact-list a{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border-radius:999px;text-decoration:none;font-size:14px}
+.partner-compact-note{margin:0;font-size:13px}
 .car-providers-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .car-providers-head h4{margin:0}
 .car-copy{font-size:13px;min-height:36px}

@@ -293,7 +293,7 @@ test('PDF: the traveler’s choices with prices and Book links, the all-in total
   const photo = { jpeg: JPEG, caption: 'Lisbon', credit: 'Someone · CC BY-SA 4.0 · Wikimedia Commons', creditUrl: 'https://commons.wikimedia.org/wiki/File:L.jpg' };
   const bytes = planToPdf(trip, LIVE_CONFIG, { cover: photo, photos: { 'Belém Tower': photo } });
   const txt = Buffer.from(bytes).toString('latin1');
-  for (const s of ['(The verdict)', '($652 all-in for', 'cached partner prices \\($612, may have changed\\), the rest Fujin estimates \\($40\\)', '(Budget breakdown)', 'TAP nonstop', '$612', 'Cached price from LetsFG, checked Dec 18', 'arranging yourself: transfer', 'Photo: Lisbon']) {
+  for (const s of ['(The verdict)', '($652 all-in for', 'cached partner prices \\($612, may have changed\\), the rest Fujin estimates \\($40\\)', '(Budget breakdown)', 'TAP nonstop', '$612', 'Cached price from LetsFG, checked Dec 18', 'arranging yourself: taxis', 'Photo: Lisbon']) {
     assert.ok(txt.includes(s), s);
   }
   // P0 (Jan 2 2027): a fare checked Dec 18 is no longer bookable as that fare:
