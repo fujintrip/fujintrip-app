@@ -102,7 +102,7 @@ export default function SiteFooter({ children }: { children?: ReactNode }) {
           Contact: <a href="mailto:info@fujintrip.com">info@fujintrip.com</a>
         </p>
         <p>Photo credits are on each photo (Wikimedia Commons / Unsplash).</p>
-        <p className="site-footer-legal">© 2026 Fujin. All rights reserved. Fujin is operated by Car Source LLC. Fujin is not a travel agent of record: you book with each partner.</p>
+        <p className="site-footer-legal">© {new Date().getFullYear()} Fujin. All rights reserved. Fujin is operated by Car Source LLC. Fujin is not a travel agent of record: you book with each partner.</p>
       </div>
     </footer>
   );

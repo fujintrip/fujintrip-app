@@ -263,7 +263,7 @@ export default function CategoryLanding({ tab, shelves = [] }: { tab: HomeTabId;
           homepage uses — full-bleed photo, scrim, white headline,
           and the search bar floating as a white pill card in light
           AND dark mode. */}
-      <section className="hero-booking" ref={searchRef} id="landing-search">
+      <section className="hero-booking hero-category" ref={searchRef} id="landing-search">
         {cfg.field ? <FieldPhoto id={cfg.field} className="hero-photo" creditClassName="field-credit" /> : <img className="hero-photo" src={cfg.heroPhoto} alt={cfg.heroAlt} />}
         <div className="hero-scrim" aria-hidden="true" />
         <div className="wrap hero-booking-inner">

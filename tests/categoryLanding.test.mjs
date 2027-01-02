@@ -108,7 +108,7 @@ test('landing: one page file per route, each with its metadata and tab', () => {
 
 test('landing: component renders hero + search + cards + AI path, one H1', () => {
   const src = read('components/CategoryLanding.tsx');
-  assert.ok(src.includes('className="hero-booking"'));
+  assert.ok(src.includes('className="hero-booking hero-category"'));
   assert.ok(src.includes('<SearchWidget'));
   assert.ok(src.includes('tabRowsFor'));
   assert.ok(src.includes('href="/chat"'));

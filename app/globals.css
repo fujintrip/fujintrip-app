@@ -820,6 +820,31 @@ html{scroll-padding-bottom:96px}
 .hero-booking .sw-bar .sw-field:focus-within{background:#eaf0f5}
 .hero-booking .sw-honest{color:rgba(255,255,255,.92);text-shadow:0 1px 8px rgba(0,0,0,.45)}
 .hero-booking .sw-honest a{color:#fff;text-decoration:underline}
+/* Compact results hero (P2, Jan 2 2027): no photo, no headline, one slim
+   dark band with what was searched and the bar. On a phone the bar folds
+   behind "Change search" (still mounted, so a deep link runs). */
+.hero-compact{background:#1e2a32}
+.hero-compact .hero-scrim{display:none}
+.hero-compact .hero-booking-inner{padding:14px 24px 16px}
+/* At desktop width the results bar below already says what was searched,
+   so the heading is kept for screen readers only. */
+.hero-compact-head{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.hero-compact-text{min-width:0}
+.hero-compact .hero-compact-title{color:#fff;font-size:var(--fs-lg);font-weight:700;line-height:1.3;margin:0;text-shadow:none;max-width:none;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-compact-line{color:#d3deeb;font-size:var(--fs-sm);margin:2px 0 0}
+.hero-compact-toggle{display:none;flex:0 0 auto;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.7);background:transparent;color:#fff;font-size:var(--fs-sm);font-weight:600;cursor:pointer}
+.hero-compact-toggle:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:899px){
+  .hero-compact .hero-booking-inner{padding:10px 16px 12px}
+  .hero-compact-head{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:normal;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .hero-compact-toggle{display:inline-flex;align-items:center}
+  .hero-compact[data-open="false"] .hero-search-panel{display:none}
+  .hero-compact[data-open="true"] .hero-search-panel{margin-top:10px}
+}
+/* Landing heroes (P2): the same photo, less height before the content. */
+.hero-booking:not(.hero-compact) .hero-booking-inner{padding:48px 24px 36px}
+.hero-booking:not(.hero-compact) .hero-booking-inner h1{font-size:clamp(34px,6vw,56px)}
+@media(max-width:640px){.hero-booking:not(.hero-compact) .hero-booking-inner{padding:28px 16px 24px}.hero-booking-sub{font-size:16px;margin:10px 0 18px}}
 
 /* Search widget (Wind & wander, Nov 24 2026): the tabs are text
    links above ONE white pill bar — the bar is the search. Each
@@ -2065,3 +2090,99 @@ input[data-date-picker="fare-calendar"]::-webkit-calendar-picker-indicator{displ
 .fj-visibility button:disabled { opacity: .55; cursor: not-allowed; }
 .fj-visibility small { color: var(--muted); font-size: 13px; }
 :root[data-theme="dark"] .fj-visibility button:first-of-type:not(:disabled) { color: #ffffff; }
+/* Compact flight rows (P2, Jan 2 2027, owner Prompt 2): full width,
+   64-72px rows, one open at a time, sticky Best/Cheapest/Fastest bar,
+   filters in a popup, "Also search" strip under the rows. */
+.results-layout-flights{grid-template-columns:minmax(0,1fr)}
+.flight-sortbar{position:sticky;top:64px;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;margin:0 0 8px;background:var(--sticky-bg);border-bottom:1px solid var(--line)}
+.flight-sort-tabs{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.flight-sort-tab{min-height:40px;padding:8px 18px;border:0;border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.flight-sort-tab[aria-pressed="true"]{background:var(--brand);color:#fff}
+.flight-sort-tab:focus-visible,.frow-summary:focus-visible,.flight-filters-btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.flight-filters-btn{min-height:44px}
+.flight-steps{display:flex;gap:8px;list-style:none;margin:0 0 12px;padding:0;font-size:var(--fs-sm);color:var(--muted)}
+.flight-steps li{display:flex;align-items:center;gap:6px}
+.flight-steps li+li::before{content:"";width:20px;height:1px;background:var(--line);margin-right:2px}
+.flight-steps li[aria-current="step"]{color:var(--ink);font-weight:700}
+.flight-step-n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);font-size:var(--fs-xs);font-weight:700}
+.flight-steps li[aria-current="step"] .flight-step-n{background:var(--brand);border-color:var(--brand);color:#fff}
+.flight-steps li[data-done="true"] .flight-step-n{background:var(--leaf-soft);border-color:var(--leaf);color:var(--leaf-ink)}
+.flight-chosen{display:grid;gap:6px;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
+.flight-chosen-leg{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.flight-chosen-label{font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);min-width:64px}
+.flight-rows{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.frow{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card)}
+.frow[data-open="true"]{border-color:var(--brand)}
+.frow-bar{display:flex;align-items:center;gap:12px;padding:0 14px 0 0}
+.frow-summary{flex:1;min-width:0;display:grid;grid-template-columns:minmax(120px,170px) minmax(0,1fr) auto;align-items:center;gap:16px;min-height:66px;padding:10px 0 10px 14px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;border-radius:var(--r-sm)}
+.frow-airline{display:flex;align-items:center;gap:8px;min-width:0}
+.frow-airline-name{font-size:var(--fs-xs);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow-deal-source{font-size:var(--fs-sm);font-weight:700;color:var(--ink)}
+.frow-legs{display:grid;gap:2px;min-width:0}
+.frow-leg{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;min-width:0}
+.frow-times{font-size:var(--fs-base);white-space:nowrap}
+.frow-times strong{font-weight:700;font-variant-numeric:tabular-nums}
+.frow-code{margin-left:4px;font-weight:600;color:var(--ink)}
+.frow-dash{color:var(--muted)}
+.frow-plus{margin-left:2px;font-size:11px;font-weight:700;color:var(--danger)}
+.frow-facts{font-size:var(--fs-sm);color:var(--muted)}
+.frow-facts-airline{display:none}
+.frow-price{display:grid;justify-items:end;line-height:1.2;text-align:right}
+.frow-price-label,.frow-source{font-size:var(--fs-xs);color:var(--muted)}
+.frow-price-value{font-size:var(--fs-xl);font-weight:700;font-variant-numeric:tabular-nums}
+.frow-action{flex:none}
+.frow-book{min-height:40px;padding:8px 16px}
+.frow-panel{padding:4px 14px 14px;border-top:1px solid var(--line-soft)}
+.frow-panel .fare-list{margin:8px 0}
+.flight-card-detail{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:12px}
+.also-search{margin-top:20px}
+.also-search-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.also-search-item{flex:1 1 180px;max-width:260px}
+.also-search-go{display:grid;gap:2px;padding:10px 14px;min-height:44px;border:1px solid var(--line);border-radius:var(--r-sm);color:var(--ink);text-decoration:none;background:var(--card)}
+.also-search-go:hover{border-color:var(--brand)}
+.also-search-meta{font-size:var(--fs-xs);color:var(--muted)}
+.also-search .provider-card-disclose{margin:4px 2px 0;font-size:11px;color:var(--muted)}
+.filters-popup{display:block;position:fixed;top:88px;right:24px;z-index:80;width:min(360px,calc(100vw - 32px));max-height:calc(100vh - 120px);overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:16px 20px 20px;box-shadow:var(--sh-lift)}
+.filters-popup .filters-sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+@media(max-width:720px){
+  .flight-sortbar{top:56px}
+  .flight-sort-tab{padding:8px 12px}
+  .frow-bar{gap:8px;padding:0 10px 0 0}
+  .frow-summary{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"legs price" "air price";gap:2px 8px;min-height:0;padding:8px 0 8px 12px}
+  .frow-airline{grid-area:air}
+  .frow-airline .airline-logo,.frow-airline .airline-logo-fallback{display:none}
+  .frow-legs{grid-area:legs}
+  .frow-price{grid-area:price;align-self:center}
+  .frow-airline{display:none}
+  .frow-summary{grid-template-areas:"legs price"}
+  .frow-leg{display:grid;gap:0}
+  .frow-times{font-size:var(--fs-sm)}
+  .frow-leg .frow-facts{font-size:var(--fs-xs);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .frow-facts-airline{display:inline}
+  .frow-price-label,.frow-source{display:none}
+  .frow-price-value{font-size:var(--fs-lg)}
+  .frow-book{min-height:44px;padding:6px 12px;font-size:13px}
+  .filters-popup{top:auto;right:0;left:0;bottom:0;width:auto;border-radius:20px 20px 0 0;max-height:70vh}
+}
+/* Compact cards (P2, Jan 2 2027): one highlight line and a folded
+   "What's included" list. */
+.pkg-highlight,.result-highlight{margin:4px 0 0;font-size:var(--fs-sm);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.included{margin:6px 0 0}
+.included-toggle{min-height:44px;font-size:var(--fs-sm);font-weight:600}
+.included-list{margin:0 0 6px;padding-left:18px;font-size:var(--fs-sm);color:var(--ink)}
+.included-list li{margin:2px 0}
+/* P2 (Jan 2 2027): compact category heroes (Flights, Stays, Cars, Buses,
+   Taxis, Trains, Things to do, Cruises). The search bar is the point of
+   the page, so the photo band shrinks to a short title strip and the
+   offers below start higher. The trust line stays on desktop only. */
+.hero-booking.hero-category .hero-booking-inner{padding:32px 24px 24px}
+.hero-booking.hero-category .hero-booking-eyebrow{margin:0 0 6px}
+.hero-booking.hero-category .hero-booking-inner h1{font-size:clamp(28px,4.4vw,44px)}
+.hero-booking.hero-category .hero-booking-sub{font-size:16px;margin:8px 0 16px}
+.hero-booking.hero-category .hero-ai-link{margin:10px 0 0}
+.hero-booking.hero-category .hero-trust{margin:8px 0 0}
+@media(max-width:640px){
+  .hero-booking.hero-category .hero-booking-inner{padding:18px 16px 16px}
+  .hero-booking.hero-category .hero-booking-sub{font-size:15px;margin:6px 0 12px}
+  .hero-booking.hero-category .hero-trust{display:none}
+}

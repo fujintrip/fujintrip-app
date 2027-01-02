@@ -67,7 +67,7 @@ test('Aviasales link: no typed origin or date → plain tracked link, never a de
 
 test('provider cards are wired into flights (not multi-city) and only for tracked partners', () => {
   const r = src('components/SearchResults.tsx');
-  assert.match(r, /tripType !== 'multicity' && liveSettled && \(\s*<ProviderCards/);
+  assert.match(r, /tripType !== 'multicity' && \(fares\.status === 'done' \|\| ignav\.status === 'done'\)[\s\S]*\{liveSettled && \(\s*<ProviderCards/, 'the Also search strip sits inside the flights (not multi-city) list');
   const c = src('components/ProviderCards.tsx');
   assert.match(c, /linkCarriesTracking\('aviasales', config\)/);
   assert.doesNotMatch(c, /linkCarriesTracking\('expedia', config\)/, 'Expedia is not a flight card (CJ air pays 0%)');

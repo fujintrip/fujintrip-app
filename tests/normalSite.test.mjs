@@ -385,7 +385,10 @@ test('mobile: the photo hero keeps its air on a phone (Wind & wander, Nov 24 202
   const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
   const pads = [...css.matchAll(/\.hero-booking-inner\{[^}]*?padding:(\d+)px \d+px \d+px\}/g)].map((m) => Number(m[1]));
   assert.ok(pads.length >= 2, 'hero padding is declared for desktop and phone');
-  assert.ok(pads[pads.length - 1] >= 40 && pads[pads.length - 1] <= 64, `phone hero top padding keeps the air, got ${pads[pads.length - 1]}px`);
+  // P2 (Jan 2 2027, owner: "reduce hero height so results start higher"):
+  // the compact category strip is the last phone rule now, so the floor is
+  // 16px (never cramped against the header), no longer 40px of air.
+  assert.ok(pads[pads.length - 1] >= 16 && pads[pads.length - 1] <= 64, `phone hero top padding stays off the header, got ${pads[pads.length - 1]}px`);
   assert.ok(pads[pads.length - 1] < pads[0], 'the phone hero is tighter than desktop, but not tight');
 });
 

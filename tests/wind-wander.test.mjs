@@ -89,7 +89,7 @@ test('wind hero: full-bleed photo, real scrim, big brand headline, search floats
   assert.ok(app.includes("const HERO_PHOTO = GLOBAL_DESTINATIONS.find((d) => d.name === 'Maldives')?.image ?? null;"), 'the hero photo comes from the verified pool in lib/data.ts');
   assert.ok(app.includes('<div className="hero-scrim" aria-hidden="true" />'), 'the scrim renders');
   assert.ok(app.includes('<h1>Travel globally.<br />Act locally.</h1>'), 'the headline is the brand line');
-  assert.ok(app.includes('className="hero-booking"'), 'the hero section renders');
+  assert.ok(app.includes("className={search ? 'hero-booking hero-compact' : 'hero-booking'}"), 'the hero section renders');
   assert.ok(!app.includes('hero-pills'), 'the hero renders no pill row');
   assert.ok(!app.includes('hero-arrow'), 'the hero renders no photo controls');
   assert.ok(!app.includes('currentHeroPhoto'), 'no hero photo cycler state remains');

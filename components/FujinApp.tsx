@@ -1,5 +1,5 @@
 'use client';
-import { rememberSearch } from '../lib/rememberSearch';
+import { compactHeroLines, rememberSearch } from '../lib/rememberSearch';
 import { recordActivity } from '../lib/activity';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -414,6 +414,8 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   // button, and the homepage never writes the seed keys.
   const [widgetTab, setWidgetTab] = useState<HomeTabId>(initialTab ?? 'flights');
   const [search, setSearch] = useState<SearchQuery | null>(initialSearch ?? null);
+  // The compact hero's search bar on a phone (P2): folded until asked for.
+  const [heroSearchOpen, setHeroSearchOpen] = useState(false);
   // "Continue where you left off" (interface round, Nov 16 2026 —
   // P0 #2): the last submitted search, on this device only. The
   // strip reads it on mount; a corrupt or foreign value is dropped,
@@ -468,6 +470,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   };
   const handleSearchSubmit = (q: SearchQuery) => {
     setSearch(q);
+    setHeroSearchOpen(false);
     setLastSearch(q);
     rememberSearch(q);
     setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
@@ -477,6 +480,7 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
   // traveler can edit it rather than retyping it.
   const resumeSearch = (q: SearchQuery) => {
     setSearch(q);
+    setHeroSearchOpen(false);
     if (q.dest) setPrefill({ destination: q.dest, nonce: Date.now() });
     setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   };
@@ -493,6 +497,8 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
     if (!search) return;
     setWidgetTab(search.tab);
     setPrefill({ destination: search.dest || search.to || '', nonce: Date.now(), query: search });
+    // The compact hero folds the bar on a phone (P2): unfold it first.
+    setHeroSearchOpen(true);
     document.getElementById('search-widget')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     window.setTimeout(() => {
       document.querySelector<HTMLElement>('#search-widget input')?.focus({ preventScroll: true });
@@ -1032,27 +1038,62 @@ export default function FujinApp({ variant, initialTab, initialSearch, landingNa
           the photo in white, and the search bar floats over it as a
           white card. "Where to?" lives on as the search field's
           placeholder. No rotator, no dots, no pills, no cycler. */}
+      {/* Compact results hero (P2, Jan 2 2027): once a search is on
+          screen the photo, headline and taglines give way to one slim
+          band with what was searched and the search bar, so the first
+          result shows above the fold (the full hero measured 806px at
+          1440 on the preview). On a phone the bar folds behind
+          "Change search"; it stays mounted so a deep link still runs. */}
       {variant === 'home' && (
-        <section className="hero-booking">
-          {HERO_PHOTO ? (
+        <section
+          className={search ? 'hero-booking hero-compact' : 'hero-booking'}
+          data-open={search && heroSearchOpen ? 'true' : 'false'}
+        >
+          {HERO_PHOTO && !search ? (
             <img className="hero-photo" src={HERO_PHOTO} alt="Maldives — turquoise lagoon and white sand" />
           ) : null}
           <div className="hero-scrim" aria-hidden="true" />
           <div className="wrap hero-booking-inner">
-            <p className="hero-booking-eyebrow">Named for Fujin, Japan’s wind god — ride the wind, pay less.</p>
-            <h1>Travel globally.<br />Act locally.</h1>
-            <p className="hero-booking-sub">Plan everything in one place: flights, stay, car and activities. Compare live prices and book with trusted partners.</p>
-            <SearchWidget
-              tab={widgetTab}
-              onTabChange={changeTab}
-              initialSearch={initialSearch ?? null}
-              prefill={prefill}
-              onSubmit={handleSearchSubmit}
-            />
-            <p className="hero-ai-link">
-              Not sure yet? <a href="/planner">Ask Fujin AI →</a>
-            </p>
-            <p className="hero-trust">Live prices where we have them · Estimates labelled as estimates · Compare prices from different sources</p>
+            {search ? (
+              <div className="hero-compact-head">
+                <div className="hero-compact-text">
+                  <h1 className="hero-compact-title">{compactHeroLines(search).title}</h1>
+                  <p className="hero-compact-line">{compactHeroLines(search).line}</p>
+                </div>
+                <button
+                  type="button"
+                  className="hero-compact-toggle"
+                  aria-expanded={heroSearchOpen}
+                  aria-controls="hero-search-panel"
+                  onClick={() => setHeroSearchOpen((o) => !o)}
+                >
+                  {heroSearchOpen ? 'Close' : 'Change search'}
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="hero-booking-eyebrow">Named for Fujin, Japan’s wind god — ride the wind, pay less.</p>
+                <h1>Travel globally.<br />Act locally.</h1>
+                <p className="hero-booking-sub">Plan everything in one place: flights, stay, car and activities. Compare live prices and book with trusted partners.</p>
+              </>
+            )}
+            <div id="hero-search-panel" className="hero-search-panel">
+              <SearchWidget
+                tab={widgetTab}
+                onTabChange={changeTab}
+                initialSearch={initialSearch ?? null}
+                prefill={prefill}
+                onSubmit={handleSearchSubmit}
+              />
+            </div>
+            {search ? null : (
+              <>
+                <p className="hero-ai-link">
+                  Not sure yet? <a href="/planner">Ask Fujin AI →</a>
+                </p>
+                <p className="hero-trust">Live prices where we have them · Estimates labelled as estimates · Compare prices from different sources</p>
+              </>
+            )}
           </div>
         </section>
       )}
