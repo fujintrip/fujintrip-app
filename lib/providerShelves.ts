@@ -15,6 +15,7 @@
 import { FIXED_PARTNERS, HARAMAIN_URL, OMIO_LINK, CITYPASS_CITIES, partnerDisclosure } from './partnerCatalog';
 import { TP_PARTNERS, type TpPartner } from './partnerLinks';
 import {
+  discovercarsUrl,
   getyourguideUrl,
   klookUrl,
   aviasalesUrl,
@@ -103,6 +104,9 @@ export function shelfItems(id: ShelfId, config: AffiliateConfig, now: Date = new
         tp('kkday'),
         tp('wegotrip'),
         fixed('citypass', undefined, `Only for ${CITYPASS_CITIES.join(', ')}.`),
+        // Partner wiring (Jan 2 2027): already on the tours search results, now on the page too.
+        fixed('expediacj', 'Tours, attractions and things to do'),
+        fixed('bookingcj', 'Attractions and tours'),
       ];
     case 'extras': {
       const out: ProviderItem[] = [];
@@ -117,8 +121,20 @@ export function shelfItems(id: ShelfId, config: AffiliateConfig, now: Date = new
       return [fixed('bounce'), tp('radicalstorage')];
     case 'claims':
       return [tp('airhelp'), tp('compensair')];
+    // Partner wiring (Jan 2 2027): DiscoverCars (its tracked homepage) and the CJ car links,
+    // already on the car search results, now on the page too. Expedia's CJ link pays on cars.
     case 'cars':
-      return [tp('economybookings'), tp('autoeurope'), tp('qeeq'), tp('localrent'), tp('bikesbooking')];
+      return [
+        { id: 'discovercars', name: 'DiscoverCars', what: 'Compares many rental companies, free cancellation on most cars', href: discovercarsUrl(config), earns: true },
+        tp('economybookings'),
+        tp('autoeurope'),
+        tp('qeeq'),
+        tp('localrent'),
+        fixed('carla'),
+        fixed('vipcars'),
+        fixed('expediacj', 'Rental cars, plus hotels and packages'),
+        tp('bikesbooking'),
+      ];
   }
 }
 

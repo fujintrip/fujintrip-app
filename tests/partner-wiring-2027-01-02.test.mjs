@@ -55,3 +55,31 @@ test('fixed partner links used by the wiring are the ones on file', () => {
   assert.equal(FIXED_PARTNERS.expediacj.url, 'https://www.tkqlhce.com/click-101959577-12639039');
   assert.equal(FIXED_PARTNERS.bookingcj.url, 'https://www.kqzyfj.com/click-101959577-17293139');
 });
+
+test('cars page: DiscoverCars (tracked homepage), Carla, VIP Cars and Expedia CJ join the Travelpayouts car sites', () => {
+  const items = shelvesFor('cars', {}, NOW).flatMap((s) => s.items);
+  assert.deepEqual(items.map((i) => i.id), ['discovercars', 'economybookings', 'autoeurope', 'qeeq', 'localrent', 'carla', 'vipcars', 'expediacj', 'bikesbooking']);
+  const by = Object.fromEntries(items.map((i) => [i.id, i]));
+  assert.equal(by.discovercars.href, 'https://www.discovercars.com/?a_aid=fujintrip');
+  assert.equal(by.carla.href, FIXED_PARTNERS.carla.url);
+  assert.equal(by.vipcars.href, FIXED_PARTNERS.vipcars.url);
+  assert.equal(by.expediacj.href, FIXED_PARTNERS.expediacj.url);
+  assert.ok(items.every((i) => i.earns), 'every car link on the page is a tracked, approved link');
+});
+
+test('tours page: Expedia CJ and Booking.com CJ join the activity sites; the tours search shows no duplicates', () => {
+  const items = shelvesFor('tours', {}, NOW).flatMap((s) => s.items);
+  const by = Object.fromEntries(items.map((i) => [i.id, i]));
+  assert.equal(by.expediacj.href, FIXED_PARTNERS.expediacj.url);
+  assert.equal(by.bookingcj.href, FIXED_PARTNERS.bookingcj.url);
+  assert.equal(new Set(items.map((i) => i.id)).size, items.length, 'each partner once');
+  // The tours search takes only Tiqets, Go City, KKday and WeGoTrip from this shelf (it adds its own Expedia and Booking cards).
+  assert.match(read('components/SearchResults.tsx'), /\.filter\(\(p\) => \['tiqets', 'gocity', 'kkday', 'wegotrip'\]\.includes\(p\.id\)\)/);
+});
+
+test('no pending or unlinked candidate appears anywhere in the partner wiring', () => {
+  const src = ['lib/providerShelves.ts', 'lib/partnerCatalog.ts', 'lib/partnerLinks.ts', 'lib/carProviders.ts', 'lib/planBookings.ts'].map(read).join('\n');
+  for (const name of ['Wink', 'Busbud', 'Withlocals', 'Holafly', 'FlixBus', 'Greyhound', 'Daytrip', 'Mytransfers', 'gadventures.com']) {
+    assert.doesNotMatch(src, new RegExp(name, 'i'), `${name} has no verified tracked link: not wired`);
+  }
+});
