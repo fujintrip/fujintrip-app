@@ -25,7 +25,7 @@ import { bestPick, partyLine, partySize, termsOf } from '../../lib/plannerUi';
 import type { AffiliateConfig } from '../../lib/bookLinks';
 import { PRICED_STEPS } from '../../lib/offerGuard';
 import { applyFilter, sharedFilters, sortCards, STEP_FILTERS, usefulFilters, type CardSort } from '../../lib/cardFilters';
-import { chosenBookLink, otherLinks, stayPartnerCards, VRBO_CHOICE, type BookItem, type Extra } from '../../lib/planBookings';
+import { chosenBookLink, otherLinks, stayPartnerCards, VRBO_CHOICE, type BookItem, type Extra, disclosureText } from '../../lib/planBookings';
 import { isRailLook } from '../../lib/railRoutes';
 import { centreDistance } from '../../lib/planAssembly';
 import { feesLine, priceTag, sourceLine, tagShown } from '../../lib/priceLabel';
@@ -240,16 +240,10 @@ export function BookButton({ link, what, className, onBooked }: { link: BookItem
   );
 }
 
-/** One disclosure for the links shown together. LetsFG makes no commission claim. */
+/** One disclosure for the links shown together (wording in lib/planBookings disclosureText). */
 export function Disclosure({ links }: { links: BookItem[] }) {
   if (!links.length) return null;
-  const names = [...new Set(links.map((l) => l.provider))];
-  const earning = links.some((l) => l.source !== 'letsfg' && l.source !== 'rail');
-  const official = links.some((l) => l.source === 'rail');
-  return (
-    <p className={s.disclosure}>{`You book and pay on ${names.join(', ')}.${earning ? ' Fujin may earn a commission on these links. It costs you nothing extra.' : ''}${official ? ' Fujin earns nothing on the official railway link.' : ''}`}
-    </p>
-  );
+  return <p className={s.disclosure}>{disclosureText(links)}</p>;
 }
 
 const usdCents = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;

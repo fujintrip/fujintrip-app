@@ -1,7 +1,7 @@
 'use client';
 // The trip, always in reach above the message box: route, steps done, the
 // running total and the one next action.
-import { planTotal } from '../../lib/tripLogic';
+import { planLiveSplit, planTotal, totalKindLabel } from '../../lib/tripLogic';
 import { useEffect, useRef, useState } from 'react';
 import { chosenTotal, formatUsd, type ChosenItem, type TripPlan } from '../../lib/tripPlan';
 import { doneSteps, STEP_SHORT, dateLine, overBudget, partyLine, planStatus, routeLine, stepCount, tripSteps, type StepKey } from '../../lib/plannerUi';
@@ -81,7 +81,7 @@ export function TripBar({
       <div className={s.tripBarTotal}>
         <strong className={s.total}>{t.totalUsd > 0 ? formatUsd(total) : '—'}</strong>
         <small>
-          {`${t.liveUsd > 0 && t.estimateUsd > 0 ? 'live + estimates' : t.liveUsd > 0 ? 'live prices' : t.estimateUsd > 0 ? 'estimated' : 'total so far'}${current ? ` · next: ${(STEP_SHORT[current as StepKey] ?? current).toLowerCase()}` : ''}`}
+          {`${totalKindLabel(planLiveSplit(trip, chosen), t.estimateUsd)}${current ? ` · next: ${(STEP_SHORT[current as StepKey] ?? current).toLowerCase()}` : ''}`}
         </small>
         {over && <small className={s.warnText}>{over}</small>}
       </div>

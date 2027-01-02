@@ -19,6 +19,7 @@
 import { stayFloor, roomsFor, STAY_FLOOR_SOURCE } from './stayFloors';
 import { normPlace } from './normPlace';
 import { chosenTotal, type ChosenItem, type TripPlan, type TripStop } from './tripPlan';
+import { priceTag } from './priceLabel';
 
 export type LatLng = { lat: number; lng: number };
 
@@ -568,4 +569,29 @@ export function withLeg(trip: Pick<TripPlan, 'origin' | 'stops' | 'startDate'> |
 /** The total every surface shows: the picks as they count (one per leg, no aggregate). */
 export function planTotal(trip: Pick<TripPlan, 'origin' | 'stops' | 'startDate'> | null, chosen: ChosenItem[] | undefined): ReturnType<typeof chosenTotal> {
   return chosenTotal(trip ? effectiveChosen(trip, chosen ?? []).chosen : chosen);
+}
+
+/**
+ * The live part of planTotal, split by age (supplier audit, Jan 2 2027): a
+ * live price checked more than 30 minutes ago shows as Cached on its own line
+ * (priceTag), so the totals never call it live either. A saved plan reopened
+ * days later read "$1,476 live" beside a badge that said "Cached, checked Dec 27".
+ */
+export function planLiveSplit(trip: Pick<TripPlan, 'origin' | 'stops' | 'startDate'> | null, chosen: ChosenItem[] | undefined, now = Date.now()): { liveUsd: number; cachedUsd: number } {
+  let liveUsd = 0;
+  let cachedUsd = 0;
+  for (const c of trip ? effectiveChosen(trip, chosen ?? []).chosen : chosen ?? []) {
+    if (c.own || c.usd === null || c.priceKind !== 'live') continue;
+    if (priceTag(c, now) === 'Live') liveUsd += c.usd;
+    else cachedUsd += c.usd;
+  }
+  return { liveUsd, cachedUsd };
+}
+
+/** The words under a total: "live + estimates", "cached + estimates", "live prices"… */
+export function totalKindLabel(split: { liveUsd: number; cachedUsd: number }, estimateUsd: number): string {
+  const kinds = [split.liveUsd > 0 && 'live', split.cachedUsd > 0 && 'cached', estimateUsd > 0 && 'estimates'].filter(Boolean) as string[];
+  if (!kinds.length) return 'total so far';
+  if (kinds.length === 1) return kinds[0] === 'estimates' ? 'estimated' : `${kinds[0]} prices`;
+  return kinds.join(' + ');
 }

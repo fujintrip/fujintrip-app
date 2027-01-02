@@ -472,3 +472,29 @@ export function tripExtras(config: AffiliateConfig, city?: string): Extra[] {
   tp('bikesbooking', 'Scooter or bike rental', 'Get around on two wheels where the city allows it.');
   return out;
 }
+
+/**
+ * One disclosure for links shown together. Commission is claimed only for
+ * the links whose own disclosure claims it (supplier audit, Jan 2 2027:
+ * "You book and pay on LetsFG, Expedia… Fujin may earn a commission on these
+ * links" read as a claim on the LetsFG fare, which earns nothing). Links that
+ * earn nothing (LetsFG, Ignav, untracked links) and official railway links
+ * are named apart.
+ */
+export function disclosureText(links: Pick<BookItem, 'source' | 'provider' | 'disclosure'>[]): string {
+  if (!links.length) return '';
+  const uniq = (xs: string[]) => [...new Set(xs)];
+  const names = uniq(links.map((l) => l.provider));
+  const earns = (l: Pick<BookItem, 'source' | 'disclosure'>) => l.source !== 'rail' && /may earn a commission/i.test(l.disclosure);
+  const earning = uniq(links.filter(earns).map((l) => l.provider));
+  const nothing = uniq(links.filter((l) => l.source !== 'rail' && !earns(l) && /earns nothing/i.test(l.disclosure)).map((l) => l.provider)).filter((n) => !earning.includes(n));
+  const official = links.some((l) => l.source === 'rail');
+  const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const claim = !earning.length
+    ? ''
+    : earning.length < names.length
+      ? ` Fujin may earn a commission on the ${list(earning)} link${earning.length === 1 ? '' : 's'}. It costs you nothing extra.`
+      : ' Fujin may earn a commission on these links. It costs you nothing extra.';
+  const none = nothing.length ? ` Fujin earns nothing on the ${list(nothing)} link${nothing.length === 1 ? '' : 's'}.` : '';
+  return `You book and pay on ${names.join(', ')}.${claim}${none}${official ? ' Fujin earns nothing on the official railway link.' : ''}`;
+}

@@ -7,7 +7,7 @@
 // download at $2.99 via Stripe. PAID_PLAN_DOWNLOAD.enabled stays false
 // until checkout is built and the owner approves; nothing in the app
 // charges or shows a price for it today.
-import { planTotal } from './tripLogic';
+import { planLiveSplit, planTotal } from './tripLogic';
 import type { TripPlan } from './tripPlan';
 import { chosenTotal, formatUsd, stayNights, tripNights } from './tripPlan';
 import { coveredNights } from './offerGuard';
@@ -121,6 +121,7 @@ export function planToPdf(
   const view = assemblePlan(plan, chosen, affiliates);
   const grey: [number, number, number] = [0.36, 0.4, 0.45];
   const tot = planTotal(plan, chosen);
+  const ages = planLiveSplit(plan, chosen);
   const people = Math.max(1, plan.adults + plan.children);
   const W = doc.contentWidth;
   const checked = (c: { priceKind: string; checkedAt: string | null }) => (c.priceKind === 'live' ? (c.checkedAt ? `live, ${c.checkedAt.slice(0, 10)}` : 'live') : c.priceKind === 'estimate' ? 'estimate' : '-');
@@ -134,7 +135,7 @@ export function planToPdf(
     doc.heading('The verdict');
     doc.box([
       ...(tot.totalUsd > 0 ? [{ text: `${formatUsd(tot.totalUsd)} all-in for ${party} · about ${formatUsd(Math.round(tot.totalUsd / people))} per person · ${formatUsd(Math.round(tot.totalUsd / Math.max(1, plan.days.length)))} per day`, bold: true, size: 12 }] : []),
-      ...(tot.totalUsd > 0 ? [{ text: `${livePart}% of it is live prices (${formatUsd(tot.liveUsd)}), the rest Fujin estimates (${formatUsd(tot.estimateUsd)})${tot.unpriced - view.extras.length > 0 ? `; ${tot.unpriced - view.extras.length} item(s) have no price yet` : ''}.`, size: 9.5 }] : []),
+      ...(tot.totalUsd > 0 ? [{ text: `${ages.cachedUsd > 0 ? (ages.liveUsd > 0 ? `${livePart}% of it is partner prices (${formatUsd(ages.liveUsd)} live, ${formatUsd(ages.cachedUsd)} cached and may have changed)` : `${livePart}% of it is cached partner prices (${formatUsd(ages.cachedUsd)}, may have changed)`) : `${livePart}% of it is live prices (${formatUsd(tot.liveUsd)})`}, the rest Fujin estimates (${formatUsd(tot.estimateUsd)})${tot.unpriced - view.extras.length > 0 ? `; ${tot.unpriced - view.extras.length} item(s) have no price yet` : ''}.`, size: 9.5 }] : []),
       ...(over !== null ? [{ text: over > 0 ? `Over your budget of ${formatUsd(plan.budgetUsd as number)} by ${formatUsd(over)}.` : `Within your budget of ${formatUsd(plan.budgetUsd as number)}, ${formatUsd(-over)} to spare.`, bold: true, size: 10 }] : []),
       { text: `Covered: ${covers.covered}. Not covered: ${covers.not}.`, size: 9.5 },
       ...(each ? [{ text: `${each}.`, size: 9.5 }] : []),
